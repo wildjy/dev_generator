@@ -11,16 +11,18 @@ description: 개발 자동화 프레임(dev-generator) 저장소에서 기능을
 | 영역 | 문서 |
 |---|---|
 | 전체 구조 · 메뉴 · 저장 키 · 빌드 · 다크모드 | `docs/architecture.md` |
-| API 생성 규칙 (`src/generators/apiQuery`) | `docs/api-generator.md` |
-| Swagger 변환 · 게이트 (`src/swagger`, `scripts/gate.mjs`) | `docs/swagger-gate.md` |
-| 검증 · API 테스트 (`scripts/verify*.mjs`, `src/tester`) | `docs/testing.md` |
+| FSD 계층 규칙 · 폴더 | `docs/architecture.md` (폴더 절) |
+| API 생성 규칙 (`src/features/api-codegen`, `src/entities/api`) | `docs/api-generator.md` |
+| Swagger 변환 · 게이트 (`src/features/swagger-import`, `src/pages/swagger`, `scripts/gate.mjs`) | `docs/swagger-gate.md` |
+| 검증 · API 테스트 (`scripts/verify*.mjs`, `src/features/api-test`, `src/pages/api-test`) | `docs/testing.md` |
 | 정해진 방향 · 제약 | `docs/decisions.md` |
 
 ## 명령
 
 ```bash
 npm run build      # tsc -b + vite build → dist/index.html (dist 는 커밋한다)
-npm run verify     # 주소 해석 → 생성 → tsc → 목 서버 실행 검사
+npm run verify     # FSD 규칙 → 주소 해석 → 생성 → tsc → 목 서버 실행 검사
+npm run check:fsd  # FSD 의존 규칙만 검사
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]   # 실제 Swagger 전체 검사
 npm run gate       # 게이트 (http://127.0.0.1:5180), 빌드 후
 npm run icons      # public/icons 아이콘 다시 그리기
@@ -32,19 +34,20 @@ npm run icons      # public/icons 아이콘 다시 그리기
 
 1. **공개 저장소** — 사내 주소 · 회사명 · 업무 전용 코드 · 사내 도메인 예시를 코드 · 주석 · 문서 · 테스트 픽스처에 넣지 않는다. 예시는 상품 · 주문, 주소는 `example.com`. 커밋 전에 diff 와 `dist/index.html` 을 검색해 확인한다.
 2. **push 는 사용자 승인 후에만**, `main` 만. 로컬 백업 브랜치는 절대 push 하지 않는다.
-3. **UI 는 sharedUI 래퍼**(`src/framework/ui.tsx`)로 만든다. 표는 `plain-table` 클래스.
-4. **다크모드**: 새 색은 Tailwind 클래스(임의 색 `text-[#…]` 포함)로 쓰면 PostCSS 가 `.dark` 버전을 만든다. 인라인 style 색은 자동 변환되지 않는다. 화면을 바꾸면 라이트 · 다크 둘 다 확인.
-5. **생성 규칙을 바꾸면 `npm run verify`**. 새 경우는 예시(`API_SAMPLES`)나 `scripts/verify.mjs` 케이스로 추가하고, 고치기 전 코드에서 새 검사가 실패하는지도 확인한다.
-6. 화면 · 문서 · 커밋 메시지는 **한국어**. 커밋 메시지는 제목 + `-` 항목.
-7. 사내 Swagger 로 검사할 때는 문서를 임시 폴더에 받고 `--openapi` 로만 쓴다. 실제 계정 로그인(fake-login 등)은 사용자가 직접 한다.
+3. **UI 는 sharedUI 래퍼**(`@/shared/ui`, 파일 `src/shared/ui/kit.tsx`)로 만든다. 표는 `plain-table` 클래스.
+4. **FSD 구조**: app › pages › widgets › features › entities › shared. 아래 계층만 import, 같은 계층 다른 슬라이스 금지, 다른 슬라이스는 공개 API(`@/entities/api`)로만, 자기 슬라이스 안은 상대경로. 새 파일은 알맞은 슬라이스의 `ui/` · `model/` · `lib/` 에 두고 필요한 것만 `index.ts` 로 내보낸다.
+5. **다크모드**: 새 색은 Tailwind 클래스(임의 색 `text-[#…]` 포함)로 쓰면 PostCSS 가 `.dark` 버전을 만든다. 인라인 style 색은 자동 변환되지 않는다. 화면을 바꾸면 라이트 · 다크 둘 다 확인.
+6. **생성 규칙을 바꾸면 `npm run verify`**. 새 경우는 예시(`API_SAMPLES`)나 `scripts/verify.mjs` 케이스로 추가하고, 고치기 전 코드에서 새 검사가 실패하는지도 확인한다.
+7. 화면 · 문서 · 커밋 메시지는 **한국어**. 커밋 메시지는 제목 + `-` 항목.
+8. 사내 Swagger 로 검사할 때는 문서를 임시 폴더에 받고 `--openapi` 로만 쓴다. 실제 계정 로그인(fake-login 등)은 사용자가 직접 한다.
 
 ## 자주 하는 작업
 
-- **생성 코드 모양 변경**: `genApi.ts` / `genQuery.ts` / `genTypes.ts` · `printType.ts` → verify → `.verify-out/index.txt` 로 실패 케이스 위치 확인 (`--print` 로 코드 보기).
-- **입력 화면 변경**: `src/generators/apiQuery/Form.tsx` (단계 ①~⑦ Section).
-- **Swagger 변환 규칙**: `src/swagger/openapi.ts` → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.
-- **API 테스트 실행기**: `src/tester/runtime.ts` (모듈 해석 · tracedFetch · classify · checkType), 화면 `ApiTester.tsx`.
-- **새 메뉴 페이지**: `src/framework/menu.ts` (`page`) + `App.tsx` 분기. 페이지 간 이동은 `dev-generator:navigate` 이벤트.
+- **생성 코드 모양 변경**: `src/features/api-codegen/lib/` 의 `genApi.ts` / `genQuery.ts` / `genTypes.ts` · `src/entities/api/lib/printType.ts` → verify → `.verify-out/index.txt` 로 실패 케이스 위치 확인 (`--print` 로 코드 보기).
+- **입력 화면 변경**: `src/features/api-codegen/ui/ApiForm.tsx` (단계 ①~⑦ Section), "URL 분석" 규칙은 `model/analyze.ts`.
+- **Swagger 변환 규칙**: `src/features/swagger-import/lib/openapi.ts` → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.
+- **API 테스트 실행기**: `src/features/api-test/model/runtime.ts` (모듈 해석 · tracedFetch · classify · checkType), 화면 `src/pages/api-test/ui/ApiTestPage.tsx`.
+- **새 메뉴 페이지**: `src/pages/<이름>/` (ui + index.ts) → `src/shared/config/menu.ts` (`page`) + `src/app/App.tsx` 분기. 페이지 간 이동은 `dev-generator:navigate` 이벤트.
 - **새 생성 단계**: `add-generator` 스킬.
 
 ## 브라우저로 확인
@@ -53,7 +56,7 @@ npm run icons      # public/icons 아이콘 다시 그리기
 
 ## 마무리
 
-1. `npm run build` · `npm run verify` 통과
+1. `npm run build` · `npm run verify` 통과 (FSD 규칙 포함)
 2. 공개 저장소 점검 (사내 문자열 검색)
 3. **`update-docs` 스킬로 문서 갱신** (changelog · 해당 문서 · 문서 기준 커밋)
 4. 커밋 (로컬) → 사용자에게 결과 보고 + push 여부 질문

@@ -34,7 +34,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 
-## ② API 테스트 페이지 (`src/tester`)
+## ② API 테스트 페이지 (`src/pages/api-test` 화면 + `src/features/api-test` 실행기)
 
 메뉴 › 검증 › API 테스트, 또는 출력 패널의 "실행 테스트 ▶". 쌓인 API 의 **생성 코드를 브라우저에서 그대로 실행**한다.
 

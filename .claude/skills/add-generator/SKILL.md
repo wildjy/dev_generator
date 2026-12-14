@@ -5,7 +5,7 @@ description: dev-generator 프레임에 새 코드 생성기(메뉴의 "준비 �
 
 # 새 생성기 추가
 
-프레임은 `Generator` 플러그인(`src/framework/types.ts`)을 꽂는 구조다. 작업 화면(입력 · 레벨 탭 · 출력 · 프리셋 · 설정 · 쌓기)은 `GeneratorWorkspace` 가 공통으로 제공한다.
+프레임은 `Generator` 플러그인(`src/shared/lib/generator.ts`)을 꽂는 구조다. 작업 화면(입력 · 레벨 탭 · 출력 · 프리셋 · 설정 · 쌓기)은 `src/pages/generator` 의 `GeneratorPage` 가 공통으로 제공한다. 폴더는 FSD 규칙(`docs/architecture.md`)을 따른다.
 
 ## 1. 설계 먼저
 
@@ -16,15 +16,19 @@ description: dev-generator 프레임에 새 코드 생성기(메뉴의 "준비 �
 ## 2. 구현
 
 ```
-src/generators/<name>/
-├─ model.ts      # Input, Settings, 기본값
-├─ generate.ts   # LEVELS, SAMPLES, generate(), validate() (+ generateMany/itemKey/itemLabel)
-├─ Form.tsx      # 입력 화면 (framework/ui 의 Section · Field · ChipGroup …)
-└─ index.ts      # export const <name>Generator: Generator<Input, Settings>
+src/features/<name>-codegen/        # 생성기 = feature 슬라이스
+├─ model/generator.ts   # export const <name>Generator: Generator<Input, Settings>
+├─ lib/generate.ts      # LEVELS, SAMPLES, generate(), validate() (+ generateMany/itemKey/itemLabel)
+├─ ui/<Name>Form.tsx    # 입력 화면 (@/shared/ui 의 Section · Field · ChipGroup …)
+└─ index.ts             # 공개 API: 생성기 + 다른 페이지가 쓸 함수만
+src/entities/<name>/                # 입력 모델 · 해석 규칙이 다른 기능에서도 쓰이면 entity 로
+├─ model/types.ts       # Input, Settings, 기본값
+└─ index.ts
 ```
 
-- `src/framework/registry.ts` 의 `GENERATORS` 에 추가.
-- `src/framework/menu.ts` 에서 해당 단계 항목의 `status: 'ready'`, `generatorId: '<id>'`.
+- 다른 feature(예: `api-codegen`)의 결과가 필요하면 feature 끼리 import 하지 말고, 공통 모델은 `entities` 로 내리거나 `pages` 에서 조립한다. 앞 단계 결과는 localStorage(`api-query:stack`) 로 읽는 방법도 있다.
+- `src/app/registry.ts` 의 `GENERATORS` 에 추가.
+- `src/shared/config/menu.ts` 에서 해당 단계 항목의 `status: 'ready'`, `generatorId: '<id>'`.
 - 저장 키는 자동으로 `dev-generator:<id>:input|settings|level|presets|stack`.
 - 예시(samples)는 상품 · 주문 같은 일반 도메인. 사내 데이터 금지.
 
@@ -32,7 +36,7 @@ src/generators/<name>/
 
 - 생성 결과가 TypeScript 라면 `scripts/verify.mjs` 처럼 케이스 × 레벨로 파일을 만들어 `tsc` 로 검사하는 단계를 추가한다 (기존 스크립트를 확장하거나 생성기별 블록으로).
 - 실행 가능한 코드(훅 · 유틸)라면 실행 검사도 추가. React 컴포넌트는 최소한 타입 검사 + 브라우저 렌더 확인.
-- `npm run build`, `npm run verify`, 브라우저 라이트 · 다크 확인.
+- `npm run build`, `npm run verify`(FSD 규칙 포함), 브라우저 라이트 · 다크 확인.
 
 ## 4. 문서
 

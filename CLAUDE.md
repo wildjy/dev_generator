@@ -6,5 +6,6 @@
 - 응답 · 화면 문구 · 문서 · 커밋 메시지는 **한국어**.
 - **공개 저장소**: 사내 주소 · 회사명 · 업무 전용 코드 · 사내 도메인 예시를 어디에도 넣지 않는다 (예시는 `example.com`, 상품 · 주문).
 - **push 는 사용자 승인 후에만** (`main`). 로컬 백업 브랜치는 push 금지.
+- **FSD 구조** (app › pages › widgets › features › entities › shared): 아래 계층만 import, 다른 슬라이스는 공개 API(`index.ts`)로만. `npm run check:fsd` 로 검사.
 - 생성 규칙 · 변환기를 바꾸면 `npm run verify`, 화면을 바꾸면 라이트 · 다크로 브라우저 확인.
 - **작업을 마치면 문서를 갱신한다** — `.claude/skills/update-docs/SKILL.md` 절차 (changelog · 해당 문서 · `docs/README.md` 의 문서 기준 커밋).

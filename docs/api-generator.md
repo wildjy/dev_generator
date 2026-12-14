@@ -1,4 +1,4 @@
-# API 연동 생성기 (`src/generators/apiQuery`)
+# API 연동 생성기 (`src/features/api-codegen` + `src/entities/api`)
 
 API 하나(또는 여럿)를 받아 **타입 · API 호출 함수 · useQuery/useMutation 훅**을 레벨 1~5 로 만든다.
 
@@ -6,25 +6,26 @@ API 하나(또는 여럿)를 받아 **타입 · API 호출 함수 · useQuery/us
 
 ```
 ApiInput (폼 입력 · Swagger 변환 결과)
-  └─ buildSpec()  spec.ts ── 정규화: 경로 · 파라미터 정렬 · body 방식 · 응답 타입 모델 · 경고
-       ├─ genTypes()   genTypes.ts / printType.ts ── model/{domain}.types.ts
-       ├─ genApi       genApi.ts   ── api/index.ts
-       └─ genQuery     genQuery.ts ── queries/{domain}.queries.ts · {domain}.mutations.ts (L1 은 ui/*.tsx)
-  generate.ts: generateApi(input) = generateApiStack([input]) / 쌓기 · 도메인별 파일 합치기
+  └─ buildSpec()  entities/api/model/spec.ts ── 정규화: 경로 · 파라미터 정렬 · body 방식 · 응답 타입 모델 · 경고
+       ├─ genTypes()   features/api-codegen/lib/genTypes.ts + entities/api/lib/printType.ts ── model/{domain}.types.ts
+       ├─ genApi       features/api-codegen/lib/genApi.ts   ── api/index.ts
+       └─ genQuery     features/api-codegen/lib/genQuery.ts ── queries/{domain}.queries.ts · {domain}.mutations.ts (L1 은 ui/*.tsx)
+  features/api-codegen/lib/generate.ts: generateApi(input) = generateApiStack([input]) / 쌓기 · 도메인별 파일 합치기
 ```
 
-| 파일 | 역할 |
+| 파일 (FSD 위치) | 역할 |
 |---|---|
-| `model.ts` | `ApiInput`, `ApiSettings`, `ParamRow`, 기본값, `isArrayType`, `schemaShape` |
-| `parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 함수명 제안(`suggestFnName`) |
-| `analyze.ts` | "URL 분석" — 해석 결과로 입력값 채우기(`analyzeApiUrl`) + 결과 보고(`AnalyzeReport`), 도메인 제안(`suggestDomain`) |
-| `inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
-| `printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |
-| `spec.ts` | `buildSpec`, 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor`), `wireRespExpr` |
-| `genTypes.ts` / `genApi.ts` / `genQuery.ts` | 레벨별 코드 조립 |
-| `generate.ts` | 레벨 설명(`API_LEVELS`), 예시 7종(`API_SAMPLES`), 쌓기(`generateApiStack`), 검증(`validateApi`), `apiItemKey` |
-| `Form.tsx` | 입력 화면 (① 주소 ② 메서드 · 용도 ③ 이름 ④ 파라미터 ⑤ queryKey · 옵션 ⑥ 응답 ⑦ 요청 본문). ① 아래 `UrlAnatomy` 가 주소를 색으로 나눠 보여 주고(경로 파라미터 보라 · 쿼리 키 청록 · 선택 쿼리 점선 밑줄 · origin/prefix 흐림), ④ 파라미터 행은 위치별 색 띠 · 배경 · 이름 색, 제목 옆에 위치별 개수 |
-| `naming.ts` | camel / Pascal, 식별자 검사, 단수형, 훅 이름 |
+| `entities/api/model/types.ts` | `ApiInput`, `ApiSettings`, `ParamRow`, 기본값, `isArrayType`, `schemaShape` |
+| `entities/api/lib/parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 함수명 제안(`suggestFnName`) |
+| `features/api-codegen/model/analyze.ts` | "URL 분석" — 해석 결과로 입력값 채우기(`analyzeApiUrl`) + 결과 보고(`AnalyzeReport`), 도메인 제안(`suggestDomain`) |
+| `entities/api/lib/inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
+| `entities/api/lib/printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |
+| `entities/api/model/spec.ts` | `buildSpec`, 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor`), `wireRespExpr` |
+| `features/api-codegen/lib/genTypes.ts` · `genApi.ts` · `genQuery.ts` · `codeUtil.ts` | 레벨별 코드 조립 |
+| `features/api-codegen/model/generator.ts` | 생성기 플러그인 `apiQueryGenerator` (`app/registry.ts` 에 등록) |
+| `features/api-codegen/lib/generate.ts` | 레벨 설명(`API_LEVELS`), 예시 7종(`API_SAMPLES`), 쌓기(`generateApiStack`), 검증(`validateApi`), `apiItemKey` |
+| `features/api-codegen/ui/ApiForm.tsx` | 입력 화면 (① 주소 ② 메서드 · 용도 ③ 이름 ④ 파라미터 ⑤ queryKey · 옵션 ⑥ 응답 ⑦ 요청 본문). ① 아래 `UrlAnatomy` 가 주소를 색으로 나눠 보여 주고(경로 파라미터 보라 · 쿼리 키 청록 · 선택 쿼리 점선 밑줄 · origin/prefix 흐림), ④ 파라미터 행은 위치별 색 띠 · 배경 · 이름 색, 제목 옆에 위치별 개수 |
+| `entities/api/lib/naming.ts` | camel / Pascal, 식별자 검사, 단수형, 훅 이름 |
 
 ## 입력 (`ApiInput`)
 
@@ -133,7 +134,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 ## 생성 규칙을 바꿀 때
 
-1. `src/generators/apiQuery/**` 수정
+1. `src/features/api-codegen/**` (코드 조립 · 입력 화면) 또는 `src/entities/api/**` (명세 · 해석 · 타입) 수정
 2. `npm run verify` (→ testing.md) — 실패 케이스는 `.verify-out/index.txt` 에서 위치 확인
 3. 일부러 망가뜨려 검사가 잡는지 확인하면 더 좋다 (경로 · 쿼리 · 래퍼 · 키 등)
 4. 예시(`API_SAMPLES`)나 검증 케이스(`scripts/verify.mjs`)에 새 경우를 추가

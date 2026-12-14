@@ -2,7 +2,18 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
-## 2026-12-14 · (기능) — "URL 분석" 결과 보고 · 다시 분석 보강
+## 2026-12-14 · (구조) — FSD(Feature-Sliced Design) 구조로 변경
+
+- 왜: 화면 · 생성 규칙 · 공통 코드가 `framework/` · `generators/` · `swagger/` · `tester/` · `App.tsx` 에 섞여 있었음. 계층과 의존 방향을 정해 새 단계(생성기)를 붙이기 쉽게.
+- 계층: `app`(main · App · registry · styles) › `pages`(generator · swagger · api-test · planned) › `widgets`(output-panel · app-menu · icon-gallery) › `features`(api-codegen · api-test · swagger-import) › `entities`(api) › `shared`(ui · api · lib · config).
+- `App.tsx` 를 나눔: GeneratorWorkspace → `pages/generator` 의 `GeneratorPage`, PlannedPage · MenuDrawer · IconGallery 를 각 슬라이스로. `ApiTester` → `ApiTestPage`.
+- 생성기 핵심을 둘로: 모델 · 명세 · 주소 해석 · 타입 추론/출력은 `entities/api`, 코드 조립 · 입력 화면 · URL 분석은 `features/api-codegen`. Swagger 변환 · 테스트 실행기는 feature 로, 두 페이지가 조립.
+- 슬라이스마다 공개 API `index.ts`, import 경로 정리(같은 모듈 import 한 줄로). `git mv` 로 이력 유지.
+- 새 검사 `scripts/check-fsd.mjs` (`npm run check:fsd`, `npm run verify` 첫 단계): 위 계층 · 같은 계층 다른 슬라이스 · 공개 API 우회 · 슬라이스 밖 상대경로를 잡는다 (일부러 위반 3건 넣어 확인).
+- 설정: `index.html` 진입 경로, `next/link` shim 경로(vite · tsconfig), `npm run icons` 출력 경로(`shared/config/icons.ts`), verify 번들 진입.
+- 동작 변화 없음. 검증: tsc · 빌드 · FSD 규칙(46개 파일) · 주소 해석 24개 · 실행 검사 3760개 통과, 브라우저(API 연동 · URL 분석 · API 테스트 L1~L5 · Swagger 화면 · 아이콘 팝업) 오류 0.
+
+## 2026-12-14 · `c8f23a4` — "URL 분석" 결과 보고 · 다시 분석 보강
 
 - 왜: 버튼을 눌러도 무엇이 바뀌었는지 보이지 않았고, 주소를 바꿔 다시 분석하면 이름 · 타입이 따라오지 않았음.
 - 분석 규칙을 `analyze.ts`(`analyzeApiUrl`)로 분리 — 화면과 검증이 같은 함수를 씀.

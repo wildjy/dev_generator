@@ -14,7 +14,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "next/link": ["./src/shims/next-link.tsx"]
+      "next/link": ["./src/shared/lib/next-link.tsx"]
     }
   },
   "include": ["src"]

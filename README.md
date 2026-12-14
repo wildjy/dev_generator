@@ -20,7 +20,7 @@
 
 ## 화면 구성
 
-- **메뉴(우상단)**: 페이지 하나를 만드는 순서대로 단계별 생성기를 고릅니다. 지금은 1단계 **API 연동**이 준비되어 있고, 2~5단계(상태·폼 / UI 컴포넌트 / 페이지 조립 / 목 데이터·테스트)는 "준비 중"으로 자리만 잡아 두었습니다. 메뉴 구성은 `src/framework/menu.ts` 에서 바꿉니다.
+- **메뉴(우상단)**: 페이지 하나를 만드는 순서대로 단계별 생성기를 고릅니다. 지금은 1단계 **API 연동**이 준비되어 있고, 2~5단계(상태·폼 / UI 컴포넌트 / 페이지 조립 / 목 데이터·테스트)는 "준비 중"으로 자리만 잡아 두었습니다. 메뉴 구성은 `src/shared/config/menu.ts` 에서 바꿉니다.
 - **다크모드(우상단)**: 선택은 브라우저에 저장되고, 처음에는 OS 설정을 따릅니다. 색상은 `scripts/dark-mode.cjs`(PostCSS 플러그인)가 모든 색상 규칙의 `.dark` 버전을 자동으로 만들기 때문에 sharedUI 를 고치지 않아도 전체 화면에 적용됩니다. 아이콘은 `public/icons/dark` 의 밝은 버전으로 바뀝니다.
 
 ## API 쌓기
@@ -121,12 +121,13 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - 조회 훅: 같은 인자면 같은 queryKey, 다른 인자면 다른 queryKey, queryFn 결과 / L5 는 prefetch 가 훅과 같은 키에 들어가는지, 응답 구조가 다르면 경고가 뜨는지
 - 변경 훅: 요청과 반환값, 저장 후 무효화 대상 조회의 캐시가 실제로 무효화되는지 (쌓기 묶음에서는 다른 도메인의 조회까지)
 
-생성 규칙(`src/generators/**`)을 수정한 뒤에는 반드시 실행하세요.
+생성 규칙(`src/features/api-codegen/**`, `src/entities/api/**`)을 수정한 뒤에는 반드시 실행하세요. 첫 단계에서 FSD 의존 규칙(`npm run check:fsd`)도 검사합니다.
 
 ## 구조
 
 ```
 scripts/
+├─ check-fsd.mjs         # FSD 의존 규칙 검사 (verify 첫 단계)
 ├─ verify.mjs            # 생성 코드 검증 (타입 검사 → 실행 검사)
 ├─ verify-runtime.mjs    # 실행 검사: 생성 코드를 실제로 돌려 목 서버에 요청
 ├─ gate.mjs              # 게이트: localhost 로 페이지 제공 + Swagger · API 호출 중계 + 쿠키 보관
@@ -136,41 +137,29 @@ scripts/
 public/
 ├─ fonts/                # Pretendard (SIL OFL 1.1)
 └─ icons/                # sharedUI 가 쓰는 아이콘 28종 (로컬 SVG)
-src/
-├─ framework/            # 생성기에 상관없는 공통 틀
-│  ├─ types.ts           # Generator 인터페이스 (플러그인 규격)
-│  ├─ registry.ts        # 생성기 등록
-│  ├─ menu.ts            # 우상단 메뉴 (페이지 생성 단계)
-│  ├─ OutputPanel.tsx    # 레벨 선택 · 탭 · 복사/저장
-│  ├─ CodeBlock.tsx      # 외부 의존성 없는 하이라이터
-│  ├─ ui.tsx             # sharedUI 래퍼 (ToolButton, ChipGroup, Modal 등)
-│  ├─ iconList.ts        # 아이콘 이름 목록 (npm run icons 가 자동 생성)
-│  ├─ io.ts              # 클립보드 · 파일 · localStorage
-│  └─ gate.ts            # 게이트 연결 (gateFetch · 쿠키)
-├─ swagger/             # Swagger 연결 페이지 + OpenAPI → 입력값 변환 (openapi.ts)
-├─ tester/              # API 테스트 페이지 (생성 코드 브라우저 실행기)
-├─ generators/apiQuery/  # 첫 번째 생성기
-│  ├─ parseUrl.ts        # URL · curl → 메서드/파라미터/함수명
-│  ├─ analyze.ts         # "URL 분석" — 입력값 채우기 + 결과 보고
-│  ├─ inferType.ts       # JSON → 구조 추론 (배열 병합, optional, null)
-│  ├─ printType.ts       # 구조 → interface / 타입 가드
-│  ├─ spec.ts            # 입력 정규화
-│  ├─ genTypes.ts · genApi.ts · genQuery.ts   # 레벨별 코드 생성
-│  ├─ generate.ts        # 레벨 설명 · 검증 · 예시 입력
-│  └─ Form.tsx           # 입력 화면
-├─ sharedUI/             # 공통 UI 컴포넌트 (회사 전용 부분은 대체 · 제외)
-├─ shims/next-link.tsx   # next/link → <a> (vite alias)
-├─ styles/globals.css    # sharedUI 기본 스타일
-└─ styles.css            # 레이아웃 · 코드 뷰어 스타일
+src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 계층을 가져옵니다
+├─ app/                  # 진입(main.tsx) · App(헤더 · 페이지 전환) · registry(생성기 등록) · styles/
+├─ pages/                # generator(생성기 작업 화면) · swagger · api-test · planned(준비 중)
+├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기) · app-menu · icon-gallery
+├─ features/
+│  ├─ api-codegen/       # 첫 번째 생성기: ui/ApiForm(입력 화면) · model/analyze(URL 분석) · model/generator · lib/gen*(레벨별 코드 생성)
+│  ├─ api-test/          # 생성 코드 브라우저 실행기 (model/runtime)
+│  └─ swagger-import/    # OpenAPI → 입력값 변환 (lib/openapi)
+├─ entities/api/         # ApiInput 모델 · Spec(입력 정규화) · parseUrl · naming · inferType(JSON → 구조) · printType(구조 → interface)
+└─ shared/
+   ├─ ui/                # kit.tsx(sharedUI 래퍼 · 색 규칙) · CodeBlock · sharedUI/(공통 UI 컴포넌트)
+   ├─ api/gate.ts        # 게이트 연결 (gateFetch · 쿠키)
+   ├─ lib/               # io(클립보드 · 파일 · localStorage) · generator(Generator 규격) · next-link(shim)
+   └─ config/            # menu(우상단 메뉴) · icons(아이콘 목록, npm run icons 가 생성)
 ```
 
 ### 새 생성기 추가
 
-`src/generators/<이름>/index.ts` 에서 `Generator<Input, Settings>` 를 구현해 export 하고, `framework/registry.ts` 에 추가하면 상단 탭에 나타납니다.
+`src/features/<이름>/` 에 `Generator<Input, Settings>` 를 구현해 `index.ts` 에서 export 하고, `src/app/registry.ts` 에 추가한 뒤 `src/shared/config/menu.ts` 의 단계에 `generatorId` 를 연결하면 메뉴에 나타납니다. 자세한 규칙은 `docs/architecture.md` 의 FSD 절.
 
 ## sharedUI (공통 UI 컴포넌트)
 
-- 화면은 `src/sharedUI` 의 공통 UI 컴포넌트를 그대로 사용합니다. 화면 코드에서는 `src/framework/ui.tsx` 래퍼를 거칩니다.
+- 화면은 `src/shared/ui/sharedUI` 의 공통 UI 컴포넌트를 그대로 사용합니다. 화면 코드에서는 래퍼 `src/shared/ui/kit.tsx` 를 `@/shared/ui` 로 가져옵니다.
 
   | 화면 요소 | sharedUI 컴포넌트 |
   |---|---|
@@ -188,4 +177,4 @@ src/
   - **외부 이미지 → 로컬 아이콘**: 컴포넌트가 외부 서버에서 불러오던 아이콘을 `public/icons/*.svg` 로 새로 그리고, 소스의 주소를 `icons/<이름>.svg` 상대경로로 바꿨습니다. 폐쇄망 · `file://` 에서도 그대로 보입니다. 아이콘을 고치려면 `scripts/draw-icons.mjs` 수정 후 `npm run icons`. 화면 우상단 **아이콘 목록**에서 확인할 수 있습니다.
   - **업무 전용 컴포넌트 제외**: 광고 배너, 쿠폰, 서비스 전용 레이아웃, 성적 · 리포트 · 합격예측 화면, 대학 검색, 사내 공통 코드 정의는 범용 UI 가 아니라서 넣지 않았습니다.
   - storybook · 백업(`bak`) 파일은 넣지 않았습니다.
-  - `next/link` 는 `src/shims/next-link.tsx` 로 대체합니다. (vite alias + tsconfig paths)
+  - `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체합니다. (vite alias + tsconfig paths)

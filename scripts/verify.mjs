@@ -16,8 +16,14 @@ mkdirSync(out, { recursive: true });
 
 await build({
   stdin: {
-    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';\nexport { parseUrl } from './parseUrl';\nexport { analyzeApiUrl, suggestDomain } from './analyze';\nexport { defaultApiInput } from './model';\nexport { readOpenApi, toApiInput, uniqueFnNames } from '../../swagger/openapi';",
-    resolveDir: join(root, 'src/generators/apiQuery'),
+    // 화면(UI) 없이 생성 규칙만 묶는다 — 슬라이스 index 는 화면까지 끌고 오므로 lib/model 파일을 직접 가리킨다
+    contents: [
+      "export * from './features/api-codegen/lib/generate';",
+      "export { analyzeApiUrl, suggestDomain } from './features/api-codegen/model/analyze';",
+      "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
+      "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import/lib/openapi';",
+    ].join('\n'),
+    resolveDir: join(root, 'src'),
     loader: 'ts',
   },
   bundle: true,

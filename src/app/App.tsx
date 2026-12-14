@@ -1,0 +1,84 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { ApiTestPage } from '@/pages/api-test';
+import { GeneratorPage } from '@/pages/generator';
+import { PlannedPage } from '@/pages/planned';
+import { SwaggerPage } from '@/pages/swagger';
+import { MENU_ITEMS, type MenuItem } from '@/shared/config/menu';
+import { loadRaw, save } from '@/shared/lib/io';
+import { cn } from '@/shared/ui';
+import { MenuDrawer } from '@/widgets/app-menu';
+import { IconGallery } from '@/widgets/icon-gallery';
+import { GENERATORS } from './registry';
+
+const IconSvg = ({ d, className }: { d: string; className?: string }) => (
+  <svg viewBox="0 0 24 24" className={cn('w-5 h-5', className)} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+const ICON_MENU = 'M4 6h16M4 12h16M4 18h16';
+const ICON_SUN = 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m11.32 0 1.41 1.41M4.93 4.93l1.41 1.41M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z';
+const ICON_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z';
+
+const headerBtn = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
+
+export default function App() {
+  const [active, setActive] = useState(() => loadRaw('menu', MENU_ITEMS[0].id));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [iconsOpen, setIconsOpen] = useState(false);
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => save('menu', active), [active]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    save('theme', dark ? 'dark' : 'light');
+  }, [dark]);
+
+  const item = MENU_ITEMS.find((m) => m.id === active && !m.tool) ?? MENU_ITEMS[0];
+  const gen = item.generatorId ? GENERATORS.find((g) => g.id === item.generatorId) : undefined;
+
+  const select = (m: MenuItem) => {
+    setMenuOpen(false);
+    if (m.tool === 'icons') setIconsOpen(true);
+    else setActive(m.id);
+  };
+
+  // 다른 화면에서 메뉴 이동 요청 (예: 출력 패널의 "테스트" 버튼)
+  useEffect(() => {
+    const go = (e: Event) => setActive((e as CustomEvent<string>).detail);
+    window.addEventListener('dev-generator:navigate', go);
+    return () => window.removeEventListener('dev-generator:navigate', go);
+  }, []);
+
+  let page: ReactNode;
+  if (item.page === 'api-test') page = <ApiTestPage key="api-test" />;
+  else if (item.page === 'swagger') page = <SwaggerPage key="swagger" />;
+  else if (gen) page = <GeneratorPage key={gen.id} gen={gen} />;
+  else page = <PlannedPage item={item} />;
+
+  return (
+    <div className="app min-h-screen flex flex-col">
+      <header className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
+        <div className="flex flex-col">
+          <b className="text-md">개발 자동화 프레임</b>
+          <span className="text-3xs md:text-2xs text-[#9aa3b5]">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
+        </div>
+        <span className="hidden md:flex items-center gap-2 pl-4 border-l border-[#2c3447] text-sm text-[#c9d1e3]">
+          {item.step && <span className="px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
+          <span>{item.title}</span>
+          <span className="text-2xs text-[#7d879b]">{item.desc}</span>
+        </span>
+        <span className="flex-1" />
+        <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
+          <IconSvg d={dark ? ICON_SUN : ICON_MOON} className="w-4 h-4" />
+          <span className="hidden sm:inline">{dark ? '라이트' : '다크'}</span>
+        </button>
+        <button type="button" className={headerBtn} onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
+          <IconSvg d={ICON_MENU} className="w-4 h-4" />
+          메뉴
+        </button>
+      </header>
+      <MenuDrawer open={menuOpen} active={item.id} onSelect={select} onClose={() => setMenuOpen(false)} />
+      <IconGallery open={iconsOpen} onClose={() => setIconsOpen(false)} />
+      {page}
+    </div>
+  );
+}

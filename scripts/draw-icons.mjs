@@ -110,7 +110,7 @@ for (const [name, content] of Object.entries(icons))
   writeFileSync(join(out, 'dark', name), Object.entries(DARK).reduce((acc, [from, to]) => acc.split(from).join(to), content));
 
 // 화면의 "아이콘 목록" 팝업에서 쓸 이름 목록
-const listFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'framework', 'iconList.ts');
+const listFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'shared', 'config', 'icons.ts');
 writeFileSync(
   listFile,
   `// scripts/draw-icons.mjs 가 자동 생성 — 직접 수정하지 마세요.\nexport const LOCAL_ICONS: string[] = ${JSON.stringify(Object.keys(icons).sort(), null, 2)};\n`,

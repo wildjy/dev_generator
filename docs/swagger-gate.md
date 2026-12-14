@@ -32,13 +32,13 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 - 연결 실패는 `502 { gateError, code }`. 프런트의 `gateFetch` 가 이를 브라우저 fetch 처럼 `TypeError('게이트: …')` 로 바꾼다 → API 테스트에서 "네트워크 오류" 로 분류.
 - **보안**: `127.0.0.1` 에만 열림 / 실행마다 새 토큰 → 다른 사이트에서 게이트를 이용할 수 없음 / 쿠키는 메모리에만, 게이트를 끄면 사라짐 / `hop-by-hop` · `cookie` · `origin` · `referer` · `sec-*` 헤더는 전달하지 않음.
 
-## 프런트 (`src/framework/gate.ts`)
+## 프런트 (`src/shared/api/gate.ts`)
 
 - `hasGate()` — `window.__GATE__` 가 있는지 (= 게이트로 열었는지). `file://` 이면 false → 기존처럼 오프라인 동작.
 - `gateFetch(input, init)` — fetch 와 같은 모양. API 테스트의 "실제 서버" 모드는 게이트가 있으면 이것으로 호출한다.
 - `gateStatus()`, `gateSetCookie(url, cookie)`.
 
-## Swagger 연결 페이지 (`src/swagger/SwaggerPage.tsx`)
+## Swagger 연결 페이지 (`src/pages/swagger/ui/SwaggerPage.tsx`)
 
 1. **연결 정보 (프로필)** — 이 PC 의 localStorage 에만 저장, 여러 개를 바꿔 가며 사용.
    - Swagger 주소: 화면 주소 그대로 넣으면 문서 위치를 차례로 찾는다 — 입력값, `…-json`(NestJS), `/swagger-json`, `/v3/api-docs`(Spring), `/swagger/v1/swagger.json`(.NET), `/openapi.json`, `/swagger.json`, `/api-docs`, `/api-json`, origin 기준 `/v3/api-docs` …
@@ -50,7 +50,7 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 3. **API 목록** — 검색(경로 · 요약 · operationId, 여러 단어), 태그 · 메서드 필터, `인증` · `쌓임` 표시, deprecated 는 취소선. 누르면 오른쪽에 변환 결과 + 생성될 L3 타입 미리보기.
 4. **쌓기** — 선택한 API 를 `api-query:stack` 에 넣는다. 같은 Swagger API(`schema.from` = `METHOD path`)는 갱신(사용자가 바꾼 함수명 · 도메인 · 타입 이름 유지). 마지막 API 를 입력창(`api-query:input`)에 띄우고, prefix · 테스트 서버 주소가 비어 있으면 채운다. "쌓고 API 연동으로 ▶" 는 페이지 이동까지.
 
-## 변환 규칙 (`src/swagger/openapi.ts`)
+## 변환 규칙 (`src/features/swagger-import/lib/openapi.ts`)
 
 `readOpenApi(raw)` → `{ version, title, serverUrl, ops, commonPrefix }`, `toApiInput(doc, op, base, { unwrapKey })` → `{ input, notes }`.
 

@@ -20,10 +20,10 @@ git status -s            # 아직 커밋 안 한 변경도 포함
 
 | 바뀐 곳 | 고칠 문서 |
 |---|---|
-| `src/generators/apiQuery/**` (생성 규칙 · 입력 · 타입) | `docs/api-generator.md` |
-| `src/swagger/**`, `scripts/gate.mjs`, `src/framework/gate.ts` | `docs/swagger-gate.md` |
-| `scripts/verify*.mjs`, `scripts/fixtures/**`, `src/tester/**` | `docs/testing.md` |
-| `src/App.tsx`, `src/framework/**`(menu · io · ui · types), 저장 키, 빌드 설정, 다크모드, `styles.css` | `docs/architecture.md` |
+| `src/features/api-codegen/**`, `src/entities/api/**` (생성 규칙 · 입력 · 타입) | `docs/api-generator.md` |
+| `src/features/swagger-import/**`, `src/pages/swagger/**`, `scripts/gate.mjs`, `src/shared/api/gate.ts` | `docs/swagger-gate.md` |
+| `scripts/verify*.mjs`, `scripts/fixtures/**`, `src/features/api-test/**`, `src/pages/api-test/**` | `docs/testing.md` |
+| `src/app/**`, `src/shared/**`, `src/widgets/**`, `src/pages/generator`, 새 슬라이스 · 계층 이동, `scripts/check-fsd.mjs`, 저장 키, 빌드 설정, 다크모드, `src/app/styles/**` | `docs/architecture.md` |
 | 사용자와 정한 방향 · 제약 | `docs/decisions.md` (날짜 포함) |
 | 새 한계 발견 · 해결, 다음 할 일 | `docs/roadmap.md` |
 | 사용 방법 · 명령 · 메뉴 | 루트 `README.md` |

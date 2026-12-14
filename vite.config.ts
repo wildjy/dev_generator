@@ -11,7 +11,7 @@ export default defineConfig({
   resolve: {
     alias: [
       // sharedUI 의 next/link → 일반 <a> (Next.js 없이 동작)
-      { find: /^next\/link$/, replacement: fileURLToPath(new URL('./src/shims/next-link.tsx', import.meta.url)) },
+      { find: /^next\/link$/, replacement: fileURLToPath(new URL('./src/shared/lib/next-link.tsx', import.meta.url)) },
       { find: /^@\//, replacement: fileURLToPath(new URL('./src/', import.meta.url)) },
     ],
   },
