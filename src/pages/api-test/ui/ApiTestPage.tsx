@@ -2,7 +2,7 @@
  * API 테스트 페이지.
  * "API 연동" 에서 쌓은 API 의 생성 코드를 그대로 실행해 결과 · 오류 · 타입을 눈으로 확인한다.
  */
-import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
 import { DEFAULT_TEST_SERVER, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
@@ -19,11 +19,12 @@ export function ApiTestPage() {
   const { prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
 
   return (
-    <div className="flex-1 flex flex-col">
-      <div className="flex items-center gap-2 px-5 pt-4">
+    <div className="flex-1 flex flex-col min-h-0">
+      {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
+      <PageToolbar>
         <ToolButton onClick={() => window.dispatchEvent(new CustomEvent(NAVIGATE_BACK_EVENT))}>← 이전 화면</ToolButton>
         <span className="text-2xs text-gray-500">메뉴나 "실행 테스트 ▶" 로 오기 전 화면으로 돌아갑니다</span>
-      </div>
+      </PageToolbar>
       <div className="split">
         {/* 왼쪽: 설정 */}
         <div className="flex flex-col gap-3 min-w-0">

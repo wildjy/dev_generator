@@ -51,6 +51,8 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 3. **API 목록** — 검색(경로 · 요약 · operationId, 여러 단어), 태그 · 메서드 필터, `인증` · `쌓임` 표시, deprecated 는 취소선. 누르면 오른쪽에 변환 결과 + 생성될 L3 타입 미리보기.
 4. **쌓기** — 선택한 API 를 `api-query:stack` 에 넣는다. 같은 Swagger API(`schema.from` = `METHOD path`)는 갱신(사용자가 바꾼 함수명 · 도메인 · 타입 이름 유지). 마지막 API 를 입력창(`api-query:input`)에 띄우고, prefix · 테스트 서버 주소가 비어 있으면 채운다. "쌓고 API 연동으로 ▶" 는 페이지 이동까지.
 
+5. **API 연동 화면에서 다른 API 고르기** — 쌓을 때 출처(`swagger:source`)를 남기면 API 연동의 ① API 주소 위에 **Swagger API 에서 고르기** 가 생긴다 (`widgets/swagger-api-picker`, 조립은 `app/ApiFormWithSwagger`). 검색(경로 · 설명 · 태그) → 드롭다운 → **연동** 을 눌러야 입력창이 바뀐다(고르기만 해서는 안 바뀜). 이미 쌓인 API(✓)는 쌓인 값(고친 함수명 등)을, 아니면 Swagger 연결과 같은 변환(`toApiInput` + 함수명 중복 처리)을 불러온다. **출력 ▶** 으로 쌓기 목록에 추가 · 갱신. 변환 안내(헤더 파라미터 등)는 드롭다운 아래 표시.
+
 ## 변환 규칙 (`src/features/swagger-import`)
 
 | 파일 | 역할 |

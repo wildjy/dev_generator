@@ -16,7 +16,7 @@ export function ApiForm(props: ApiFormProps) {
   const f = useApiForm(props);
   return (
     <div className="flex flex-col gap-3">
-      <UrlSection f={f} />
+      <UrlSection f={f} top={props.urlTop} />
       <MethodSection f={f} />
       <NameSection f={f} />
       <ParamsSection f={f} />

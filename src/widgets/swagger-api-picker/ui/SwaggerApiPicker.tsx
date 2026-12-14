@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import type { ApiInput } from '@/entities/api';
+import { cn, Input, Notice, SelectBox, ToolButton } from '@/shared/ui';
+import { useSwaggerSource } from '../model/useSwaggerSource';
+
+/**
+ * Swagger API 드롭다운 — Swagger 연결 화면에서 "API 연동" 으로 넘어온 뒤, 같은 문서의 다른 API 를
+ * 화면 이동 없이 골라 "연동" 버튼으로 입력창에 불러온다 (고르기만 해서는 입력이 바뀌지 않음). 불러온 API 는 "출력 ▶" 으로 쌓기 목록에 추가 · 갱신한다.
+ * 출처(STORAGE_KEY.swagger.source)나 받아 둔 문서가 없으면 그리지 않는다.
+ */
+export function SwaggerApiPicker({ value, onChange }: { value: ApiInput; onChange: (next: ApiInput) => void }) {
+  const { source, doc, q, setQ, filtered, stackedFrom, currentKey, select, notes } = useSwaggerSource(value, onChange);
+  /** 드롭다운에서 고른 API — "연동" 을 눌러야 입력창에 반영된다 (비면 지금 입력의 API) */
+  const [picked, setPicked] = useState('');
+  if (!source || !doc) return null;
+
+  const shownKey = picked || currentKey;
+  const apply = () => {
+    if (!picked) return;
+    select(picked);
+    setPicked('');
+  };
+
+  // 검색으로 걸러져도 고른 API 는 드롭다운에 남긴다
+  const shown = shownKey && !filtered.some((o) => o.key === shownKey) ? [...doc.ops.filter((o) => o.key === shownKey), ...filtered] : filtered;
+  const options = shown.map((o) => ({
+    value: o.key,
+    label: `${stackedFrom.has(o.key) ? '✓ ' : ''}${o.method} ${o.path}${o.summary ? ` — ${o.summary}` : ''}${o.deprecated ? ' (deprecated)' : ''}`,
+  }));
+
+  return (
+    <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-grayBlue-200 bg-grayBlue-50">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="text-2xs font-semi text-gray-700">Swagger API 에서 고르기</span>
+        <span className="text-2xs text-gray-500 truncate">
+          {doc.title || source.specUrl || '파일로 불러온 문서'} · API {doc.ops.length}개 · ✓ 표시는 쌓인 API
+        </span>
+      </div>
+      <div className="grid grid-cols-[180px_minmax(0,1fr)_auto] gap-2">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색 (경로 · 설명 · 태그)" aria-label="Swagger API 검색" />
+        {/* sharedUI Select 는 감싸는 div 에 클래스가 없어 폭을 여기서 잡는다 */}
+        <div className="min-w-0">
+          <SelectBox
+            value={shownKey}
+            placeholder={filtered.length ? `API 선택… (${filtered.length}개)` : '검색 결과가 없습니다'}
+            options={options}
+            onChange={(k) => setPicked(k === currentKey ? '' : k)}
+            addClass="min-w-0 truncate"
+          />
+        </div>
+        <ToolButton mode="primary" addClass={cn('h-10 px-4 whitespace-nowrap', !picked && 'bg-grayBlue-200 border-grayBlue-200 text-gray-500 cursor-default')} onClick={apply} disabled={!picked} title={picked ? '고른 API 를 입력창에 불러옵니다' : '드롭다운에서 다른 API 를 고르세요'}>
+          연동
+        </ToolButton>
+      </div>
+      {picked && <span className="text-2xs text-gray-500">"연동" 을 누르면 지금 입력창의 내용이 고른 API 로 바뀝니다{stackedFrom.has(picked) ? ' (쌓인 값을 불러옴)' : ''}.</span>}
+      {notes.length > 0 && <Notice tone="warn" items={notes.slice(0, 6)} />}
+    </div>
+  );
+}

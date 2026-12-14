@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { cn, Notice, PARAM_TONE, Section, TextArea, ToolButton } from '@/shared/ui';
 import type { ApiFormModel } from '../../model/useApiForm';
 import { UrlAnatomy } from '../parts/UrlAnatomy';
 import { AnalyzeResult } from '../parts/AnalyzeResult';
 
 /** ① API 주소 — 입력 · 구조 보기 · URL 분석 결과 · ky 상대경로 */
-export function UrlSection({ f }: { f: ApiFormModel }) {
+export function UrlSection({ f, top }: { f: ApiFormModel; top?: ReactNode }) {
   const { v, settings, set, rel, analysis, setAnalysis, analyzeUrl, h, unknownPathParams, prefixNotInUrl, clearPrefix } = f;
   return (
     <>
@@ -19,6 +20,7 @@ export function UrlSection({ f }: { f: ApiFormModel }) {
           </ToolButton>
         }
       >
+        {top}
         <TextArea
           mono
           rows={2}

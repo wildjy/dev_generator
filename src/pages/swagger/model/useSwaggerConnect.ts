@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { API_QUERY_ID, DEFAULT_TEST_SERVER, NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
+import { API_QUERY_ID, DEFAULT_TEST_SERVER, NAVIGATE_EVENT, STORAGE_KEY, type SwaggerSource } from '@/shared/config/storage';
 import { gateFetch, gateSetCookie, gateStatus, type GateStatus, hasGate } from '@/shared/api/gate';
 import { loadRaw, pickTextFile, remove, save } from '@/shared/lib/io';
 import { generateApi } from '@/features/api-codegen';
@@ -293,6 +293,9 @@ export function useSwaggerConnect() {
     const focus = fresh[fresh.length - 1] ?? next.find((s) => s.schema?.from === ops[ops.length - 1].key);
     if (focus) save(STORAGE_KEY.apiQuery.input, focus);
     applySettingsSilently();
+    // 이 문서를 API 연동 화면의 드롭다운에서도 고를 수 있게 출처를 남긴다
+    const source: SwaggerSource = { profileId: prof.id, specUrl: prof.specUrl.trim(), title: doc.title, unwrapKey: prof.unwrapKey };
+    save(STORAGE_KEY.swagger.source, source);
     setStackVer((v) => v + 1);
     setSelected([]);
     setMsg({

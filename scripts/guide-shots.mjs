@@ -208,6 +208,15 @@ try {
   await ev(`(() => { const li = [...document.querySelectorAll('li')].find((l) => l.innerText.includes('/shop/api/products/{productId}') && !l.innerText.includes('stock')); (li.querySelector('button') ?? li).click(); return true; })()`);
   await sleep(600);
   await shot('13-swagger-list.webp', `window.__g.rect([window.__g.section('API 목록')], 0, 1000)`);
+  // 하나를 쌓고 API 연동으로 → ① API 주소 위 드롭다운에서 다른 API 를 고른 상태 (연동 누르기 전)
+  await ev(`(() => { const li = [...document.querySelectorAll('li')].find((l) => l.innerText.includes('상품 목록')); li.querySelector('input[type=checkbox]').click(); return true; })()`);
+  await sleep(200);
+  await click('선택 1개 쌓고 API 연동으로');
+  await waitFor(`!!document.querySelector('[aria-label="Swagger API 검색"]')`);
+  await sleep(500);
+  await ev(`window.__g.pickOption(window.__g.section('API 주소').querySelector('select'), '상품 등록')`);
+  await sleep(300);
+  await shot('13b-swagger-picker.webp', `window.__g.rect([window.__g.section('API 주소')])`);
 
   if (errors.length) console.warn('화면 오류:', errors);
   console.log(`사용 설명서 이미지 ${shots.length}장 → public/guide\n  ${shots.join('\n  ')}`);

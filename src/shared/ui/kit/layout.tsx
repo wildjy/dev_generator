@@ -1,5 +1,5 @@
 /** 레이아웃 — 입력 섹션 카드 · 안내 상자 */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { cn } from '../sharedUI/common/cn';
 import { InfoText } from '../sharedUI/Info/InfoText';
 import { SubTitle } from '../sharedUI/Title/SubTitle';
@@ -77,3 +77,30 @@ export function Notice({
     </div>
   );
 }
+
+/**
+ * 페이지 툴바 — 페이지 맨 위 버튼 줄. 스크롤해도 앱 헤더 바로 아래에 붙어 있다 (--app-header-h, App 이 설정).
+ * 자기 높이를 --page-toolbar-h 로 내보내 아래 sticky 패널이 툴바 밑에 가리지 않게 한다 (top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)]).
+ */
+export function PageToolbar({ children, addClass }: { children: ReactNode; addClass?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement.style;
+    const apply = () => root.setProperty('--page-toolbar-h', `${el.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.removeProperty('--page-toolbar-h');
+    };
+  }, []);
+  return (
+    <div ref={ref} className={cn('sticky top-[var(--app-header-h,59px)] z-30 flex flex-wrap items-center gap-2 px-5 py-2.5 bg-white border-b border-grayBlue-200', addClass)}>
+      {children}
+    </div>
+  );
+}
+

@@ -191,7 +191,7 @@ export function SwaggerPage() {
       </div>
 
       {/* 오른쪽: 미리보기 */}
-      <div className="flex flex-col gap-3 min-w-0 sticky top-4">
+      <div className="flex flex-col gap-3 min-w-0 sticky top-[calc(var(--app-header-h,59px)+16px)]">
         {!doc ? (
           <Section title="이렇게 씁니다">
             <ol className="flex flex-col gap-1.5 text-xs text-gray-700 list-decimal pl-4">

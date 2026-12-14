@@ -7,6 +7,7 @@
  ├─ app/App ── 헤더(메뉴 · 다크모드) · 페이지 전환
  │   ├─ pages/generator ── 생성기 하나의 작업 화면 (입력 폼 | 출력 패널)
  │   │    └─ app/registry (GENERATORS) ── features/api-codegen 생성기 (지금은 하나)
+ │   │         └─ app/ApiFormWithSwagger ── 입력 폼 ① 위에 widgets/swagger-api-picker 를 끼워 조립 (feature 끼리 import 금지라 app 에서)
  │   ├─ pages/guide ── 사용 설명서 (메뉴 › 안내, 헤더 "설명서") — 내용 model/content.ts, 이미지 public/guide
  │   ├─ pages/swagger ── Swagger 연결 (메뉴 › 연결)
  │   └─ pages/api-test ── API 테스트 (메뉴 › 검증)
@@ -42,6 +43,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 ├─ widgets/                  # 여러 페이지가 쓰는 큰 화면 조각
 │  ├─ output-panel/          # OutputPanel · StackBar(쌓기 목록) — 레벨 탭 · 파일 탭 · 복사/저장
 │  ├─ app-menu/              # MenuDrawer — 우측 메뉴
+│  ├─ swagger-api-picker/    # SwaggerApiPicker — API 연동 ① 위 Swagger API 드롭다운 (swagger:source 의 문서)
 │  └─ icon-gallery/          # IconGallery — 로컬 아이콘 목록 팝업
 ├─ features/                 # 사용자 기능
 │  ├─ api-codegen/           # API → 타입 · 함수 · 훅 생성 (ui/ApiForm · ui/sections · model/useApiForm · model/analyze · lib/gen* · lib/api · lib/query) → api-generator.md
@@ -114,7 +116,7 @@ interface Generator<Input, Settings> {
 }
 ```
 
-`GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화, Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 (`sticky`, 위치는 `App` 이 재는 헤더 높이 CSS 변수 `--app-header-h`).
+`GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화, Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다.
 
 ## 브라우저 저장 키 (`localStorage`, 접두어 `dev-generator:`)
 
@@ -127,6 +129,7 @@ interface Generator<Input, Settings> {
 | `api-query:input` / `:settings` / `:level` / `:presets` / `:stack` | API 연동 생성기 상태 (쌓기 목록 = `ApiInput[]`) |
 | `swagger:profiles` | Swagger 연결 프로필 목록 |
 | `swagger:current` | 선택된 프로필 id |
+| `swagger:source` | 마지막으로 API 연동에 쌓은 Swagger 문서의 출처 (`SwaggerSource`: 연결 id · 주소 · 제목 · 래퍼 키) — API 연동 화면 드롭다운이 읽음 |
 | `swagger:doc:<프로필 id>:<Swagger 주소>` | 불러온 OpenAPI 문서 원본 — 주소별 (새로고침해도 유지). 주소 없는 `swagger:doc:<프로필 id>` 는 예전 저장 · 파일로 불러온 문서 |
 | `swagger:base` | (선택) 변환 시 기본으로 깔 입력값 |
 | `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 (`:selected` 는 "실행 테스트 ▶" 가 현재 API 로 바꿔 둔다) |

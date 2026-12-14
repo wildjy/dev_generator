@@ -3,6 +3,8 @@
  * 입력 화면(ApiForm) · "URL 분석" · 생성기 플러그인(apiQueryGenerator).
  */
 export { apiQueryGenerator } from './model/generator';
+export { ApiForm } from './ui/ApiForm';
+export type { ApiFormProps } from './model/types';
 export { API_LEVELS } from './model/levels';
 export { API_SAMPLES } from './model/samples';
 export { analyzeApiUrl, suggestDomain, type AnalyzeReport } from './model/analyze';

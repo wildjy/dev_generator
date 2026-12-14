@@ -1,5 +1,5 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
-import { Field, Input, Modal, Notice, PrimaryButton, SelectBox, ToolButton } from '@/shared/ui';
+import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, SelectBox, ToolButton } from '@/shared/ui';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { OutputPanel } from '@/widgets/output-panel';
 import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
@@ -14,7 +14,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
-      <div className="sticky top-[var(--app-header-h,59px)] z-30 flex flex-wrap items-center gap-2 px-5 py-2.5 bg-white border-b border-grayBlue-200">
+      <PageToolbar>
         <SelectBox
           value=""
           placeholder="예시 불러오기…"
@@ -34,7 +34,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
         <ToolButton onClick={exportAll}>내보내기</ToolButton>
         <ToolButton onClick={() => setDialog('settings')}>⚙ 프로젝트 설정</ToolButton>
         <ToolButton onClick={() => setDialog('reset')}>초기화</ToolButton>
-      </div>
+      </PageToolbar>
 
       <div className="split">
         <div className="flex flex-col gap-3 min-w-0">
@@ -47,7 +47,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
             </PrimaryButton>
           </div>
         </div>
-        <div className="lg:sticky lg:top-[72px] min-w-0">
+        <div className="lg:sticky lg:top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)] min-w-0">
           <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} stale={stale} onGenerate={generate} stack={stackProps} />
         </div>
       </div>

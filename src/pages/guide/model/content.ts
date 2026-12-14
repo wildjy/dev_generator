@@ -322,6 +322,22 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
           'API 연동 화면에서 레벨을 골라 코드를 복사합니다. 필요하면 함수명 · 도메인을 고쳐 **출력 ▶** (다음에 같은 API 를 다시 쌓아도 고친 이름은 유지됩니다).',
         ],
       },
+      { type: 'h', text: '(4) API 연동 화면에서 다른 API 고르기' },
+      { type: 'figure', src: '13b-swagger-picker.webp', caption: '① API 주소 위의 Swagger API 드롭다운 — 고른 뒤 **연동** 을 눌러야 입력창에 반영됩니다' },
+      {
+        type: 'steps',
+        items: [
+          'Swagger 연결에서 API 를 쌓고 넘어오면 API 연동의 **① API 주소** 입력칸 위에 **Swagger API 에서 고르기** 가 생깁니다. 마지막으로 쌓은 Swagger 문서의 API 목록입니다.',
+          '검색칸(경로 · 설명 · 태그)으로 거르고 드롭다운에서 API 를 고릅니다. ✓ 표시는 이미 쌓인 API 입니다.',
+          '오른쪽 **연동** 을 누르면 입력창이 그 API 로 바뀝니다. 쌓인 API 면 쌓인 값(고친 함수명 등)을, 아니면 Swagger 연결과 같은 방식으로 변환한 값을 불러옵니다.',
+          '**출력 ▶** 으로 쌓인 목록에 추가(이미 있으면 갱신)합니다. Swagger 연결 화면으로 돌아가지 않고 여러 API 를 차례로 연동할 수 있습니다.',
+        ],
+      },
+      {
+        type: 'tip',
+        tone: 'warn',
+        items: ['**연동** 을 누르면 지금 입력창의 내용이 바뀝니다. 고치던 API 가 있으면 먼저 **출력 ▶** 으로 쌓아 두세요.', '드롭다운은 Swagger 연결에서 **쌓기** 또는 **API 연동으로 ▶** 을 한 번 누른 뒤부터 보입니다.'],
+      },
       {
         type: 'tip',
         tone: 'warn',

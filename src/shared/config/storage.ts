@@ -34,10 +34,22 @@ export const STORAGE_KEY = {
     current: 'swagger:current',
     /** 변환할 때 기본으로 쓰는 입력값 (도메인 · 응답 방식 등) */
     base: 'swagger:base',
+    /** 마지막으로 "API 연동" 에 쌓은 문서 — API 연동 화면의 Swagger API 드롭다운이 읽는다 (SwaggerSource) */
+    source: 'swagger:source',
     /** 받아 둔 문서 — 연결 정보 + Swagger 주소별 (주소 없이 = 예전 저장 방식 · 파일로 불러온 문서) */
     doc: (profileId: string, specUrl?: string) => (specUrl ? `swagger:doc:${profileId}:${specUrl}` : `swagger:doc:${profileId}`),
   },
 } as const;
+
+/** Swagger 문서 출처 — 어느 연결 · 주소의 문서를 어떤 옵션으로 변환했는지 (STORAGE_KEY.swagger.source) */
+export interface SwaggerSource {
+  profileId: string;
+  /** Swagger 주소 (빈 값 = 파일로 불러온 문서) */
+  specUrl: string;
+  title: string;
+  /** 공통 응답 래퍼 키 (toApiInput 의 unwrapKey) */
+  unwrapKey: string;
+}
 
 /** 메뉴 이동 이벤트 — detail 에 메뉴 id (예: window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: 'api-test' }))) */
 export const NAVIGATE_EVENT = 'dev-generator:navigate';
