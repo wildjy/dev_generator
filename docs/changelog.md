@@ -2,6 +2,13 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-14 · `f0404b3` — 스크롤이 생기는 모든 곳에 scrollbar-thin
+
+- 왜: 일부 영역(페이지 전체 · 코드 블록 · 팝업 · 드롭다운)은 여전히 굵은 기본 스크롤바였음.
+- `index.html` 의 `<html class="scrollbar-thin">`(다크모드 토글은 classList 로만 바꿔 유지됨), `CodeBlock` 의 `.code` 컨테이너, sharedUI `DropDown` · `DropDownMore` · `LayerPopup`(본문 2곳) · `BottomSheet`.
+- 새 스크롤 영역(`overflow-auto` 등)을 만들 때도 `scrollbar-thin` 을 함께 붙인다.
+- 검증: 헤드리스 Chrome 으로 API 연동 · Swagger 연결 · API 테스트 · 사용 설명서 · 준비 중 화면을 라이트 · 다크로 열어 실제 스크롤되는 요소가 모두 `scrollbar-width: thin`, 오류 0, verify 통과.
+
 ## 2026-12-14 · `a109d95` — 공통 UI 원본의 서비스 전용 문구를 범용 문구로
 
 - 왜: 공개 저장소 — `shared/ui/sharedUI` 에 업무 서비스 문구가 남아 있었음 (화면에는 안 보임).
