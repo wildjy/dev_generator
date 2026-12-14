@@ -27,6 +27,26 @@ export function breakShape(v: unknown): unknown {
   return { unexpected: true };
 }
 
+/** 경로 틀 → 정규식 조각 ({x} 는 한 칸, 나머지 글자는 그대로) */
+const pathPattern = (path: string) =>
+  path
+    .split(/(\{[^}]+\})/)
+    .map((seg) => (seg.startsWith('{') ? '[^/]+' : seg.replace(/[.*+?^$()|[\]\\]/g, '\\$&')))
+    .join('');
+
+/**
+ * 목 서버가 받아 줄 경로.
+ * 생성 코드는 prefixUrl(= origin + stripPrefix) 뒤에 상대경로를 붙여 요청하므로 그 모양(stripPrefix + / + 상대경로)으로 맞춘다.
+ * 입력 주소에 prefix 가 없으면 실제 요청 경로가 입력 주소와 달라지기 때문 (예: prefix /shop + 주소 /api/v1/x → /shop/api/v1/x).
+ * 입력 주소 그대로(rawPath)도 함께 받는다.
+ */
+export function routeRegExp(spec: Spec, stripPrefix: string): RegExp {
+  const prefix = stripPrefix.trim().replace(/\/+$/, '');
+  const base = prefix && !prefix.startsWith('/') ? `/${prefix}` : prefix;
+  const requested = `${base}/${spec.relPath}`.replace(/\/+$/, '') || '/';
+  return new RegExp(`^(?:${pathPattern(requested)}|${pathPattern(spec.rawPath)})$`);
+}
+
 export function mockBody(input: ApiInput, spec: Spec, scenario: Scenario): string {
   const ex = input.responseExample.trim() || (spec.respKind === 'json' ? '{"ok":true}' : '');
   if (scenario !== 'shape') return ex;

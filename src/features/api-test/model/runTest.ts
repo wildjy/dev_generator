@@ -16,7 +16,7 @@ import { checkType } from '../lib/checkType';
 import { classify } from '../lib/classify';
 import { defaultValue, entryName, mutationVars, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
-import { mockBody, mockRespond } from '../lib/mock';
+import { mockBody, mockRespond, routeRegExp } from '../lib/mock';
 import { KY_TIMEOUT, MOCK_ORIGIN, RUNNER_TIMEOUT } from './constants';
 import type { Exchange, RunOptions, RunResult, Scenario } from './types';
 
@@ -45,7 +45,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
   const origin = o.mode === 'mock' ? MOCK_ORIGIN : o.baseUrl.replace(/\/+$/, '');
   const routes = o.all.map(({ input, spec }) => ({
     method: spec.method,
-    re: new RegExp(`^${spec.rawPath.replace(/\{[^}]+\}/g, '[^/]+')}$`),
+    re: routeRegExp(spec, o.settings.stripPrefix),
     body: (sc: Scenario) => mockBody(input, spec, sc),
   }));
 

@@ -3,7 +3,7 @@
  * "API 연동" 에서 쌓은 API 의 생성 코드를 그대로 실행해 결과 · 오류 · 타입을 눈으로 확인한다.
  */
 import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
-import { DEFAULT_TEST_SERVER } from '@/shared/config/storage';
+import { DEFAULT_TEST_SERVER, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
 import { hasGate } from '@/shared/api/gate';
@@ -19,243 +19,249 @@ export function ApiTestPage() {
   const { settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
 
   return (
-    <div className="split">
-      {/* 왼쪽: 설정 */}
-      <div className="flex flex-col gap-3 min-w-0">
-        <Section step={1} tone="blue" title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
-          <ul className="flex flex-col gap-1.5">
-            {all.map(({ input, spec }) => {
-              const k = apiItemKey(input);
-              const on = k === apiItemKey(cur.input);
-              return (
-                <li key={k}>
-                  <button
-                    type="button"
-                    onClick={() => setSelKey(k)}
-                    className={cn('w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
-                  >
-                    <MethodPill method={spec.method} />
-                    <span className={cn('font-mono text-xs', on ? 'text-blue-800 font-semi' : 'text-gray-900')}>{spec.fnName}</span>
-                    <span className="text-2xs text-gray-500 truncate">{input.description}</span>
-                    <span className="flex-1" />
-                    <StatusBadge tone={spec.isMutation ? 'amber' : 'teal'} size="sm">
-                      {spec.isMutation ? 'useMutation' : 'useQuery'}
-                    </StatusBadge>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <Field label="실행할 생성 코드 레벨">
-            <ChipGroup options={LEVELS.map((l) => ({ value: l, label: `L${l}` }))} value={level} onChange={(l) => setLevel(l as Level)} />
-          </Field>
-        </Section>
+    <div className="flex-1 flex flex-col">
+      <div className="flex items-center gap-2 px-5 pt-4">
+        <ToolButton onClick={() => window.dispatchEvent(new CustomEvent(NAVIGATE_BACK_EVENT))}>← 이전 화면</ToolButton>
+        <span className="text-2xs text-gray-500">메뉴나 "실행 테스트 ▶" 로 오기 전 화면으로 돌아갑니다</span>
+      </div>
+      <div className="split">
+        {/* 왼쪽: 설정 */}
+        <div className="flex flex-col gap-3 min-w-0">
+          <Section step={1} tone="blue" title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
+            <ul className="flex flex-col gap-1.5">
+              {all.map(({ input, spec }) => {
+                const k = apiItemKey(input);
+                const on = k === apiItemKey(cur.input);
+                return (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      onClick={() => setSelKey(k)}
+                      className={cn('w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
+                    >
+                      <MethodPill method={spec.method} />
+                      <span className={cn('font-mono text-xs', on ? 'text-blue-800 font-semi' : 'text-gray-900')}>{spec.fnName}</span>
+                      <span className="text-2xs text-gray-500 truncate">{input.description}</span>
+                      <span className="flex-1" />
+                      <StatusBadge tone={spec.isMutation ? 'amber' : 'teal'} size="sm">
+                        {spec.isMutation ? 'useMutation' : 'useQuery'}
+                      </StatusBadge>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <Field label="실행할 생성 코드 레벨">
+              <ChipGroup options={LEVELS.map((l) => ({ value: l, label: `L${l}` }))} value={level} onChange={(l) => setLevel(l as Level)} />
+            </Field>
+          </Section>
 
-        <Section
-          step={2}
-          tone="violet"
-          title="요청 값"
-          desc={
-            <>
-              <span className="font-mono">{cur.spec.method} {cur.spec.rawPath}</span> — 선택 파라미터는 비워 두면 넘기지 않습니다.
-            </>
-          }
-        >
-          {rowsOf(cur.spec).length === 0 && !cur.spec.enabledBy && cur.spec.bodyMode !== 'exampleFields' && cur.spec.bodyMode !== 'exampleWhole' && (
-            <p className="text-xs text-gray-500">넘길 값이 없는 API 입니다.</p>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            {rowsOf(cur.spec).map((r) => (
-              <Field
-                key={r.name}
-                label={`${r.name}${r.required ? ' *' : ''}`}
-                hint={
-                  <>
-                    <InBadge where={r.in} /> <span className="font-mono">{r.type}</span>
-                    {r.type.endsWith('[]') ? ' · 쉼표로 구분' : ''}
-                    {r.desc ? ` · ${r.desc}` : ''}
-                  </>
-                }
-              >
-                {r.type === 'boolean' ? (
-                  <SelectBox
-                    value={(texts[r.name] ?? '') as 'true' | 'false' | ''}
-                    placeholder={r.required ? undefined : '(넘기지 않음)'}
-                    options={[
-                      { value: 'true', label: 'true' },
-                      { value: 'false', label: 'false' },
-                    ]}
-                    onChange={(v) => setText(r.name, v)}
-                  />
-                ) : (
-                  <Input mono value={texts[r.name] ?? ''} placeholder={r.required ? '' : '(넘기지 않음)'} onChange={(e) => setText(r.name, e.target.value)} />
-                )}
-              </Field>
-            ))}
-            {cur.spec.enabledBy && (
-              <Field label={`${cur.spec.enabledBy} (enabled 조건)`} hint="빈 값이면 화면에서는 요청하지 않는 조건">
-                <Input mono value={texts[cur.spec.enabledBy] ?? ''} onChange={(e) => setText(cur.spec.enabledBy, e.target.value)} />
+          <Section
+            step={2}
+            tone="violet"
+            title="요청 값"
+            desc={
+              <>
+                <span className="font-mono">{cur.spec.method} {cur.spec.rawPath}</span> — 선택 파라미터는 비워 두면 넘기지 않습니다.
+              </>
+            }
+          >
+            {rowsOf(cur.spec).length === 0 && !cur.spec.enabledBy && cur.spec.bodyMode !== 'exampleFields' && cur.spec.bodyMode !== 'exampleWhole' && (
+              <p className="text-xs text-gray-500">넘길 값이 없는 API 입니다.</p>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              {rowsOf(cur.spec).map((r) => (
+                <Field
+                  key={r.name}
+                  label={`${r.name}${r.required ? ' *' : ''}`}
+                  hint={
+                    <>
+                      <InBadge where={r.in} /> <span className="font-mono">{r.type}</span>
+                      {r.type.endsWith('[]') ? ' · 쉼표로 구분' : ''}
+                      {r.desc ? ` · ${r.desc}` : ''}
+                    </>
+                  }
+                >
+                  {r.type === 'boolean' ? (
+                    <SelectBox
+                      value={(texts[r.name] ?? '') as 'true' | 'false' | ''}
+                      placeholder={r.required ? undefined : '(넘기지 않음)'}
+                      options={[
+                        { value: 'true', label: 'true' },
+                        { value: 'false', label: 'false' },
+                      ]}
+                      onChange={(v) => setText(r.name, v)}
+                    />
+                  ) : (
+                    <Input mono value={texts[r.name] ?? ''} placeholder={r.required ? '' : '(넘기지 않음)'} onChange={(e) => setText(r.name, e.target.value)} />
+                  )}
+                </Field>
+              ))}
+              {cur.spec.enabledBy && (
+                <Field label={`${cur.spec.enabledBy} (enabled 조건)`} hint="빈 값이면 화면에서는 요청하지 않는 조건">
+                  <Input mono value={texts[cur.spec.enabledBy] ?? ''} onChange={(e) => setText(cur.spec.enabledBy, e.target.value)} />
+                </Field>
+              )}
+            </div>
+            {(cur.spec.bodyMode === 'exampleFields' || cur.spec.bodyMode === 'exampleWhole') && (
+              <Field label="요청 본문 (JSON)" hint={`타입 ${cur.spec.bodyTypeName}`}>
+                <TextArea mono rows={8} value={texts.__body ?? ''} onChange={(e) => setText('__body', e.target.value)} />
               </Field>
             )}
-          </div>
-          {(cur.spec.bodyMode === 'exampleFields' || cur.spec.bodyMode === 'exampleWhole') && (
-            <Field label="요청 본문 (JSON)" hint={`타입 ${cur.spec.bodyTypeName}`}>
-              <TextArea mono rows={8} value={texts.__body ?? ''} onChange={(e) => setText('__body', e.target.value)} />
-            </Field>
-          )}
-          <button type="button" className="self-start text-2xs text-gray-500 underline" onClick={() => setTextsByApi({ ...textsByApi, [apiItemKey(cur.input)]: initialTexts(cur.input, cur.spec) })}>
-            기본값으로
-          </button>
-        </Section>
+            <button type="button" className="self-start text-2xs text-gray-500 underline" onClick={() => setTextsByApi({ ...textsByApi, [apiItemKey(cur.input)]: initialTexts(cur.input, cur.spec) })}>
+              기본값으로
+            </button>
+          </Section>
 
-        <Section step={3} tone="teal" title="서버">
-          <ChipGroup
-            options={[
-              { value: 'mock', label: '목 서버 (응답 예시로 흉내)' },
-              { value: 'real', label: '실제 서버' },
-            ]}
-            value={mode}
-            onChange={setMode}
-          />
-          {mode === 'mock' ? (
-            <Field label="응답 시나리오" hint={SCENARIOS.find((s) => s.id === scenario)?.desc}>
-              <ChipGroup options={SCENARIOS.map((s) => ({ value: s.id, label: s.label }))} value={scenario} onChange={setScenario} />
-            </Field>
-          ) : (
-            <>
-              <Field label="서버 주소 (origin)" hint={`요청 주소 = 서버 주소 + ${settings.stripPrefix || ''}/ + 경로`}>
-                <Input mono value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={DEFAULT_TEST_SERVER} />
+          <Section step={3} tone="teal" title="서버">
+            <ChipGroup
+              options={[
+                { value: 'mock', label: '목 서버 (응답 예시로 흉내)' },
+                { value: 'real', label: '실제 서버' },
+              ]}
+              value={mode}
+              onChange={setMode}
+            />
+            {mode === 'mock' ? (
+              <Field label="응답 시나리오" hint={SCENARIOS.find((s) => s.id === scenario)?.desc}>
+                <ChipGroup options={SCENARIOS.map((s) => ({ value: s.id, label: s.label }))} value={scenario} onChange={setScenario} />
               </Field>
-              <Field label="요청 헤더 (한 줄에 하나, 이름: 값)" hint="값이 빈 줄은 보내지 않습니다">
-                <TextArea mono rows={3} value={headersText} onChange={(e) => setHeadersText(e.target.value)} />
-              </Field>
-              <Notice
-                tone="warn"
-                items={[
-                  hasGate()
-                    ? '게이트를 거쳐 호출합니다. CORS 제약이 없고, 게이트가 보관한 로그인 쿠키가 함께 전송됩니다 (Swagger 연결 › 인증).'
-                    : '브라우저에서 바로 호출하므로 서버가 CORS 를 허용해야 합니다. 막히면 "네트워크 오류" 로 보입니다. npm run gate 로 열면 게이트가 대신 호출합니다.',
-                  '변경용(POST/PUT/PATCH/DELETE) API 는 실제 데이터가 바뀝니다. 테스트 서버에서만 실행하세요.',
-                ]}
-              />
-            </>
-          )}
-        </Section>
+            ) : (
+              <>
+                <Field label="서버 주소 (origin)" hint={`요청 주소 = 서버 주소 + ${settings.stripPrefix || ''}/ + 경로`}>
+                  <Input mono value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={DEFAULT_TEST_SERVER} />
+                </Field>
+                <Field label="요청 헤더 (한 줄에 하나, 이름: 값)" hint="값이 빈 줄은 보내지 않습니다">
+                  <TextArea mono rows={3} value={headersText} onChange={(e) => setHeadersText(e.target.value)} />
+                </Field>
+                <Notice
+                  tone="warn"
+                  items={[
+                    hasGate()
+                      ? '게이트를 거쳐 호출합니다. CORS 제약이 없고, 게이트가 보관한 로그인 쿠키가 함께 전송됩니다 (Swagger 연결 › 인증).'
+                      : '브라우저에서 바로 호출하므로 서버가 CORS 를 허용해야 합니다. 막히면 "네트워크 오류" 로 보입니다. npm run gate 로 열면 게이트가 대신 호출합니다.',
+                    '변경용(POST/PUT/PATCH/DELETE) API 는 실제 데이터가 바뀝니다. 테스트 서버에서만 실행하세요.',
+                  ]}
+                />
+              </>
+            )}
+          </Section>
 
-        <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
-          {formErrors.length > 0 && <Notice tone="error" items={formErrors} />}
-          <div className="flex gap-2">
-            <PrimaryButton onClick={run} disabled={!!running}>
-              {running === 'run' ? '실행 중…' : '테스트 실행 ▶'}
-            </PrimaryButton>
-            <ToolButton onClick={runAll} disabled={!!running} addClass="shrink-0 h-auto">
-              {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
-            </ToolButton>
+          <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
+            {formErrors.length > 0 && <Notice tone="error" items={formErrors} />}
+            <div className="flex gap-2">
+              <PrimaryButton onClick={run} disabled={!!running}>
+                {running === 'run' ? '실행 중…' : '테스트 실행 ▶'}
+              </PrimaryButton>
+              <ToolButton onClick={runAll} disabled={!!running} addClass="shrink-0 h-auto">
+                {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
+              </ToolButton>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* 오른쪽: 결과 */}
-      <div className="flex flex-col gap-3 min-w-0">
-        {matrix && (
-          <Card title={`시나리오 전체 — ${cur.spec.method} ${cur.spec.fnName} · L${level}`} aside={running === 'all' && <span className="text-2xs text-gray-500">{matrix.length}/{SCENARIOS.length}</span>}>
-            <p className="text-2xs text-gray-500">같은 요청에 서버가 다르게 응답할 때 생성 코드가 어떻게 동작하는지 보여 줍니다. 행을 누르면 자세히 봅니다.</p>
-            <table className="plain-table w-full text-xs">
-              <thead className="text-gray-500 text-2xs">
-                <tr className="text-left">
-                  <th className="font-semi py-1">시나리오</th>
-                  <th className="font-semi py-1">HTTP</th>
-                  <th className="font-semi py-1">결과</th>
-                  <th className="font-semi py-1">오류 타입</th>
-                  <th className="font-semi py-1 text-right">시간</th>
-                </tr>
-              </thead>
-              <tbody>
-                {matrix.map((r, i) => {
-                  const st = r.exchanges[r.exchanges.length - 1]?.status;
-                  const typeBad = r.typeRows?.some((x) => x.status === 'missing' || x.status === 'type');
-                  const active = shown === -1 - i - 1;
-                  return (
-                    <tr
-                      key={i}
-                      onClick={() => setShown(-1 - i - 1)}
-                      className={cn('border-t border-grayBlue-100 cursor-pointer hover:bg-grayBlue-50', active && 'bg-blue-50')}
-                    >
-                      <td className="py-1.5">{SCENARIOS.find((s) => s.id === r.scenario)?.label}</td>
-                      <td className="py-1.5">{st !== undefined ? <StatusBadge tone={statusTone(st)} size="sm">{st}</StatusBadge> : <span className="text-gray-400">-</span>}</td>
-                      <td className="py-1.5">
-                        {r.ok ? (
-                          typeBad || r.warns.length ? (
-                            <span className="text-[#b26b00]">⚠ 성공 · 타입 다름{r.warns.length ? ' · 경고' : ''}</span>
+        {/* 오른쪽: 결과 */}
+        <div className="flex flex-col gap-3 min-w-0">
+          {matrix && (
+            <Card title={`시나리오 전체 — ${cur.spec.method} ${cur.spec.fnName} · L${level}`} aside={running === 'all' && <span className="text-2xs text-gray-500">{matrix.length}/{SCENARIOS.length}</span>}>
+              <p className="text-2xs text-gray-500">같은 요청에 서버가 다르게 응답할 때 생성 코드가 어떻게 동작하는지 보여 줍니다. 행을 누르면 자세히 봅니다.</p>
+              <table className="plain-table w-full text-xs">
+                <thead className="text-gray-500 text-2xs">
+                  <tr className="text-left">
+                    <th className="font-semi py-1">시나리오</th>
+                    <th className="font-semi py-1">HTTP</th>
+                    <th className="font-semi py-1">결과</th>
+                    <th className="font-semi py-1">오류 타입</th>
+                    <th className="font-semi py-1 text-right">시간</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {matrix.map((r, i) => {
+                    const st = r.exchanges[r.exchanges.length - 1]?.status;
+                    const typeBad = r.typeRows?.some((x) => x.status === 'missing' || x.status === 'type');
+                    const active = shown === -1 - i - 1;
+                    return (
+                      <tr
+                        key={i}
+                        onClick={() => setShown(-1 - i - 1)}
+                        className={cn('border-t border-grayBlue-100 cursor-pointer hover:bg-grayBlue-50', active && 'bg-blue-50')}
+                      >
+                        <td className="py-1.5">{SCENARIOS.find((s) => s.id === r.scenario)?.label}</td>
+                        <td className="py-1.5">{st !== undefined ? <StatusBadge tone={statusTone(st)} size="sm">{st}</StatusBadge> : <span className="text-gray-400">-</span>}</td>
+                        <td className="py-1.5">
+                          {r.ok ? (
+                            typeBad || r.warns.length ? (
+                              <span className="text-[#b26b00]">⚠ 성공 · 타입 다름{r.warns.length ? ' · 경고' : ''}</span>
+                            ) : (
+                              <span className="text-[#1d7a46]">✓ 성공</span>
+                            )
                           ) : (
-                            <span className="text-[#1d7a46]">✓ 성공</span>
-                          )
-                        ) : (
-                          <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
-                        )}
-                      </td>
-                      <td className="py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
-                      <td className="py-1.5 text-right text-2xs text-gray-500">{r.ms}ms</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Card>
-        )}
+                            <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
+                          )}
+                        </td>
+                        <td className="py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
+                        <td className="py-1.5 text-right text-2xs text-gray-500">{r.ms}ms</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Card>
+          )}
 
-        {(() => {
-          const r = shown <= -2 && matrix ? matrix[-shown - 2] : current;
-          if (!r)
-            return (
-              <div className="bg-white border border-dashed border-grayBlue-300 rounded-xl px-6 py-10 text-center">
-                <p className="text-md font-semi text-gray-800">왼쪽에서 값을 넣고 테스트를 실행하세요</p>
-                <p className="mt-2 text-xs text-gray-500 leading-relaxed">
-                  "API 연동" 에서 만든 코드를 그대로 실행합니다.
-                  <br />
-                  요청 · 응답 · 반환값 · 오류 타입 · 응답 타입 검사 · queryKey · 캐시 무효화를 보여 줍니다.
-                </p>
-              </div>
-            );
-          return <ResultView r={r} spec={cur.spec} />;
-        })()}
+          {(() => {
+            const r = shown <= -2 && matrix ? matrix[-shown - 2] : current;
+            if (!r)
+              return (
+                <div className="bg-white border border-dashed border-grayBlue-300 rounded-xl px-6 py-10 text-center">
+                  <p className="text-md font-semi text-gray-800">왼쪽에서 값을 넣고 테스트를 실행하세요</p>
+                  <p className="mt-2 text-xs text-gray-500 leading-relaxed">
+                    "API 연동" 에서 만든 코드를 그대로 실행합니다.
+                    <br />
+                    요청 · 응답 · 반환값 · 오류 타입 · 응답 타입 검사 · queryKey · 캐시 무효화를 보여 줍니다.
+                  </p>
+                </div>
+              );
+            return <ResultView r={r} spec={cur.spec} />;
+          })()}
 
-        {history.length > 0 && (
-          <Card title="실행 기록" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => { setHistory([]); setMatrix(null); }}>지우기</button>}>
-            <ul className="flex flex-col gap-1">
-              {history.map((r, i) => (
-                <li key={r.at + i}>
-                  <button
-                    type="button"
-                    onClick={() => setShown(i)}
-                    className={cn('w-full flex items-center gap-2 px-2 py-1 rounded text-left text-2xs hover:bg-grayBlue-50', shown === i && 'bg-blue-50')}
-                  >
-                    <span className={r.ok ? 'text-[#1d7a46]' : 'text-red-700'}>{r.ok ? '✓' : '✕'}</span>
-                    <span className="font-mono text-gray-900">{r.api}</span>
-                    <span className="text-gray-500">L{r.level} · {r.scenario === 'real' ? '실제 서버' : SCENARIOS.find((s) => s.id === r.scenario)?.label}</span>
-                    <span className="flex-1" />
-                    <span className="font-mono text-gray-500">{r.error?.name ?? `HTTP ${r.exchanges[r.exchanges.length - 1]?.status ?? '-'}`}</span>
-                    <span className="text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+          {history.length > 0 && (
+            <Card title="실행 기록" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => { setHistory([]); setMatrix(null); }}>지우기</button>}>
+              <ul className="flex flex-col gap-1">
+                {history.map((r, i) => (
+                  <li key={r.at + i}>
+                    <button
+                      type="button"
+                      onClick={() => setShown(i)}
+                      className={cn('w-full flex items-center gap-2 px-2 py-1 rounded text-left text-2xs hover:bg-grayBlue-50', shown === i && 'bg-blue-50')}
+                    >
+                      <span className={r.ok ? 'text-[#1d7a46]' : 'text-red-700'}>{r.ok ? '✓' : '✕'}</span>
+                      <span className="font-mono text-gray-900">{r.api}</span>
+                      <span className="text-gray-500">L{r.level} · {r.scenario === 'real' ? '실제 서버' : SCENARIOS.find((s) => s.id === r.scenario)?.label}</span>
+                      <span className="flex-1" />
+                      <span className="font-mono text-gray-500">{r.error?.name ?? `HTTP ${r.exchanges[r.exchanges.length - 1]?.status ?? '-'}`}</span>
+                      <span className="text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
-        {apiFile && (
-          <Card title="실행한 생성 코드" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => setShowCode(!showCode)}>{showCode ? '접기' : `펼치기 (${files.length}개 파일)`}</button>}>
-            {showCode ? (
-              files.map((f) => (
-                <Mini key={f.path} label={f.path}>
-                  <CodeBlock code={f.code} />
-                </Mini>
-              ))
-            ) : (
-              <p className="text-2xs text-gray-500">"API 연동" 의 L{level} 출력과 같은 코드입니다 ({files.map((f) => f.path).join(', ')}).</p>
-            )}
-          </Card>
-        )}
+          {apiFile && (
+            <Card title="실행한 생성 코드" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => setShowCode(!showCode)}>{showCode ? '접기' : `펼치기 (${files.length}개 파일)`}</button>}>
+              {showCode ? (
+                files.map((f) => (
+                  <Mini key={f.path} label={f.path}>
+                    <CodeBlock code={f.code} />
+                  </Mini>
+                ))
+              ) : (
+                <p className="text-2xs text-gray-500">"API 연동" 의 L{level} 출력과 같은 코드입니다 ({files.map((f) => f.path).join(', ')}).</p>
+              )}
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

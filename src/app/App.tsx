@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { API_QUERY_ID, NAVIGATE_BACK_EVENT, NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
 import { ApiTestPage } from '@/pages/api-test';
 import { GeneratorPage } from '@/pages/generator';
 import { PlannedPage } from '@/pages/planned';
@@ -36,17 +36,38 @@ export default function App() {
   const item = MENU_ITEMS.find((m) => m.id === active && !m.tool) ?? MENU_ITEMS[0];
   const gen = item.generatorId ? GENERATORS.find((g) => g.id === item.generatorId) : undefined;
 
+  // 지나온 메뉴 기록 — "뒤로" 가 직전 화면으로 돌아가게 (이 탭이 열려 있는 동안만)
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const historyRef = useRef<string[]>([]);
+  const goTo = (id: string) => {
+    if (id === activeRef.current) return;
+    historyRef.current = [...historyRef.current, activeRef.current].slice(-20);
+    setActive(id);
+  };
+  const goBack = () => {
+    const prev = historyRef.current.pop() ?? API_QUERY_ID;
+    setActive(prev);
+  };
+  const navRef = useRef({ goTo, goBack });
+  navRef.current = { goTo, goBack };
+
   const select = (m: MenuItem) => {
     setMenuOpen(false);
     if (m.tool === 'icons') setIconsOpen(true);
-    else setActive(m.id);
+    else goTo(m.id);
   };
 
-  // 다른 화면에서 메뉴 이동 요청 (예: 출력 패널의 "테스트" 버튼)
+  // 다른 화면에서 메뉴 이동 요청 (예: 출력 패널의 "실행 테스트 ▶", API 테스트의 "← 이전 화면")
   useEffect(() => {
-    const go = (e: Event) => setActive((e as CustomEvent<string>).detail);
+    const go = (e: Event) => navRef.current.goTo((e as CustomEvent<string>).detail);
+    const back = () => navRef.current.goBack();
     window.addEventListener(NAVIGATE_EVENT, go);
-    return () => window.removeEventListener(NAVIGATE_EVENT, go);
+    window.addEventListener(NAVIGATE_BACK_EVENT, back);
+    return () => {
+      window.removeEventListener(NAVIGATE_EVENT, go);
+      window.removeEventListener(NAVIGATE_BACK_EVENT, back);
+    };
   }, []);
 
   let page: ReactNode;

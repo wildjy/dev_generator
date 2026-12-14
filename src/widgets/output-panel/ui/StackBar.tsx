@@ -1,10 +1,16 @@
 import { cn } from '@/shared/ui/sharedUI/common/cn';
-import { NAVIGATE_EVENT } from '@/shared/config/storage';
+import { NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
+import { save } from '@/shared/lib/io';
 import type { StackProps } from '../model/types';
 
 /** 쌓인 목록 — 출력할 때마다 추가/갱신, 같은 도메인은 한 파일로 합쳐진다 */
 export function StackBar({ stack }: { stack: StackProps }) {
   const { items, currentIndex } = stack;
+  /** API 테스트로 이동 — 지금 입력 중인 API 를 선택해 둔다 (전에 고른 API 가 남아 엉뚱한 API 가 실행되지 않게) */
+  const openTester = () => {
+    if (currentIndex >= 0) save(STORAGE_KEY.tester.selected, items[currentIndex].key);
+    window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: 'api-test' }));
+  };
   return (
     <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-grayBlue-200 bg-grayBlue-50">
       <div className="flex items-center justify-between gap-2">
@@ -15,7 +21,7 @@ export function StackBar({ stack }: { stack: StackProps }) {
           <span className="shrink-0 flex items-center gap-3">
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: 'api-test' }))}
+              onClick={openTester}
               className="text-2xs font-semi text-blue-800 underline"
             >
               실행 테스트 ▶

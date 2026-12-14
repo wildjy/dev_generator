@@ -92,6 +92,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 현재 그룹: **페이지 생성 단계**(1 API 연동 + 2~5 준비 중) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
 
 페이지 이동: `window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: '<메뉴 id>' }))` (`NAVIGATE_EVENT` = `'dev-generator:navigate'`, `shared/config/storage.ts`). 출력 패널의 "실행 테스트 ▶", Swagger 페이지의 "쌓고 API 연동으로 ▶" 가 이 이벤트를 쓴다. 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
+뒤로: `NAVIGATE_BACK_EVENT`(`'dev-generator:navigate-back'`) — `App` 이 지나온 메뉴를 기억해(탭이 열려 있는 동안, 최대 20개) 직전 메뉴로, 기록이 없으면 "API 연동"으로. API 테스트 페이지의 "← 이전 화면" 버튼이 쓴다.
 
 ## Generator 플러그인 규격 (`shared/lib/generator.ts`)
 
@@ -126,7 +127,7 @@ interface Generator<Input, Settings> {
 | `swagger:current` | 선택된 프로필 id |
 | `swagger:doc:<프로필 id>` | 불러온 OpenAPI 문서 원본 (새로고침해도 유지) |
 | `swagger:base` | (선택) 변환 시 기본으로 깔 입력값 |
-| `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 |
+| `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 (`:selected` 는 "실행 테스트 ▶" 가 현재 API 로 바꿔 둔다) |
 
 다른 페이지가 서로의 키를 읽고 쓴다: Swagger 페이지 → `api-query:stack`, `api-query:input`, `api-query:settings`(stripPrefix), `tester:baseUrl`. API 테스트 → `api-query:stack` · `:settings` · `:input` · `:level` 읽기.
 

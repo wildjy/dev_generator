@@ -42,5 +42,8 @@ export const STORAGE_KEY = {
 /** 메뉴 이동 이벤트 — detail 에 메뉴 id (예: window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: 'api-test' }))) */
 export const NAVIGATE_EVENT = 'dev-generator:navigate';
 
+/** 이전 화면으로 돌아가기 이벤트 — 앱이 기억한 직전 메뉴로 (기록이 없으면 "API 연동") */
+export const NAVIGATE_BACK_EVENT = 'dev-generator:navigate-back';
+
 /** API 테스트 "실제 서버" 기본 주소 */
 export const DEFAULT_TEST_SERVER = 'http://localhost:8080';
