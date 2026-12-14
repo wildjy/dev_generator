@@ -25,11 +25,11 @@ const levelVariants = cva('flex w-full flex-col gap-1', {
 });
 
 export interface CascadeDropDownLevel {
-  /** 선택 전 버튼에 보이는 문구 ('대학 선택' 등) */
+  /** 선택 전 버튼에 보이는 문구 ('지역 선택' 등) */
   label: string;
   /** 이 단계의 옵션. 상위 값에 맞춰 호출 쪽이 채운다 */
   options: DropDownOptionType[];
-  /** 드롭다운 위에 붙는 항목명 ('대학' 등). 없으면 그리지 않는다 */
+  /** 드롭다운 위에 붙는 항목명 ('지역' 등). 없으면 그리지 않는다 */
   title?: string;
 }
 

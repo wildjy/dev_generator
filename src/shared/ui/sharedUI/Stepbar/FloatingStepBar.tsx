@@ -5,7 +5,7 @@ import { ScrollFloating } from '../Layout/ScrollFloating';
 import { JStepBar, JStep } from './JStepBar';
 import { throttle } from 'lodash';
 
-export const JungsiStepBar = ({
+export const FloatingStepBar = ({
   step,
   currentStep,
   // disabled,

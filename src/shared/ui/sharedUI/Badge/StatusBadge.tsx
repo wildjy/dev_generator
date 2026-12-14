@@ -11,7 +11,7 @@ const statusBadgeStyle = cva(
         gray: 'bg-gray-100 text-gray-500', // 미제공 · 결제완료
         teal: 'bg-[#DAEBF0] text-[#2E7C93]', // 유지
         amber: 'bg-[#FFF4E0] text-[#B26B00]', // 이탈
-        red: 'bg-red-90 text-red-30', // 불합격 · 경고
+        red: 'bg-red-90 text-red-30', // 실패 · 경고
       },
       size: {
         sm: 'py-0.5 text-3xs md:text-2xs',

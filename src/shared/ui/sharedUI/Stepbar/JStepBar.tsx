@@ -229,18 +229,18 @@ export const JStepBar: FC<JStepBarProps> = ({
   };
 
   const disabledTxt: disabledTxtType[] = [
-    { label: '서비스 이용을 위한 수험생 정보 입력' },
-    { label: '학생부 및 수능 성적 입력' },
-    { label: '모의지원 및 실제지원 희망대학 선택' },
-    { label: '대학별 환산점수 및 합격예측 결과 확인' },
-    { label: '실제 경쟁자의 점수 및 나의 위치 확인' },
+    { label: '서비스 이용을 위한 기본 정보 입력' },
+    { label: '상세 정보 입력' },
+    { label: '희망 항목 선택' },
+    { label: '항목별 결과 확인' },
+    { label: '다른 이용자와 비교한 나의 위치 확인' },
     { label: '6번째 disabled message!' },
   ];
 
   const disabledPCTxt: disabledTxtType[] = [
     { label: '입력하기' },
     { label: '입력하기' },
-    { label: '모의지원 하기' },
+    { label: '선택하기' },
     { label: '결제하기' },
     { label: '등록하기' },
     { label: '6번째 disabled message!' },
@@ -284,13 +284,13 @@ export const JStepBar: FC<JStepBarProps> = ({
           <p
             className={`block md:hidden mb-5 pt-5 pb-2 text-base sm:text-lg border-b border-gray-200`}
           >
-            <b>합격예측 서비스 이용 STEP</b>
+            <b>서비스 이용 STEP</b>
           </p>
           <div className="absolute block top-5 right-5 md:hidden">
             <CloseButton
               size="md"
               onClick={onClose}
-              title="합격예측 서비스 이용 STEP 닫기 버튼"
+              title="서비스 이용 STEP 닫기 버튼"
             />
           </div>
           {/* mobile */}

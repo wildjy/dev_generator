@@ -22,7 +22,7 @@ export const CalcInfo: React.FC<CalcInfoProps> = ({ datas }) => {
       <div className={`mt-4 md:mt-6 flex flex-wrap justify-center text-center text-gray-800`}>
         <div className="w-full">
           <p className="text-lg sm:text-lg md:text-2xl">
-            <b>{datas?.name}님의 성적을 계산하는 중입니다.</b>
+            <b>{datas?.name}님의 결과를 계산하는 중입니다.</b>
           </p>
           <p className="mt-2 md:mt-4 text-md md:text-base">
             정확한 결과를 제공해 드리고자 계산과정에 <span className="text-red-500">약 {datas?.time || '3'}분</span> 정도의 시간이 소요되니{' '}
@@ -47,7 +47,7 @@ export const CalcInfo: React.FC<CalcInfoProps> = ({ datas }) => {
               <br />
               (해당 메뉴를 나가거나 로그아웃하셔도 내부 시스템에서 계속 계산됩니다.)
             </li>
-            <li>계산은 최초 이용시에 이루어지며, {datas?.text || '수능/내신/기본정보'} 등을 수정한 경우 다시 재계산됩니다.</li>
+            <li>계산은 최초 이용시에 이루어지며, {datas?.text || '기본정보'} 등을 수정한 경우 다시 재계산됩니다.</li>
           </ul>
         </div>
 
