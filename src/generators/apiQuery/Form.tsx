@@ -310,6 +310,10 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
           <Notice items={['파라미터가 없는 API 라면 그대로 두세요.', 'path / query / body 위치를 지정하면 레벨별로 알맞게 전달 코드를 만듭니다.']} />
         ) : (
           <div className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-0.5 text-2xs text-[#d92d20]">
+              <li>※ URL 분석으로 추가된 파라미터는 모두 "필수"입니다. 선택 파라미터는 필수 스위치를 꺼 주세요.</li>
+              <li>※ 한 번만 나온 쿼리(예: ids=1)는 단일 값으로 잡힙니다. 여러 값을 받는다면 타입을 number[] / string[] 로 바꿔 주세요.</li>
+            </ul>
             <div className="hidden md:grid param-grid text-2xs text-gray-500 px-1">
               <span>이름</span>
               <span>타입</span>
