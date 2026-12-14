@@ -33,13 +33,32 @@
 - 도메인과 함수명이 같은 입력을 다시 출력하면 새로 쌓지 않고 그 항목을 갱신합니다.
 - 목록의 항목을 누르면 입력창에 불러오고, ✕ 로 뺄 수 있습니다. 목록은 브라우저에 저장됩니다.
 
+## Swagger 연결 · 게이트 (메뉴 › 연결)
+
+실제 Swagger(OpenAPI) 문서에 연결해 API 를 고르면 **"API 연동" 입력값을 자동으로 채워 쌓습니다.**
+
+```bash
+npm run build
+npm run gate        # http://127.0.0.1:5180 이 열림 (GATE_PORT 로 포트 변경)
+```
+
+- **게이트**(`scripts/gate.mjs`): 내 PC 에서만 열리는 작은 중계 서버입니다. 페이지 대신 Swagger 문서 · API 를 호출하므로 CORS 제약이 없고, 서버가 준 로그인 쿠키를 보관해 다음 요청에 붙입니다.
+  - 127.0.0.1 에만 열리고, 실행할 때마다 만든 토큰을 가진 페이지의 요청만 받습니다. 쿠키는 메모리에만 있어 게이트를 끄면 사라집니다.
+  - `file://` 로 연 페이지에서는 게이트를 쓰지 않습니다 (기존처럼 오프라인 동작). 문서 JSON 을 파일로 받아 **파일로 불러오기** 도 됩니다.
+- **연결 정보**: Swagger 주소(화면 주소 그대로 — 문서 JSON 위치는 자동으로 찾음), API 서버 주소, 공통 prefix(apiClient prefixUrl 에 포함된 경로), 공통 응답 래퍼 키. 연결하면 이 PC 의 브라우저에 저장되고, 여러 서버를 프로필로 바꿔 가며 쓸 수 있습니다.
+- **인증**: 로그인 요청(예: `GET /auth/dev-login?userId=…`)을 실행하면 받은 쿠키를 게이트가 보관합니다. 또는 브라우저에서 복사한 쿠키를 직접 넣습니다.
+- **API 목록**: 검색 · 태그 · 메서드로 거르고, 눌러서 변환 결과와 생성될 타입을 미리 봅니다. 고른 API 를 **쌓으면** 주소 · 메서드 · 용도 · 함수명(operationId) · 도메인(컨트롤러) · 파라미터(필수 · 타입 · 배열 · 설명) · 요청 본문 · 응답 구조가 채워집니다.
+- **타입은 Swagger 스키마 그대로** 만듭니다: `$ref` 이름(DTO 꼬리 제거), `allOf` 합치기, `nullable` → `| null`, required 가 아니면 `?`, `enum` → 리터럴 유니온, 필드 설명 → JSDoc. 예시 칸을 고치면 그때부터는 예시로 추론합니다.
+- 쌓을 때 함수명이 겹치면(도메인이 달라도) 도메인 이름을 붙여 구분합니다. 같은 Swagger API 를 다시 쌓으면 갱신합니다.
+- 변환이 어려운 부분은 안내로 보여 줍니다: 헤더 · 쿠키 파라미터(생성 코드에서 제외), 파일 업로드 본문, 순환 참조(`unknown`), 응답 스키마 없음.
+
 ## API 테스트 (메뉴 › 검증)
 
 "API 연동" 에서 쌓은 API 의 **생성 코드를 브라우저에서 그대로 실행**해 결과를 눈으로 확인합니다. 출력 패널의 **실행 테스트 ▶** 로도 열 수 있습니다.
 
 - 테스트할 API · 레벨(L1~L5)을 고르고 요청 값을 넣어 실행합니다. 생성 코드는 그 자리에서 JS 로 바꿔(sucrase) 실행하며, 훅은 React 렌더 없이 실제 `QueryClient` 로 돌립니다.
 - **목 서버**: 응답 예시로 서버를 흉내 냅니다. 시나리오 — 정상 · 느린 응답 · 구조 다름 · 빈 응답 · HTML 응답 · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과. **시나리오 전체** 로 한 번에 비교표를 만듭니다.
-- **실제 서버**: 서버 주소와 헤더(Authorization 등)를 넣어 진짜로 호출합니다. 브라우저에서 직접 부르므로 서버가 CORS 를 허용해야 합니다.
+- **실제 서버**: 서버 주소와 헤더(Authorization 등)를 넣어 진짜로 호출합니다. 게이트로 열었으면 게이트가 중계하므로 CORS 제약이 없고 보관한 로그인 쿠키가 함께 갑니다. `file://` 로 열었으면 서버가 CORS 를 허용해야 합니다.
 - 보여 주는 것
   - 요청: 메서드 · URL(빈 값으로 나간 쿼리 강조) · 헤더 · 본문
   - 응답: 상태코드 · 헤더 · 서버가 보낸 본문
@@ -88,8 +107,10 @@
 ## 검증
 
 ```bash
-npm run verify            # 단일 22개 + 쌓기 4묶음, 레벨 5 = 130개 조합을 ① tsc 타입 검사 ② 목 서버로 실제 실행 검사
+npm run verify            # 단일 26개 + 쌓기 4묶음 + 예시 Swagger 변환, 레벨 5 조합을 ① tsc 타입 검사 ② 목 서버로 실제 실행 검사
 npm run verify -- --print # 생성된 코드도 함께 출력
+npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
+                          # 그 Swagger 문서의 API 를 전부 쌓아 L1~L5 로 생성 · 검사 (예시 문서 scripts/fixtures/openapi-sample.json 은 항상 포함)
 ```
 
 **실행 검사**는 생성된 코드를 실제로 실행해 로컬 목 서버(응답 예시를 그대로 돌려주는 서버)로 요청을 보냅니다. React 화면 없이 `useQuery` / `useMutation` 에 넘긴 옵션을 가로채 진짜 `QueryClient` 로 실행합니다.
@@ -106,6 +127,8 @@ npm run verify -- --print # 생성된 코드도 함께 출력
 scripts/
 ├─ verify.mjs            # 생성 코드 검증 (타입 검사 → 실행 검사)
 ├─ verify-runtime.mjs    # 실행 검사: 생성 코드를 실제로 돌려 목 서버에 요청
+├─ gate.mjs              # 게이트: localhost 로 페이지 제공 + Swagger · API 호출 중계 + 쿠키 보관
+├─ fixtures/openapi-sample.json  # Swagger 변환 검사용 예시 문서
 ├─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons (+ dark/)
 └─ dark-mode.cjs         # 다크모드 PostCSS 플러그인
 public/
@@ -120,7 +143,9 @@ src/
 │  ├─ CodeBlock.tsx      # 외부 의존성 없는 하이라이터
 │  ├─ ui.tsx             # sharedUI 래퍼 (ToolButton, ChipGroup, Modal 등)
 │  ├─ iconList.ts        # 아이콘 이름 목록 (npm run icons 가 자동 생성)
-│  └─ io.ts              # 클립보드 · 파일 · localStorage
+│  ├─ io.ts              # 클립보드 · 파일 · localStorage
+│  └─ gate.ts            # 게이트 연결 (gateFetch · 쿠키)
+├─ swagger/             # Swagger 연결 페이지 + OpenAPI → 입력값 변환 (openapi.ts)
 ├─ tester/              # API 테스트 페이지 (생성 코드 브라우저 실행기)
 ├─ generators/apiQuery/  # 첫 번째 생성기
 │  ├─ parseUrl.ts        # URL · curl → 메서드/파라미터/함수명

@@ -1,3 +1,5 @@
+import type { Shape } from './inferType';
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -52,7 +54,22 @@ export interface ApiInput {
   /** 공통 응답 래퍼에서 꺼낼 키 (예: data). 빈 값이면 래퍼 없음 */
   unwrapKey: string;
   bodyExample: string;
+  /**
+   * Swagger 에서 가져온 구조 (nullable · optional · enum · 설명 포함).
+   * 예시 텍스트가 가져온 그대로일 때만 타입 생성에 쓰고, 예시를 고치면 예시로 추론한다.
+   */
+  schema?: { response?: SchemaSource; body?: SchemaSource; from?: string };
 }
+
+export interface SchemaSource {
+  /** 스키마로 만든 예시 (이 텍스트와 입력칸이 같을 때만 shape 사용) */
+  example: string;
+  shape: Shape;
+}
+
+/** 입력칸 예시가 Swagger 에서 가져온 그대로면 그 구조를 돌려준다 */
+export const schemaShape = (src: SchemaSource | undefined, text: string): Shape | undefined =>
+  src && src.example.trim() === text.trim() ? src.shape : undefined;
 
 export interface ApiSettings {
   /** apiClient import 문 */

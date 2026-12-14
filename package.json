@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "verify": "node scripts/verify.mjs",
+    "gate": "node scripts/gate.mjs --open",
     "icons": "node scripts/draw-icons.mjs"
   },
   "dependencies": {

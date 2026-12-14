@@ -283,7 +283,9 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
             await prefetch(qc, ...(s.paramsArgType ? [paramsObj(s, v)] : []));
             check(tag, isDeepStrictEqual(qc.getQueryData(cap.options.queryKey), expRet), 'prefetch 결과가 훅의 queryKey 캐시에 없음');
           }
-          if (s.respKind === 'json' && s.respModel && s.respExpr !== 'unknown') {
+          // 필수 필드가 하나도 없으면(전부 optional · unknown) 어떤 객체든 맞는 구조라 경고 대상이 아니다
+          const strict = (sh) => sh.kind === 'array' || sh.kind === 'prim' || (sh.kind === 'object' && sh.fields.some((f) => !f.optional && f.shape.kind !== 'unknown' && !(f.shape.kind === 'union' && f.shape.options.some((o) => o.kind === 'unknown'))));
+          if (s.respKind === 'json' && s.respModel && s.respExpr !== 'unknown' && strict(s.respModel.root)) {
             warns = [];
             override = JSON.stringify(s.wrapper ? { [s.wrapper.key]: { unexpected: true } } : { unexpected: true });
             await newClient().fetchQuery(cap.options).catch(() => {});

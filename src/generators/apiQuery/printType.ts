@@ -46,7 +46,8 @@ export function buildModel(root: Shape, rootName: string, opts: BuildOptions): T
           nameOf.set(s, bySig.get(sig)!);
           return;
         }
-        const name = pick(suggestion, parent);
+        // Swagger 스키마 이름이 있으면 우선 (루트는 지정한 타입 이름 유지)
+        const name = pick(s.name && suggestion !== rootName ? s.name : suggestion, parent);
         bySig.set(sig, name);
         nameOf.set(s, name);
         decls.push({ name, shape: s });
@@ -81,6 +82,8 @@ const isNull = (s: Shape) => s.kind === 'null';
 export function typeExpr(model: TypeModel, s: Shape, inline: boolean, indent: string, docs = false): string {
   switch (s.kind) {
     case 'prim':
+      // enum 은 리터럴 유니온으로 ('A' | 'B')
+      if (s.enum?.length) return s.enum.map((v) => (typeof v === 'string' ? `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : String(v))).join(' | ');
       return s.t;
     case 'null':
       return 'null';
@@ -88,7 +91,7 @@ export function typeExpr(model: TypeModel, s: Shape, inline: boolean, indent: st
       return 'unknown';
     case 'array': {
       const inner = typeExpr(model, s.item, inline, indent, docs);
-      return s.item.kind === 'union' ? `(${inner})[]` : `${inner}[]`;
+      return s.item.kind === 'union' || (s.item.kind === 'prim' && (s.item.enum?.length ?? 0) > 1) ? `(${inner})[]` : `${inner}[]`;
     }
     case 'union':
       return [...s.options.filter((o) => !isNull(o)), ...s.options.filter(isNull)]
@@ -115,7 +118,9 @@ export function objectBody(model: TypeModel, fields: Field[], inline: boolean, i
   const pad = `${indent}  `;
   const lines = fields.map((f) => {
     const ex = docs ? exampleOf(f.shape) : null;
-    const doc = ex ? `${pad}/** 예) ${ex.replace(/\*\//g, '*\\/')} */\n` : '';
+    // Swagger 설명은 레벨과 관계없이 남긴다 (예시값은 docs 레벨에서만)
+    const text = [f.desc?.replace(/\s+/g, ' ').trim(), ex ? `예) ${ex}` : ''].filter(Boolean).join(' · ');
+    const doc = text ? `${pad}/** ${text.replace(/\*\//g, '*\\/')} */\n` : '';
     // 예시값이 null 뿐이면 실제 타입을 알 수 없다
     if (f.shape.kind === 'null')
       return `${doc}${pad}${propKey(f.key)}${f.optional ? '?' : ''}: unknown; // TODO: 예시값이 null 이라 타입 확인 필요`;
@@ -128,6 +133,8 @@ export function objectBody(model: TypeModel, fields: Field[], inline: boolean, i
 export function printInterfaces(model: TypeModel, docs: boolean, readonly = false): string {
   return model.decls
     .map(({ name, shape }) => {
+      // 필드가 없는 객체는 interface 로 쓸 수 없다 → 타입 별칭
+      if (!shape.fields.length) return `export type ${name} = Record<string, never>;`;
       let body = objectBody(model, shape.fields, false, '', docs);
       if (readonly) body = body.replace(/^( {2})(?!\/\*\*)([^\s])/gm, '$1readonly $2');
       return `export interface ${name} ${body}`;
@@ -150,8 +157,12 @@ export function checkExpr(model: TypeModel, s: Shape, acc: string, depth = 0): s
       const x = `x${depth}`;
       return `Array.isArray(${acc}) && ${acc}.every((${x}) => ${checkExpr(model, s.item, x, depth + 1)})`;
     }
-    case 'union':
-      return `(${s.options.map((o) => checkExpr(model, o, acc, depth)).join(' || ')})`;
+    case 'union': {
+      const parts = s.options.map((o) => checkExpr(model, o, acc, depth));
+      // unknown 이 섞이면 무엇이든 통과 (true || ... 는 타입 좁히기를 깨뜨린다)
+      if (parts.includes('true')) return 'true';
+      return `(${parts.join(' || ')})`;
+    }
     case 'object': {
       const n = model.nameOf.get(s);
       if (n) return `is${n}(${acc})`;

@@ -3,7 +3,7 @@
  * 생성기가 만든 파일(TypeScript)을 그 자리에서 JS 로 바꿔(sucrase) 실행하고,
  * 오가는 요청 · 응답 · 반환값 · 오류를 기록한다.
  *   - 목 서버 모드: fetch 를 가로채 시나리오(정상 / 4xx·5xx / 네트워크 오류 / 시간 초과 …)대로 응답
- *   - 실제 서버 모드: 입력한 서버 주소로 진짜 요청 (서버의 CORS 허용 필요)
+ *   - 실제 서버 모드: 입력한 서버 주소로 진짜 요청 (게이트로 열면 게이트가 중계, 아니면 서버의 CORS 허용 필요)
  * 훅은 React 렌더 없이 검사한다: useQuery / useMutation 이 받은 옵션을 가로채 진짜 QueryClient 로 실행.
  */
 import * as queryCore from '@tanstack/query-core';
@@ -12,6 +12,7 @@ import ky from 'ky';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { transform } from 'sucrase';
+import { gateFetch, hasGate } from '../framework/gate';
 import type { OutputFile } from '../framework/types';
 import type { Shape } from '../generators/apiQuery/inferType';
 import type { ApiInput, ApiSettings } from '../generators/apiQuery/model';
@@ -348,7 +349,7 @@ if (error instanceof TimeoutError) {
     };
   if (name === 'AbortError')
     return { name, message, category: 'network', title: '요청이 취소되었습니다 (AbortError)', causes: ['컴포넌트가 사라지거나 queryKey 가 바뀌면 React Query 가 이전 요청을 취소합니다.'], handling: '// 보통 따로 처리할 필요 없음' };
-  if (name === 'TypeError' && /fetch|network|load failed/i.test(message))
+  if (name === 'TypeError' && /fetch|network|load failed|게이트/i.test(message))
     return {
       name,
       message,
@@ -567,7 +568,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
     steps.push(`요청 → ${req.method} ${req.url}`);
     const t0 = performance.now();
     try {
-      const res = o.mode === 'mock' ? await mockRespond(req, o.scenario, routes) : await fetch(req);
+      const res = o.mode === 'mock' ? await mockRespond(req, o.scenario, routes) : hasGate() ? await gateFetch(req) : await fetch(req);
       ex.ms = Math.round(performance.now() - t0);
       ex.status = res.status;
       ex.statusText = res.statusText;

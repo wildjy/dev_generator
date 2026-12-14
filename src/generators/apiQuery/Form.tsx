@@ -12,8 +12,8 @@ import {
   cn,
 } from '../../framework/ui';
 import { infer, parseExample, type Shape } from './inferType';
-import type { ApiInput, ApiSettings, KeyStyle, ParamRow } from './model';
-import { METHODS, emptyParam } from './model';
+import type { ApiInput, ApiSettings, KeyStyle, ParamRow, SchemaSource } from './model';
+import { METHODS, emptyParam, schemaShape } from './model';
 import { camelCase, toHookName } from './naming';
 import { parseUrl, suggestFnName, toRelativePath } from './parseUrl';
 
@@ -159,6 +159,16 @@ function JsonStatus({ text, emptyHint }: { text: string; emptyHint: string }) {
   const r = parseExample(text);
   if (!r.ok) return <span className="text-2xs text-[#c2410c]">JSON 이 아닙니다 → 텍스트 응답으로 처리 ({r.error})</span>;
   return <span className="text-2xs text-[#138a52]">✔ JSON 정상 · {describeShape(infer(r.value))}</span>;
+}
+
+/** Swagger 에서 가져온 구조를 쓰는 중인지 */
+function SchemaStatus({ src, text }: { src?: SchemaSource; text: string }) {
+  if (!src) return null;
+  return schemaShape(src, text) ? (
+    <span className="text-2xs text-[#6b3fc4]">◆ Swagger 스키마로 타입 생성 (nullable · 선택 필드 · enum · 설명 반영)</span>
+  ) : (
+    <span className="text-2xs text-[#8a5a00]">예시를 고쳐서 Swagger 스키마 대신 이 예시로 타입을 추론합니다. 되돌리려면 Swagger 연결에서 다시 쌓으세요.</span>
+  );
 }
 
 export function ApiForm({ value: v, onChange, settings }: Props) {
@@ -466,6 +476,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
           placeholder={'Swagger 의 Example Value 를 그대로 붙여넣기' + (h.response ? '\n' + h.response : '\n(응답 본문이 없는 API 면 비워 두세요)')}
         />
         <JsonStatus text={v.responseExample} emptyHint={isMutation ? '비워두면 응답 없음(void)으로 처리' : '비워두면 응답 타입이 unknown 이 됩니다'} />
+        <SchemaStatus src={v.schema?.response} text={v.responseExample} />
       </Section>
 
       {/* ⑦ Body */}
@@ -484,6 +495,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
             placeholder={h.body || '{\n  "field": "value"\n}'}
           />
           <JsonStatus text={v.bodyExample} emptyHint="비워두면 body 위치 파라미터 행으로 요청 본문을 만듭니다" />
+          <SchemaStatus src={v.schema?.body} text={v.bodyExample} />
         </Section>
       )}
     </div>

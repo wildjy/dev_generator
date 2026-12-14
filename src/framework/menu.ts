@@ -15,7 +15,7 @@ export interface MenuItem {
   /** 화면 안의 도구 (생성기 아님) */
   tool?: 'icons';
   /** 생성기가 아닌 전용 페이지 */
-  page?: 'api-test';
+  page?: 'api-test' | 'swagger';
   status: 'ready' | 'planned';
 }
 
@@ -36,6 +36,11 @@ export const MENU: MenuGroup[] = [
       { id: 'page', step: 4, title: '페이지 조립', desc: '라우트 · 레이아웃 · 로딩/에러/빈 화면 처리', status: 'planned' },
       { id: 'mock-test', step: 5, title: '목 데이터 · 테스트', desc: '목 API 응답, 테스트 코드', status: 'planned' },
     ],
+  },
+  {
+    title: '연결',
+    desc: '게이트로 실제 Swagger 에 연결해 API 를 자동으로 채웁니다.',
+    items: [{ id: 'swagger', title: 'Swagger 연결', desc: 'Swagger 문서에서 API 를 골라 타입 · 함수 · 훅 자동 생성 (npm run gate)', page: 'swagger', status: 'ready' }],
   },
   {
     title: '검증',

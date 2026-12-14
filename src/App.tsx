@@ -6,6 +6,7 @@ import { downloadText, load, loadRaw, pickTextFile, save } from './framework/io'
 import { LOCAL_ICONS } from './framework/iconList';
 import { MENU, MENU_ITEMS, type MenuItem } from './framework/menu';
 import { GENERATORS } from './framework/registry';
+import { SwaggerPage } from './swagger/SwaggerPage';
 import { ApiTester } from './tester/ApiTester';
 import type { AnyGenerator, GenerateResult, Level } from './framework/types';
 import { Field, Input, Modal, Notice, PrimaryButton, Section, SelectBox, StatusBadge, ToolButton } from './framework/ui';
@@ -486,6 +487,7 @@ export default function App() {
 
   let page: ReactNode;
   if (item.page === 'api-test') page = <ApiTester key="api-test" />;
+  else if (item.page === 'swagger') page = <SwaggerPage key="swagger" />;
   else if (gen) page = <GeneratorWorkspace key={gen.id} gen={gen} />;
   else page = <PlannedPage item={item} />;
 

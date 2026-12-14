@@ -2,6 +2,7 @@ import type { Level } from '../../framework/types';
 import type { Shape } from './inferType';
 import { infer, parseExample } from './inferType';
 import type { ApiInput, ApiSettings, ParamRow } from './model';
+import { schemaShape } from './model';
 import { camelCase, isIdent, pascalCase, toHookName } from './naming';
 import { parseUrl, toRelativePath } from './parseUrl';
 import type { TypeModel } from './printType';
@@ -82,14 +83,20 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   const posArgs = [...pathParams, ...queryParams].sort((a, b) => Number(b.required) - Number(a.required));
 
   // ── 요청 Body
-  const bodyTypeName = `${P}Request`;
-  const paramsTypeName = `${P}Params`;
+  // 쌓기에서 다른 API 가 이미 다른 모양으로 쓰는 이름이면 번호를 붙인다
+  const uniqName = (n: string) => {
+    let c = n;
+    for (let i = 2; taken.includes(c); i++) c = `${n}${i}`;
+    return c;
+  };
+  const bodyTypeName = uniqName(`${P}Request`);
+  const paramsTypeName = uniqName(`${P}Params`);
   let bodyMode: BodyMode = 'none';
   let bodyModel: TypeModel | undefined;
   if (input.method !== 'GET' && input.bodyExample.trim()) {
     const pr = parseExample(input.bodyExample);
     if (pr.ok) {
-      const shape = infer(pr.value);
+      const shape = schemaShape(input.schema?.body, input.bodyExample) ?? infer(pr.value);
       const isObj = shape.kind === 'object';
       // 객체가 아니면(배열 등) 요소 타입을 XxxRequestItem 으로 두고 XxxRequest 는 별칭으로 출력
       bodyModel = buildModel(shape, isObj ? bodyTypeName : `${bodyTypeName}Item`, {
@@ -136,8 +143,21 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
       respExpr = 'string';
     } else {
       let value = pr.value;
+      // Swagger 스키마가 있으면 예시 추론 대신 그 구조를 쓴다
+      let shape: Shape | undefined = schemaShape(input.schema?.response, ex);
       const key = input.unwrapKey.trim();
-      if (key) {
+      if (key && shape) {
+        const inner = shape.kind === 'object' ? shape.fields.find((f) => f.key === key) : undefined;
+        if (shape.kind === 'object' && inner) {
+          wrapper = {
+            key,
+            fields: shape.fields.filter((f) => f.key !== key).map((f) => ({ key: f.key, shape: f.shape })),
+            concreteName: `${typeName}Response`,
+          };
+          reserved.push(wrapper.concreteName);
+          shape = inner.shape;
+        } else warnings.push(`응답 스키마 최상위에 "${key}" 키가 없어 래퍼 해제를 건너뜁니다.`);
+      } else if (key) {
         if (value && typeof value === 'object' && !Array.isArray(value) && key in (value as object)) {
           const obj = value as Record<string, unknown>;
           wrapper = {
@@ -149,7 +169,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
           value = obj[key];
         } else warnings.push(`응답 예시 최상위에 "${key}" 키가 없어 래퍼 해제를 건너뜁니다.`);
       }
-      respModel = buildModel(infer(value), typeName, { dedupe: level >= 3, reserved });
+      respModel = buildModel(shape ?? infer(value), typeName, { dedupe: level >= 3, reserved });
       respExpr = respModel.rootExpr;
     }
   } else if (input.responseKind === 'auto' || input.responseKind === 'json') {

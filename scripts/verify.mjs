@@ -5,7 +5,7 @@
 //   npm run verify -- --print → 생성된 코드도 출력
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 
 await build({
   stdin: {
-    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';\nexport { parseUrl } from './parseUrl';",
+    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';\nexport { parseUrl } from './parseUrl';\nexport { readOpenApi, toApiInput, uniqueFnNames } from '../../swagger/openapi';",
     resolveDir: join(root, 'src/generators/apiQuery'),
     loader: 'ts',
   },
@@ -26,7 +26,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -116,6 +116,26 @@ const stacks = [
   { name: '쌓기: 같은 도메인 조회 키 방식 혼합', inputs: [{ ...all[0], keyStyle: 'fnName' }, { ...all[1], keyStyle: 'domainPrefix' }, { ...all[2], keyStyle: 'paramsObject' }] },
 ];
 
+// Swagger(OpenAPI) 문서 → 입력값 변환 검사
+//   기본: scripts/fixtures/openapi-sample.json (예시 문서)
+//   추가: node scripts/verify.mjs --openapi <문서.json> [--unwrap data]  → 그 문서의 모든 API 를 쌓아 생성 · 검사
+const argOf = (name) => {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+};
+const openapiSets = [];
+const addOpenApi = (label, file, unwrapKey, singles) => {
+  const doc = readOpenApi(JSON.parse(readFileSync(file, 'utf8')));
+  const conv = doc.ops.map((op) => toApiInput(doc, op, undefined, { unwrapKey }));
+  // 함수명이 겹치지 않게 (화면의 "쌓기"와 같은 규칙)
+  uniqueFnNames(conv.map((c) => c.input));
+  const oSettings = { ...settings, stripPrefix: doc.commonPrefix };
+  openapiSets.push({ label, doc, conv, settings: oSettings, singles });
+  console.log(`   · ${label}: API ${doc.ops.length}개 → 입력값 변환 (공통 prefix "${doc.commonPrefix}")`);
+};
+addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'), 'data', true);
+if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argOf('--openapi')), argOf('--unwrap'), process.argv.includes('--singles'));
+
 const print = process.argv.includes('--print');
 let n = 0;
 const index = [];
@@ -143,6 +163,24 @@ for (const v of stacks) {
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
     }
     if (print && res.warnings.length) console.log(`\n----- 경고: ${res.warnings.join(' | ')}`);
+  }
+}
+// Swagger 변환 결과: 전부 쌓은 것 + (예시 문서는) 하나씩
+const openapiCases = [];
+for (const set of openapiSets) {
+  const groups = [{ name: `${set.label} 전체 쌓기`, inputs: set.conv.map((c) => c.input) }];
+  if (set.singles) for (const c of set.conv) groups.push({ name: `${set.label} / ${c.input.method} ${c.input.fnName}`, inputs: [c.input] });
+  for (const g of groups) {
+    for (const level of [1, 2, 3, 4, 5]) {
+      const dir = join(out, 'cases', `c${String(n++).padStart(3, '0')}`);
+      const res = generateApiStack(g.inputs, set.settings, level);
+      index.push(`${dir}  ←  ${g.name} / L${level}`);
+      openapiCases.push({ set, c: { name: `${g.name} / L${level}`, dir, level, inputs: g.inputs, files: res.files.map((f) => f.path) } });
+      for (const f of res.files) {
+        write(join(dir, f.path), f.code);
+        if (print) console.log(`\n===== ${g.name} / L${level} / ${f.path} =====\n${f.code}`);
+      }
+    }
   }
 }
 writeFileSync(join(out, 'index.txt'), index.join('\n'));
@@ -177,7 +215,7 @@ write(
   ),
 );
 
-console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨`);
+console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨 + Swagger 변환 ${openapiCases.length}개`);
 console.log('1) tsc 타입 검사 중...');
 try {
   execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
@@ -190,6 +228,12 @@ try {
 console.log('2) 실행 검사 중 (목 서버로 실제 요청)...');
 const { runRuntime } = await import('./verify-runtime.mjs');
 const rt = await runRuntime({ root, out, cases: runCases, settings, helpers: { buildSpec, positionalArgs, argsFor } });
+// Swagger 변환 케이스는 문서마다 prefix 설정이 달라 따로 실행
+for (const set of openapiSets) {
+  const r2 = await runRuntime({ root, out, cases: openapiCases.filter((x) => x.set === set).map((x) => x.c), settings: set.settings, helpers: { buildSpec, positionalArgs, argsFor } });
+  rt.checks += r2.checks;
+  rt.failures.push(...r2.failures);
+}
 if (rt.failures.length) {
   console.error(`   ✘ 실행 검사 ${rt.checks}개 중 ${rt.failures.length}개 실패:`);
   for (const f of rt.failures.slice(0, 40)) console.error(`     - ${f}`);

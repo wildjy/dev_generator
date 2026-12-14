@@ -10,6 +10,7 @@ import type { Level } from '../framework/types';
 import { apiItemKey, generateApiStack } from '../generators/apiQuery/generate';
 import { defaultApiInput, defaultApiSettings, type ApiInput, type ApiSettings, type ParamRow } from '../generators/apiQuery/model';
 import { buildSpec, type Spec } from '../generators/apiQuery/spec';
+import { hasGate } from '../framework/gate';
 import { defaultValue, runTest, SCENARIOS, type ErrorCategory, type Exchange, type RunResult, type Scenario } from './runtime';
 
 const LEVELS: Level[] = [1, 2, 3, 4, 5];
@@ -55,7 +56,7 @@ function Card({ title, aside, children, tone }: { title: string; aside?: ReactNo
 
 const statusTone = (status?: number) => (status === undefined ? 'gray' : status < 300 ? 'teal' : status < 500 ? 'amber' : 'red');
 
-function MethodPill({ method }: { method: string }) {
+export function MethodPill({ method }: { method: string }) {
   const color: Record<string, string> = { GET: 'bg-[#e3f4ea] text-[#1d7a46]', POST: 'bg-blue-50 text-blue-800', PUT: 'bg-[#fff4e0] text-[#b26b00]', PATCH: 'bg-[#f1e9ff] text-[#6b3fc4]', DELETE: 'bg-[#ffecea] text-red-700' };
   return <span className={cn('px-1.5 py-0.5 rounded text-2xs font-bold font-mono', color[method] ?? 'bg-gray-100')}>{method}</span>;
 }
@@ -579,7 +580,9 @@ export function ApiTester() {
               <Notice
                 tone="warn"
                 items={[
-                  '브라우저에서 바로 호출하므로 서버가 CORS 를 허용해야 합니다. 막히면 "네트워크 오류" 로 보입니다.',
+                  hasGate()
+                    ? '게이트를 거쳐 호출합니다. CORS 제약이 없고, 게이트가 보관한 로그인 쿠키가 함께 전송됩니다 (Swagger 연결 › 인증).'
+                    : '브라우저에서 바로 호출하므로 서버가 CORS 를 허용해야 합니다. 막히면 "네트워크 오류" 로 보입니다. npm run gate 로 열면 게이트가 대신 호출합니다.',
                   '변경용(POST/PUT/PATCH/DELETE) API 는 실제 데이터가 바뀝니다. 테스트 서버에서만 실행하세요.',
                 ]}
               />

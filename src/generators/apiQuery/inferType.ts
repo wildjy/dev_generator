@@ -6,18 +6,23 @@
  */
 export type PrimT = 'string' | 'number' | 'boolean';
 
+/**
+ * enum · name · desc 는 Swagger 스키마에서 만들 때만 채워진다 (예시값 추론에는 없음)
+ */
 export type Shape =
-  | { kind: 'prim'; t: PrimT; example?: unknown }
+  | { kind: 'prim'; t: PrimT; example?: unknown; enum?: (string | number | boolean)[] }
   | { kind: 'null' }
   | { kind: 'unknown' }
   | { kind: 'array'; item: Shape }
-  | { kind: 'object'; fields: Field[] }
+  | { kind: 'object'; fields: Field[]; name?: string }
   | { kind: 'union'; options: Shape[] };
 
 export interface Field {
   key: string;
   shape: Shape;
   optional: boolean;
+  /** 필드 설명 (JSDoc 으로 출력) */
+  desc?: string;
 }
 
 export type ObjectShape = Extract<Shape, { kind: 'object' }>;
@@ -86,7 +91,7 @@ export function merge(a: Shape, b: Shape): Shape {
 export function signature(s: Shape): string {
   switch (s.kind) {
     case 'prim':
-      return s.t;
+      return s.enum?.length ? `${s.t}<${s.enum.join('|')}>` : s.t;
     case 'null':
     case 'unknown':
       return s.kind;

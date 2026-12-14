@@ -1,0 +1,223 @@
+{
+  "openapi": "3.0.0",
+  "info": { "title": "Sample Shop API", "version": "1.0.0" },
+  "servers": [{ "url": "https://api.example.com" }],
+  "paths": {
+    "/shop/api/products": {
+      "get": {
+        "operationId": "ProductController_getList",
+        "summary": "상품 목록",
+        "tags": ["상품"],
+        "parameters": [
+          { "name": "categoryIds", "in": "query", "required": true, "description": "카테고리 ID 목록", "schema": { "type": "array", "items": { "type": "integer" } } },
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer", "default": 1 } },
+          { "name": "size", "in": "query", "required": false, "schema": { "type": "integer", "default": 20 } },
+          { "name": "sort", "in": "query", "required": false, "schema": { "type": "string", "enum": ["latest", "price"] } },
+          { "name": "sellerId", "in": "query", "required": false, "description": "판매자 ID", "schema": { "oneOf": [{ "type": "string" }, { "type": "number" }], "type": "number" } }
+        ],
+        "responses": {
+          "200": { "description": "", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductPageResponseDTO" } } } }
+        }
+      },
+      "post": {
+        "operationId": "ProductController_create",
+        "summary": "상품 등록",
+        "tags": ["상품"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateProductDTO" } } } },
+        "responses": {
+          "201": { "description": "", "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "integer", "example": 101 } }, "required": ["id"] } } } }
+        },
+        "security": [{ "cookie": [] }]
+      }
+    },
+    "/shop/api/products/{productId}": {
+      "get": {
+        "operationId": "ProductController_getDetail",
+        "summary": "상품 상세",
+        "tags": ["상품"],
+        "parameters": [{ "name": "productId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": { "description": "", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductDetailDTO" } } } }
+        }
+      },
+      "delete": {
+        "operationId": "ProductController_delete",
+        "summary": "상품 삭제",
+        "tags": ["상품"],
+        "parameters": [{ "name": "productId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "" } }
+      }
+    },
+    "/shop/api/products/{productId}/stock": {
+      "patch": {
+        "operationId": "ProductController_updateStock",
+        "summary": "재고 수정",
+        "tags": ["상품"],
+        "parameters": [{ "name": "productId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "stock": { "type": "integer", "example": 5 } }, "required": ["stock"] } } } },
+        "responses": { "204": { "description": "" } }
+      }
+    },
+    "/shop/api/products/search": {
+      "post": {
+        "operationId": "ProductController_search",
+        "summary": "상품 검색 (조회)",
+        "tags": ["상품"],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchDTO" } } } },
+        "responses": {
+          "200": { "description": "", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ProductDTO" } } } } }
+        }
+      }
+    },
+    "/shop/api/categories": {
+      "get": {
+        "operationId": "CategoryController_getTree",
+        "summary": "카테고리 트리",
+        "tags": ["카테고리"],
+        "responses": {
+          "200": { "description": "", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/CategoryDTO" } } } } }
+        }
+      }
+    },
+    "/shop/api/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "summary": "상태 확인",
+        "tags": ["시스템"],
+        "responses": { "200": { "description": "", "content": { "text/plain": { "schema": { "type": "string" } } } } }
+      }
+    },
+    "/shop/api/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "summary": "내 정보",
+        "tags": ["인증"],
+        "parameters": [{ "name": "X-Request-Id", "in": "header", "required": false, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserDTO" } } } }
+        },
+        "security": [{ "cookie": [] }]
+      }
+    },
+    "/shop/api/orders/{orderId}": {
+      "parameters": [{ "name": "orderId", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": {
+        "operationId": "OrderController_getOrder",
+        "summary": "주문 상세 (공통 래퍼)",
+        "tags": ["주문"],
+        "responses": {
+          "200": { "description": "", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderResponseDTO" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "cookie": { "type": "apiKey", "in": "cookie", "name": "token" } },
+    "schemas": {
+      "PageMetaDTO": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer", "example": 1 },
+          "totalCount": { "type": "integer", "example": 128, "description": "전체 건수" }
+        },
+        "required": ["page", "totalCount"]
+      },
+      "ProductDTO": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "무선 키보드", "description": "상품명" },
+          "price": { "type": "number", "example": 39000 },
+          "status": { "type": "string", "enum": ["ON_SALE", "SOLD_OUT"], "description": "판매 상태" },
+          "thumbnail": { "type": "string", "nullable": true }
+        },
+        "required": ["id", "name", "price", "status"]
+      },
+      "ProductPageResponseDTO": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PageMetaDTO" },
+          { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/ProductDTO" } } }, "required": ["items"] }
+        ]
+      },
+      "OptionDTO": {
+        "type": "object",
+        "properties": { "code": { "type": "string" }, "extraPrice": { "type": "integer" } },
+        "required": ["code", "extraPrice"]
+      },
+      "SellerDTO": {
+        "type": "object",
+        "properties": { "sellerId": { "type": "integer" }, "nickname": { "type": "string" } },
+        "required": ["sellerId"]
+      },
+      "ProductDetailDTO": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ProductDTO" },
+          {
+            "type": "object",
+            "properties": {
+              "options": { "type": "array", "nullable": true, "items": { "$ref": "#/components/schemas/OptionDTO" } },
+              "seller": { "nullable": true, "allOf": [{ "$ref": "#/components/schemas/SellerDTO" }] },
+              "tags": { "type": "array", "items": { "type": "string" } },
+              "meta": { "type": "object", "additionalProperties": true }
+            },
+            "required": ["options", "seller", "tags"]
+          }
+        ]
+      },
+      "CreateProductDTO": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "example": "무선 마우스" },
+          "price": { "type": "integer", "example": 25000 },
+          "description": { "type": "string", "nullable": true },
+          "status": { "type": "string", "enum": ["ON_SALE", "SOLD_OUT"] }
+        },
+        "required": ["name", "price"]
+      },
+      "SearchDTO": {
+        "type": "object",
+        "properties": {
+          "keyword": { "type": "string", "example": "키보드" },
+          "priceRange": { "type": "array", "items": { "type": "integer" }, "example": [10000, 50000] }
+        },
+        "required": ["keyword"]
+      },
+      "CategoryDTO": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "children": { "type": "array", "items": { "$ref": "#/components/schemas/CategoryDTO" } }
+        },
+        "required": ["id", "name", "children"]
+      },
+      "UserDTO": {
+        "type": "object",
+        "properties": {
+          "userId": { "oneOf": [{ "type": "string" }, { "type": "number" }] },
+          "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+          "email": { "type": "string", "nullable": true },
+          "grade": { "type": "integer", "enum": [1, 2, 3] }
+        },
+        "required": ["userId", "role", "email"]
+      },
+      "OrderDTO": {
+        "type": "object",
+        "properties": {
+          "orderId": { "type": "string" },
+          "amount": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["orderId", "amount", "createdAt"]
+      },
+      "OrderResponseDTO": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/OrderDTO" }
+        },
+        "required": ["success", "data"]
+      }
+    }
+  }
+}
