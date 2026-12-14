@@ -19,6 +19,7 @@
 | POST | 조회용(useQuery) / 변경용(useMutation) 선택 가능 |
 | 생성 코드 대상 버전 | ky 1.14.3, @tanstack/react-query 5.90.20 |
 | 쌓기 | 출력할 때마다 누적, 도메인별 한 파일, queryKey · 타입도 같이 늘어난다 |
+| 폴더 구조 | **FSD** (app › pages › widgets › features › entities › shared). 다른 슬라이스는 공개 API(`index.ts`)로만, 규칙은 `npm run check:fsd` 로 강제 (2026-12-14) |
 | 다크모드 | 전체 페이지 · 모든 컴포넌트 (PostCSS 자동 + 수동 보정) |
 | 선택 쿼리 | 값이 없으면 요청에서 뺀다 (모든 레벨) |
 | Swagger 연결 | **게이트 방식** (내 PC 의 로컬 중계 서버). 어떤 Swagger 든 연결 정보만 넣으면 같은 방식으로 생성 |

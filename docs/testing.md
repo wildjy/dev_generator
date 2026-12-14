@@ -10,6 +10,7 @@ npm run verify -- --print                                   # 생성 코드 출�
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 ```
 
+0. **FSD 의존 규칙** (`scripts/check-fsd.mjs`, `npm run check:fsd` 로 따로도 실행) — 위 계층 import · 같은 계층 다른 슬라이스 · 공개 API 우회 · 슬라이스 밖 상대경로를 잡는다. 실패하면 이후 단계를 돌리지 않는다. 규칙은 architecture.md 의 폴더 절.
 1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안) 등 24개 (`parseCases`).
 2. **케이스 생성** — `.verify-out/cases/cNNN/` 에 파일로 쓴다. 목록은 `.verify-out/index.txt`.
    - 예시 7종 × (조회/변경 반전 · keyStyle 4종) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST) = 단일 26
@@ -58,7 +59,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 ## 작업 후 체크리스트
 
 - [ ] `npm run build` (tsc 포함) 통과
-- [ ] `npm run verify` 통과 (생성 규칙 · 변환기를 건드렸다면 필수)
+- [ ] `npm run verify` 통과 (생성 규칙 · 변환기를 건드렸다면 필수, 파일을 옮기거나 import 를 바꿨다면 최소 `npm run check:fsd`)
 - [ ] 화면을 바꿨다면 브라우저로 라이트 · 다크 확인
 - [ ] 공개 저장소 점검: 사내 주소 · 회사명 문자열이 diff · `dist/index.html` 에 없는지
 - [ ] 문서 갱신 (docs/README.md 의 갱신 규칙)

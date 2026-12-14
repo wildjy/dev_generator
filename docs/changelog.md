@@ -2,7 +2,7 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
-## 2026-12-14 · (구조) — FSD(Feature-Sliced Design) 구조로 변경
+## 2026-12-14 · `18764ae` — FSD(Feature-Sliced Design) 구조로 변경
 
 - 왜: 화면 · 생성 규칙 · 공통 코드가 `framework/` · `generators/` · `swagger/` · `tester/` · `App.tsx` 에 섞여 있었음. 계층과 의존 방향을 정해 새 단계(생성기)를 붙이기 쉽게.
 - 계층: `app`(main · App · registry · styles) › `pages`(generator · swagger · api-test · planned) › `widgets`(output-panel · app-menu · icon-gallery) › `features`(api-codegen · api-test · swagger-import) › `entities`(api) › `shared`(ui · api · lib · config).
