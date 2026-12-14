@@ -11,7 +11,9 @@
 |---|---|
 | 개발 PC (인터넷 O) | `npm install` → `npm run dev` (빌드도 먼저 함께 실행 — `dist/` 갱신) |
 | 배포용 빌드 | `npm run build` → `dist/` 생성 |
-| **폐쇄망 PC** | `dist/` 폴더(`index.html` + `fonts/` + `icons/`)만 복사 → `index.html` 더블클릭 |
+| **폐쇄망 PC** | `dist/` 폴더(`index.html` + `fonts/` + `icons/` + `guide/`)만 복사 → `index.html` 더블클릭 |
+
+> 처음 쓰는 사람은 화면 오른쪽 위 **설명서** 버튼(메뉴 › 안내 › 사용 설명서)부터 보세요. 화면 이미지와 함께 기능별 사용 방법을 단계별로 설명합니다. 화면을 바꾸면 `npm run guide:shots` 로 이미지를 다시 찍습니다.
 
 - `dist/index.html` 에 JS/CSS 가 모두 들어 있어 서버나 Node.js 가 필요 없습니다. (`vite-plugin-singlefile`)
 - 입력값, 설정, 프리셋은 브라우저 localStorage 에 자동 저장됩니다.
@@ -132,6 +134,7 @@ scripts/
 ├─ gate.mjs              # 게이트: localhost 로 페이지 제공 + Swagger · API 호출 중계 + 쿠키 보관
 ├─ fixtures/openapi-sample.json  # Swagger 변환 검사용 예시 문서
 ├─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons (+ dark/)
+├─ guide-shots.mjs       # 사용 설명서 이미지 촬영 → public/guide (npm run guide:shots)
 └─ dark-mode.cjs         # 다크모드 PostCSS 플러그인
 public/
 ├─ fonts/                # Pretendard (SIL OFL 1.1)

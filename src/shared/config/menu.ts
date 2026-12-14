@@ -15,7 +15,7 @@ export interface MenuItem {
   /** 화면 안의 도구 (생성기 아님) */
   tool?: 'icons';
   /** 생성기가 아닌 전용 페이지 */
-  page?: 'api-test' | 'swagger';
+  page?: 'api-test' | 'swagger' | 'guide';
   status: 'ready' | 'planned';
 }
 
@@ -26,6 +26,10 @@ export interface MenuGroup {
 }
 
 export const MENU: MenuGroup[] = [
+  {
+    title: '안내',
+    items: [{ id: 'guide', title: '사용 설명서', desc: '화면 이미지와 함께 보는 기능별 사용 방법', page: 'guide', status: 'ready' }],
+  },
   {
     title: '페이지 생성 단계',
     desc: '한 페이지를 만드는 순서대로 진행합니다.',

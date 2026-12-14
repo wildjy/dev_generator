@@ -27,6 +27,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]   # 실제
 npm run gate       # 빌드 후 게이트 (http://127.0.0.1:5180) — pregate 가 build 를 먼저 실행
 npm run dev        # 빌드 후 vite 개발 서버 — predev 가 build 를 먼저 실행
 npm run icons      # public/icons 아이콘 다시 그리기
+npm run guide:shots  # 사용 설명서 이미지 다시 찍기 (화면을 바꿨을 때) — public/guide
 ```
 
 환경: Windows + Git Bash. `python` 없음 — 파일 일괄 수정은 Node 스크립트(임시 폴더)나 Edit 도구로.
@@ -37,7 +38,7 @@ npm run icons      # public/icons 아이콘 다시 그리기
 2. **push 는 사용자 승인 후에만**, `main` 만. 로컬 백업 브랜치는 절대 push 하지 않는다.
 3. **UI 는 sharedUI 래퍼**(`@/shared/ui`, 파일 `src/shared/ui/kit/`, 색 규칙 `kit/tone.ts`)로 만든다. 표는 `plain-table` 클래스.
 4. **FSD 구조**: app › pages › widgets › features › entities › shared. 아래 계층만 import, 같은 계층 다른 슬라이스 금지, 다른 슬라이스는 공개 API(`@/entities/api`)로만, 자기 슬라이스 안은 상대경로. 새 파일은 알맞은 슬라이스의 `ui/` · `model/` · `lib/` 에 두고 필요한 것만 `index.ts` 로 내보낸다.
-5. **다크모드**: 새 색은 Tailwind 클래스(임의 색 `text-[#…]` 포함)로 쓰면 PostCSS 가 `.dark` 버전을 만든다. 인라인 style 색은 자동 변환되지 않는다. 화면을 바꾸면 라이트 · 다크 둘 다 확인.
+5. **다크모드**: 새 색은 Tailwind 클래스(임의 색 `text-[#…]` 포함)로 쓰면 PostCSS 가 `.dark` 버전을 만든다. 인라인 style 색은 자동 변환되지 않는다. 화면을 바꾸면 라이트 · 다크 둘 다 확인하고, **사용 설명서**(`src/pages/guide/model/content.ts`) 설명과 이미지(`npm run guide:shots`)도 맞춘다.
 6. **생성 규칙을 바꾸면 `npm run verify`**. 새 경우는 예시(`API_SAMPLES`)나 `scripts/verify.mjs` 케이스로 추가하고, 고치기 전 코드에서 새 검사가 실패하는지도 확인한다.
 7. 화면 · 문서 · 커밋 메시지는 **한국어**. 커밋 메시지는 제목 + `-` 항목.
 8. 사내 Swagger 로 검사할 때는 문서를 임시 폴더에 받고 `--openapi` 로만 쓴다. 실제 계정 로그인(fake-login 등)은 사용자가 직접 한다.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { API_QUERY_ID, NAVIGATE_BACK_EVENT, NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
 import { ApiTestPage } from '@/pages/api-test';
 import { GeneratorPage } from '@/pages/generator';
+import { GuidePage } from '@/pages/guide';
 import { PlannedPage } from '@/pages/planned';
 import { SwaggerPage } from '@/pages/swagger';
 import { MENU_ITEMS, type MenuItem } from '@/shared/config/menu';
@@ -18,6 +19,7 @@ const IconSvg = ({ d, className }: { d: string; className?: string }) => (
 );
 const ICON_MENU = 'M4 6h16M4 12h16M4 18h16';
 const ICON_SUN = 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m11.32 0 1.41 1.41M4.93 4.93l1.41 1.41M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z';
+const ICON_BOOK = 'M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2Zm0 0v14';
 const ICON_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z';
 
 const headerBtn = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
@@ -85,6 +87,7 @@ export default function App() {
   let page: ReactNode;
   if (item.page === 'api-test') page = <ApiTestPage key="api-test" />;
   else if (item.page === 'swagger') page = <SwaggerPage key="swagger" />;
+  else if (item.page === 'guide') page = <GuidePage key="guide" />;
   else if (gen) page = <GeneratorPage key={gen.id} gen={gen} />;
   else page = <PlannedPage item={item} />;
 
@@ -101,6 +104,10 @@ export default function App() {
           <span className="text-2xs text-[#7d879b]">{item.desc}</span>
         </span>
         <span className="flex-1" />
+        <button type="button" className={cn(headerBtn, item.id === 'guide' && 'border-[#4a5570] text-white')} onClick={() => goTo('guide')} aria-label="사용 설명서">
+          <IconSvg d={ICON_BOOK} className="w-4 h-4" />
+          <span className="hidden sm:inline">설명서</span>
+        </button>
         <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
           <IconSvg d={dark ? ICON_SUN : ICON_MOON} className="w-4 h-4" />
           <span className="hidden sm:inline">{dark ? '라이트' : '다크'}</span>

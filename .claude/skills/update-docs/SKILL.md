@@ -27,6 +27,7 @@ git status -s            # 아직 커밋 안 한 변경도 포함
 | 사용자와 정한 방향 · 제약 | `docs/decisions.md` (날짜 포함) |
 | 새 한계 발견 · 해결, 다음 할 일 | `docs/roadmap.md` |
 | 사용 방법 · 명령 · 메뉴 | 루트 `README.md` |
+| 화면 · 버튼 이름 · 사용 흐름 | 앱 안 사용 설명서 `src/pages/guide/model/content.ts` + `npm run guide:shots` (이미지) |
 | 작업 방식 · 명령 · 규칙 | `.claude/skills/*/SKILL.md`, `CLAUDE.md` |
 | **항상** | `docs/changelog.md` 맨 위 항목 + `docs/README.md` 의 문서 기준 커밋 |
 

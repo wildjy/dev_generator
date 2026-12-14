@@ -7,6 +7,7 @@
  ├─ app/App ── 헤더(메뉴 · 다크모드) · 페이지 전환
  │   ├─ pages/generator ── 생성기 하나의 작업 화면 (입력 폼 | 출력 패널)
  │   │    └─ app/registry (GENERATORS) ── features/api-codegen 생성기 (지금은 하나)
+ │   ├─ pages/guide ── 사용 설명서 (메뉴 › 안내, 헤더 "설명서") — 내용 model/content.ts, 이미지 public/guide
  │   ├─ pages/swagger ── Swagger 연결 (메뉴 › 연결)
  │   └─ pages/api-test ── API 테스트 (메뉴 › 검증)
  └─ localStorage (키 접두어 dev-generator:)
@@ -16,7 +17,8 @@ scripts/
  ├─ verify.mjs + verify-runtime.mjs ── 생성 코드 검증 (Node)
  ├─ gate.mjs ── 로컬 중계 서버 (Node, 의존성 없음)
  ├─ dark-mode.cjs ── 다크모드 PostCSS 플러그인
- └─ draw-icons.mjs ── 로컬 아이콘 SVG 생성
+ ├─ draw-icons.mjs ── 로컬 아이콘 SVG 생성
+ └─ guide-shots.mjs ── 사용 설명서 이미지 촬영 (npm run guide:shots)
 ```
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
@@ -148,6 +150,14 @@ interface Generator<Input, Settings> {
   - 유채색은 색상(hue)을 유지한 채 밝기만 바꾼다 (밝은 배경 → 어두운 톤, 어두운 글자 → 밝은 톤). 투명도 유지.
 - 자동으로 안 되는 것(입력칸, 그라데이션, 스크롤바)은 `src/app/styles/index.css` 에서 `.dark` 로 직접 보정.
 - 아이콘은 `public/icons/dark/` 에 다크용 SVG 가 따로 있다 (`npm run icons`).
+
+## 사용 설명서 (`src/pages/guide`)
+
+- 메뉴 › 안내 › 사용 설명서, 또는 헤더의 **설명서** 버튼. 장(chapter) 8개: 시작하기 · 5분 따라 하기 · API 연동 입력 · 출력/레벨/쌓기 · 툴바/설정 · Swagger 연결 · API 테스트 · 자주 묻는 질문.
+- 내용은 데이터(`model/content.ts`, 타입 `model/types.ts`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`NAVIGATE_EVENT`).
+- 목차는 스크롤 위치에 맞춰 표시(`model/useActiveChapter.ts`), 이미지는 눌러 크게(Esc 닫기).
+- 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
+- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 16장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
 
 ## 색 규칙 (`src/shared/ui/kit/tone.ts`)
 

@@ -13,7 +13,8 @@
     "check:fsd": "node scripts/check-fsd.mjs",
     "pregate": "npm run build",
     "gate": "node scripts/gate.mjs --open",
-    "icons": "node scripts/draw-icons.mjs"
+    "icons": "node scripts/draw-icons.mjs",
+    "guide:shots": "npm run build && node scripts/guide-shots.mjs && npm run build"
   },
   "dependencies": {
     "@tanstack/query-core": "5.90.20",
