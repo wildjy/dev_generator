@@ -2,6 +2,13 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-14 · `486ba16` — 주소에 없는 설정 prefix 경고 · 비우기
+
+- 왜: Swagger 연결로 API 를 쌓으면 비어 있던 프로젝트 설정의 prefix 가 그 Swagger 의 공통 경로로 채워지고, 이후 예시(`/api/v1/...`) 요청에도 그 prefix 가 붙었음.
+- `prefixMissing`(entities/api) 로 판정 → API 연동 ① · API 테스트 ③ 에 경고(실제 요청 주소) + "prefix 비우기". ① 의 "prefix 제거됨" 표시는 주소에 prefix 가 있을 때만.
+- `Generator.Form` 에 선택 속성 `onSettingsChange`.
+- 검증: 브라우저에서 경고 → 비우기 → `DELETE http://mock.server/api/v1/products/1` 204, 라이트 · 다크, verify 3760 · e2e 통과.
+
 ## 2026-12-14 · `e676994` — API 테스트: prefix 경로 404 · 엉뚱한 API 실행 수정, 이전 화면 버튼
 
 - 증상: DELETE 예시를 출력하고 "실행 테스트 ▶" 를 누르면 PUT 이 실행되고 목 서버가 404.
