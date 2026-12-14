@@ -6,6 +6,7 @@ import { downloadText, load, loadRaw, pickTextFile, save } from './framework/io'
 import { LOCAL_ICONS } from './framework/iconList';
 import { MENU, MENU_ITEMS, type MenuItem } from './framework/menu';
 import { GENERATORS } from './framework/registry';
+import { ApiTester } from './tester/ApiTester';
 import type { AnyGenerator, GenerateResult, Level } from './framework/types';
 import { Field, Input, Modal, Notice, PrimaryButton, Section, SelectBox, StatusBadge, ToolButton } from './framework/ui';
 
@@ -476,8 +477,16 @@ export default function App() {
     else setActive(m.id);
   };
 
+  // 다른 화면에서 메뉴 이동 요청 (예: 출력 패널의 "테스트" 버튼)
+  useEffect(() => {
+    const go = (e: Event) => setActive((e as CustomEvent<string>).detail);
+    window.addEventListener('dev-generator:navigate', go);
+    return () => window.removeEventListener('dev-generator:navigate', go);
+  }, []);
+
   let page: ReactNode;
-  if (gen) page = <GeneratorWorkspace key={gen.id} gen={gen} />;
+  if (item.page === 'api-test') page = <ApiTester key="api-test" />;
+  else if (gen) page = <GeneratorWorkspace key={gen.id} gen={gen} />;
   else page = <PlannedPage item={item} />;
 
   return (

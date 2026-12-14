@@ -107,3 +107,15 @@ code, .font-mono { font-family: Consolas, 'D2Coding', 'Courier New', monospace; 
 .c-kw { color: #c79bf2; }
 .c-num { color: #f5b26b; }
 .c-type { color: #6fc3df; }
+
+/* ── 단순 표 (sharedUI 전역 table 스타일을 끈다: 가운데 정렬 · 큰 글자 · 넓은 여백) */
+.plain-table { border-top-width: 0 !important; }
+.plain-table th,
+.plain-table td {
+  font-size: inherit;
+  text-align: left;
+  padding: 5px 8px;
+  border-width: 0;
+}
+.plain-table th { background-color: #f6f7f9; }
+.plain-table tbody tr { border-top: 1px solid #e8ebf0; }

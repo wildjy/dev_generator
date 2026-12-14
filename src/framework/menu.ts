@@ -14,6 +14,8 @@ export interface MenuItem {
   generatorId?: string;
   /** 화면 안의 도구 (생성기 아님) */
   tool?: 'icons';
+  /** 생성기가 아닌 전용 페이지 */
+  page?: 'api-test';
   status: 'ready' | 'planned';
 }
 
@@ -34,6 +36,11 @@ export const MENU: MenuGroup[] = [
       { id: 'page', step: 4, title: '페이지 조립', desc: '라우트 · 레이아웃 · 로딩/에러/빈 화면 처리', status: 'planned' },
       { id: 'mock-test', step: 5, title: '목 데이터 · 테스트', desc: '목 API 응답, 테스트 코드', status: 'planned' },
     ],
+  },
+  {
+    title: '검증',
+    desc: '만든 코드를 실제로 실행해 확인합니다.',
+    items: [{ id: 'api-test', title: 'API 테스트', desc: '쌓은 API 를 목 서버 · 실제 서버로 호출해 결과 · 오류 · 타입 확인', page: 'api-test', status: 'ready' }],
   },
   {
     title: '도구',

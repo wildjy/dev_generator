@@ -29,9 +29,18 @@ function StackBar({ stack }: { stack: StackProps }) {
           <b className="text-gray-900">쌓인 API {items.length}개</b> · 같은 도메인은 한 파일로 합쳐지고 queryKey · 타입이 함께 늘어납니다
         </span>
         {items.length > 0 && (
-          <button type="button" onClick={stack.onClear} className="shrink-0 text-2xs text-gray-500 underline hover:text-red-700">
-            모두 비우기
-          </button>
+          <span className="shrink-0 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('dev-generator:navigate', { detail: 'api-test' }))}
+              className="text-2xs font-semi text-blue-800 underline"
+            >
+              실행 테스트 ▶
+            </button>
+            <button type="button" onClick={stack.onClear} className="text-2xs text-gray-500 underline hover:text-red-700">
+              모두 비우기
+            </button>
+          </span>
         )}
       </div>
       {items.length > 0 && (

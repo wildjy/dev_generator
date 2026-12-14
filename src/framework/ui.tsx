@@ -244,7 +244,8 @@ export function Modal({
       OpenEvent={onClose}
       outClose
       round="xl"
-      addClass={cn('w-[92vw] max-h-[88vh] flex flex-col md:pt-4 md:pb-6 md:px-7', width)}
+      // 닫기(X) 줄을 제목 위로 올린다 — 제목 영역이 음수 여백으로 X 버튼을 덮어 클릭이 안 되던 문제
+      addClass={cn('w-[92vw] max-h-[88vh] flex flex-col md:pt-4 md:pb-6 md:px-7 [&>div:first-child]:relative [&>div:first-child]:z-10', width)}
     >
       <LayerPopup.Header addClass="-mt-6 md:-mt-8 mb-3 pr-10">
         <Title tag="h2" title={title} addClass="text-lg md:text-lg lg:text-lg" />
