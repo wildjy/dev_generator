@@ -6,6 +6,7 @@ import ky from 'ky';
 import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import { gateFetch, hasGate } from '@/shared/api/gate';
 import { delay, mockBody, mockRespond, routeRegExp } from '../lib/mock';
+import { pagedBody } from '../lib/paged';
 import { KY_TIMEOUT, MOCK_ORIGIN } from './constants';
 import type { Exchange, Scenario } from './types';
 
@@ -20,6 +21,8 @@ export interface EnvOptions {
   scenarioOnly?: Spec;
   /** 목 서버 응답 전 지연 (ms) — 로딩 · 처리 중 화면을 보려고 */
   delayMs?: number;
+  /** 무한 스크롤 API 는 목 서버가 페이지를 흉내 낸다 (lib/paged — 페이지마다 다른 id, 마지막 페이지에서 끝) */
+  pagedMock?: boolean;
   /** 요청 기록이 바뀔 때마다 (화면 실시간 표시) */
   onChange?: () => void;
   steps?: string[];
@@ -33,7 +36,7 @@ export function createEnv(o: EnvOptions) {
     spec,
     method: spec.method,
     re: routeRegExp(spec, o.settings.stripPrefix),
-    body: (sc: Scenario) => mockBody(input, spec, sc),
+    body: (sc: Scenario, url: URL) => (o.pagedMock ? pagedBody(input, spec, mockBody(input, spec, sc), url) : mockBody(input, spec, sc)),
   }));
   const scenarioFor = (req: Request): Scenario => {
     if (!o.scenarioOnly) return o.scenario;

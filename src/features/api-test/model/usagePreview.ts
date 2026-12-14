@@ -21,6 +21,7 @@ import * as SharedTableBase from '@/shared/ui/sharedUI/Table/TableBase';
 import { defaultValue, entryName, mutationVars, paramsObj, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
 import { SHARED_UI_PARTS, type UsageFlavor, usageViews } from '../lib/usage';
+import { PAGES } from '../lib/paged';
 import { createEnv } from './env';
 import type { Exchange, Scenario } from './types';
 
@@ -60,6 +61,8 @@ export interface PreviewView {
   name: string;
   /** 이 화면이 쓰는 생성 훅 */
   hook: string;
+  /** 화면 위에 붙일 설명 (무한 스크롤의 목 서버 페이지 흉내 등) */
+  notes: string[];
   Component: ComponentType<Record<string, unknown>>;
   props: Record<string, unknown>;
 }
@@ -118,7 +121,7 @@ function propsFor(s: Spec, level: number, kind: 'query' | 'infinite' | 'mutation
 
 export function buildPreview(o: PreviewOptions): Preview {
   const alerts: string[] = [];
-  const env = createEnv({ ...o, scenarioOnly: o.spec, onChange: o.onChange });
+  const env = createEnv({ ...o, scenarioOnly: o.spec, pagedMock: true, onChange: o.onChange });
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
   });
@@ -189,6 +192,15 @@ export function buildPreview(o: PreviewOptions): Preview {
         file: v.file,
         name: v.name,
         hook: v.hook,
+        notes:
+          v.kind === 'infinite'
+            ? [
+                `"더 보기" 를 누를 때마다 다음 페이지를 요청해 아래에 붙입니다 (스크롤 자동 불러오기가 아니라 버튼). 다음 페이지 판단: ${v.spec.infinite!.how}.`,
+                o.mode === 'mock'
+                  ? `목 서버가 페이지를 흉내 냅니다 — 응답 예시를 페이지마다 id 를 바꿔 ${PAGES}페이지까지 돌려주고, 마지막 페이지에서 "다음 없음"(커서 null · hasNext false · totalCount = 예시 개수 × ${PAGES})을 보내 끝납니다. 실제 서버라면 서버가 준 값 그대로입니다.`
+                  : '실제 서버가 돌려주는 페이지를 그대로 불러옵니다.',
+              ]
+            : [],
         Component: C,
         props: propsFor(v.spec, o.level, v.kind, v.values),
       };

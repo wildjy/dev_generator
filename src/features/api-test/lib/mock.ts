@@ -62,7 +62,7 @@ export function mockBody(input: ApiInput, spec: Spec, scenario: Scenario): strin
   }
 }
 
-export async function mockRespond(req: Request, scenario: Scenario, routes: { method: string; re: RegExp; body: (s: Scenario) => string }[]): Promise<Response> {
+export async function mockRespond(req: Request, scenario: Scenario, routes: { method: string; re: RegExp; body: (s: Scenario, url: URL) => string }[]): Promise<Response> {
   const path = new URL(req.url).pathname;
   const route = routes.find((r) => r.method === req.method && r.re.test(path));
   const make = (status: number, body: string | null, headers: Record<string, string> = jsonHeaders) =>
@@ -92,7 +92,7 @@ export async function mockRespond(req: Request, scenario: Scenario, routes: { me
     }
   }
   if (!route) return make(404, JSON.stringify({ code: 404, message: `목 서버에 ${req.method} ${path} 경로가 없습니다.` }));
-  const body = route.body(scenario);
+  const body = route.body(scenario, new URL(req.url));
   if (!body) return make(204, null, {});
   let isJson = true;
   try {

@@ -124,10 +124,25 @@ export function UsagePanel({
               {built.p.views.map((v) => (
                 <Card key={`${mount}-${v.name}`} title={v.title}>
                   {v.role === 'target' && <p className="text-2xs text-gray-500">위 변경을 실행하면 이 조회가 무효화(다시 요청)되거나 캐시가 바로 바뀌는 모습을 봅니다.</p>}
-                  <div className={cn('rounded-lg border border-dashed border-grayBlue-300 bg-white p-4 min-w-0 overflow-auto scrollbar-thin')}>
-                    <ViewBoundary>
-                      <v.Component {...v.props} />
-                    </ViewBoundary>
+                  {v.notes.length > 0 && <Notice tone="info" items={v.notes} />}
+                  {/* 실제 화면 — 도구 화면과 구분되게 브라우저 창처럼 */}
+                  <div data-usage-stage className={cn('rounded-xl border-2 overflow-hidden shadow-[0_6px_20px_rgba(0,105,226,0.12)]', v.role === 'main' ? 'border-blue-800' : 'border-[#2E7C93]')}>
+                    <div className={cn('flex items-center gap-2 px-3 py-1.5 text-2xs text-white', v.role === 'main' ? 'bg-blue-800' : 'bg-[#2E7C93]')}>
+                      <span className="flex gap-1" aria-hidden>
+                        <i className="w-2 h-2 rounded-full bg-white/70" />
+                        <i className="w-2 h-2 rounded-full bg-white/50" />
+                        <i className="w-2 h-2 rounded-full bg-white/30" />
+                      </span>
+                      <b className="font-semi">실제 화면</b>
+                      <span className="opacity-80 font-mono truncate">
+                        &lt;{v.name} /&gt; · {v.hook}
+                      </span>
+                    </div>
+                    <div className="bg-white p-5 min-w-0 overflow-auto scrollbar-thin">
+                      <ViewBoundary>
+                        <v.Component {...v.props} />
+                      </ViewBoundary>
+                    </div>
                   </div>
                 </Card>
               ))}

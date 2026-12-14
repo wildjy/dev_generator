@@ -67,6 +67,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - 화면 코드: 조회 = 로딩 · 오류(다시 시도) · 데이터 없음 · 목록 표(`items` 등 목록 필드, 또는 배열 + 페이지 숫자뿐인 객체) / 상세 항목 · 새로 고침. 무한 스크롤 = 페이지별 표 + 더 보기 · 마지막 안내. 변경 = 원시 값 입력칸(enum 은 선택 상자, 목록 · 객체는 initial 값 그대로) → 처리 중 → 성공 · 실패. 변수 타입은 `Parameters<ReturnType<typeof useXxxMutation>['mutate']>[0]`.
 - sharedUI 버전: `Button` · `Input/TextInput` · `Loading`(Spinner) · `NoData` · `Badge`(StatusBadge) · `Table/TableBase`. import 경로 = 프로젝트 설정 `sharedUiPath` + 부품 경로.
 - 변경 API 는 무효화 · 캐시 갱신 대상 조회(쌓여 있는 것)의 화면도 같은 QueryClient 로 함께 그린다 → 낙관적 업데이트 · 다시 불러오기 · 되돌림 확인.
+- **페이지 흉내** (`lib/paged.ts`, `pagedMock`): 무한 스크롤 API 는 응답 예시로 3페이지를 만든다 — 페이지 번호(파라미터 − 첫 페이지) · 커서(`mock-1` …)로 몇 번째인지 보고, 목록 항목의 `id` · `xxxId` 를 페이지마다 바꾸고(+1000), 마지막 페이지에서 커서 null · `hasNext` false · `last` true, `totalCount` = 예시 개수 × 3 · `totalPages` 3, 배열 응답은 그다음 요청에 빈 배열. 실행기(runTest)와 verify 는 예시 그대로.
+- 실제 화면은 창 모양 테두리(머리띠: 컴포넌트 · 훅 이름)로 도구 화면과 구분, 무한 스크롤 카드에는 동작 · 판단식 설명.
 - 목 서버 시나리오는 테스트하는 API 요청에만(`scenarioOnly`), 다른 조회는 정상. 미리보기 QueryClient 는 `retry: false`. 앱 전역 CSS(sharedUI globals.css)가 적용된 모습.
 - L1 은 생성 코드의 `XxxExample` 을 그대로 그린다.
 
