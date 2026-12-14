@@ -15,6 +15,7 @@ export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Sp
   const rq = new Set<string>();
   const rqTypes = new Set<string>();
 
+  const extraImports: string[] = [];
   if (!s.isMutation) {
     body =
       L === 1 ? specs.map(query1).join('\n\n') : L === 2 ? specs.map(query2).join('\n\n') : L === 3 ? query3(specs) : L === 4 ? query4(specs) : query5(specs);
@@ -28,18 +29,30 @@ export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Sp
       rqTypes.add('QueryClient');
       if (body.includes('keepPreviousData')) rq.add('keepPreviousData');
     }
+    if (body.includes('useInfiniteQuery(')) rq.add('useInfiniteQuery');
+    if (body.includes('infiniteQueryOptions(')) rq.add('infiniteQueryOptions');
   } else {
-    body = generateMutations(specs, L, allQueries);
+    const m = generateMutations(specs, L, allQueries);
+    body = m.code;
     rq.add('useMutation');
     if (body.includes('useQueryClient()')) rq.add('useQueryClient');
-    if (L >= 4) rqTypes.add('UseMutationOptions');
+    if (L >= 4) {
+      rq.add('mutationOptions');
+      rqTypes.add('UseMutationOptions');
+    }
+    // 캐시 직접 갱신 대상의 key factory (queries/{domain}.queries.ts)
+    for (const [domain, keysObj] of m.keyImports) extraImports.push(`import { ${keysObj} } from './${domain}.queries';`);
   }
+  // 오류 타입: DefaultError 는 react-query 에서, 그 밖의 타입은 설정의 import 문
+  const errUsed = L >= 3 && s.errorType !== 'Error' && new RegExp(`\\b${s.errorType.replace(/[^\w$]/g, '')}\\b`).test(body);
+  if (errUsed && s.errorType === 'DefaultError') rqTypes.add('DefaultError');
+  else if (errUsed && s.errorImport) extraImports.push(s.errorImport);
 
   const rqImport = `import { ${[...[...rq].sort(), ...[...rqTypes].sort().map((t) => `type ${t}`)].join(', ')} } from '@tanstack/react-query';`;
   const apiImport =
     L <= 2
       ? `import { ${specs.map((x) => x.fnName).join(', ')} } from '${s.settings.apiImportPath}';`
       : `import { ${s.apiObj} } from '${s.settings.apiImportPath}';`;
-  const imports = [rqImport, apiImport, importLine(body, typeNames, s.typesImport, true)].filter(Boolean);
+  const imports = [rqImport, ...extraImports, apiImport, importLine(body, typeNames, s.typesImport, true)].filter(Boolean);
   return { code: joinBlocks(imports.join('\n'), body), tsx: L === 1 };
 }

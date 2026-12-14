@@ -36,6 +36,7 @@ export const API_SAMPLES: { name: string; input: () => ApiInput }[] = [
       ],
       keyStyle: 'paramsObject',
       staleTime: '1000 * 60',
+      infinite: 'page',
       typeName: 'ProductList',
       unwrapKey: 'data',
       responseExample: json({
@@ -148,6 +149,8 @@ export const API_SAMPLES: { name: string; input: () => ApiInput }[] = [
         emptyParam({ name: 'stock', type: 'number', in: 'body', desc: '변경할 재고 수량' }),
       ],
       invalidateKeys: 'getProduct',
+      cacheMode: 'optimistic',
+      cacheTarget: 'getProduct',
       responseKind: 'void',
     }),
   },
@@ -163,6 +166,32 @@ export const API_SAMPLES: { name: string; input: () => ApiInput }[] = [
       params: [emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' })],
       invalidateKeys: 'getProducts',
       responseKind: 'void',
+    }),
+  },
+  {
+    name: 'GET · 조회 │ 상품 리뷰 (커서 무한 스크롤 · 계층형 키)',
+    input: () => ({
+      ...base(),
+      url: 'GET /api/v1/products/{productId}/reviews?cursor={cursor}&size=20',
+      method: 'GET',
+      purpose: 'query',
+      fnName: 'getProductReviews',
+      description: '상품 리뷰 목록 (커서 기반)',
+      params: [
+        emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' }),
+        emptyParam({ name: 'cursor', in: 'query', required: false, desc: '다음 페이지 커서 (첫 페이지는 비움)' }),
+        emptyParam({ name: 'size', type: 'number', in: 'query', required: false, desc: '한 번에 받을 개수' }),
+      ],
+      keyStyle: 'hierarchical',
+      infinite: 'cursor',
+      typeName: 'ReviewPage',
+      responseExample: json({
+        items: [
+          { reviewId: 9001, rating: 5, content: '타건감이 좋아요', createdAt: '2026-12-10T12:00:00' },
+          { reviewId: 9000, rating: 4, content: '배송이 빨라요', createdAt: '2026-12-09T08:30:00' },
+        ],
+        nextCursor: 'r-9000',
+      }),
     }),
   },
 ];

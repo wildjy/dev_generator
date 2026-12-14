@@ -1,9 +1,16 @@
-import { Field, Input } from '@/shared/ui';
+import { Field, Input, SelectBox } from '@/shared/ui';
 import type { ApiSettings } from '@/entities/api';
+import { ERROR_TYPES } from '../model/constants';
 
-/** ⚙ 프로젝트 설정 팝업 — apiClient · import 경로 · prefix */
+/** ⚙ 프로젝트 설정 팝업 — apiClient · import 경로 · prefix · 오류 타입 */
 export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; onChange: (n: ApiSettings) => void }) {
   const set = <K extends keyof ApiSettings>(k: K, val: ApiSettings[K]) => onChange({ ...s, [k]: val });
+  const err = s.errorType?.trim() || 'Error';
+  const preset = ERROR_TYPES.find((t) => t.value === err && t.value !== '__custom');
+  const pickError = (val: string) => {
+    const t = ERROR_TYPES.find((x) => x.value === val)!;
+    onChange({ ...s, errorType: val === '__custom' ? 'ApiError' : val, errorImport: t.importLine });
+  };
   return (
     <div className="flex flex-col gap-4">
       <Field label="apiClient import 문">
@@ -21,6 +28,15 @@ export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; on
       <Field label="URL 에서 제거할 prefix" hint="apiClient 의 prefixUrl 에 이미 포함된 경로">
         <Input mono value={s.stripPrefix} onChange={(e) => set('stripPrefix', e.target.value)} placeholder="/api/v1" />
       </Field>
+      <Field label="훅 오류 타입 (L3 이상)" hint="useQuery · useMutation 의 error 타입. 팀 전체에 한 번에 정하려면 DefaultError + Register 를 권장 (API 코드 패턴 가이드 참고)">
+        <SelectBox value={preset ? preset.value : '__custom'} options={ERROR_TYPES.map(({ value, label }) => ({ value, label }))} onChange={pickError} />
+        {!preset && <Input mono value={err} onChange={(e) => set('errorType', e.target.value)} placeholder="ApiError" />}
+      </Field>
+      {(!preset || err === 'HTTPError') && (
+        <Field label="오류 타입 import 문">
+          <Input mono value={s.errorImport ?? ''} onChange={(e) => set('errorImport', e.target.value)} placeholder="import type { ApiError } from '@/shared/api';" />
+        </Field>
+      )}
     </div>
   );
 }

@@ -23,8 +23,15 @@ export interface ParamRow {
  * - domainPrefix : ['product', 'getProducts', categoryId]   (도메인 단위 일괄 무효화 가능)
  * - paramsObject : ['getProducts', { categoryId }]          (파라미터 순서 무관)
  * - static       : ['getProducts']                          (파라미터 없는 API 전용)
+ * - hierarchical : ['product', 'list', 'getProducts', params] (도메인 › 목록/상세 › 함수 — 범위별 무효화)
  */
-export type KeyStyle = 'fnName' | 'domainPrefix' | 'paramsObject' | 'static';
+export type KeyStyle = 'fnName' | 'domainPrefix' | 'paramsObject' | 'static' | 'hierarchical';
+
+/** 무한 스크롤 방식 — page: 페이지 번호, cursor: 다음 커서 값. '' = 만들지 않음 */
+export type InfiniteMode = '' | 'page' | 'cursor';
+
+/** 변경 후 캐시 직접 갱신 — setData: 응답으로 대상 캐시 덮어쓰기, optimistic: 요청 전에 화면부터 바꾸고 실패하면 되돌리기 */
+export type CacheMode = '' | 'setData' | 'optimistic';
 
 export type ResponseKind = 'auto' | 'json' | 'text' | 'void';
 
@@ -45,6 +52,18 @@ export interface ApiInput {
   enabledBy: string;
   /** mutation 성공 시 무효화할 query 함수명들 (쉼표 구분) */
   invalidateKeys: string;
+  /** 무한 스크롤 훅(useInfiniteQuery)도 만든다 — 조회 · GET 만 (L2+) */
+  infinite?: InfiniteMode;
+  /** 페이지 번호 · 커서를 보내는 쿼리 파라미터 이름 (비우면 page / cursor) */
+  infiniteParam?: string;
+  /** 첫 페이지 번호 (page 방식, 비우면 1) */
+  infiniteStart?: string;
+  /** 다음 페이지 판단식 (lastPage · allPages · lastPageParam 사용). 비우면 응답 구조로 자동 */
+  infiniteNext?: string;
+  /** 변경 후 캐시 직접 갱신 방식 (L4+) */
+  cacheMode?: CacheMode;
+  /** 직접 갱신할 조회 함수명 (예: getProduct) — 함께 쌓여 있어야 키 · 타입을 맞출 수 있다 */
+  cacheTarget?: string;
   typeName: string;
   responseKind: ResponseKind;
   responseExample: string;
@@ -75,4 +94,8 @@ export interface ApiSettings {
   apiImportPath: string;
   /** URL 에서 제거할 prefix (apiClient prefixUrl 에 포함된 부분) */
   stripPrefix: string;
+  /** 훅의 오류 타입 (L3+). Error · DefaultError(Register 를 따름) · 직접 만든 타입(예: ApiError). 비우면 Error */
+  errorType?: string;
+  /** 오류 타입 import 문 (예: import type { ApiError } from '@/shared/api';) */
+  errorImport?: string;
 }

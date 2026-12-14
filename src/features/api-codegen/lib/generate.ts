@@ -4,6 +4,10 @@ import { declaredGuardNames, declaredTypeNames, genTypes } from './genTypes';
 import { assembleQuery } from './genQuery';
 import { assembleApi, groupByDomain, type TypeSource } from './genApi';
 import { EMPTY_TYPES, isEmptyTypes, parseTypes, printTypes } from './typeStack';
+import { cachePlan } from './query/mutations';
+
+/** 타입 선언의 모양만 (주석 · 공백 제외) — 예시값 주석만 다른 같은 구조를 같은 타입으로 본다 */
+const shapeOf = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();
 
 /**
  * 여러 API 를 한 번에 생성. 같은 도메인끼리 파일을 합친다.
@@ -17,7 +21,7 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
   const warnings: string[] = [];
   const specs: Spec[] = [];
   const typeCodes: string[] = [];
-  /** 이름 → 처음 선언한 코드 (모양 비교용) */
+  /** 이름 → 처음 선언한 코드의 모양 (주석 제외, 비교용) */
   const registry = new Map<string, string>();
 
   for (const input of inputs) {
@@ -27,7 +31,7 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
     for (let tries = 0; tries < 4; tries++) {
       const clash = parseTypes(types)
         .flatMap((sec) => sec.chunks)
-        .filter((c) => c.name && c.name !== 'ApiResponse' && c.name !== 'isRecord' && registry.has(c.name) && registry.get(c.name) !== c.code)
+        .filter((c) => c.name && c.name !== 'ApiResponse' && c.name !== 'isRecord' && registry.has(c.name) && registry.get(c.name) !== shapeOf(c.code))
         .map((c) => c.name);
       if (!clash.length) break;
       taken = [...new Set([...taken, ...clash])];
@@ -35,7 +39,7 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
       types = genTypes(spec);
     }
     if (taken.length) warnings.push(`[${spec.fnName}] 타입 이름 ${taken.join(', ')} 이(가) 먼저 쌓인 API 와 모양이 달라 다른 이름으로 만들었습니다.`);
-    for (const c of parseTypes(types).flatMap((sec) => sec.chunks)) if (c.name && !registry.has(c.name)) registry.set(c.name, c.code);
+    for (const c of parseTypes(types).flatMap((sec) => sec.chunks)) if (c.name && !registry.has(c.name)) registry.set(c.name, shapeOf(c.code));
     if (inputs.length > 1) warnings.push(...spec.warnings.map((w) => `[${spec.fnName}] ${w}`));
     else warnings.push(...spec.warnings);
     specs.push(spec);
@@ -84,6 +88,12 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
   files.push({ label: 'api.ts', path: 'api/index.ts', code: assembleApi(specs, sources) });
 
   const allQueries = specs.filter((s) => !s.isMutation);
+  // 캐시 직접 갱신을 만들 수 없는 경우 (대상이 안 쌓였거나 키 · 타입이 안 맞음)
+  for (const s of specs) {
+    if (!s.cacheMode || level < 4) continue;
+    const plan = cachePlan(s, allQueries);
+    if (typeof plan === 'string') warnings.push(`${inputs.length > 1 ? `[${s.fnName}] ` : ''}${plan}`);
+  }
   for (const g of groups) {
     const domSpecs = g.map((x) => x.spec);
     const typeNames = typeFiles.find((f) => f.domain === g[0].domain)!.typeNames;

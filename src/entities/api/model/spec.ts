@@ -7,6 +7,7 @@ import { schemaShape } from '../lib/params';
 import { camelCase, isIdent, pascalCase, toHookName } from '../lib/naming';
 import { parseUrl, toRelativePath } from '../lib/parseUrl';
 import { buildModel, type TypeModel } from '../lib/printType';
+import { buildInfinite, keyScopeOf } from '../lib/infinite';
 
 const cleanRows = (rows: ParamRow[]) =>
   rows.filter((r) => r.name.trim()).map((r) => ({ ...r, name: r.name.trim() }));
@@ -32,8 +33,6 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     if (!pathParams.some((r) => r.name === pp)) warnings.push(`URL 의 경로 파라미터 {${pp}} 가 파라미터 목록에 없습니다.`);
   for (const r of pathParams)
     if (!parsed.pathParams.includes(r.name)) warnings.push(`경로 파라미터 "${r.name}" 이(가) URL 에 {${r.name}} 로 없습니다.`);
-
-  const posArgs = [...pathParams, ...queryParams].sort((a, b) => Number(b.required) - Number(a.required));
 
   // ── 요청 Body
   // 쌓기에서 다른 API 가 이미 다른 모양으로 쓰는 이름이면 번호를 붙인다
@@ -129,6 +128,23 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     warnings.push('응답 Example Value 가 비어 있어 응답 타입이 unknown 으로 생성됩니다.');
   }
 
+  // ── 무한 스크롤 (커서 파라미터는 선택으로 바뀔 수 있어 위치 인자보다 먼저)
+  const infinite = buildInfinite(
+    { mode: input.infinite, param: input.infiniteParam, start: input.infiniteStart, next: input.infiniteNext },
+    queryParams,
+    respModel?.root,
+    { isGet: input.method === 'GET', isMutation, json: respKind === 'json' && !!respModel },
+    warnings,
+  );
+  if (infinite && level === 1) warnings.push('무한 스크롤 훅은 L2 이상에서 만듭니다.');
+  const posArgs = [...pathParams, ...queryParams].sort((a, b) => Number(b.required) - Number(a.required));
+
+  // ── 변경 후 캐시 직접 갱신
+  const cacheMode = isMutation ? input.cacheMode || '' : '';
+  const cacheTarget = camelCase(input.cacheTarget || '');
+  if (cacheMode && !cacheTarget) warnings.push('캐시 직접 갱신: 갱신할 조회 함수명(예: getProduct)을 적으세요.');
+  else if (cacheMode && level < 4) warnings.push('캐시 직접 갱신(setQueryData · 낙관적 업데이트)은 L4 이상에서 만듭니다.');
+
   // ── L4+ 단일 인자 타입
   const hasPQ = pathParams.length + queryParams.length > 0;
   let paramsArgType = '';
@@ -173,6 +189,12 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     enabledBy: camelCase(input.enabledBy),
     invalidate: input.invalidateKeys.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
     keyStyle: input.keyStyle,
+    keyScope: keyScopeOf(pathParams.length, respModel?.root, !!infinite),
+    infinite: level >= 2 ? infinite : undefined,
+    cacheMode: cacheMode && cacheTarget ? cacheMode : '',
+    cacheTarget,
+    errorType: settings.errorType?.trim() || 'Error',
+    errorImport: settings.errorImport?.trim() || '',
     staleTime: input.staleTime.trim(),
     refetchOnWindowFocus: input.refetchOnWindowFocus,
     warnings,

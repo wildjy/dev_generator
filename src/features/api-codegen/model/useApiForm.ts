@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { type ApiInput, type ParamRow, parseExample, parseUrl, prefixMissing, toRelativePath } from '@/entities/api';
+import { type ApiInput, buildSpec, type ParamRow, parseExample, parseUrl, prefixMissing, toRelativePath } from '@/entities/api';
 import { analyzeApiUrl, type AnalyzeReport } from './analyze';
 import { STALE_PRESETS } from './constants';
 import { hintOf } from './hints';
@@ -53,7 +53,14 @@ export function useApiForm({ value: v, onChange, settings, onSettingsChange }: A
   const prefixNotInUrl = !!v.url.trim() && prefixMissing(parsed.path, settings.stripPrefix);
   const clearPrefix = onSettingsChange ? () => onSettingsChange({ ...settings, stripPrefix: '' }) : undefined;
 
-  return { prefixNotInUrl, clearPrefix, v, settings, onChange, set, isMutation, parsed, rel, analysis, setAnalysis, analyzeUrl, setParam, moveParam, formatJson, h, staleIsPreset, unknownPathParams };
+  /** 무한 스크롤: 자동으로 고른 다음 페이지 판단식 · 경고 (입력 칸 placeholder · 안내용) */
+  const infiniteAuto = useMemo(() => {
+    if (!v.infinite) return undefined;
+    const s = buildSpec({ ...v, infiniteNext: '' }, settings, 4);
+    return { next: s.infinite?.next ?? '', how: s.infinite?.how ?? '', warnings: s.warnings.filter((w) => w.startsWith('무한 스크롤')) };
+  }, [v, settings]);
+
+  return { infiniteAuto, prefixNotInUrl, clearPrefix, v, settings, onChange, set, isMutation, parsed, rel, analysis, setAnalysis, analyzeUrl, setParam, moveParam, formatJson, h, staleIsPreset, unknownPathParams };
 }
 
 export type ApiFormModel = ReturnType<typeof useApiForm>;

@@ -1,7 +1,21 @@
 /** useQuery 쪽 코드 (레벨별 조회 훅 · queryKeys · queryOptions) */
 import { argsFor, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
 import { jsdoc } from '../codeUtil';
-import { apiCall, componentName, enabledByArg, enabledExpr, keyArray, lines, optionLines, propsSig } from './helpers';
+import { apiCall, componentName, enabledByArg, enabledExpr, keyArray, lines, optionLines, propsSig, usesRoot } from './helpers';
+import { infiniteHook23, infiniteHook45, infiniteKey3, infiniteKey45, infiniteOption45 } from './infinite';
+
+/**
+ * hierarchical 키의 범위 항목 — all · lists() · details().
+ * root: 루트 요소 식 (L3 는 'product' 글자, L4+ 는 ...productKeysRoot)
+ */
+function scopeEntries(specs: Spec[], root: string, allExpr: string): string[] {
+  if (!specs.some((s) => s.keyStyle === 'hierarchical')) return [];
+  const scopes = [...new Set(specs.filter((s) => s.keyStyle === 'hierarchical').map((s) => s.keyScope))].sort();
+  return [
+    `  all: ${allExpr},`,
+    ...scopes.map((sc) => `  ${sc}s: () => [${root}, '${sc}'] as const, // ${sc === 'list' ? '목록 조회 전체' : '상세 조회 전체'}`),
+  ];
+}
 
 export function query1(s: Spec): string {
   const args = positionalArgs(s);
@@ -33,8 +47,9 @@ export function query2(s: Spec): string {
     ...lines('    ', optionLines(s, true)),
     '  });',
     '};',
+    ...(s.infinite ? ['', infiniteHook23(s)] : []),
   ]
-    .filter(Boolean)
+    .filter((l, i) => l !== '' || i > 0)
     .join('\n');
 }
 
@@ -45,8 +60,9 @@ export function parts3(s: Spec) {
   const en = enabledExpr(s, false);
   const enHook = s.enabledBy ? enabledExpr(s, true) : '';
   const names = namesOf(pArgs);
+  const inf = s.infinite ? infiniteKey3(s) : undefined;
   return {
-    key: `  ${s.fnName}: (${sigOf(pArgs)}) => ${keyArray(s)} as const,`,
+    key: [`  ${s.fnName}: (${sigOf(pArgs)}) => ${keyArray(s)} as const,`, ...(inf ? [inf.entry] : [])].join('\n'),
     option: [
       `  ${s.fnName}: (${sigOf(pArgs)}) => ({`,
       `    queryKey: queryKeys.${s.fnName}(${names}),`,
@@ -63,8 +79,9 @@ export function parts3(s: Spec) {
       ...(enHook ? [`    enabled: ${enHook}, // ${s.enabledBy} 있을 때만 실행`] : []),
       '  });',
       '};',
+      ...(inf ? ['', infiniteHook23(s, inf.call)] : []),
     ]
-      .filter(Boolean)
+      .filter((l, i) => l !== '' || i > 0)
       .join('\n'),
   };
 }
@@ -73,21 +90,25 @@ export function query3(specs: Spec[]): string {
   const ps = specs.map(parts3);
   return [
     '// ※ 기존 파일에 추가할 때는 queryKeys / queryOptions 객체에 항목만 추가하세요.',
-    ['const queryKeys = {', ...ps.map((p) => p.key), '};'].join('\n'),
+    ['const queryKeys = {', ...scopeEntries(specs, `'${specs[0].domain}'`, `['${specs[0].domain}'] as const`), ...ps.map((p) => p.key), '};'].join('\n'),
     ['const queryOptions = {', ...ps.map((p) => p.option), '};'].join('\n'),
     ...ps.map((p) => p.hook),
     'export default queryOptions;',
   ].join('\n\n');
 }
 
+/** 직접 만든 오류 타입 — queryOptions 가 기본 Error 로 추론하지 않게 제네릭을 적는다 (DefaultError 는 Register 를 따르므로 필요 없음) */
+const customError = (s: Spec) => s.errorType !== 'Error' && s.errorType !== 'DefaultError';
+
 /** L4/L5 공통: key factory + queryOptions (같은 도메인의 API 가 쌓이면 항목이 추가된다) */
 export function keysAndOptions(specs: Spec[]): string {
   const f = specs[0];
   const root = `${f.keysObj}Root`;
-  const hasDomain = specs.some((s) => s.keyStyle === 'domainPrefix');
+  const hasDomain = specs.some(usesRoot);
   const keyEntries = specs.map((s) => {
-    const isDomain = s.keyStyle === 'domainPrefix';
-    return `  ${s.fnName}: (${sigOf(argsFor(s))}) => ${keyArray(s, undefined, isDomain ? `...${root}` : undefined)} as const,`;
+    const spread = usesRoot(s) ? `...${root}` : undefined;
+    const line = `  ${s.fnName}: (${sigOf(argsFor(s))}) => ${keyArray(s, undefined, spread)} as const,`;
+    return s.infinite ? `${line}\n${infiniteKey45(s, spread)}` : line;
   });
   const optEntries = specs.map((s) => {
     const names = namesOf(argsFor(s));
@@ -95,11 +116,12 @@ export function keysAndOptions(specs: Spec[]): string {
     if (s.level >= 5 && s.paramsArgType) opt.push('placeholderData: keepPreviousData, // 파라미터가 바뀌는 동안 이전 데이터 유지 (깜빡임 방지)');
     return [
       `  ${s.fnName}: (${sigOf(argsFor(s))}) =>`,
-      '    queryOptions({',
+      customError(s) ? `    queryOptions<${s.respExpr}, ${s.errorType}, ${s.respExpr}, ReturnType<typeof ${s.keysObj}.${s.fnName}>>({` : '    queryOptions({',
       `      queryKey: ${s.keysObj}.${s.fnName}(${names}),`,
       `      queryFn: ({ signal }) => ${s.apiObj}.${s.fnName}(${[names, 'signal'].filter(Boolean).join(', ')}),`,
       ...lines('      ', opt),
       '    }),',
+      ...(s.infinite ? [infiniteOption45(s)] : []),
     ].join('\n');
   });
 
@@ -108,7 +130,7 @@ export function keysAndOptions(specs: Spec[]): string {
       hasDomain ? `const ${root} = ['${f.domain}'] as const;\n` : '',
       jsdoc(['queryKey 팩토리 — 키는 반드시 여기서만 만든다 (무효화/프리페치 시 재사용)']).trimEnd(),
       `export const ${f.keysObj} = {`,
-      hasDomain ? `  all: ${root},` : '',
+      ...(hasDomain ? (specs.some((s) => s.keyStyle === 'hierarchical') ? scopeEntries(specs, `...${root}`, root) : [`  all: ${root},`]) : []),
       ...keyEntries,
       '};',
     ]
@@ -128,7 +150,7 @@ export function queryHook45(s: Spec): string {
   const qArgs = namesOf(argsFor(s));
   const en = enabledExpr(s, true);
   const keyType = `ReturnType<typeof ${s.keysObj}.${s.fnName}>`;
-  const optType = `Omit<UseQueryOptions<${s.respExpr}, Error, TData, ${keyType}>, 'queryKey' | 'queryFn'>`;
+  const optType = `Omit<UseQueryOptions<${s.respExpr}, ${s.errorType}, TData, ${keyType}>, 'queryKey' | 'queryFn'>`;
   return [
     jsdoc([
       s.desc || null,
@@ -150,11 +172,11 @@ export function queryHook45(s: Spec): string {
 }
 
 export function query4(specs: Spec[]): string {
-  return [keysAndOptions(specs), ...specs.map(queryHook45)].join('\n\n');
+  return [keysAndOptions(specs), ...specs.flatMap((s) => [queryHook45(s), ...(s.infinite ? [infiniteHook45(s)] : [])])].join('\n\n');
 }
 
 export function query5(specs: Spec[]): string {
-  return [keysAndOptions(specs), ...specs.map(query5Extras)].join('\n\n');
+  return [keysAndOptions(specs), ...specs.flatMap((s) => [query5Extras(s), ...(s.infinite ? [infiniteHook45(s)] : [])])].join('\n\n');
 }
 
 /** L5: 훅 + Suspense · prefetch · invalidate 헬퍼 */
@@ -164,7 +186,9 @@ export function query5Extras(s: Spec): string {
   const names = namesOf(args);
   const base = s.hookName.replace(/^use/, '');
   const prefixKey =
-    s.keyStyle === 'domainPrefix' ? `[...${s.keysObj}.all, '${s.fnName}']` : `['${s.fnName}']`;
+    s.keyStyle === 'domainPrefix' ? `[...${s.keysObj}.all, '${s.fnName}']`
+    : s.keyStyle === 'hierarchical' ? `[...${s.keysObj}.${s.keyScope}s(), '${s.fnName}']`
+    : `['${s.fnName}']`;
   const invalidateKey = s.paramsArgType
     ? `params ? ${s.keysObj}.${s.fnName}(params) : ${prefixKey}`
     : `${s.keysObj}.${s.fnName}()`;

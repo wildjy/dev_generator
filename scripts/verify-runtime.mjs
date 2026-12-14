@@ -2,6 +2,8 @@
 //   - api 함수  : 메서드 · 경로(path 파라미터 치환) · 쿼리스트링 · 요청 본문 · 반환값(래퍼 해제)
 //   - 조회 훅   : queryKey 가 파라미터마다 구분되는지, queryFn 결과가 맞는지 (L5: prefetch · 응답 구조 검증)
 //   - 변경 훅   : 요청 · 반환값, 성공 후 무효화 대상 조회 캐시가 실제로 무효화되는지
+//   - 무한 스크롤: 첫 페이지 요청(페이지 파라미터 = 시작값 / 커서 없음) · 다음 페이지 요청 · 키가 일반 훅과 다른지
+//   - 캐시 직접 갱신: setData 는 응답이 대상 캐시에 들어가는지, 낙관적 업데이트는 요청 값이 합쳐지고 실패하면 되돌아가는지
 // 훅은 React 렌더 없이 검사한다: useQuery / useMutation 이 받은 옵션을 가로채 진짜 QueryClient 로 실행.
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
@@ -15,16 +17,19 @@ import { QueryClient, MutationObserver } from '@tanstack/query-core';
 export * from '@tanstack/query-core';
 export const queryOptions = (o) => o;
 export const mutationOptions = (o) => o;
+export const infiniteQueryOptions = (o) => o;
 const g = globalThis.__rt;
 const hookResult = (kind, o) => { g.captured.push({ kind, options: o }); return { data: undefined, isLoading: false, isPending: false, isError: false, mutate: () => {}, mutateAsync: async () => {} }; };
 export const useQuery = (o) => hookResult('query', o);
 export const useSuspenseQuery = (o) => hookResult('suspense', o);
 export const useMutation = (o) => hookResult('mutation', o);
+export const useInfiniteQuery = (o) => hookResult('infinite', o);
 export const useQueryClient = () => g.client;
 `;
 const CLIENT_STUB = `
 import ky from 'ky';
 export default function apiClient() { return ky.create({ prefixUrl: globalThis.__rt.prefixUrl, retry: 0 }); }
+export class ApiError extends Error { status = 0; }
 `;
 
 /** 파라미터 타입별 예시 값 (두 벌: 키가 파라미터마다 달라지는지 보려고) */
@@ -49,19 +54,25 @@ const getPath = (obj, key) => key.split('.').reduce((o, k) => (o == null ? o : o
 const show = (v) => inspect(v, { depth: 4, breakLength: Infinity });
 
 export async function runRuntime({ root, out, cases, settings, helpers }) {
-  const { buildSpec, positionalArgs, argsFor } = helpers;
+  const { buildSpec, positionalArgs, argsFor, cachePlan } = helpers;
   const rt = (globalThis.__rt = { captured: [], client: null, prefixUrl: '' });
 
   // ── 목 서버: 요청을 기록하고, 경로가 맞는 API 의 응답 예시를 돌려준다
   let routes = [];
   let requests = [];
   let override = null;
+  /** 다음 요청을 이 상태 코드로 실패시킨다 (낙관적 업데이트 되돌리기 검사) */
+  let failStatus = 0;
   const server = createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', () => {
       const url = new URL(req.url, 'http://x');
       requests.push({ method: req.method, path: url.pathname, query: url.searchParams, body: raw });
+      if (failStatus) {
+        res.writeHead(failStatus).end();
+        return;
+      }
       const r = routes.find((x) => x.method === req.method && x.re.test(url.pathname));
       const body = override ?? (r ? r.response : '');
       if (!r && override === null) {
@@ -221,6 +232,69 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       return Object.fromEntries(args.map((a) => [a.name, v[a.name]]));
     };
 
+    /** 무한 스크롤 훅: 첫 페이지 · 다음 페이지 요청, 키 구분, L5 prefetch */
+    const checkInfinite = async (input, s, v, tag, normalKey) => {
+      const inf = s.infinite;
+      const t = `${tag} (무한 스크롤)`;
+      const name = inf.param.name;
+      const hook = exportsAll[`${s.hookName}Infinite`];
+      if (!check(t, typeof hook === 'function', `${s.hookName}Infinite 없음`)) return;
+      const vRest = { ...v };
+      delete vRest[name];
+      let args;
+      if (c.level >= 4) {
+        const p = paramsObj(s, vRest);
+        if (p) delete p[name];
+        const rest = s.pathParams.length + s.queryParams.length > 1;
+        args = [...(rest ? [p] : []), ...(s.enabledBy ? [v[s.enabledBy]] : [])];
+      } else {
+        const names = positionalArgs(s, s.enabledBy ? [{ name: s.enabledBy }] : []).map((a) => a.name).filter((n) => n !== name);
+        args = names.map((n) => vRest[n]);
+      }
+      const cap = capture(hook, args);
+      if (!check(t, cap?.kind === 'infinite' && typeof cap.options.queryFn === 'function', 'useInfiniteQuery 옵션 없음')) return;
+      check(t, !isDeepStrictEqual(cap.options.queryKey, normalKey), `일반 훅과 키가 같음 ${show(normalKey)}`);
+      check(t, cap.options.queryKey.includes('infinite'), `키에 infinite 가 없음 ${show(cap.options.queryKey)}`);
+      const expRet = expectReturn(input, s);
+      const client = newClient();
+      requests = [];
+      let data;
+      try {
+        data = await client.fetchInfiniteQuery(cap.options);
+      } catch (e) {
+        fail(t, `첫 페이지 실패 — ${e.message}`);
+        return;
+      }
+      const first = inf.mode === 'page' ? Number(inf.initial) : undefined;
+      const exp1 = expectRequest(input, s, { ...vRest, [name]: first });
+      if (first === undefined) delete exp1.query[name];
+      for (const q of s.queryParams) if (!q.required && vRest[q.name] === undefined && q.name !== name) delete exp1.query[q.name];
+      checkRequest(`${t} 첫 페이지`, requests[0], exp1);
+      check(t, isDeepStrictEqual(data.pages[0], expRet), `첫 페이지 ${show(data.pages[0])}`);
+      const next = cap.options.getNextPageParam(expRet, [expRet], data.pageParams[0], data.pageParams);
+      if (next !== undefined && next !== null) {
+        requests = [];
+        try {
+          const two = await newClient().fetchInfiniteQuery({ ...cap.options, pages: 2 });
+          check(t, two.pages.length === 2, `두 페이지를 받지 못함 (${two.pages.length})`);
+          const exp2 = expectRequest(input, s, { ...vRest, [name]: next });
+          for (const q of s.queryParams) if (!q.required && vRest[q.name] === undefined && q.name !== name) delete exp2.query[q.name];
+          checkRequest(`${t} 다음 페이지`, requests[1], exp2);
+        } catch (e) {
+          fail(t, `다음 페이지 실패 — ${e.message}`);
+        }
+      }
+      if (c.level >= 5) {
+        const base = s.hookName.replace(/^use/, '');
+        const prefetch = exportsAll[`prefetch${base}Infinite`];
+        if (check(t, typeof prefetch === 'function', `prefetch${base}Infinite 없음`)) {
+          const qc = newClient();
+          await prefetch(qc, ...args.slice(0, s.pathParams.length + s.queryParams.length > 1 ? 1 : 0));
+          check(t, isDeepStrictEqual(qc.getQueryData(cap.options.queryKey)?.pages?.[0], expRet), 'prefetch 결과가 무한 스크롤 키 캐시에 없음');
+        }
+      }
+    };
+
     // 조회 훅 옵션 (무효화 확인용으로 재사용)
     const queryOpts = new Map();
 
@@ -293,6 +367,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
             check(tag, warns.length > 0, '응답 구조가 달라도 경고가 뜨지 않음');
           }
         }
+        if (s.infinite) await checkInfinite(input, s, v, tag, cap.options.queryKey);
       }
     }
 
@@ -308,7 +383,9 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       if (!check(tag, cap && typeof cap.options.mutationFn === 'function', 'useMutation 옵션(mutationFn) 없음')) continue;
 
       // 무효화 대상 조회를 먼저 캐시에 올려 둔다
-      const targets = s.level >= 3 ? s.invalidate.filter((k) => queryOpts.has(k)) : [];
+      const plan = s.level >= 4 && s.cacheMode ? cachePlan(s, specs.map((x) => x.s).filter((x) => !x.isMutation)) : undefined;
+      const cacheOk = plan && typeof plan !== 'string' && queryOpts.has(s.cacheTarget);
+      const targets = s.level >= 3 ? [...new Set([...s.invalidate, ...(cacheOk ? [s.cacheTarget] : [])])].filter((k) => queryOpts.has(k)) : [];
       for (const k of targets) await client.fetchQuery(queryOpts.get(k)).catch(() => {});
       const invalidated = [];
       const realInv = client.invalidateQueries.bind(client);
@@ -324,6 +401,33 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       }
       checkRequest(tag, requests[0], expectRequest(input, s, v));
       check(tag, isDeepStrictEqual(got, expectReturn(input, s)), `반환값 ${show(got)}`);
+
+      if (cacheOk) {
+        const key = queryOpts.get(s.cacheTarget).queryKey;
+        const targetSpec = specs.find((x) => x.s.fnName === s.cacheTarget);
+        const before = expectReturn(targetSpec.input, targetSpec.s);
+        const t2 = `${tag} (${s.cacheMode} → ${s.cacheTarget})`;
+        if (s.cacheMode === 'setData') check(t2, isDeepStrictEqual(client.getQueryData(key), got), `대상 캐시가 응답으로 바뀌지 않음 ${show(client.getQueryData(key))}`);
+        else {
+          const merged = { ...before, ...vars };
+          check(t2, isDeepStrictEqual(client.getQueryData(key), merged), `요청 값이 대상 캐시에 합쳐지지 않음 ${show(client.getQueryData(key))}`);
+          check(t2, !!client.getQueryState(key)?.isInvalidated, '끝난 뒤 대상 캐시를 다시 맞추지(무효화) 않음');
+          // 실패하면 되돌아가는지
+          const c2 = (rt.client = newClient());
+          await c2.fetchQuery(queryOpts.get(s.cacheTarget));
+          const cap2 = capture(hook, []);
+          failStatus = 500;
+          let failed = false;
+          try {
+            await c2.getMutationCache().build(c2, cap2.options).execute(vars);
+          } catch {
+            failed = true;
+          }
+          failStatus = 0;
+          check(t2, failed, '실패 응답인데 오류가 나지 않음');
+          check(t2, isDeepStrictEqual(c2.getQueryData(key), before), `실패 후 이전 값으로 되돌아가지 않음 ${show(c2.getQueryData(key))}`);
+        }
+      }
 
       if (s.level >= 3) {
         for (const k of s.invalidate) {

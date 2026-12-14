@@ -1,4 +1,4 @@
-import { type ApiInput, camelCase, type KeyStyle, type Shape } from '@/entities/api';
+import { type ApiInput, buildSpec, camelCase, defaultApiSettings, type KeyStyle, type Shape } from '@/entities/api';
 
 export function keyPreview(v: ApiInput, style: KeyStyle): string {
   const fn = `'${v.fnName || 'fnName'}'`;
@@ -11,6 +11,10 @@ export function keyPreview(v: ApiInput, style: KeyStyle): string {
       return names.length ? `[${fn}, { ${names.join(', ')} }]` : `[${fn}]`;
     case 'static':
       return `[${fn}]`;
+    case 'hierarchical': {
+      const scope = buildSpec(v, defaultApiSettings(), 4).keyScope;
+      return `['${camelCase(v.domain) || 'common'}', '${scope}', ${[fn, ...names].join(', ')}]`;
+    }
     default:
       return `[${[fn, ...names].join(', ')}]`;
   }

@@ -23,6 +23,7 @@ await build({
       "export { analyzeApiUrl, suggestDomain } from './features/api-codegen/model/analyze';",
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
+      "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -33,7 +34,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { cachePlan, generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -50,7 +51,7 @@ const write = (p, c) => {
 
 write(
   join(out, 'cases/shared/api/index.ts'),
-  "import ky, { type KyInstance } from 'ky';\nexport default function apiClient(): KyInstance {\n  return ky.create({ prefixUrl: '/' });\n}\n",
+  "import ky, { type KyInstance } from 'ky';\nexport default function apiClient(): KyInstance {\n  return ky.create({ prefixUrl: '/' });\n}\n/** 오류 타입 설정 검사용 */\nexport class ApiError extends Error {\n  status = 0;\n}\n",
 );
 
 // 변형 케이스: 각 예시를 조회/변경 양쪽으로, keyStyle 전부
@@ -59,16 +60,34 @@ for (const sample of API_SAMPLES) {
   const base = sample.input();
   variants.push({ name: sample.name, input: base });
   if (base.method !== 'GET') variants.push({ name: `${sample.name} [purpose 반전]`, input: { ...base, purpose: base.purpose === 'query' ? 'mutation' : 'query' } });
-  for (const keyStyle of ['fnName', 'domainPrefix', 'paramsObject', 'static'])
+  for (const keyStyle of ['fnName', 'domainPrefix', 'paramsObject', 'static', 'hierarchical'])
     if (keyStyle !== base.keyStyle && base.method === 'GET') variants.push({ name: `${sample.name} [${keyStyle}]`, input: { ...base, keyStyle } });
 }
 // 엣지: 파라미터/응답 없음, text · boolean 응답, body 배열
 const GET = () => API_SAMPLES.find((x) => x.input().method === 'GET').input();
+const json = (v) => JSON.stringify(v, null, 2);
 const POST_Q = () => API_SAMPLES.find((x) => { const i = x.input(); return i.method === 'POST' && i.purpose === 'query'; }).input();
 variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...GET(), url: 'GET /api/v1/categories', fnName: 'getCategories', params: [], responseExample: '', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'text 응답', input: { ...GET(), url: 'GET /api/v1/health', fnName: 'getHealth', params: [], responseExample: 'OK', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'boolean 응답', input: { ...GET(), url: 'GET /api/v1/products/{productId}/in-stock', fnName: 'checkInStock', params: [{ id: 'x', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: 'true', typeName: '', unwrapKey: '', enabledBy: 'userId' } });
 variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POST /api/v1/carts/{cartId}/items', fnName: 'addCartItems', purpose: 'mutation', params: [{ id: 'z', name: 'cartId', type: 'string', in: 'path', required: true, desc: '' }], bodyExample: '[{"productId":1,"option":null},{"productId":2}]', responseExample: '{"added":2}' } });
+
+// 무한 스크롤: 응답 모양별 자동 판단식 · 직접 입력 · 문자열 페이지 · 페이지 파라미터뿐인 API
+{
+  const list = GET();
+  const pageOf = (data) => json(data);
+  const item = { id: 1, name: '상품' };
+  const inf = (name, patch) => variants.push({ name: `무한 스크롤: ${name}`, input: { ...list, unwrapKey: '', ...patch } });
+  inf('hasNext 필드', { responseExample: pageOf({ items: [item], hasNext: true }) });
+  inf('last 필드 (Spring Page)', { responseExample: pageOf({ content: [item], last: false, number: 0 }), infiniteStart: '0' });
+  inf('totalPages · 0부터', { responseExample: pageOf({ items: [item], totalPages: 3 }), infiniteStart: '0', keyStyle: 'hierarchical' });
+  inf('응답이 배열', { responseExample: pageOf([item]), keyStyle: 'fnName' });
+  inf('판단식 직접 입력', { responseExample: pageOf({ items: [item], totalCount: 10 }), infiniteNext: 'lastPageParam < 3 ? lastPageParam + 1 : undefined', keyStyle: 'domainPrefix' });
+  inf('판단 불가 (경고)', { responseExample: pageOf({ ok: true }) });
+  inf('문자열 페이지 · enabledBy', { params: list.params.map((p) => (p.name === 'page' ? { ...p, type: 'string' } : p)), enabledBy: 'userId', responseExample: pageOf({ items: [item], hasNext: false }) });
+  inf('페이지 파라미터뿐', { url: 'GET /api/v1/notices?page=1', fnName: 'getNotices', params: [{ id: 'n', name: 'page', type: 'number', in: 'query', required: true, desc: '' }], responseExample: pageOf({ items: [item], hasNext: true }), keyStyle: 'static' });
+  inf('커서 · 필수 → 선택', { url: 'GET /api/v1/feeds?after={after}', fnName: 'getFeeds', infinite: 'cursor', infiniteParam: 'after', params: [{ id: 'a', name: 'after', type: 'number', in: 'query', required: true, desc: '' }], responseExample: pageOf({ items: [item], nextCursor: 77 }), keyStyle: 'hierarchical' });
+}
 
 // curl 입력: 같은 쿼리 키 반복(배열) · 선택 쿼리 · -d 본문. 파라미터는 화면의 "URL 분석"처럼 parseUrl 결과로 채운다
 const CURL_GET = `curl -X 'GET' \\
@@ -140,10 +159,24 @@ if (parseFails.length) process.exitCode = 1;
 // 쌓기: 여러 API 를 한 번에 (도메인 2개 · 조회+변경 · 타입 이름 충돌 · 같은 타입 공유)
 const all = API_SAMPLES.map((x) => x.input());
 const stacks = [
-  { name: '쌓기: 예시 7종 전부', inputs: all },
+  { name: '쌓기: 예시 전부', inputs: all },
   { name: '쌓기: 상품 조회 2 + 수정 (도메인 prefix 무효화)', inputs: [all[0], all[1], { ...all[4], invalidateKeys: 'getProducts, getProduct' }] },
   { name: '쌓기: 같은 응답 모양 공유', inputs: [all[1], { ...all[1], fnName: 'getProductPreview', url: 'GET /api/v1/products/{productId}/preview' }] },
   { name: '쌓기: 같은 도메인 조회 키 방식 혼합', inputs: [{ ...all[0], keyStyle: 'fnName' }, { ...all[1], keyStyle: 'domainPrefix' }, { ...all[2], keyStyle: 'paramsObject' }] },
+  {
+    name: '쌓기: 계층형 키 (목록 · 상세 · 리뷰 + 수정 · 삭제)',
+    inputs: [{ ...all[0], keyStyle: 'hierarchical' }, { ...all[1], keyStyle: 'hierarchical' }, all[7], { ...all[4], keyStyle: 'hierarchical' }, { ...all[6], keyStyle: 'hierarchical', invalidateKeys: '' }],
+  },
+  {
+    name: '쌓기: 응답으로 캐시 갱신 (setData)',
+    inputs: [all[1], { ...all[4], responseExample: all[1].responseExample.replace('"무선 키보드"', '"무선 키보드 v2"').replace('39000', '42000'), cacheMode: 'setData', cacheTarget: 'getProduct', invalidateKeys: 'getProducts' }, all[0]],
+  },
+  { name: '쌓기: 낙관적 업데이트 (재고 → 상세)', inputs: [all[1], all[5]] },
+  { name: '쌓기: 낙관적 업데이트 (다른 도메인 대상 · 계층형)', inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'getProduct', invalidateKeys: '' }] },
+  { name: '쌓기: 캐시 갱신 대상 없음 (TODO 주석)', inputs: [{ ...all[4], cacheMode: 'setData', cacheTarget: 'getProduct' }] },
+  { name: '설정: 오류 타입 DefaultError', inputs: all, settings: { ...settings, errorType: 'DefaultError' } },
+  { name: '설정: 오류 타입 HTTPError (ky)', inputs: all, settings: { ...settings, errorType: 'HTTPError', errorImport: "import type { HTTPError } from 'ky';" } },
+  { name: '설정: 오류 타입 ApiError (직접 만든 타입)', inputs: all, settings: { ...settings, errorType: 'ApiError', errorImport: "import type { ApiError } from '@/shared/api';" } },
 ];
 
 // Swagger(OpenAPI) 문서 → 입력값 변환 검사
@@ -185,7 +218,7 @@ for (const v of variants) {
 for (const v of stacks) {
   for (const level of [1, 2, 3, 4, 5]) {
     const dir = join(out, 'cases', `c${String(n++).padStart(3, '0')}`);
-    const res = generateApiStack(v.inputs, settings, level);
+    const res = generateApiStack(v.inputs, v.settings ?? settings, level);
     index.push(`${dir}  ←  ${v.name} / L${level}`);
     runCases.push({ name: `${v.name} / L${level}`, dir, level, inputs: v.inputs, files: res.files.map((f) => f.path) });
     for (const f of res.files) {
@@ -257,10 +290,10 @@ try {
 
 console.log('2) 실행 검사 중 (목 서버로 실제 요청)...');
 const { runRuntime } = await import('./verify-runtime.mjs');
-const rt = await runRuntime({ root, out, cases: runCases, settings, helpers: { buildSpec, positionalArgs, argsFor } });
+const rt = await runRuntime({ root, out, cases: runCases, settings, helpers: { buildSpec, positionalArgs, argsFor, cachePlan } });
 // Swagger 변환 케이스는 문서마다 prefix 설정이 달라 따로 실행
 for (const set of openapiSets) {
-  const r2 = await runRuntime({ root, out, cases: openapiCases.filter((x) => x.set === set).map((x) => x.c), settings: set.settings, helpers: { buildSpec, positionalArgs, argsFor } });
+  const r2 = await runRuntime({ root, out, cases: openapiCases.filter((x) => x.set === set).map((x) => x.c), settings: set.settings, helpers: { buildSpec, positionalArgs, argsFor, cachePlan } });
   rt.checks += r2.checks;
   rt.failures.push(...r2.failures);
 }
@@ -270,4 +303,4 @@ if (rt.failures.length) {
   if (rt.failures.length > 40) console.error(`     ... 외 ${rt.failures.length - 40}개`);
   process.exit(1);
 }
-console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응답 · queryKey · 캐시 무효화)`);
+console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응답 · queryKey · 캐시 무효화 · 무한 스크롤 · 캐시 직접 갱신)`);

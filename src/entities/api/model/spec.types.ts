@@ -1,7 +1,7 @@
 import type { Level } from '@/shared/lib/generator';
 import type { TypeModel } from '../lib/printType';
 import type { Shape } from './shape';
-import type { ApiInput, ApiSettings, ParamRow } from './types';
+import type { ApiInput, ApiSettings, CacheMode, InfiniteMode, ParamRow } from './types';
 
 export type BodyMode = 'none' | 'rows' | 'exampleFields' | 'exampleWhole';
 
@@ -45,6 +45,16 @@ export interface Spec {
   enabledBy: string;
   invalidate: string[];
   keyStyle: ApiInput['keyStyle'];
+  /** hierarchical 키의 범위 — 경로 파라미터가 있으면 detail(하나), 없으면 list(목록) */
+  keyScope: 'list' | 'detail';
+  /** 무한 스크롤 훅 (없으면 만들지 않음) */
+  infinite?: InfiniteSpec;
+  /** 변경 후 캐시 직접 갱신 (L4+) */
+  cacheMode: CacheMode;
+  cacheTarget: string;
+  /** 훅 오류 타입 (L3+) · 그 import 문 */
+  errorType: string;
+  errorImport: string;
   staleTime: string;
   refetchOnWindowFocus: ApiInput['refetchOnWindowFocus'];
   warnings: string[];
@@ -58,4 +68,19 @@ export interface Arg {
   desc?: string;
   /** enabled 판단에 쓸 원시 타입 (body 객체는 undefined) */
   prim?: ParamRow['type'];
+}
+
+/** 무한 스크롤 명세 (lib/infinite.ts) */
+export interface InfiniteSpec {
+  mode: Exclude<InfiniteMode, ''>;
+  /** 페이지 번호 · 커서를 보내는 쿼리 파라미터 */
+  param: ParamRow;
+  /** initialPageParam 식 (예: 1, undefined as string | undefined) */
+  initial: string;
+  /** API 함수에 넘길 식 (보통 pageParam) */
+  pageArg: string;
+  /** getNextPageParam 본문 식 */
+  next: string;
+  /** 판단식 설명 (주석용) */
+  how: string;
 }
