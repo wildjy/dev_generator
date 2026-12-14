@@ -1,0 +1,143 @@
+/** 스키마 → 구조(Shape) · 예시 값 ($ref · allOf · oneOf/anyOf · nullable · enum · 배열) */
+import { type Field, pascalCase, type Shape } from '@/entities/api';
+import type { Json } from '../model/types';
+import { MAX_DEPTH } from '../model/constants';
+
+export const refName = (ref: string) => ref.split('/').pop() ?? '';
+/** DTO / Dto 꼬리 제거, 식별자로 쓸 수 있게 정리 */
+export const typeNameOf = (name: string) => pascalCase(name.replace(/(DTO|Dto|dto)$/, '')) || '';
+
+export function resolveRef(doc: Json, ref: string): Json {
+  if (!ref.startsWith('#/')) return undefined; // 외부 파일 참조는 지원하지 않음
+  return ref
+    .slice(2)
+    .split('/')
+    .map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'))
+    .reduce((o: Json, k) => (o == null ? o : o[k]), doc);
+}
+
+/** $ref 를 따라가 실제 스키마와 이름을 얻는다 */
+export function deref(doc: Json, schema: Json, seen: string[] = []): { schema: Json; name?: string; seen: string[] } {
+  let s = schema;
+  let name: string | undefined;
+  const chain = [...seen];
+  for (let i = 0; s && s.$ref && i < 20; i++) {
+    if (chain.includes(s.$ref)) return { schema: undefined, name, seen: chain }; // 순환 참조
+    chain.push(s.$ref);
+    name = refName(s.$ref);
+    s = resolveRef(doc, s.$ref);
+  }
+  return { schema: s, name, seen: chain };
+}
+
+export const typeOfSchema = (s: Json): string | undefined => {
+  if (!s) return undefined;
+  if (Array.isArray(s.type)) return s.type.find((t: string) => t !== 'null');
+  return s.type;
+};
+export const isNullable = (s: Json) => !!s && (s.nullable === true || (Array.isArray(s.type) && s.type.includes('null')));
+
+/** 스키마 → 구조(Shape). 순환 참조는 unknown 으로 끊는다 */
+export function schemaToShape(doc: Json, schema: Json, seen: string[] = [], depth = 0): Shape {
+  if (!schema || depth > MAX_DEPTH) return { kind: 'unknown' };
+  const r = deref(doc, schema, seen);
+  const s = r.schema;
+  if (!s) return { kind: 'unknown' };
+  const base = shapeOf(doc, s, r.seen, depth, r.name);
+  return isNullable(s) || isNullable(schema) ? withNull(base) : base;
+}
+
+export const withNull = (s: Shape): Shape =>
+  s.kind === 'null' ? s : s.kind === 'union' ? (s.options.some((o) => o.kind === 'null') ? s : { kind: 'union', options: [...s.options, { kind: 'null' }] }) : { kind: 'union', options: [s, { kind: 'null' }] };
+
+export function shapeOf(doc: Json, s: Json, seen: string[], depth: number, name?: string): Shape {
+  // allOf: 객체들을 합친다
+  if (Array.isArray(s.allOf)) {
+    const parts = s.allOf.map((p: Json) => schemaToShape(doc, p, seen, depth + 1));
+    const own = s.properties ? shapeOf(doc, { ...s, allOf: undefined }, seen, depth) : undefined;
+    const objs = [...parts, ...(own ? [own] : [])].filter((p): p is Extract<Shape, { kind: 'object' }> => p.kind === 'object');
+    if (objs.length && objs.length === parts.length + (own ? 1 : 0)) {
+      const fields = new Map<string, Field>();
+      for (const o of objs) for (const f of o.fields) fields.set(f.key, f);
+      const required: string[] = s.required ?? [];
+      for (const k of required) if (fields.has(k)) fields.set(k, { ...fields.get(k)!, optional: false });
+      return { kind: 'object', fields: [...fields.values()], name: name ? typeNameOf(name) : undefined };
+    }
+    // 하나뿐이면 그것 (nullable 래핑용 allOf: [{$ref}] 패턴)
+    if (parts.length === 1 && !own) return nameIt(parts[0], name);
+  }
+  // oneOf / anyOf: type 이 같이 지정돼 있으면 그 타입을, 아니면 유니온
+  const alts = s.oneOf ?? s.anyOf;
+  if (Array.isArray(alts) && alts.length) {
+    const t = typeOfSchema(s);
+    if (t && t !== 'object') return prim(t, s);
+    const options = alts.map((a: Json) => schemaToShape(doc, a, seen, depth + 1));
+    return dedupeUnion(options);
+  }
+  if (Array.isArray(s.enum) && s.enum.length) {
+    const vals = s.enum.filter((v: unknown) => v !== null);
+    const t = typeOfSchema(s) ?? (typeof vals[0] === 'number' ? 'number' : 'string');
+    const shape = prim(t, s);
+    if (shape.kind === 'prim') shape.enum = vals;
+    return s.enum.includes(null) ? withNull(shape) : shape;
+  }
+  const t = typeOfSchema(s) ?? (s.properties ? 'object' : s.items ? 'array' : undefined);
+  if (t === 'array') return { kind: 'array', item: s.items ? schemaToShape(doc, s.items, seen, depth + 1) : { kind: 'unknown' } };
+  if (t === 'object') {
+    // 속성이 정의되지 않은 객체 (additionalProperties · 데코레이터 누락 DTO 등) → 구조를 알 수 없음
+    if (!s.properties || !Object.keys(s.properties).length) return { kind: 'unknown' };
+    const required: string[] = s.required ?? [];
+    const fields: Field[] = Object.entries<Json>(s.properties).map(([key, p]) => {
+      const desc = typeof p?.description === 'string' ? p.description : undefined;
+      return { key, shape: schemaToShape(doc, p, seen, depth + 1), optional: !required.includes(key), desc: desc || undefined };
+    });
+    return { kind: 'object', fields, name: name ? typeNameOf(name) : undefined };
+  }
+  if (t) return prim(t, s);
+  return { kind: 'unknown' };
+}
+
+export const nameIt = (s: Shape, name?: string): Shape => (s.kind === 'object' && name && !s.name ? { ...s, name: typeNameOf(name) } : s);
+
+export function prim(t: string, s: Json): Shape {
+  if (t === 'integer' || t === 'number') return { kind: 'prim', t: 'number', example: exampleValue(s) };
+  if (t === 'boolean') return { kind: 'prim', t: 'boolean', example: exampleValue(s) };
+  if (t === 'string') return { kind: 'prim', t: 'string', example: exampleValue(s) };
+  return { kind: 'unknown' };
+}
+
+export const exampleValue = (s: Json) => (s?.example !== undefined ? s.example : s?.default !== undefined ? s.default : Array.isArray(s?.enum) ? s.enum[0] : undefined);
+
+export function dedupeUnion(options: Shape[]): Shape {
+  const out: Shape[] = [];
+  for (const o of options.flatMap((x) => (x.kind === 'union' ? x.options : [x]))) {
+    if (o.kind === 'prim' && out.some((x) => x.kind === 'prim' && x.t === o.t && !x.enum && !o.enum)) continue;
+    if (o.kind === 'null' && out.some((x) => x.kind === 'null')) continue;
+    out.push(o);
+  }
+  return out.length === 1 ? out[0] : { kind: 'union', options: out };
+}
+
+/** 구조 → 예시 JSON 값 (목 서버 · 테스트 · 예시 칸 표시용) */
+export function exampleFromShape(s: Shape, key = ''): unknown {
+  switch (s.kind) {
+    case 'prim':
+      if (s.example !== undefined && s.example !== null && typeof s.example === s.t) return s.example;
+      if (s.enum?.length) return s.enum[0];
+      if (s.t === 'number') return 0;
+      if (s.t === 'boolean') return true;
+      return /date|At$|time/i.test(key) ? '2025-01-01T00:00:00.000Z' : key || 'string';
+    case 'null':
+      return null;
+    case 'unknown':
+      return {};
+    case 'array':
+      return [exampleFromShape(s.item, key)];
+    case 'union': {
+      const first = s.options.find((o) => o.kind !== 'null') ?? s.options[0];
+      return exampleFromShape(first, key);
+    }
+    case 'object':
+      return Object.fromEntries(s.fields.map((f) => [f.key, exampleFromShape(f.shape, f.key)]));
+  }
+}

@@ -1,14 +1,11 @@
-import type { Shape } from '../lib/inferType';
+/** API 한 개의 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts, 상수는 constants.ts) */
+import type { Shape } from './shape';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-export const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
-
 /** query = 조회용(useQuery), mutation = 변경용(useMutation) */
 export type Purpose = 'query' | 'mutation';
 export type ParamType = 'string' | 'number' | 'boolean' | 'string[]' | 'number[]';
 
-/** 배열 타입인지 (같은 쿼리 키를 여러 번 보내는 파라미터) */
-export const isArrayType = (t: string) => t.endsWith('[]');
 export type ParamIn = 'path' | 'query' | 'body';
 
 export interface ParamRow {
@@ -67,10 +64,6 @@ export interface SchemaSource {
   shape: Shape;
 }
 
-/** 입력칸 예시가 Swagger 에서 가져온 그대로면 그 구조를 돌려준다 */
-export const schemaShape = (src: SchemaSource | undefined, text: string): Shape | undefined =>
-  src && src.example.trim() === text.trim() ? src.shape : undefined;
-
 export interface ApiSettings {
   /** apiClient import 문 */
   apiClientImport: string;
@@ -83,45 +76,3 @@ export interface ApiSettings {
   /** URL 에서 제거할 prefix (apiClient prefixUrl 에 포함된 부분) */
   stripPrefix: string;
 }
-
-let seq = 0;
-export const newParamId = () => `p${Date.now().toString(36)}${(seq++).toString(36)}`;
-
-export const emptyParam = (partial: Partial<ParamRow> = {}): ParamRow => ({
-  id: newParamId(),
-  name: '',
-  type: 'string',
-  in: 'query',
-  required: true,
-  desc: '',
-  ...partial,
-});
-
-export const defaultApiInput = (): ApiInput => ({
-  url: '',
-  method: 'GET',
-  purpose: 'query',
-  domain: 'common',
-  fnName: '',
-  hookName: '',
-  description: '',
-  params: [],
-  keyStyle: 'fnName',
-  staleTime: '',
-  refetchOnWindowFocus: 'default',
-  enabledBy: '',
-  invalidateKeys: '',
-  typeName: '',
-  responseKind: 'auto',
-  responseExample: '',
-  unwrapKey: '',
-  bodyExample: '',
-});
-
-export const defaultApiSettings = (): ApiSettings => ({
-  apiClientImport: "import apiClient from '@/shared/api';",
-  apiClientCall: 'apiClient()',
-  typesImportPath: '../model/{domain}.types',
-  apiImportPath: '../api',
-  stripPrefix: '',
-});

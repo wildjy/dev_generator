@@ -1,56 +1,12 @@
 import type { Level } from '@/shared/lib/generator';
-import { infer, parseExample, type Shape } from '../lib/inferType';
-import { type ApiInput, type ApiSettings, type ParamRow, schemaShape } from './types';
+import { infer, parseExample } from '../lib/inferType';
+import type { Shape } from './shape';
+import type { BodyMode, Spec } from './spec.types';
+import type { ApiInput, ApiSettings, ParamRow } from './types';
+import { schemaShape } from '../lib/params';
 import { camelCase, isIdent, pascalCase, toHookName } from '../lib/naming';
 import { parseUrl, toRelativePath } from '../lib/parseUrl';
 import { buildModel, type TypeModel } from '../lib/printType';
-
-export type BodyMode = 'none' | 'rows' | 'exampleFields' | 'exampleWhole';
-
-/** 입력값 → 코드 생성에 필요한 정규화된 명세 */
-export interface Spec {
-  level: Level;
-  settings: ApiSettings;
-  method: ApiInput['method'];
-  isMutation: boolean;
-  domain: string;
-  apiObj: string;
-  keysObj: string;
-  queriesObj: string;
-  fnName: string;
-  hookName: string;
-  desc: string;
-  /** 원본 경로 (예: /api/v1/products/{productId}/reviews) */
-  rawPath: string;
-  /** origin 포함 원본 경로 (L1 fetch 용) */
-  fullPath: string;
-  /** ky 상대 경로 (예: products/{productId}/reviews) */
-  relPath: string;
-  pathParams: ParamRow[];
-  queryParams: ParamRow[];
-  bodyRows: ParamRow[];
-  /** 위치 인자 순서 (path+query, 필수 먼저) */
-  posArgs: ParamRow[];
-  bodyMode: BodyMode;
-  bodyTypeName: string;
-  bodyModel?: TypeModel;
-  paramsTypeName: string;
-  /** L4+ 단일 인자 타입 (없으면 '') */
-  paramsArgType: string;
-  respKind: 'json' | 'text' | 'void';
-  /** 응답(래퍼 해제 후) 타입식 */
-  respExpr: string;
-  respModel?: TypeModel;
-  /** 래퍼 정보 */
-  wrapper?: { key: string; fields: { key: string; shape: Shape }[]; concreteName: string };
-  typesImport: string;
-  enabledBy: string;
-  invalidate: string[];
-  keyStyle: ApiInput['keyStyle'];
-  staleTime: string;
-  refetchOnWindowFocus: ApiInput['refetchOnWindowFocus'];
-  warnings: string[];
-}
 
 const cleanRows = (rows: ParamRow[]) =>
   rows.filter((r) => r.name.trim()).map((r) => ({ ...r, name: r.name.trim() }));
@@ -222,48 +178,3 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     warnings,
   };
 }
-
-/** 응답을 받을 때 쓸 타입식 (래퍼 포함) */
-export const wireRespExpr = (s: Spec): string => {
-  if (!s.wrapper) return s.respExpr;
-  return s.level >= 4 ? `ApiResponse<${s.respExpr}>` : s.wrapper.concreteName;
-};
-
-export interface Arg {
-  name: string;
-  type: string;
-  optional: boolean;
-  desc?: string;
-  /** enabled 판단에 쓸 원시 타입 (body 객체는 undefined) */
-  prim?: ParamRow['type'];
-}
-
-/**
- * 위치 인자 목록 (L1~L3). 필수 인자가 먼저 오도록 정렬한다.
- * extra 는 필수 인자 뒤, 선택 인자 앞에 끼워 넣는다 (예: enabled 조건용 userId).
- */
-export const positionalArgs = (s: Spec, extra: Arg[] = []): Arg[] => {
-  const list: Arg[] = s.posArgs.map((r) => ({ name: r.name, type: r.type, optional: !r.required, desc: r.desc, prim: r.type }));
-  if (s.bodyMode === 'rows')
-    list.push(...s.bodyRows.map((r) => ({ name: r.name, type: r.type, optional: !r.required, desc: r.desc, prim: r.type })));
-  else if (s.bodyMode === 'exampleFields' || s.bodyMode === 'exampleWhole')
-    list.push({ name: 'body', type: s.bodyTypeName, optional: false, desc: '요청 본문' });
-  const req = list.filter((a) => !a.optional);
-  const opt = list.filter((a) => a.optional);
-  return [...req, ...extra, ...opt];
-};
-
-/** L4+ 단일 인자 목록 */
-export const objectArgs = (s: Spec, extra: Arg[] = []): Arg[] => [
-  ...(s.paramsArgType ? [{ name: 'params', type: s.paramsArgType, optional: false }] : []),
-  ...extra,
-];
-
-export const argsFor = (s: Spec, extra: Arg[] = []) => (s.level >= 4 ? objectArgs(s, extra) : positionalArgs(s, extra));
-
-export const sigOf = (args: Arg[]) => args.map((a) => `${a.name}${a.optional ? '?' : ''}: ${a.type}`).join(', ');
-export const namesOf = (args: Arg[]) => args.map((a) => a.name).join(', ');
-
-/** enabled 조건에 쓸 필수 원시 파라미터 */
-export const requiredPrimRows = (s: Spec): ParamRow[] =>
-  [...s.posArgs, ...(s.bodyMode === 'rows' ? s.bodyRows : [])].filter((r) => r.required && r.type !== 'boolean');

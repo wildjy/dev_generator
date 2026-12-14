@@ -1,4 +1,5 @@
-import { type HttpMethod, METHODS, type ParamType } from '../model/types';
+import { METHODS } from '../model/constants';
+import type { HttpMethod, ParamType } from '../model/types';
 import { camelCase, startsWithVerb } from './naming';
 
 export interface ParsedUrl {

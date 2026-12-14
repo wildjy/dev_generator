@@ -1,0 +1,91 @@
+/** API 테스트 실행기의 입력 · 결과 타입 */
+import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
+import type { OutputFile } from '@/shared/lib/generator';
+
+/** 목 서버가 흉내 낼 상황 */
+export type Scenario = 'ok' | 'slow' | 'shape' | 'empty' | 'html' | '400' | '401' | '404' | '500' | 'network' | 'timeout';
+
+export interface Exchange {
+  method: string;
+  url: string;
+  reqHeaders: [string, string][];
+  reqBody: string | null;
+  status?: number;
+  statusText?: string;
+  resHeaders?: [string, string][];
+  resBody?: string;
+  /** 연결 자체가 실패한 경우 */
+  failed?: string;
+  ms: number;
+}
+
+export type ErrorCategory = 'http' | 'network' | 'timeout' | 'parse' | 'code' | 'runner' | 'unknown';
+
+export interface ErrorInfo {
+  /** 실제로 던져진 오류 타입 (HTTPError, TimeoutError, TypeError …) */
+  name: string;
+  message: string;
+  category: ErrorCategory;
+  title: string;
+  causes: string[];
+  status?: number;
+  serverBody?: string;
+  /** 화면에서 처리하는 예시 코드 */
+  handling: string;
+}
+
+export interface TypeRow {
+  path: string;
+  expected: string;
+  actual: string;
+  status: 'ok' | 'missing' | 'type' | 'extra';
+}
+
+export interface InvalidateRow {
+  fn: string;
+  key: unknown;
+  invalidated: boolean;
+}
+
+export interface RunResult {
+  at: number;
+  api: string;
+  level: number;
+  scenario: Scenario | 'real';
+  kind: 'query' | 'mutation';
+  ok: boolean;
+  ms: number;
+  exchanges: Exchange[];
+  hasData: boolean;
+  data?: unknown;
+  error?: ErrorInfo;
+  /** React Query 쪽 정보 */
+  queryKey?: unknown;
+  mutationKey?: unknown;
+  rqStatus?: string;
+  failureCount?: number;
+  invalidated?: InvalidateRow[];
+  /** L5 응답 구조 경고 (warnShape) */
+  warns: string[];
+  /** 응답 타입 검사 (기대 타입이 있을 때) */
+  expectedType?: string;
+  typeRows?: TypeRow[];
+  /** 실행 순서 기록 */
+  steps: string[];
+}
+
+export interface RunOptions {
+  files: OutputFile[];
+  settings: ApiSettings;
+  level: number;
+  spec: Spec;
+  input: ApiInput;
+  /** 함께 쌓인 API (무효화 대상 확인 · 목 응답 라우팅) */
+  all: { input: ApiInput; spec: Spec }[];
+  /** 이름 → 값 (path · query · body 행 · enabledBy), body = 본문 JSON 값 */
+  values: Record<string, unknown>;
+  mode: 'mock' | 'real';
+  scenario: Scenario;
+  baseUrl: string;
+  headers: Record<string, string>;
+}

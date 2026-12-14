@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useState } from 'react';
+import { workspaceKeys } from '@/shared/config/storage';
+import { downloadText, load, loadRaw, pickTextFile, save } from '@/shared/lib/io';
+import type { AnyGenerator, GenerateResult, Level } from '@/shared/lib/generator';
+import type { Dialog, Preset } from './types';
+
+/**
+ * 생성기 작업 화면의 상태와 동작 — 어떤 생성기(Generator 플러그인)든 같다.
+ * - 입력 · 설정 · 레벨 · 쌓기 목록 저장, 코드 생성
+ * - 예시 · 프리셋 · 가져오기/내보내기 · 초기화 · 팝업 · 알림
+ */
+export function useGeneratorWorkspace(gen: AnyGenerator) {
+  const keys = useMemo(() => workspaceKeys(gen.id), [gen.id]);
+  const [input, setInput] = useState(() => load(keys.input, gen.defaultInput()));
+  const [settings, setSettings] = useState(() => load(keys.settings, gen.defaultSettings()));
+  const [level, setLevel] = useState<Level>(() => loadRaw<Level>(keys.level, 3));
+  const [snapshot, setSnapshot] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [presets, setPresets] = useState<Preset[]>(() => loadRaw(keys.presets, []));
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [presetName, setPresetName] = useState('');
+  const [toast, setToast] = useState('');
+  const [toastOn, setToastOn] = useState(false);
+  /** 쌓기 목록 (생성기가 generateMany 를 지원할 때) */
+  const canStack = !!gen.generateMany && !!gen.itemKey;
+  const [stack, setStack] = useState<unknown[]>(() => loadRaw(keys.stack, []));
+
+  useEffect(() => save(keys.input, input), [keys, input]);
+  useEffect(() => save(keys.settings, settings), [keys, settings]);
+  useEffect(() => save(keys.level, level), [keys, level]);
+  useEffect(() => save(keys.presets, presets), [keys, presets]);
+  useEffect(() => save(keys.stack, stack), [keys, stack]);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setToastOn(true);
+  };
+
+  // 출력 버튼을 누른 시점의 입력(snapshot)으로 생성 → 레벨/설정 변경 시 즉시 재생성
+  //   쌓기 지원 생성기는 쌓인 목록 전체로 생성 (출력할 때마다 목록에 추가/갱신)
+  const result: GenerateResult | null = useMemo(() => {
+    try {
+      if (canStack) return stack.length ? gen.generateMany!(stack, settings, level) : null;
+      if (!snapshot) return null;
+      return gen.generate(JSON.parse(snapshot), settings, level);
+    } catch (e) {
+      return { files: [], warnings: [`생성 중 오류: ${(e as Error).message}`] };
+    }
+  }, [gen, canStack, stack, snapshot, settings, level]);
+
+  const keyOf = (v: unknown) => (gen.itemKey ? gen.itemKey(v) : '');
+  const labelOf = (v: unknown) => (gen.itemLabel ? gen.itemLabel(v) : keyOf(v));
+  const currentIndex = canStack ? stack.findIndex((it) => keyOf(it) === keyOf(input)) : -1;
+  const currentChanged = currentIndex >= 0 && JSON.stringify(stack[currentIndex]) !== JSON.stringify(input);
+  const stale = canStack ? currentChanged : snapshot !== null && snapshot !== JSON.stringify(input);
+
+  const generate = () => {
+    const errs = gen.validate(input);
+    setErrors(errs);
+    if (errs.length) return;
+    if (!canStack) {
+      setSnapshot(JSON.stringify(input));
+      return;
+    }
+    const copy = JSON.parse(JSON.stringify(input));
+    if (currentIndex >= 0) {
+      setStack(stack.map((it, i) => (i === currentIndex ? copy : it)));
+      notify(`목록의 "${labelOf(input)}" 을(를) 갱신했습니다.`);
+    } else {
+      setStack([...stack, copy]);
+      notify(`"${labelOf(input)}" 을(를) 목록에 추가했습니다. (총 ${stack.length + 1}개)`);
+    }
+  };
+
+  const stackProps = canStack
+    ? {
+        items: stack.map((it) => ({ key: keyOf(it), label: labelOf(it) })),
+        currentIndex,
+        currentLabel: labelOf(input),
+        onLoad: (i: number) => {
+          setInput(JSON.parse(JSON.stringify(stack[i])));
+          notify(`"${labelOf(stack[i])}" 을(를) 입력창에 불러왔습니다.`);
+        },
+        onRemove: (i: number) => {
+          notify(`"${labelOf(stack[i])}" 을(를) 목록에서 뺐습니다.`);
+          setStack(stack.filter((_, j) => j !== i));
+        },
+        onClear: () => {
+          setStack([]);
+          notify('쌓인 목록을 모두 비웠습니다.');
+        },
+      }
+    : undefined;
+
+  // Ctrl+Enter 로 출력
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        generate();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const openSavePreset = () => {
+    setPresetName((input as { fnName?: string }).fnName || '');
+    setDialog('savePreset');
+  };
+
+  const savePreset = () => {
+    const name = presetName.trim();
+    if (!name) return;
+    setPresets([{ name, savedAt: new Date().toLocaleString(), input }, ...presets.filter((p) => p.name !== name)]);
+    setDialog(null);
+    notify(`프리셋 "${name}" 을(를) 저장했습니다.`);
+  };
+
+  const loadPreset = (p: Preset) => {
+    setInput({ ...gen.defaultInput(), ...(p.input as object) });
+    setDialog(null);
+    notify(`프리셋 "${p.name}" 을(를) 불러왔습니다.`);
+  };
+
+  const exportAll = () => {
+    downloadText(
+      `dev-generator-${gen.id}-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify({ generator: gen.id, settings, presets }, null, 2),
+      'application/json',
+    );
+    notify(`설정과 프리셋 ${presets.length}개를 내보냈습니다.`);
+  };
+
+  const importAll = async () => {
+    const text = await pickTextFile();
+    if (!text) return;
+    try {
+      const data = JSON.parse(text);
+      if (data.generator !== gen.id) throw new Error(`다른 생성기의 파일입니다 (${data.generator})`);
+      if (data.settings) setSettings({ ...gen.defaultSettings(), ...data.settings });
+      const incoming: Preset[] = Array.isArray(data.presets) ? data.presets : [];
+      const names = new Set(incoming.map((p) => p.name));
+      setPresets([...incoming, ...presets.filter((p) => !names.has(p.name))]);
+      notify(`가져오기 완료 — 설정 · 프리셋 ${incoming.length}개`);
+    } catch (e) {
+      notify(`가져오기 실패: ${(e as Error).message}`);
+    }
+  };
+
+  const Form = gen.Form;
+  const SettingsForm = gen.SettingsForm;
+
+  return { input, setInput, settings, setSettings, level, setLevel, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
+}

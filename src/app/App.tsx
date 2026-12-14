@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
 import { ApiTestPage } from '@/pages/api-test';
 import { GeneratorPage } from '@/pages/generator';
 import { PlannedPage } from '@/pages/planned';
@@ -22,14 +23,14 @@ const ICON_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z';
 const headerBtn = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
 
 export default function App() {
-  const [active, setActive] = useState(() => loadRaw('menu', MENU_ITEMS[0].id));
+  const [active, setActive] = useState(() => loadRaw(STORAGE_KEY.menu, MENU_ITEMS[0].id));
   const [menuOpen, setMenuOpen] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
-  useEffect(() => save('menu', active), [active]);
+  useEffect(() => save(STORAGE_KEY.menu, active), [active]);
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
-    save('theme', dark ? 'dark' : 'light');
+    save(STORAGE_KEY.theme, dark ? 'dark' : 'light');
   }, [dark]);
 
   const item = MENU_ITEMS.find((m) => m.id === active && !m.tool) ?? MENU_ITEMS[0];
@@ -44,8 +45,8 @@ export default function App() {
   // 다른 화면에서 메뉴 이동 요청 (예: 출력 패널의 "테스트" 버튼)
   useEffect(() => {
     const go = (e: Event) => setActive((e as CustomEvent<string>).detail);
-    window.addEventListener('dev-generator:navigate', go);
-    return () => window.removeEventListener('dev-generator:navigate', go);
+    window.addEventListener(NAVIGATE_EVENT, go);
+    return () => window.removeEventListener(NAVIGATE_EVENT, go);
   }, []);
 
   let page: ReactNode;

@@ -1,0 +1,168 @@
+/** API(Operation) 하나 → 입력값(ApiInput) — 파라미터 · 요청 본문 · 응답 스키마 · 이름 */
+import { type ApiInput, camelCase, defaultApiInput, emptyParam, isIdent, type ParamType, pascalCase, type SchemaSource, suggestFnName } from '@/entities/api';
+import type { ConvertOptions, ConvertResult, Json, OpenApiDoc, Operation } from '../model/types';
+import { JS_RESERVED } from '../model/constants';
+import { deref, exampleFromShape, refName, schemaToShape, typeNameOf, typeOfSchema } from './schema';
+
+/** 파라미터 스키마 → 입력 폼 타입 */
+function paramType(doc: Json, p: Json): ParamType {
+  const schema = deref(doc, p.schema ?? p).schema ?? {};
+  let t = typeOfSchema(schema);
+  if (!t && Array.isArray(schema.oneOf ?? schema.anyOf)) t = typeOfSchema(deref(doc, (schema.oneOf ?? schema.anyOf)[0]).schema);
+  if (!t && Array.isArray(schema.enum)) t = typeof schema.enum[0] === 'number' ? 'number' : 'string';
+  if (t === 'array') {
+    const item = deref(doc, schema.items ?? p.items ?? {}).schema ?? {};
+    const it = typeOfSchema(item) ?? (Array.isArray(item.enum) && typeof item.enum[0] === 'number' ? 'number' : 'string');
+    return it === 'integer' || it === 'number' ? 'number[]' : 'string[]';
+  }
+  if (t === 'integer' || t === 'number') return 'number';
+  if (t === 'boolean') return 'boolean';
+  return 'string';
+}
+
+/** operationId (예: ProductController_getList) → { domain, fn } */
+function namesFromOperationId(id: string): { domain?: string; fn?: string } {
+  if (!id) return {};
+  const m = /^(.*?)(?:Controller)?_(.+)$/.exec(id);
+  const fn = camelCase(m ? m[2] : id);
+  const domain = m ? camelCase(m[1]) : undefined;
+  return { domain: domain && isIdent(domain) ? domain : undefined, fn: fn && isIdent(fn) ? fn : undefined };
+}
+
+/** 요청 본문 / 응답의 JSON 스키마 */
+function jsonContent(content: Json): { schema?: Json; kind: 'json' | 'text' | 'form' | 'none' } {
+  if (!content || typeof content !== 'object') return { kind: 'none' };
+  const types = Object.keys(content);
+  const json = types.find((t) => /json/i.test(t)) ?? (types.includes('*/*') ? '*/*' : undefined);
+  if (json) return { schema: content[json]?.schema, kind: 'json' };
+  if (types.some((t) => /multipart|form-urlencoded/i.test(t))) return { kind: 'form' };
+  if (types.some((t) => /^text\//i.test(t))) return { kind: 'text' };
+  return { kind: 'none' };
+}
+
+/** 2xx 응답 하나 고르기 */
+function successResponse(doc: Json, op: Operation): { schema?: Json; kind: 'json' | 'text' | 'form' | 'none'; status?: string } {
+  const res = op.node.responses ?? {};
+  const code = ['200', '201', '202', '203', '206', '2XX', '2xx', 'default'].find((c) => res[c]) ?? Object.keys(res).find((c) => /^2/.test(c));
+  if (!code) return { kind: 'none' };
+  const r = deref(doc, res[code]).schema ?? {};
+  if (r.content) return { ...jsonContent(r.content), status: code };
+  if (r.schema) return { schema: r.schema, kind: 'json', status: code }; // Swagger 2.0
+  return { kind: 'none', status: code };
+}
+
+/** API 하나 → 입력값 */
+
+export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defaultApiInput(), opts: ConvertOptions = {}): ConvertResult {
+  const raw = doc.raw;
+  const notes: string[] = [];
+  const names = namesFromOperationId(op.operationId);
+  const isQueryLike = op.method === 'GET' || (op.method === 'POST' && /조회|목록|검색|search|list|find|query/i.test(`${op.summary} ${names.fn ?? ''}`));
+  const purpose = isQueryLike ? 'query' : 'mutation';
+
+  let fnName = names.fn ?? suggestFnName(op.path, op.method, purpose === 'mutation');
+  if (JS_RESERVED.has(fnName)) fnName = suggestFnName(op.path, op.method, purpose === 'mutation');
+  const afterPrefix = op.path.slice(doc.commonPrefix.length).split('/').filter((s) => s && !s.startsWith('{'));
+  const domain = names.domain ?? (camelCase(afterPrefix[0] ?? '') || 'common');
+
+  // 파라미터 (path 레벨 + operation 레벨, 같은 이름은 operation 우선)
+  const merged = new Map<string, Json>();
+  for (const p0 of [...op.pathLevelParams, ...(op.node.parameters ?? [])]) {
+    const p = deref(raw, p0).schema;
+    if (p?.name) merged.set(`${p.in}:${p.name}`, p);
+  }
+  const params = [];
+  let body2: Json; // Swagger 2.0 body 파라미터
+  for (const p of merged.values()) {
+    if (p.in === 'body') {
+      body2 = p.schema;
+      continue;
+    }
+    if (p.in !== 'path' && p.in !== 'query') {
+      notes.push(`${p.in} 파라미터 "${p.name}" 는 생성 코드에 넣지 않습니다 (공통 헤더 · 쿠키로 처리).`);
+      continue;
+    }
+    if (!isIdent(p.name)) notes.push(`파라미터 이름 "${p.name}" 은(는) 식별자가 아니라 이름을 바꿔야 합니다.`);
+    params.push(
+      emptyParam({
+        name: p.name,
+        in: p.in,
+        type: paramType(raw, p),
+        required: p.in === 'path' ? true : !!p.required,
+        desc: String(p.description ?? '').replace(/\s+/g, ' ').trim(),
+      }),
+    );
+  }
+  const query = params.filter((p) => p.in === 'query').map((p) => `${p.name}={${p.name}}`);
+  const url = `${op.method} ${op.path}${query.length ? `?${query.join('&')}` : ''}`;
+
+  // 요청 본문
+  let bodyExample = '';
+  let bodySource: SchemaSource | undefined;
+  const rb = op.node.requestBody ? deref(raw, op.node.requestBody).schema : undefined;
+  const bodyContent = rb ? jsonContent(rb.content) : body2 ? { schema: body2, kind: 'json' as const } : { kind: 'none' as const };
+  if (bodyContent.kind === 'json' && bodyContent.schema) {
+    const shape = schemaToShape(raw, bodyContent.schema);
+    bodyExample = JSON.stringify(exampleFromShape(shape), null, 2);
+    bodySource = { example: bodyExample, shape };
+  } else if (bodyContent.kind === 'form') notes.push('파일 업로드(multipart/form) 본문은 자동 생성하지 않습니다. 생성 후 FormData 로 바꿔 주세요.');
+
+  // 응답
+  const res = successResponse(raw, op);
+  let responseExample = '';
+  let responseKind: ApiInput['responseKind'] = 'auto';
+  let typeName = '';
+  let unwrapKey = '';
+  let respSource: SchemaSource | undefined;
+  if (res.kind === 'json' && res.schema) {
+    const { name } = deref(raw, res.schema);
+    const shape = schemaToShape(raw, res.schema);
+    // 루트가 배열이면 요소 스키마 이름
+    const itemRef = res.schema.items?.$ref ?? deref(raw, res.schema).schema?.items?.$ref;
+    typeName = typeNameOf(name ?? (itemRef ? refName(itemRef) : ''));
+    responseExample = JSON.stringify(exampleFromShape(shape), null, 2);
+    respSource = { example: responseExample, shape };
+    responseKind = 'json';
+    // 스키마 이름이 없는 인라인 객체 응답은 XxxResponse
+    const rootObj = shape.kind === 'object' || (shape.kind === 'array' && shape.item.kind === 'object');
+    if (!typeName && rootObj) typeName = `${pascalCase(fnName.replace(/^(get|fetch)(?=[A-Z])/, ''))}Response`;
+    const wk = opts.unwrapKey?.trim();
+    if (wk && shape.kind === 'object' && shape.fields.some((f) => f.key === wk)) {
+      unwrapKey = wk;
+      // 래퍼 안쪽 스키마 이름을 타입 이름으로
+      const inner = shape.fields.find((f) => f.key === wk)!.shape;
+      const innerObj = inner.kind === 'union' ? inner.options.find((o) => o.kind !== 'null') : inner;
+      const n = innerObj?.kind === 'object' ? innerObj.name : innerObj?.kind === 'array' && innerObj.item.kind === 'object' ? innerObj.item.name : undefined;
+      typeName = n ?? '';
+    }
+  } else if (res.kind === 'text') {
+    responseKind = 'text';
+    responseExample = 'string';
+  } else if (purpose === 'mutation') responseKind = 'void';
+  else notes.push('응답 스키마가 없어 응답 타입이 unknown 으로 생성됩니다. 실제 응답을 예시 칸에 붙여 넣으세요.');
+
+  if (op.deprecated) notes.push('Swagger 에서 deprecated(사용 중단) 로 표시된 API 입니다.');
+
+  const desc = [op.summary, op.description && op.description !== op.summary ? op.description : ''].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim();
+
+  const input: ApiInput = {
+    ...base,
+    url,
+    method: op.method,
+    purpose,
+    domain,
+    fnName,
+    hookName: '',
+    description: desc,
+    params,
+    enabledBy: '',
+    invalidateKeys: '',
+    typeName,
+    responseKind,
+    responseExample,
+    unwrapKey,
+    bodyExample,
+    schema: { response: respSource, body: bodySource, from: op.key },
+  };
+  return { input, notes };
+}

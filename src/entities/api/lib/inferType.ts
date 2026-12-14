@@ -4,28 +4,7 @@
  * - null 은 union 으로 (| null)
  * - 빈 배열은 unknown[]
  */
-export type PrimT = 'string' | 'number' | 'boolean';
-
-/**
- * enum · name · desc 는 Swagger 스키마에서 만들 때만 채워진다 (예시값 추론에는 없음)
- */
-export type Shape =
-  | { kind: 'prim'; t: PrimT; example?: unknown; enum?: (string | number | boolean)[] }
-  | { kind: 'null' }
-  | { kind: 'unknown' }
-  | { kind: 'array'; item: Shape }
-  | { kind: 'object'; fields: Field[]; name?: string }
-  | { kind: 'union'; options: Shape[] };
-
-export interface Field {
-  key: string;
-  shape: Shape;
-  optional: boolean;
-  /** 필드 설명 (JSDoc 으로 출력) */
-  desc?: string;
-}
-
-export type ObjectShape = Extract<Shape, { kind: 'object' }>;
+import type { Field, ObjectShape, PrimT, Shape } from '../model/shape';
 
 export function infer(value: unknown): Shape {
   if (value === null) return { kind: 'null' };

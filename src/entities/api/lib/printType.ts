@@ -1,4 +1,5 @@
-import { type Field, type ObjectShape, type Shape, signature } from './inferType';
+import type { Field, ObjectShape, Shape } from '../model/shape';
+import { signature } from './inferType';
 import { access, pascalCase, propKey, singular } from './naming';
 
 export interface TypeModel {

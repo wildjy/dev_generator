@@ -1,0 +1,96 @@
+import { useEffect, useMemo, useState } from 'react';
+import { DEFAULT_TEST_SERVER, STORAGE_KEY } from '@/shared/config/storage';
+import { loadRaw, save } from '@/shared/lib/io';
+import type { Level } from '@/shared/lib/generator';
+import { apiItemKey, generateApiStack } from '@/features/api-codegen';
+import { type ApiInput, type ApiSettings, buildSpec, defaultApiInput, defaultApiSettings } from '@/entities/api';
+import { type RunResult, runTest, type Scenario, SCENARIOS } from '@/features/api-test';
+import type { Texts } from './types';
+import { initialTexts, toValues } from '../lib/values';
+
+/**
+ * API 테스트 화면의 상태와 동작.
+ * - 쌓인 API · 설정 읽기, 선택 · 레벨 · 모드 · 서버 주소 · 헤더 저장
+ * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
+ */
+export function useApiTester() {
+  const settings = useMemo<ApiSettings>(() => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}) }), []);
+  const stack = useMemo(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []), []);
+  const fallback = useMemo(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }), []);
+  const inputs = stack.length ? stack : [fallback];
+
+  const [level, setLevel] = useState<Level>(() => loadRaw(STORAGE_KEY.tester.level, loadRaw<Level>(STORAGE_KEY.apiQuery.level, 3)));
+  const [selKey, setSelKey] = useState(() => loadRaw(STORAGE_KEY.tester.selected, apiItemKey(inputs[0])));
+  const [mode, setMode] = useState<'mock' | 'real'>(() => loadRaw(STORAGE_KEY.tester.mode, 'mock'));
+  const [scenario, setScenario] = useState<Scenario>('ok');
+  const [baseUrl, setBaseUrl] = useState(() => loadRaw(STORAGE_KEY.tester.baseUrl, DEFAULT_TEST_SERVER));
+  const [headersText, setHeadersText] = useState(() => loadRaw(STORAGE_KEY.tester.headers, 'Authorization: Bearer '));
+  const [textsByApi, setTextsByApi] = useState<Record<string, Texts>>({});
+  const [history, setHistory] = useState<RunResult[]>([]);
+  const [shown, setShown] = useState(0);
+  const [matrix, setMatrix] = useState<RunResult[] | null>(null);
+  const [running, setRunning] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [showCode, setShowCode] = useState(false);
+
+  useEffect(() => save(STORAGE_KEY.tester.level, level), [level]);
+  useEffect(() => save(STORAGE_KEY.tester.selected, selKey), [selKey]);
+  useEffect(() => save(STORAGE_KEY.tester.mode, mode), [mode]);
+  useEffect(() => save(STORAGE_KEY.tester.baseUrl, baseUrl), [baseUrl]);
+  useEffect(() => save(STORAGE_KEY.tester.headers, headersText), [headersText]);
+
+  const all = useMemo(() => inputs.map((input) => ({ input, spec: buildSpec(input, settings, level) })), [inputs, settings, level]);
+  const files = useMemo(() => generateApiStack(inputs, settings, level).files, [inputs, settings, level]);
+  const idx = Math.max(0, all.findIndex((x) => apiItemKey(x.input) === selKey));
+  const cur = all[idx];
+  const texts = textsByApi[apiItemKey(cur.input)] ?? initialTexts(cur.input, cur.spec);
+  const setText = (k: string, v: string) => setTextsByApi({ ...textsByApi, [apiItemKey(cur.input)]: { ...texts, [k]: v } });
+
+  const headers = useMemo(() => {
+    const h: Record<string, string> = {};
+    for (const line of headersText.split('\n')) {
+      const m = line.match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/);
+      if (m && m[2]) h[m[1]] = m[2];
+    }
+    return h;
+  }, [headersText]);
+
+  const prepare = () => {
+    const { values, errors } = toValues(cur.spec, texts);
+    setFormErrors(errors);
+    if (mode === 'real' && !/^https?:\/\//.test(baseUrl)) errors.push('서버 주소는 http:// 또는 https:// 로 시작해야 합니다.');
+    setFormErrors(errors);
+    return errors.length ? null : values;
+  };
+
+  const run = async () => {
+    const values = prepare();
+    if (!values) return;
+    setRunning('run');
+    setMatrix(null);
+    const r = await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode, scenario, baseUrl, headers });
+    setHistory((h) => [r, ...h].slice(0, 20));
+    setShown(0);
+    setRunning(null);
+  };
+
+  const runAll = async () => {
+    const values = prepare();
+    if (!values) return;
+    setRunning('all');
+    const out: RunResult[] = [];
+    for (const sc of SCENARIOS) {
+      setMatrix([...out]);
+      out.push(await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode: 'mock', scenario: sc.id, baseUrl, headers }));
+    }
+    setMatrix(out);
+    setHistory((h) => [...out.slice().reverse(), ...h].slice(0, 30));
+    setShown(-1);
+    setRunning(null);
+  };
+
+  const current = shown >= 0 ? history[shown] : undefined;
+  const apiFile = files.find((f) => f.path === 'api/index.ts');
+
+  return { settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+}

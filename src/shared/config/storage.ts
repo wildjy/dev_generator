@@ -1,0 +1,46 @@
+/**
+ * 브라우저 저장소 키 · 화면 사이 공통값.
+ * 같은 값을 여러 화면이 읽고 쓰므로(예: "API 연동" 쌓기 목록을 API 테스트 · Swagger 화면도 읽음) 키를 한곳에 모은다.
+ * 실제 저장 이름은 shared/lib/io 가 앞에 'dev-generator:' 를 붙인다.
+ */
+
+/** 생성기 작업 공간 키 — gen.id 별 (입력 · 설정 · 레벨 · 프리셋 · 쌓기 목록) */
+export const workspaceKeys = (genId: string) => ({
+  input: `${genId}:input`,
+  settings: `${genId}:settings`,
+  level: `${genId}:level`,
+  presets: `${genId}:presets`,
+  stack: `${genId}:stack`,
+});
+
+/** "API 연동" 생성기 id (features/api-codegen 의 apiQueryGenerator.id 와 같아야 한다) */
+export const API_QUERY_ID = 'api-query';
+
+export const STORAGE_KEY = {
+  theme: 'theme',
+  /** 마지막으로 연 메뉴 */
+  menu: 'menu',
+  /** "API 연동" 작업 공간 — API 테스트 · Swagger 화면도 읽고 쓴다 */
+  apiQuery: workspaceKeys(API_QUERY_ID),
+  tester: {
+    level: 'tester:level',
+    selected: 'tester:selected',
+    mode: 'tester:mode',
+    baseUrl: 'tester:baseUrl',
+    headers: 'tester:headers',
+  },
+  swagger: {
+    profiles: 'swagger:profiles',
+    current: 'swagger:current',
+    /** 변환할 때 기본으로 쓰는 입력값 (도메인 · 응답 방식 등) */
+    base: 'swagger:base',
+    /** 연결 정보별로 받아 둔 문서 */
+    doc: (profileId: string) => `swagger:doc:${profileId}`,
+  },
+} as const;
+
+/** 메뉴 이동 이벤트 — detail 에 메뉴 id (예: window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: 'api-test' }))) */
+export const NAVIGATE_EVENT = 'dev-generator:navigate';
+
+/** API 테스트 "실제 서버" 기본 주소 */
+export const DEFAULT_TEST_SERVER = 'http://localhost:8080';

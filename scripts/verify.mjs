@@ -19,9 +19,10 @@ await build({
     // 화면(UI) 없이 생성 규칙만 묶는다 — 슬라이스 index 는 화면까지 끌고 오므로 lib/model 파일을 직접 가리킨다
     contents: [
       "export * from './features/api-codegen/lib/generate';",
+      "export { API_SAMPLES } from './features/api-codegen/model/samples';",
       "export { analyzeApiUrl, suggestDomain } from './features/api-codegen/model/analyze';",
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
-      "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import/lib/openapi';",
+      "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',

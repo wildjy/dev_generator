@@ -1,0 +1,189 @@
+/** useQuery 쪽 코드 (레벨별 조회 훅 · queryKeys · queryOptions) */
+import { argsFor, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
+import { jsdoc } from '../codeUtil';
+import { apiCall, componentName, enabledByArg, enabledExpr, keyArray, lines, optionLines, propsSig } from './helpers';
+
+export function query1(s: Spec): string {
+  const args = positionalArgs(s);
+  return [
+    '// 예시 컴포넌트 — 실제로는 사용하는 컴포넌트 안으로 useQuery 부분만 옮겨 쓰세요.',
+    `export function ${componentName(s)}(${propsSig(args)}) {`,
+    '  const { data, isLoading, isError } = useQuery({',
+    `    queryKey: ${keyArray(s)},`,
+    `    queryFn: () => ${apiCall(s, namesOf(args))},`,
+    '  });',
+    '',
+    '  if (isLoading) return <div>불러오는 중...</div>;',
+    '  if (isError) return <div>오류가 발생했습니다.</div>;',
+    '  return <pre>{JSON.stringify(data, null, 2)}</pre>;',
+    '}',
+  ].join('\n');
+}
+
+export function query2(s: Spec): string {
+  const args = positionalArgs(s, enabledByArg(s));
+  const en = enabledExpr(s, true);
+  return [
+    jsdoc([s.desc || null]).trimEnd(),
+    `export const ${s.hookName} = (${sigOf(args)}) => {`,
+    '  return useQuery({',
+    `    queryKey: ${keyArray(s)},`,
+    `    queryFn: () => ${apiCall(s, namesOf(positionalArgs(s)))},`,
+    ...(en ? [`    enabled: ${en}, // 필수 값이 있을 때만 요청`] : []),
+    ...lines('    ', optionLines(s, true)),
+    '  });',
+    '};',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** L3 항목: queryKeys / queryOptions 객체의 한 줄(묶음) + 훅 */
+export function parts3(s: Spec) {
+  const pArgs = positionalArgs(s);
+  const hookArgs = positionalArgs(s, enabledByArg(s));
+  const en = enabledExpr(s, false);
+  const enHook = s.enabledBy ? enabledExpr(s, true) : '';
+  const names = namesOf(pArgs);
+  return {
+    key: `  ${s.fnName}: (${sigOf(pArgs)}) => ${keyArray(s)} as const,`,
+    option: [
+      `  ${s.fnName}: (${sigOf(pArgs)}) => ({`,
+      `    queryKey: queryKeys.${s.fnName}(${names}),`,
+      `    queryFn: () => ${apiCall(s, names)},`,
+      ...(en ? [`    enabled: ${en}, // 필수 값이 있을 때만 실행`] : []),
+      ...lines('    ', optionLines(s, true)),
+      '  }),',
+    ].join('\n'),
+    hook: [
+      s.desc ? `// ${s.desc}` : '',
+      `export const ${s.hookName} = (${sigOf(hookArgs)}) => {`,
+      '  return useQuery({',
+      `    ...queryOptions.${s.fnName}(${names}),`,
+      ...(enHook ? [`    enabled: ${enHook}, // ${s.enabledBy} 있을 때만 실행`] : []),
+      '  });',
+      '};',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  };
+}
+
+export function query3(specs: Spec[]): string {
+  const ps = specs.map(parts3);
+  return [
+    '// ※ 기존 파일에 추가할 때는 queryKeys / queryOptions 객체에 항목만 추가하세요.',
+    ['const queryKeys = {', ...ps.map((p) => p.key), '};'].join('\n'),
+    ['const queryOptions = {', ...ps.map((p) => p.option), '};'].join('\n'),
+    ...ps.map((p) => p.hook),
+    'export default queryOptions;',
+  ].join('\n\n');
+}
+
+/** L4/L5 공통: key factory + queryOptions (같은 도메인의 API 가 쌓이면 항목이 추가된다) */
+export function keysAndOptions(specs: Spec[]): string {
+  const f = specs[0];
+  const root = `${f.keysObj}Root`;
+  const hasDomain = specs.some((s) => s.keyStyle === 'domainPrefix');
+  const keyEntries = specs.map((s) => {
+    const isDomain = s.keyStyle === 'domainPrefix';
+    return `  ${s.fnName}: (${sigOf(argsFor(s))}) => ${keyArray(s, undefined, isDomain ? `...${root}` : undefined)} as const,`;
+  });
+  const optEntries = specs.map((s) => {
+    const names = namesOf(argsFor(s));
+    const opt = [...optionLines(s, true)];
+    if (s.level >= 5 && s.paramsArgType) opt.push('placeholderData: keepPreviousData, // 파라미터가 바뀌는 동안 이전 데이터 유지 (깜빡임 방지)');
+    return [
+      `  ${s.fnName}: (${sigOf(argsFor(s))}) =>`,
+      '    queryOptions({',
+      `      queryKey: ${s.keysObj}.${s.fnName}(${names}),`,
+      `      queryFn: ({ signal }) => ${s.apiObj}.${s.fnName}(${[names, 'signal'].filter(Boolean).join(', ')}),`,
+      ...lines('      ', opt),
+      '    }),',
+    ].join('\n');
+  });
+
+  return [
+    [
+      hasDomain ? `const ${root} = ['${f.domain}'] as const;\n` : '',
+      jsdoc(['queryKey 팩토리 — 키는 반드시 여기서만 만든다 (무효화/프리페치 시 재사용)']).trimEnd(),
+      `export const ${f.keysObj} = {`,
+      hasDomain ? `  all: ${root},` : '',
+      ...keyEntries,
+      '};',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    [
+      jsdoc(['queryOptions 모음 — useQuery / useSuspenseQuery / prefetchQuery / getQueryData 에서 공통 사용']).trimEnd(),
+      `export const ${f.queriesObj} = {`,
+      ...optEntries,
+      '};',
+    ].join('\n'),
+  ].join('\n\n');
+}
+
+export function queryHook45(s: Spec): string {
+  const args = argsFor(s, enabledByArg(s));
+  const qArgs = namesOf(argsFor(s));
+  const en = enabledExpr(s, true);
+  const keyType = `ReturnType<typeof ${s.keysObj}.${s.fnName}>`;
+  const optType = `Omit<UseQueryOptions<${s.respExpr}, Error, TData, ${keyType}>, 'queryKey' | 'queryFn'>`;
+  return [
+    jsdoc([
+      s.desc || null,
+      'select 로 필요한 형태만 골라 쓸 수 있다: useX(params, { select: (d) => d.length })',
+    ]).trimEnd(),
+    `export const ${s.hookName} = <TData = ${s.respExpr}>(`,
+    ...args.map((a) => `  ${a.name}${a.optional ? '?' : ''}: ${a.type},`),
+    `  options?: ${optType},`,
+    ') =>',
+    '  useQuery({',
+    `    ...${s.queriesObj}.${s.fnName}(${qArgs}),`,
+    '    ...options,',
+    '    select: options?.select, // select 제네릭(TData) 을 살리기 위해 명시',
+    ...(en ? [`    enabled: ${en} && (options?.enabled ?? true),`] : []),
+    '  });',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function query4(specs: Spec[]): string {
+  return [keysAndOptions(specs), ...specs.map(queryHook45)].join('\n\n');
+}
+
+export function query5(specs: Spec[]): string {
+  return [keysAndOptions(specs), ...specs.map(query5Extras)].join('\n\n');
+}
+
+/** L5: 훅 + Suspense · prefetch · invalidate 헬퍼 */
+export function query5Extras(s: Spec): string {
+  const args = argsFor(s);
+  const sig = sigOf(args);
+  const names = namesOf(args);
+  const base = s.hookName.replace(/^use/, '');
+  const prefixKey =
+    s.keyStyle === 'domainPrefix' ? `[...${s.keysObj}.all, '${s.fnName}']` : `['${s.fnName}']`;
+  const invalidateKey = s.paramsArgType
+    ? `params ? ${s.keysObj}.${s.fnName}(params) : ${prefixKey}`
+    : `${s.keysObj}.${s.fnName}()`;
+  return [
+    queryHook45(s),
+    [
+      jsdoc(['Suspense 버전 — <Suspense> 경계 안에서 사용. data 가 항상 정의되어 있다.']).trimEnd(),
+      `export const ${s.hookName}Suspense = (${sig}) =>`,
+      `  useSuspenseQuery(${s.queriesObj}.${s.fnName}(${names}));`,
+    ].join('\n'),
+    [
+      jsdoc(['페이지 진입 전 미리 불러오기 (라우트 로더, 서버 컴포넌트, 마우스 hover 등)']).trimEnd(),
+      `export const prefetch${base} = (queryClient: QueryClient${sig ? `, ${sig}` : ''}) =>`,
+      `  queryClient.prefetchQuery(${s.queriesObj}.${s.fnName}(${names}));`,
+    ].join('\n'),
+    [
+      jsdoc(['캐시 무효화 — 파라미터 없이 호출하면 이 API 의 모든 캐시를 무효화']).trimEnd(),
+      `export const invalidate${base} = (queryClient: QueryClient${s.paramsArgType ? `, params?: ${s.paramsArgType}` : ''}) =>`,
+      `  queryClient.invalidateQueries({ queryKey: ${invalidateKey} });`,
+    ].join('\n'),
+  ].join('\n\n');
+}

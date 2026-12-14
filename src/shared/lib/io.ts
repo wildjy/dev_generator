@@ -79,3 +79,11 @@ export function save(key: string, value: unknown) {
     /* 저장 공간 부족 등은 무시 */
   }
 }
+
+export function remove(key: string) {
+  try {
+    localStorage.removeItem(`${NS}:${key}`);
+  } catch {
+    /* 무시 */
+  }
+}

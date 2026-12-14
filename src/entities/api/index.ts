@@ -2,8 +2,16 @@
  * entities/api — API 한 개의 정의(ApiInput)와 그것을 해석하는 규칙.
  * 주소 해석 · 이름 규칙 · 예시 → 타입 추론 · 생성용 명세(Spec). 화면 없음.
  */
+// 모델 (타입 · 상수 · 기본값)
 export * from './model/types';
+export * from './model/shape';
+export * from './model/spec.types';
+export * from './model/constants';
+export * from './model/defaults';
 export * from './model/spec';
+// 규칙
+export * from './lib/params';
+export * from './lib/args';
 export * from './lib/naming';
 export * from './lib/inferType';
 export * from './lib/printType';

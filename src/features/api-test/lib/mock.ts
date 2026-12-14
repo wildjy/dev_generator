@@ -1,0 +1,84 @@
+/** 목 서버 — fetch 를 가로채 시나리오대로 응답 */
+import type { ApiInput, Spec } from '@/entities/api';
+import { jsonHeaders, STATUS_TEXT } from '../model/constants';
+import type { Scenario } from '../model/types';
+
+export const delay = (ms: number, signal?: AbortSignal | null) =>
+  new Promise<void>((res, rej) => {
+    const t = setTimeout(res, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(t);
+      rej(new DOMException('요청이 취소되었습니다', 'AbortError'));
+    });
+  });
+
+/** 응답 구조를 일부러 망가뜨린다: 첫 필드 삭제 + 첫 숫자 필드를 문자열로 */
+export function breakShape(v: unknown): unknown {
+  if (Array.isArray(v)) return v.length ? [breakShape(v[0]), ...v.slice(1)] : [{ unexpected: true }];
+  if (v && typeof v === 'object') {
+    const o = { ...(v as Record<string, unknown>) };
+    const keys = Object.keys(o);
+    if (keys.length) delete o[keys[0]];
+    const num = keys.slice(1).find((k) => typeof o[k] === 'number');
+    if (num) o[num] = String(o[num]);
+    else if (keys.length < 2) o.unexpected = true;
+    return o;
+  }
+  return { unexpected: true };
+}
+
+export function mockBody(input: ApiInput, spec: Spec, scenario: Scenario): string {
+  const ex = input.responseExample.trim() || (spec.respKind === 'json' ? '{"ok":true}' : '');
+  if (scenario !== 'shape') return ex;
+  try {
+    const parsed = JSON.parse(ex);
+    if (spec.wrapper && parsed && typeof parsed === 'object') {
+      const key = spec.wrapper.key;
+      return JSON.stringify({ ...parsed, [key]: breakShape((parsed as Record<string, unknown>)[key]) });
+    }
+    return JSON.stringify(breakShape(parsed));
+  } catch {
+    return JSON.stringify({ unexpected: true });
+  }
+}
+
+export async function mockRespond(req: Request, scenario: Scenario, routes: { method: string; re: RegExp; body: (s: Scenario) => string }[]): Promise<Response> {
+  const path = new URL(req.url).pathname;
+  const route = routes.find((r) => r.method === req.method && r.re.test(path));
+  const make = (status: number, body: string | null, headers: Record<string, string> = jsonHeaders) =>
+    new Response(body, { status, statusText: STATUS_TEXT[status] ?? '', headers });
+
+  switch (scenario) {
+    case 'network':
+      await delay(150, req.signal);
+      throw new TypeError('Failed to fetch');
+    case 'timeout':
+      await delay(60_000, req.signal);
+      return make(200, '{}');
+    case 'slow':
+      await delay(1500, req.signal);
+      break;
+    case 'empty':
+      return make(204, null, {});
+    case 'html':
+      return make(200, '<!DOCTYPE html>\n<html><head><title>로그인</title></head><body><h1>로그인이 필요합니다</h1></body></html>', { 'content-type': 'text/html; charset=utf-8' });
+    case '400':
+    case '401':
+    case '404':
+    case '500': {
+      const status = Number(scenario);
+      const msg = { 400: '요청 값이 올바르지 않습니다.', 401: '로그인이 필요합니다.', 404: '요청한 데이터를 찾을 수 없습니다.', 500: '서버에서 오류가 발생했습니다.' }[status];
+      return make(status, JSON.stringify({ code: status, message: msg }));
+    }
+  }
+  if (!route) return make(404, JSON.stringify({ code: 404, message: `목 서버에 ${req.method} ${path} 경로가 없습니다.` }));
+  const body = route.body(scenario);
+  if (!body) return make(204, null, {});
+  let isJson = true;
+  try {
+    JSON.parse(body);
+  } catch {
+    isJson = false;
+  }
+  return make(200, body, isJson ? jsonHeaders : { 'content-type': 'text/plain; charset=utf-8' });
+}
