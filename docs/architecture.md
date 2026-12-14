@@ -112,7 +112,7 @@ interface Generator<Input, Settings> {
 }
 ```
 
-`GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화, Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신).
+`GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화, Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 (`sticky`, 위치는 `App` 이 재는 헤더 높이 CSS 변수 `--app-header-h`).
 
 ## 브라우저 저장 키 (`localStorage`, 접두어 `dev-generator:`)
 

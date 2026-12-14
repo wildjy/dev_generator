@@ -13,8 +13,8 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      {/* 툴바 */}
-      <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 bg-white border-b border-grayBlue-200">
+      {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
+      <div className="sticky top-[var(--app-header-h,59px)] z-30 flex flex-wrap items-center gap-2 px-5 py-2.5 bg-white border-b border-grayBlue-200">
         <SelectBox
           value=""
           placeholder="예시 불러오기…"

@@ -50,6 +50,18 @@ export default function App() {
     setActive(prev);
   };
   const navRef = useRef({ goTo, goBack });
+
+  // 헤더 높이 → CSS 변수 --app-header-h (페이지 툴바가 헤더 바로 아래에 sticky 로 붙는다)
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const apply = () => document.documentElement.style.setProperty('--app-header-h', `${el.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   navRef.current = { goTo, goBack };
 
   const select = (m: MenuItem) => {
@@ -78,7 +90,7 @@ export default function App() {
 
   return (
     <div className="app min-h-screen flex flex-col">
-      <header className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
+      <header ref={headerRef} className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
         <div className="flex flex-col">
           <b className="text-md">개발 자동화 프레임</b>
           <span className="text-3xs md:text-2xs text-[#9aa3b5]">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
