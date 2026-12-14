@@ -21,7 +21,7 @@ scripts/
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
 - **생성 코드의 대상**: `ky` 1.14.3 · `@tanstack/react-query` 5.90.20 (실행 검사도 이 버전으로 돌린다).
-- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit.tsx` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
+- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
 
 ## 폴더 (FSD · Feature-Sliced Design)
 
@@ -33,25 +33,25 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 │  ├─ registry.ts            # GENERATORS — 생성기 플러그인 등록
 │  └─ styles/                # globals.css(폰트 · 기본), index.css(전역 · 다크 보정 · .plain-table · .param-grid)
 ├─ pages/                    # 메뉴 하나 = 페이지 하나
-│  ├─ generator/             # GeneratorPage — 생성기 작업 화면 (툴바 · 입력 · 출력 · 쌓기 · 프리셋 · 설정 팝업)
-│  ├─ swagger/               # SwaggerPage — Swagger 연결 (메뉴 › 연결) → swagger-gate.md
-│  ├─ api-test/              # ApiTestPage — API 테스트 (메뉴 › 검증) → testing.md
+│  ├─ generator/             # GeneratorPage + model/useGeneratorWorkspace — 생성기 작업 화면 (툴바 · 입력 · 출력 · 쌓기 · 프리셋 · 설정 팝업)
+│  ├─ swagger/               # SwaggerPage + model/useSwaggerConnect · lib/profile — Swagger 연결 (메뉴 › 연결) → swagger-gate.md
+│  ├─ api-test/              # ApiTestPage + model/useApiTester · ui/ResultView — API 테스트 (메뉴 › 검증) → testing.md
 │  └─ planned/               # PlannedPage — "준비 중" 단계
 ├─ widgets/                  # 여러 페이지가 쓰는 큰 화면 조각
-│  ├─ output-panel/          # OutputPanel — 레벨 탭 · 파일 탭 · 복사/저장 · 쌓기 목록
+│  ├─ output-panel/          # OutputPanel · StackBar(쌓기 목록) — 레벨 탭 · 파일 탭 · 복사/저장
 │  ├─ app-menu/              # MenuDrawer — 우측 메뉴
 │  └─ icon-gallery/          # IconGallery — 로컬 아이콘 목록 팝업
 ├─ features/                 # 사용자 기능
-│  ├─ api-codegen/           # API → 타입 · 함수 · 훅 생성 (ui/ApiForm · model/analyze · model/generator · lib/gen*) → api-generator.md
-│  ├─ api-test/              # 생성 코드 브라우저 실행기 (model/runtime)
-│  └─ swagger-import/        # OpenAPI → ApiInput 변환 (lib/openapi)
+│  ├─ api-codegen/           # API → 타입 · 함수 · 훅 생성 (ui/ApiForm · ui/sections · model/useApiForm · model/analyze · lib/gen* · lib/api · lib/query) → api-generator.md
+│  ├─ api-test/              # 생성 코드 브라우저 실행기 (model/runTest · lib/loader · mock · classify · checkType)
+│  └─ swagger-import/        # OpenAPI → ApiInput 변환 (lib/readDoc · schema · convert · uniqueNames)
 ├─ entities/
 │  └─ api/                   # API 정의(ApiInput) · 생성용 명세(Spec) · 주소 해석 · 이름 규칙 · 타입 추론/출력
 └─ shared/                   # 업무 무관 공통
-   ├─ ui/                    # kit.tsx(sharedUI 래퍼 · 색 규칙) · CodeBlock · sharedUI/(공통 UI 원본)
+   ├─ ui/                    # kit/(sharedUI 래퍼: buttons · choice · inputs · layout · Modal · badges, 색 규칙 tone.ts) · CodeBlock · sharedUI/(공통 UI 원본)
    ├─ api/gate.ts            # 게이트 연결 (hasGate · gateFetch · gateStatus · gateSetCookie)
    ├─ lib/                   # io.ts(클립보드 · 파일 · localStorage) · generator.ts(Generator 규격) · next-link.tsx(shim)
-   └─ config/                # menu.ts(메뉴 구성) · icons.ts(아이콘 목록, npm run icons 가 생성)
+   └─ config/                # menu.ts(메뉴 구성) · storage.ts(저장 키 · 공통값) · icons.ts(아이콘 목록, npm run icons 가 생성)
 ```
 
 ### 의존 규칙 (`npm run check:fsd`, `npm run verify` 첫 단계)
@@ -61,10 +61,20 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 | 아래 계층만 가져온다 | `pages` → `features` (O) / `entities` → `features` (X) |
 | 같은 계층의 다른 슬라이스는 가져오지 않는다 | `features/api-test` → `features/api-codegen` (X) — 둘 다 쓰는 일은 `pages` 에서 조립 |
 | 다른 슬라이스는 **공개 API**(`index.ts`)로만 | `@/entities/api` (O) / `@/entities/api/lib/naming` (X) |
-| 자기 슬라이스 안은 상대경로 | `features/api-codegen/ui/ApiForm.tsx` → `../model/analyze` |
+| 자기 슬라이스 안은 상대경로 | `features/api-codegen/model/useApiForm.ts` → `./analyze` |
 | `shared` 는 세그먼트(ui · api · lib · config) 파일을 바로 가져와도 된다 | `@/shared/lib/io`, `@/shared/ui` |
 
 - 슬라이스 안 세그먼트: `ui/`(화면) · `model/`(상태 · 규칙 · 타입) · `lib/`(순수 함수) · `index.ts`(공개 API).
+- 파일을 나누는 기준 (한 파일이 커지면 아래처럼 쪼갠다):
+
+  | 무엇 | 어디 | 예 |
+  |---|---|---|
+  | 타입 · 인터페이스 | `model/types.ts` (구조가 크면 `shape.ts` · `spec.types.ts` 처럼 주제별) | `features/api-test/model/types.ts` |
+  | 상수 · 선택지 · 기본값 | `model/constants.ts` · `defaults.ts` | `entities/api/model/constants.ts` |
+  | 화면 상태 · 동작 (커스텀 훅) | `model/use<이름>.ts` — 컴포넌트는 훅이 돌려준 값으로 그리기만 | `useApiForm` · `useApiTester` · `useSwaggerConnect` · `useGeneratorWorkspace` |
+  | 순수 함수 | `lib/<주제>.ts` | `features/api-test/lib/classify.ts` |
+  | 화면 조각 | `ui/sections/`(단계별 섹션) · `ui/parts/`(작은 부품) | `features/api-codegen/ui/sections/UrlSection.tsx` |
+  | 여러 슬라이스 · 화면이 같이 쓰는 값 | `shared/config` | `shared/config/storage.ts` (저장 키 · 이벤트 이름) |
 - `shared/ui/sharedUI` 는 가져온 공통 UI 원본이라 검사에서 뺀다. 직접 쓸 때는 `@/shared/ui/sharedUI/…`.
 - `scripts/verify.mjs` 는 화면 없이 생성 규칙만 묶기 위해 슬라이스 index 대신 `features/api-codegen/lib/generate` 등을 직접 가리킨다 (Node 검증용 예외).
 
@@ -81,7 +91,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 
 현재 그룹: **페이지 생성 단계**(1 API 연동 + 2~5 준비 중) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
 
-페이지 이동: `window.dispatchEvent(new CustomEvent('dev-generator:navigate', { detail: '<메뉴 id>' }))`. 출력 패널의 "실행 테스트 ▶", Swagger 페이지의 "쌓고 API 연동으로 ▶" 가 이 이벤트를 쓴다. 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
+페이지 이동: `window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: '<메뉴 id>' }))` (`NAVIGATE_EVENT` = `'dev-generator:navigate'`, `shared/config/storage.ts`). 출력 패널의 "실행 테스트 ▶", Swagger 페이지의 "쌓고 API 연동으로 ▶" 가 이 이벤트를 쓴다. 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
 
 ## Generator 플러그인 규격 (`shared/lib/generator.ts`)
 
@@ -105,6 +115,8 @@ interface Generator<Input, Settings> {
 
 ## 브라우저 저장 키 (`localStorage`, 접두어 `dev-generator:`)
 
+키는 `src/shared/config/storage.ts` 의 `STORAGE_KEY`(생성기별은 `workspaceKeys(gen.id)`)로만 쓴다. 읽기 · 쓰기 · 지우기는 `shared/lib/io` 의 `loadRaw` · `load` · `save` · `remove`.
+
 | 키 | 내용 |
 |---|---|
 | `menu` | 마지막으로 연 메뉴 id |
@@ -120,7 +132,7 @@ interface Generator<Input, Settings> {
 
 ## 빌드 · 배포
 
-- `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 950KB / gzip 267KB) + `dist/fonts` · `dist/icons`.
+- `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 958KB / gzip 269KB) + `dist/fonts` · `dist/icons`.
 - 폐쇄망 PC 에는 `dist` 폴더만 복사해 `index.html` 을 더블클릭(`file://`)해도 동작한다. `dist/` 는 저장소에 커밋한다.
 - `@/` 별칭 = `src/`, `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체 (`vite.config.ts`, `tsconfig.json`).
 - 번들 크기의 대부분은 API 테스트용 `sucrase`(TS → JS 변환) · `ky` · `query-core`.
@@ -135,7 +147,7 @@ interface Generator<Input, Settings> {
 - 자동으로 안 되는 것(입력칸, 그라데이션, 스크롤바)은 `src/app/styles/index.css` 에서 `.dark` 로 직접 보정.
 - 아이콘은 `public/icons/dark/` 에 다크용 SVG 가 따로 있다 (`npm run icons`).
 
-## 색 규칙 (`src/shared/ui/kit.tsx`)
+## 색 규칙 (`src/shared/ui/kit/tone.ts`)
 
 같은 뜻에는 화면 어디서나 같은 색을 쓴다. 새 화면도 아래 상수를 가져다 쓴다.
 
@@ -143,7 +155,7 @@ interface Generator<Input, Settings> {
 |---|---|---|
 | 메서드 | GET 초록 · POST 파랑 · PUT 주황 · PATCH 보라 · DELETE 빨강 | `METHOD_TONE`, `MethodPill` |
 | 파라미터 위치 | path 보라 · query 청록 · body 주황 | `PARAM_TONE` (text · chip · bar · row), `InBadge` |
-| 주소의 origin · 공통 prefix | 흐린 회색 (prefix 는 취소선 = 생성 코드에서 빠짐) | `features/api-codegen/ui/ApiForm.tsx` 의 `UrlAnatomy` |
+| 주소의 origin · 공통 prefix | 흐린 회색 (prefix 는 취소선 = 생성 코드에서 빠짐) | `features/api-codegen/ui/parts/UrlAnatomy.tsx` |
 | 섹션 | `Section tone` — blue · violet · teal · amber · green · gray · rose | 왼쪽 색 띠 + 번호 배지 + 옅은 머리말 배경 |
 
 - 섹션 색 배정: API 연동 화면은 ①② 파랑 · ③ 회색 · ④ 보라 · ⑤ 청록(쿼리) / 장미(변경) · ⑥ 초록 · ⑦ 주황, API 테스트 · Swagger 연결 화면도 같은 계열로 맞춘다.

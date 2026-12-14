@@ -39,7 +39,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 
 메뉴 › 검증 › API 테스트, 또는 출력 패널의 "실행 테스트 ▶". 쌓인 API 의 **생성 코드를 브라우저에서 그대로 실행**한다.
 
-- 실행기 (`runtime.ts`): 생성 파일을 `sucrase` 로 TS → CJS 변환 후 `new Function` 으로 실행. 모듈 해석 — 상대경로, `apiImportPath`, 타입 경로, 외부(`ky`, react-query shim, `react`), apiClient 모듈(Proxy, 호출 · ky 메서드 모두 가능).
+- 실행기 (`features/api-test`): `model/runTest.ts`(실행 흐름) · `lib/loader.ts`(모듈 해석) · `lib/mock.ts`(목 서버) · `lib/classify.ts`(오류 분류) · `lib/checkType.ts`(응답 타입 검사) · `lib/args.ts`(훅 인자 · 기본값), 상수 `model/constants.ts`(`SCENARIOS` · `KY_TIMEOUT` · `RUNNER_TIMEOUT`), 타입 `model/types.ts`. 화면 상태 · 동작은 `pages/api-test/model/useApiTester.ts`, 결과 화면은 `ui/ResultView.tsx` · `ui/ExchangeView.tsx`.
+- 실행 방식: 생성 파일을 `sucrase` 로 TS → CJS 변환 후 `new Function` 으로 실행. 모듈 해석 — 상대경로, `apiImportPath`, 타입 경로, 외부(`ky`, react-query shim, `react`), apiClient 모듈(Proxy, 호출 · ky 메서드 모두 가능).
 - 요청 기록 fetch (`tracedFetch`): 모든 요청 · 응답(헤더 · 본문 · 시간)을 기록. ky 는 `timeout 3000`, `retry 0`. 전체 실행 제한 6초(`RunnerTimeout`, L1 fetch 는 시간 제한이 없음을 알려 줌).
 - **목 서버 시나리오 11개**: 정상 · 느린 응답(1.5초) · 구조 다름(첫 키 제거 + 숫자 → 문자열) · 빈 응답(204) · HTML · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과. "시나리오 전체" = 비교표.
 - **실제 서버**: 서버 주소 + 헤더. 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).

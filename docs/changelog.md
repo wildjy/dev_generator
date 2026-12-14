@@ -2,6 +2,17 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-14 · `e2d696b` — 비대한 파일 분할 (타입 · 상수 · 공통값 · 커스텀 훅 · 화면 조각)
+
+- 왜: 한 파일에 타입 · 상수 · 상태 · 화면이 섞여 300~700줄이 된 파일이 많았음 (ApiForm 707 · ApiTestPage 704 · SwaggerPage 551 · genQuery 464 · openapi 431 · runtime …).
+- 기준: 타입 → `model/types.ts`, 상수 · 기본값 → `model/constants.ts` · `defaults.ts`, 화면 상태 · 동작 → 커스텀 훅 `model/use*.ts`, 순수 함수 → `lib/<주제>.ts`, 화면 조각 → `ui/sections` · `ui/parts`. 규칙은 `docs/architecture.md` 의 "파일을 나누는 기준".
+- `entities/api`: shape · spec.types · constants · defaults · lib/params · lib/args 로.
+- `features/api-codegen`: `useApiForm` 훅 + 섹션 ①~⑦ + 조각 4개 + `ApiSettingsForm`. 생성 규칙은 `lib/query`(helpers · queries · mutations) · `lib/api`(helpers · entries) · typeStack · item · validate, `model/levels` · samples · constants · hints · types. 변경 훅의 모듈 상태(`stackQueries`)는 `generateMutations` 안에서만 설정 · 해제.
+- `features/api-test`: runtime.ts → runTest · loader · mock · classify · checkType · args · constants · types. `features/swagger-import`: openapi.ts → readDoc · schema · convert · uniqueNames · constants · types (중복이던 메서드 목록은 `entities/api` 의 `METHODS` 사용).
+- `pages`: `useApiTester` · `useSwaggerConnect` · `useGeneratorWorkspace` 훅, 결과 화면 부품 분리. `shared/ui/kit.tsx` → `kit/` 7개 파일, `widgets/output-panel` 의 `StackBar` · 타입 분리.
+- 공통값: `shared/config/storage.ts` — 저장 키(`STORAGE_KEY` · `workspaceKeys`), `NAVIGATE_EVENT`, `DEFAULT_TEST_SERVER`, `API_QUERY_ID`. 문자열로 흩어져 있던 키를 모두 이 상수로. `io.remove` 추가(직접 쓰던 `localStorage.removeItem` 대체).
+- 동작 변화 없음. 검증: verify 생성 결과 1091개 파일이 분할 전 커밋과 **글자 단위로 동일**, 빌드 CSS 동일, FSD 규칙(114개 파일) · 주소 해석 24개 · tsc · 실행 검사 3760개 통과, 브라우저(API 테스트 L1~L5 · URL 분석 정리 · Swagger 화면) 오류 0. 빌드 958KB / gzip 269KB.
+
 ## 2026-12-14 · `18764ae` — FSD(Feature-Sliced Design) 구조로 변경
 
 - 왜: 화면 · 생성 규칙 · 공통 코드가 `framework/` · `generators/` · `swagger/` · `tester/` · `App.tsx` 에 섞여 있었음. 계층과 의존 방향을 정해 새 단계(생성기)를 붙이기 쉽게.

@@ -8,23 +8,33 @@ API 하나(또는 여럿)를 받아 **타입 · API 호출 함수 · useQuery/us
 ApiInput (폼 입력 · Swagger 변환 결과)
   └─ buildSpec()  entities/api/model/spec.ts ── 정규화: 경로 · 파라미터 정렬 · body 방식 · 응답 타입 모델 · 경고
        ├─ genTypes()   features/api-codegen/lib/genTypes.ts + entities/api/lib/printType.ts ── model/{domain}.types.ts
-       ├─ genApi       features/api-codegen/lib/genApi.ts   ── api/index.ts
-       └─ genQuery     features/api-codegen/lib/genQuery.ts ── queries/{domain}.queries.ts · {domain}.mutations.ts (L1 은 ui/*.tsx)
-  features/api-codegen/lib/generate.ts: generateApi(input) = generateApiStack([input]) / 쌓기 · 도메인별 파일 합치기
+       ├─ genApi       features/api-codegen/lib/genApi.ts (조립) + lib/api/*     ── api/index.ts
+       └─ genQuery     features/api-codegen/lib/genQuery.ts (조립) + lib/query/* ── queries/{domain}.queries.ts · {domain}.mutations.ts (L1 은 ui/*.tsx)
+  features/api-codegen/lib/generate.ts: generateApi(input) = generateApiStack([input]) / 쌓기 · 도메인별 파일 합치기 (타입 쌓기는 lib/typeStack.ts)
 ```
 
 | 파일 (FSD 위치) | 역할 |
 |---|---|
-| `entities/api/model/types.ts` | `ApiInput`, `ApiSettings`, `ParamRow`, 기본값, `isArrayType`, `schemaShape` |
+| `entities/api/model/types.ts` | 입력 타입 `ApiInput`, `ApiSettings`, `ParamRow`, `KeyStyle`, `SchemaSource` … (타입만) |
+| `entities/api/model/shape.ts` · `spec.types.ts` | 구조 타입 `Shape` · `Field` · `ObjectShape` / 명세 타입 `Spec` · `Arg` · `BodyMode` |
+| `entities/api/model/constants.ts` · `defaults.ts` | `METHODS` / 기본값 `defaultApiInput` · `defaultApiSettings` · `emptyParam` · `newParamId` |
+| `entities/api/lib/params.ts` | `isArrayType`, `schemaShape` (스키마 구조 고르기) |
 | `entities/api/lib/parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 함수명 제안(`suggestFnName`) |
 | `features/api-codegen/model/analyze.ts` | "URL 분석" — 해석 결과로 입력값 채우기(`analyzeApiUrl`) + 결과 보고(`AnalyzeReport`), 도메인 제안(`suggestDomain`) |
 | `entities/api/lib/inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
 | `entities/api/lib/printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |
-| `entities/api/model/spec.ts` | `buildSpec`, 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor`), `wireRespExpr` |
-| `features/api-codegen/lib/genTypes.ts` · `genApi.ts` · `genQuery.ts` · `codeUtil.ts` | 레벨별 코드 조립 |
+| `entities/api/model/spec.ts` | `buildSpec` (입력 정규화) |
+| `entities/api/lib/args.ts` | 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor` · `sigOf` · `namesOf`), `wireRespExpr` |
+| `features/api-codegen/lib/genTypes.ts` · `codeUtil.ts` | 타입 파일 · 공통 코드 조각 |
+| `features/api-codegen/lib/genApi.ts` + `lib/api/` | API 파일 조립 / `helpers.ts`(쿼리스트링 · ky 반환식 · 주석) · `entries.ts`(레벨별 함수 본문) |
+| `features/api-codegen/lib/genQuery.ts` + `lib/query/` | 훅 파일 조립 / `helpers.ts`(queryKey · enabled · 옵션 줄) · `queries.ts`(useQuery L1~L5) · `mutations.ts`(useMutation · 무효화 키, `generateMutations`) |
+| `features/api-codegen/lib/generate.ts` · `typeStack.ts` | 쌓기(`generateApiStack`) · 도메인별 파일 합치기 / 타입 파일 쌓기(`parseTypes` · `printTypes`) |
+| `features/api-codegen/lib/item.ts` · `validate.ts` | 쌓기 목록 키(`apiItemKey` · `apiItemLabel`) / 입력 검사(`validateApi`) |
+| `features/api-codegen/model/levels.ts` · `samples.ts` | 레벨 설명(`API_LEVELS`) / 예시 7종(`API_SAMPLES`) |
 | `features/api-codegen/model/generator.ts` | 생성기 플러그인 `apiQueryGenerator` (`app/registry.ts` 에 등록) |
-| `features/api-codegen/lib/generate.ts` | 레벨 설명(`API_LEVELS`), 예시 7종(`API_SAMPLES`), 쌓기(`generateApiStack`), 검증(`validateApi`), `apiItemKey` |
-| `features/api-codegen/ui/ApiForm.tsx` | 입력 화면 (① 주소 ② 메서드 · 용도 ③ 이름 ④ 파라미터 ⑤ queryKey · 옵션 ⑥ 응답 ⑦ 요청 본문). ① 아래 `UrlAnatomy` 가 주소를 색으로 나눠 보여 주고(경로 파라미터 보라 · 쿼리 키 청록 · 선택 쿼리 점선 밑줄 · origin/prefix 흐림), ④ 파라미터 행은 위치별 색 띠 · 배경 · 이름 색, 제목 옆에 위치별 개수 |
+| `features/api-codegen/model/useApiForm.ts` | 입력 화면 커스텀 훅 — 값 바꾸기 · URL 분석 · 파라미터 행 편집 · JSON 정렬 · 화면용 계산값 (`ApiFormModel`) |
+| `features/api-codegen/model/constants.ts` · `hints.ts` · `types.ts` | `STALE_PRESETS` · `KEY_STYLES` · `TYPE_OPTIONS` / 메서드 · 용도별 placeholder(`hintOf`) / `ApiFormProps` · `Hint` |
+| `features/api-codegen/ui/ApiForm.tsx` | 입력 화면 조립 — `useApiForm` + `ui/sections/`(`UrlSection` ① 주소 · `MethodSection` ② · `NameSection` ③ · `ParamsSection` ④ · `OptionsSection` ⑤ · `ResponseSection` ⑥ · `BodySection` ⑦) + `ui/parts/`(`UrlAnatomy` · `AnalyzeResult` · `ParamCounts` · `JsonStatus`), 설정 팝업은 `ui/ApiSettingsForm.tsx`. ① 아래 `UrlAnatomy` 가 주소를 색으로 나눠 보여 주고(경로 파라미터 보라 · 쿼리 키 청록 · 선택 쿼리 점선 밑줄 · origin/prefix 흐림), ④ 파라미터 행은 위치별 색 띠 · 배경 · 이름 색, 제목 옆에 위치별 개수 |
 | `entities/api/lib/naming.ts` | camel / Pascal, 식별자 검사, 단수형, 훅 이름 |
 
 ## 입력 (`ApiInput`)

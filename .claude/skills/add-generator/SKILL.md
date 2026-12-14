@@ -18,8 +18,10 @@ description: dev-generator 프레임에 새 코드 생성기(메뉴의 "준비 �
 ```
 src/features/<name>-codegen/        # 생성기 = feature 슬라이스
 ├─ model/generator.ts   # export const <name>Generator: Generator<Input, Settings>
-├─ lib/generate.ts      # LEVELS, SAMPLES, generate(), validate() (+ generateMany/itemKey/itemLabel)
-├─ ui/<Name>Form.tsx    # 입력 화면 (@/shared/ui 의 Section · Field · ChipGroup …)
+├─ model/levels.ts · samples.ts · constants.ts · types.ts   # 레벨 설명 · 예시 · 선택지 · 타입
+├─ model/use<Name>Form.ts   # 입력 화면 커스텀 훅 (상태 · 동작)
+├─ lib/generate.ts · validate.ts   # generate() (+ generateMany/itemKey/itemLabel), validate()
+├─ ui/<Name>Form.tsx    # 입력 화면 조립 (섹션은 ui/sections/, @/shared/ui 의 Section · Field · ChipGroup …)
 └─ index.ts             # 공개 API: 생성기 + 다른 페이지가 쓸 함수만
 src/entities/<name>/                # 입력 모델 · 해석 규칙이 다른 기능에서도 쓰이면 entity 로
 ├─ model/types.ts       # Input, Settings, 기본값
@@ -29,7 +31,7 @@ src/entities/<name>/                # 입력 모델 · 해석 규칙이 다른 �
 - 다른 feature(예: `api-codegen`)의 결과가 필요하면 feature 끼리 import 하지 말고, 공통 모델은 `entities` 로 내리거나 `pages` 에서 조립한다. 앞 단계 결과는 localStorage(`api-query:stack`) 로 읽는 방법도 있다.
 - `src/app/registry.ts` 의 `GENERATORS` 에 추가.
 - `src/shared/config/menu.ts` 에서 해당 단계 항목의 `status: 'ready'`, `generatorId: '<id>'`.
-- 저장 키는 자동으로 `dev-generator:<id>:input|settings|level|presets|stack`.
+- 저장 키는 자동으로 `dev-generator:<id>:input|settings|level|presets|stack` (`shared/config/storage.ts` 의 `workspaceKeys`). 다른 화면에서 읽을 키는 `STORAGE_KEY` 에 추가.
 - 예시(samples)는 상품 · 주문 같은 일반 도메인. 사내 데이터 금지.
 
 ## 3. 검증

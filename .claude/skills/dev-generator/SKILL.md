@@ -34,7 +34,7 @@ npm run icons      # public/icons 아이콘 다시 그리기
 
 1. **공개 저장소** — 사내 주소 · 회사명 · 업무 전용 코드 · 사내 도메인 예시를 코드 · 주석 · 문서 · 테스트 픽스처에 넣지 않는다. 예시는 상품 · 주문, 주소는 `example.com`. 커밋 전에 diff 와 `dist/index.html` 을 검색해 확인한다.
 2. **push 는 사용자 승인 후에만**, `main` 만. 로컬 백업 브랜치는 절대 push 하지 않는다.
-3. **UI 는 sharedUI 래퍼**(`@/shared/ui`, 파일 `src/shared/ui/kit.tsx`)로 만든다. 표는 `plain-table` 클래스.
+3. **UI 는 sharedUI 래퍼**(`@/shared/ui`, 파일 `src/shared/ui/kit/`, 색 규칙 `kit/tone.ts`)로 만든다. 표는 `plain-table` 클래스.
 4. **FSD 구조**: app › pages › widgets › features › entities › shared. 아래 계층만 import, 같은 계층 다른 슬라이스 금지, 다른 슬라이스는 공개 API(`@/entities/api`)로만, 자기 슬라이스 안은 상대경로. 새 파일은 알맞은 슬라이스의 `ui/` · `model/` · `lib/` 에 두고 필요한 것만 `index.ts` 로 내보낸다.
 5. **다크모드**: 새 색은 Tailwind 클래스(임의 색 `text-[#…]` 포함)로 쓰면 PostCSS 가 `.dark` 버전을 만든다. 인라인 style 색은 자동 변환되지 않는다. 화면을 바꾸면 라이트 · 다크 둘 다 확인.
 6. **생성 규칙을 바꾸면 `npm run verify`**. 새 경우는 예시(`API_SAMPLES`)나 `scripts/verify.mjs` 케이스로 추가하고, 고치기 전 코드에서 새 검사가 실패하는지도 확인한다.
@@ -43,10 +43,10 @@ npm run icons      # public/icons 아이콘 다시 그리기
 
 ## 자주 하는 작업
 
-- **생성 코드 모양 변경**: `src/features/api-codegen/lib/` 의 `genApi.ts` / `genQuery.ts` / `genTypes.ts` · `src/entities/api/lib/printType.ts` → verify → `.verify-out/index.txt` 로 실패 케이스 위치 확인 (`--print` 로 코드 보기).
-- **입력 화면 변경**: `src/features/api-codegen/ui/ApiForm.tsx` (단계 ①~⑦ Section), "URL 분석" 규칙은 `model/analyze.ts`.
-- **Swagger 변환 규칙**: `src/features/swagger-import/lib/openapi.ts` → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.
-- **API 테스트 실행기**: `src/features/api-test/model/runtime.ts` (모듈 해석 · tracedFetch · classify · checkType), 화면 `src/pages/api-test/ui/ApiTestPage.tsx`.
+- **생성 코드 모양 변경**: `src/features/api-codegen/lib/` 의 `api/` · `query/` · `genTypes.ts` · `src/entities/api/lib/printType.ts` → verify → `.verify-out/index.txt` 로 실패 케이스 위치 확인 (`--print` 로 코드 보기).
+- **입력 화면 변경**: `src/features/api-codegen/ui/sections/` (단계 ①~⑦), 상태 · 동작은 `model/useApiForm.ts`, "URL 분석" 규칙은 `model/analyze.ts`.
+- **Swagger 변환 규칙**: `src/features/swagger-import/lib/` (`readDoc` · `schema` · `convert`) → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.
+- **API 테스트 실행기**: `src/features/api-test/` (`model/runTest` · `lib/loader` · `lib/classify` · `lib/checkType`), 화면 `src/pages/api-test/` (`model/useApiTester` · `ui/ApiTestPage`).
 - **새 메뉴 페이지**: `src/pages/<이름>/` (ui + index.ts) → `src/shared/config/menu.ts` (`page`) + `src/app/App.tsx` 분기. 페이지 간 이동은 `dev-generator:navigate` 이벤트.
 - **새 생성 단계**: `add-generator` 스킬.
 

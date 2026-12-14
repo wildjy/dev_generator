@@ -50,7 +50,17 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 3. **API 목록** — 검색(경로 · 요약 · operationId, 여러 단어), 태그 · 메서드 필터, `인증` · `쌓임` 표시, deprecated 는 취소선. 누르면 오른쪽에 변환 결과 + 생성될 L3 타입 미리보기.
 4. **쌓기** — 선택한 API 를 `api-query:stack` 에 넣는다. 같은 Swagger API(`schema.from` = `METHOD path`)는 갱신(사용자가 바꾼 함수명 · 도메인 · 타입 이름 유지). 마지막 API 를 입력창(`api-query:input`)에 띄우고, prefix · 테스트 서버 주소가 비어 있으면 채운다. "쌓고 API 연동으로 ▶" 는 페이지 이동까지.
 
-## 변환 규칙 (`src/features/swagger-import/lib/openapi.ts`)
+## 변환 규칙 (`src/features/swagger-import`)
+
+| 파일 | 역할 |
+|---|---|
+| `lib/readDoc.ts` | `readOpenApi` · `commonPrefix` — 문서 해석, API 목록 |
+| `lib/schema.ts` | `schemaToShape` · `exampleFromShape` · `typeNameOf` — 스키마 → 구조 · 예시 값 |
+| `lib/convert.ts` | `toApiInput` — API 하나 → 입력값 |
+| `lib/uniqueNames.ts` | `uniqueFnNames` — 여러 API 를 쌓을 때 함수명 겹침 해결 |
+| `model/types.ts` · `constants.ts` | `OpenApiDoc` · `Operation` · `ConvertResult` · `ConvertOptions` / `MAX_DEPTH` · `JS_RESERVED` |
+
+화면 쪽 상태 · 동작은 `src/pages/swagger/model/useSwaggerConnect.ts`, 연결 정보 도우미는 `lib/profile.ts`.
 
 `readOpenApi(raw)` → `{ version, title, serverUrl, ops, commonPrefix }`, `toApiInput(doc, op, base, { unwrapKey })` → `{ input, notes }`.
 

@@ -14,7 +14,7 @@
 | 실행 형태 | `dist/index.html` 한 파일 (`file://` 더블클릭). 외부 CDN · 이미지 없음. 게이트는 선택 기능 |
 | 저장소 | GitHub **공개** 저장소, `main` 브랜치 |
 | 사내 코드 | 넣지 않는다. 사내 주소 · 회사명 · 업무 전용 컴포넌트 · 사내 도메인 예시 금지. 예시는 상품 · 주문, 주소는 `example.com` |
-| UI | `src/shared/ui/sharedUI` 공통 컴포넌트를 **그대로** 사용 (래퍼 `shared/ui/kit.tsx`). 사내 전용 부분만 대체 |
+| UI | `src/shared/ui/sharedUI` 공통 컴포넌트를 **그대로** 사용 (래퍼 `shared/ui/kit/`). 사내 전용 부분만 대체 |
 | 레벨 3 | 팀 표준: `import apiClient from '@/shared/api'`, 도메인 `xxxApi` 객체, `queryKeys` / `queryOptions` 객체 + 훅 |
 | POST | 조회용(useQuery) / 변경용(useMutation) 선택 가능 |
 | 생성 코드 대상 버전 | ky 1.14.3, @tanstack/react-query 5.90.20 |

@@ -142,15 +142,15 @@ src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 
 ├─ pages/                # generator(생성기 작업 화면) · swagger · api-test · planned(준비 중)
 ├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기) · app-menu · icon-gallery
 ├─ features/
-│  ├─ api-codegen/       # 첫 번째 생성기: ui/ApiForm(입력 화면) · model/analyze(URL 분석) · model/generator · lib/gen*(레벨별 코드 생성)
-│  ├─ api-test/          # 생성 코드 브라우저 실행기 (model/runtime)
-│  └─ swagger-import/    # OpenAPI → 입력값 변환 (lib/openapi)
+│  ├─ api-codegen/       # 첫 번째 생성기: ui/ApiForm · ui/sections(입력 화면) · model/useApiForm · model/analyze(URL 분석) · lib/gen* · lib/api · lib/query(레벨별 코드 생성)
+│  ├─ api-test/          # 생성 코드 브라우저 실행기 (model/runTest · lib/loader · mock · classify · checkType)
+│  └─ swagger-import/    # OpenAPI → 입력값 변환 (lib/readDoc · schema · convert)
 ├─ entities/api/         # ApiInput 모델 · Spec(입력 정규화) · parseUrl · naming · inferType(JSON → 구조) · printType(구조 → interface)
 └─ shared/
-   ├─ ui/                # kit.tsx(sharedUI 래퍼 · 색 규칙) · CodeBlock · sharedUI/(공통 UI 컴포넌트)
+   ├─ ui/                # kit/(sharedUI 래퍼 · 색 규칙 tone.ts) · CodeBlock · sharedUI/(공통 UI 컴포넌트)
    ├─ api/gate.ts        # 게이트 연결 (gateFetch · 쿠키)
    ├─ lib/               # io(클립보드 · 파일 · localStorage) · generator(Generator 규격) · next-link(shim)
-   └─ config/            # menu(우상단 메뉴) · icons(아이콘 목록, npm run icons 가 생성)
+   └─ config/            # menu(우상단 메뉴) · storage(저장 키 · 공통값) · icons(아이콘 목록, npm run icons 가 생성)
 ```
 
 ### 새 생성기 추가
@@ -159,7 +159,7 @@ src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 
 
 ## sharedUI (공통 UI 컴포넌트)
 
-- 화면은 `src/shared/ui/sharedUI` 의 공통 UI 컴포넌트를 그대로 사용합니다. 화면 코드에서는 래퍼 `src/shared/ui/kit.tsx` 를 `@/shared/ui` 로 가져옵니다.
+- 화면은 `src/shared/ui/sharedUI` 의 공통 UI 컴포넌트를 그대로 사용합니다. 화면 코드에서는 래퍼 `src/shared/ui/kit/` 를 `@/shared/ui` 로 가져옵니다.
 
   | 화면 요소 | sharedUI 컴포넌트 |
   |---|---|
