@@ -2,6 +2,12 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-14 · `a109d95` — 공통 UI 원본의 서비스 전용 문구를 범용 문구로
+
+- 왜: 공개 저장소 — `shared/ui/sharedUI` 에 업무 서비스 문구가 남아 있었음 (화면에는 안 보임).
+- `Stepbar/JungsiStepBar` → `FloatingStepBar`, `JStepBar` 단계 안내 · 제목, `CalcInfo` 안내 문구, `CascadeDropDown` · `ToolTipTexts` · `StatusBadge` 주석을 범용 문구로. kit 주석 · README 설명도 정리.
+- 검증: 저장소 · dist 에서 서비스 단어 0건, verify 통과.
+
 ## 2026-12-14 · `960cd98` — 화면 예시 문구에서 서비스 이름 제거
 
 - 왜: 공개 저장소 — 화면 placeholder 에 업무 서비스 이름(정시 · 수시)이 남아 있었음.
