@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ChipGroup,
   Field,
@@ -18,6 +18,7 @@ import type { ApiInput, ApiSettings, KeyStyle, ParamRow, SchemaSource } from './
 import { METHODS, emptyParam, schemaShape } from './model';
 import { camelCase, toHookName } from './naming';
 import { parseUrl, suggestFnName, toRelativePath } from './parseUrl';
+import { analyzeApiUrl, type AnalyzeReport } from './analyze';
 
 interface Props {
   value: ApiInput;
@@ -252,6 +253,69 @@ function UrlAnatomy({ v, prefix }: { v: ApiInput; prefix: string }) {
   );
 }
 
+/** "URL 분석" 결과 — 무엇을 채우고 바꿨는지 보여 준다 */
+function AnalyzeResult({ report: r, onClose, onPrune }: { report: AnalyzeReport; onClose: () => void; onPrune: (ids: string[]) => void }) {
+  const Chip = ({ name, where, extra }: { name: string; where: ParamRow['in']; extra?: string }) => (
+    <span className={cn('px-1.5 py-0.5 rounded font-mono font-semi', PARAM_TONE[where].chip)}>
+      {name}
+      {extra && <span className="font-normal opacity-80"> {extra}</span>}
+    </span>
+  );
+  const rows: { label: string; body: React.ReactNode }[] = [];
+  if (r.fromCurl) rows.push({ label: 'curl', body: <span>헤더 등은 빼고 "메서드 주소" 한 줄로 정리했습니다</span> });
+  if (r.method) rows.push({ label: '메서드', body: <span className="flex items-center gap-1.5"><MethodPill method={r.method} />{r.methodChanged ? '로 바꿨습니다' : '(그대로)'}</span> });
+  if (r.added.length)
+    rows.push({
+      label: `추가 ${r.added.length}`,
+      body: <span className="flex flex-wrap gap-1">{r.added.map((a) => <Chip key={a.name} name={a.name} where={a.in} extra={a.type !== 'string' ? a.type : undefined} />)}</span>,
+    });
+  if (r.typeChanged.length)
+    rows.push({
+      label: '타입 변경',
+      body: <span className="flex flex-wrap gap-1">{r.typeChanged.map((c) => <Chip key={c.name} name={c.name} where="query" extra={`${c.from} → ${c.to}`} />)}</span>,
+    });
+  if (r.movedToPath.length)
+    rows.push({ label: '위치 변경', body: <span className="flex flex-wrap gap-1">{r.movedToPath.map((n) => <Chip key={n} name={n} where="path" extra="→ path" />)}</span> });
+  if (r.kept.length) rows.push({ label: '기존 유지', body: <span className="font-mono text-gray-600">{r.kept.join(', ')}</span> });
+  if (r.fnName) rows.push({ label: '함수명', body: <span className="font-mono"><span className="text-gray-400">{r.fnName.from || '(비어 있음)'}</span> → <b className="text-gray-900">{r.fnName.to}</b></span> });
+  if (r.domain) rows.push({ label: '도메인', body: <span className="font-mono"><span className="text-gray-400">{r.domain.from || '(비어 있음)'}</span> → <b className="text-gray-900">{r.domain.to}</b></span> });
+  if (r.bodyFilled) rows.push({ label: '요청 본문', body: <span>curl -d 의 JSON 을 ⑦ Request Body 예시에 넣었습니다</span> });
+
+  return (
+    <div className="flex flex-col gap-1.5 px-3 py-2.5 rounded-lg border border-blue-100 bg-[#2f6bff]/[0.04] text-2xs">
+      <div className="flex items-center justify-between gap-2">
+        <b className="text-blue-800 text-xs">URL 분석 결과</b>
+        <button type="button" className="row-icon text-gray-400 hover:text-gray-700" title="닫기" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      {r.empty ? (
+        <span className="text-[#b45309]">주소에서 경로나 파라미터를 찾지 못했습니다. "GET /api/v1/products?page=1" 이나 curl 명령 형태인지 확인하세요.</span>
+      ) : rows.length === 0 && !r.stale.length ? (
+        <span className="text-gray-600">바뀐 것이 없습니다. 입력이 이미 주소와 같습니다.</span>
+      ) : (
+        <dl className="grid grid-cols-[72px_1fr] gap-x-2 gap-y-1 items-center">
+          {rows.map((row) => (
+            <div key={row.label} className="contents">
+              <dt className="text-gray-500">{row.label}</dt>
+              <dd className="text-gray-800 min-w-0">{row.body}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {r.stale.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-grayBlue-100">
+          <span className="text-[#b45309]">주소에 없는 파라미터</span>
+          {r.stale.map((s) => <Chip key={s.id} name={s.name} where={s.in} />)}
+          <ToolButton addClass="ml-auto h-7 md:h-7 lg:h-7 px-2 text-2xs md:text-2xs lg:text-2xs whitespace-nowrap" onClick={() => onPrune(r.stale.map((s) => s.id))}>
+            목록에서 정리
+          </ToolButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 파라미터 위치별 개수 칩 */
 function ParamCounts({ params }: { params: ParamRow[] }) {
   const named = params.filter((p) => p.name.trim());
@@ -276,26 +340,17 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
   const parsed = useMemo(() => parseUrl(v.url), [v.url]);
   const rel = toRelativePath(parsed.path, settings.stripPrefix);
 
-  /** URL 에서 메서드/파라미터/함수명을 채운다 (기존 행은 유지) */
-  const analyzeUrl = (raw = v.url, base: ApiInput = v) => {
-    const p = parseUrl(raw);
-    // curl 은 "METHOD url" 한 줄로 바꿔 저장한다 (헤더 등은 생성에 쓰지 않음)
-    const url = p.fromCurl ? p.normalized : raw;
-    const method = p.method ?? base.method;
-    const purpose = method === 'GET' ? 'query' : p.method ? (method === 'POST' ? base.purpose : 'mutation') : base.purpose;
-    const params = [...base.params];
-    for (const name of p.pathParams)
-      if (!params.some((r) => r.name === name)) params.push(emptyParam({ name, in: 'path' }));
-    for (const q of p.queryParams)
-      if (!params.some((r) => r.name === q.name)) params.push(emptyParam({ name: q.name, type: q.type, in: 'query' }));
-    const fnName = base.fnName || suggestFnName(p.path, method, method !== 'GET' && purpose === 'mutation');
-    // curl -d 본문이 JSON 이면 요청 본문 예시로 채운다
-    let bodyExample = base.bodyExample;
-    if (p.body && !bodyExample.trim()) {
-      const r = parseExample(p.body);
-      if (r.ok) bodyExample = JSON.stringify(r.value, null, 2);
-    }
-    onChange({ ...base, url, method, purpose, params, fnName, bodyExample });
+  /** URL 분석 결과 — 분석한 주소 그대로일 때만 보여 준다 */
+  const [analysis, setAnalysis] = useState<{ url: string; report: AnalyzeReport } | null>(null);
+
+  /** URL 에서 메서드 · 파라미터 · 함수명 · 도메인을 채운다 (기존 행은 유지, 규칙은 analyze.ts) */
+  // 마지막으로 분석한 주소 — 주소 칸을 고친 뒤 분석해도 "자동으로 만든 이름"인지 판단하려고 기억한다
+  const lastAnalyzed = useRef(v.url);
+  const analyzeUrl = (raw = v.url) => {
+    const { next, report } = analyzeApiUrl(v, raw, settings.stripPrefix, [lastAnalyzed.current, v.url]);
+    lastAnalyzed.current = next.url;
+    onChange(next);
+    setAnalysis({ url: next.url, report });
   };
 
   const setParam = (id: string, patch: Partial<ParamRow>) =>
@@ -326,9 +381,9 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
         step={1}
         tone="blue"
         title="API 주소"
-        desc={'Swagger 의 "GET /path?x={x}" 형태나 curl 명령을 그대로 붙여넣으면 메서드·파라미터·함수명이 자동으로 채워집니다. 같은 쿼리가 여러 번 나오면(ids=1&ids=2) 배열로 잡습니다.'}
+        desc={'Swagger 의 "GET /path?x={x}" 형태나 curl 명령을 붙여넣으면 바로 분석해 메서드 · 파라미터 · 함수명 · 도메인을 채웁니다. 주소를 고친 뒤에는 "URL 분석"을 다시 누르세요 (기존 행은 유지, 바뀐 점은 결과 박스에 표시). 같은 쿼리가 여러 번 나오면(ids=1&ids=2) 배열로 잡습니다.'}
         aside={
-          <ToolButton mode="tertiary" onClick={() => analyzeUrl()} disabled={!v.url.trim()}>
+          <ToolButton mode="tertiary" onClick={() => analyzeUrl()} disabled={!v.url.trim()} title="주소에서 메서드 · 파라미터 · 함수명 · 도메인을 읽어 아래 입력을 채웁니다">
             URL 분석
           </ToolButton>
         }
@@ -349,6 +404,16 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
           }}
         />
         <UrlAnatomy v={v} prefix={settings.stripPrefix} />
+        {analysis && analysis.url === v.url && (
+          <AnalyzeResult
+            report={analysis.report}
+            onClose={() => setAnalysis(null)}
+            onPrune={(ids) => {
+              set('params', v.params.filter((r) => !ids.includes(r.id)));
+              setAnalysis({ ...analysis, report: { ...analysis.report, stale: [] } });
+            }}
+          />
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-gray-500">
           <span>
             ky 상대경로{' '}

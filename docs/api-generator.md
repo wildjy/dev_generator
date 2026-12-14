@@ -17,6 +17,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 |---|---|
 | `model.ts` | `ApiInput`, `ApiSettings`, `ParamRow`, 기본값, `isArrayType`, `schemaShape` |
 | `parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 함수명 제안(`suggestFnName`) |
+| `analyze.ts` | "URL 분석" — 해석 결과로 입력값 채우기(`analyzeApiUrl`) + 결과 보고(`AnalyzeReport`), 도메인 제안(`suggestDomain`) |
 | `inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
 | `printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |
 | `spec.ts` | `buildSpec`, 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor`), `wireRespExpr` |
@@ -50,6 +51,20 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 - 쿼리: 같은 키가 여러 번(`ids=1&ids=2`, `ids[]=1`) → `number[]` / `string[]`. 한 번이면 값 모양으로 `number` / `boolean` / `string`. `{x}` 값은 string.
 - `%7Bx%7D` 처럼 인코딩된 경로 파라미터도 인식.
 - "URL 분석" 으로 추가된 파라미터는 모두 **필수**로 들어간다 (화면에 빨간 안내).
+
+## "URL 분석" (`analyze.ts` → `analyzeApiUrl`)
+
+주소 칸이 비어 있을 때 붙여넣으면 바로, 그 뒤에는 버튼으로 실행한다. 결과는 주소 칸 아래 **"URL 분석 결과"** 박스에 보여 주고, 주소를 고치면 박스는 사라진다.
+
+| 항목 | 규칙 |
+|---|---|
+| 메서드 · 용도 | 주소에 메서드가 있으면 바꾼다. GET → 조회, PUT/PATCH/DELETE → 변경, POST 는 기존 용도 유지 |
+| 새 파라미터 | 경로 `{x}` → path, 쿼리 → query (반복 키는 배열). 모두 필수 |
+| 기존 행 | 지우지 않는다. 주소에서 배열로 나오면 단일 → 배열 타입으로, 경로에 나오면 위치를 path(필수)로 맞춘다 |
+| 주소에 없는 path/query 행 | 보고만 하고 **"목록에서 정리"** 버튼으로 지운다 (body 행은 대상 아님) |
+| 함수명 · 도메인 | 비어 있거나(도메인은 `common` 포함) **이전 주소에서 자동으로 만든 값 그대로**면 새 주소로 다시 제안. 사용자가 고친 이름은 유지. 이전 주소 = 마지막으로 분석한 주소 · 현재 입력(`prevUrls`) |
+| 도메인 제안 | prefix · `api` · `v1` · `{x}` 를 뺀 첫 경로 조각 (`/api/v1/orders/{id}` → `orders`) |
+| 요청 본문 | curl `-d` 가 JSON 이고 본문 예시가 비어 있으면 채운다 |
 
 ## 인자 규칙
 

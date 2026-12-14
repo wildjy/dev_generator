@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 
 await build({
   stdin: {
-    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';\nexport { parseUrl } from './parseUrl';\nexport { readOpenApi, toApiInput, uniqueFnNames } from '../../swagger/openapi';",
+    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';\nexport { parseUrl } from './parseUrl';\nexport { analyzeApiUrl, suggestDomain } from './analyze';\nexport { defaultApiInput } from './model';\nexport { readOpenApi, toApiInput, uniqueFnNames } from '../../swagger/openapi';",
     resolveDir: join(root, 'src/generators/apiQuery'),
     loader: 'ts',
   },
@@ -26,7 +26,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -102,8 +102,31 @@ parseCases.push(['curl -d 만 있으면 POST', parseUrl("curl https://h/api/v1/x
 parseCases.push(['{x} 형태 쿼리', parseUrl('GET /api/v1/x?ids={ids}&ids={ids}&q={q}').queryParams.map((q) => `${q.name}:${q.type}`).join(' '), 'ids:string[] q:string']);
 parseCases.push(['ids[] 형태', parseUrl('GET /api/v1/x?ids[]=1&ids[]=2').queryParams.map((q) => `${q.name}:${q.type}`).join(' '), 'ids:number[]']);
 parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pathParams.join(), 'id']);
+// "URL 분석" 규칙 (analyze.ts)
+{
+  const a1 = analyzeApiUrl(defaultApiInput(), 'GET /api/v1/shops/{shopId}/products?page=1&tags=a');
+  parseCases.push(['분석: 새 행', a1.report.added.map((x) => `${x.in}:${x.name}:${x.type}`).join(' '), 'path:shopId:string query:page:number query:tags:string']);
+  parseCases.push(['분석: 함수명 · 도메인 제안', `${a1.next.fnName} ${a1.next.domain}`, 'getProducts shops']);
+  // 주소를 바꿔 다시 분석: 자동 이름은 따라가고, 반복 키는 배열로, 빠진 행은 stale 로 보고만
+  const a2 = analyzeApiUrl(a1.next, 'GET /api/v1/orders?tags=a&tags=b&status=paid');
+  parseCases.push(['분석: 다시 분석 시 자동 이름 갱신', `${a2.next.fnName} ${a2.next.domain}`, 'getOrders orders']);
+  parseCases.push(['분석: 단일 → 배열', a2.report.typeChanged.map((c) => `${c.name}:${c.from}>${c.to}`).join(), 'tags:string>string[]']);
+  parseCases.push(['분석: 주소에 없는 행 보고', a2.report.stale.map((s) => s.name).join(), 'shopId,page']);
+  parseCases.push(['분석: 행은 지우지 않음', a2.next.params.map((r) => r.name).join(), 'shopId,page,tags,status']);
+  // 주소 칸을 먼저 고친 뒤 분석 (화면 흐름): 이전 주소를 따로 넘긴다
+  const a2b = analyzeApiUrl({ ...a1.next, url: 'GET /api/v1/orders' }, 'GET /api/v1/orders', '', [a1.next.url, 'GET /api/v1/orders']);
+  parseCases.push(['분석: 주소 고친 뒤 분석해도 이름 갱신', `${a2b.next.fnName} ${a2b.next.domain}`, 'getOrders orders']);
+  // 사용자가 고친 이름은 유지
+  const a3 = analyzeApiUrl({ ...a1.next, fnName: 'fetchShopItems', domain: 'shop' }, 'GET /api/v1/orders');
+  parseCases.push(['분석: 사용자가 고친 이름 유지', `${a3.next.fnName} ${a3.next.domain}`, 'fetchShopItems shop']);
+  // query 로 있던 행이 경로에 나오면 path 로
+  const a4 = analyzeApiUrl({ ...defaultApiInput(), params: [{ id: 'x', name: 'id', type: 'number', in: 'query', required: false, desc: '' }] }, 'DELETE /api/v1/items/{id}');
+  parseCases.push(['분석: query → path 이동', `${a4.report.movedToPath.join()} ${a4.next.params[0].in} ${a4.next.params[0].required} ${a4.next.purpose}`, 'id path true mutation']);
+  parseCases.push(['분석: curl 본문 채움', String(analyzeApiUrl(defaultApiInput(), CURL_POST).report.bodyFilled), 'true']);
+  parseCases.push(['도메인 제안: prefix 제거', suggestDomain('/shop/api/v2/carts/{id}', '/shop'), 'carts']);
+}
 const parseFails = parseCases.filter(([, got, exp]) => got !== exp);
-console.log(parseFails.length ? `   ✘ 주소 해석 ${parseCases.length}개 중 ${parseFails.length}개 실패` : `   ✔ 주소 해석 ${parseCases.length}개 모두 통과 (curl · 배열 쿼리)`);
+console.log(parseFails.length ? `   ✘ 주소 해석 ${parseCases.length}개 중 ${parseFails.length}개 실패` : `   ✔ 주소 해석 ${parseCases.length}개 모두 통과 (curl · 배열 쿼리 · URL 분석)`);
 for (const [name, got, exp] of parseFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
 if (parseFails.length) process.exitCode = 1;
 

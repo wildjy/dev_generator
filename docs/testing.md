@@ -10,7 +10,7 @@ npm run verify -- --print                                   # 생성 코드 출�
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 ```
 
-1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST 등 13개 (`parseCases`).
+1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안) 등 24개 (`parseCases`).
 2. **케이스 생성** — `.verify-out/cases/cNNN/` 에 파일로 쓴다. 목록은 `.verify-out/index.txt`.
    - 예시 7종 × (조회/변경 반전 · keyStyle 4종) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST) = 단일 26
    - 쌓기 4묶음 (예시 전부 · 도메인 prefix 무효화 · 같은 모양 공유 · keyStyle 혼합)

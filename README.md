@@ -71,7 +71,7 @@ npm run gate        # http://127.0.0.1:5180 이 열림 (GATE_PORT 로 포트 변
 
 ## 사용 순서
 
-1. API 주소를 붙여넣고 **URL 분석**을 누릅니다. Swagger 의 `GET /path?x={x}` 형태 그대로 붙여넣어도 됩니다. 메서드, path/query 파라미터, 함수명이 자동으로 채워집니다.
+1. API 주소를 붙여넣고 **URL 분석**을 누릅니다. Swagger 의 `GET /path?x={x}` 형태 그대로 붙여넣어도 됩니다. 메서드, path/query 파라미터, 함수명 · 도메인이 자동으로 채워지고, 무엇이 바뀌었는지 "URL 분석 결과" 박스에 나옵니다. 주소를 고친 뒤 다시 누르면 새 파라미터는 추가하고, 주소에 없는 파라미터는 "목록에서 정리"로 지울 수 있습니다.
    - Swagger 의 **curl 명령**(`curl -X 'GET' 'https://host/api/...?ids=1&ids=2' -H ...`)도 그대로 붙여넣을 수 있습니다. `-X` 로 메서드를, `-d` 본문(JSON)으로 요청 본문 예시를 채우고, 주소는 `GET https://host/...` 한 줄로 정리합니다.
    - 같은 쿼리 키가 여러 번 나오면(`years=2026&years=2025`, `ids[]=1`) `number[]` / `string[]` 배열 파라미터로 잡고, 생성 코드는 값마다 `append` 해서 같은 형태로 보냅니다.
 2. 메서드와 용도를 고릅니다. GET 은 조회용만 가능하고, POST 이상은 **조회용(useQuery)** 과 **변경용(useMutation)** 중에서 고릅니다. 고른 메서드 · 용도에 맞춰 입력칸의 예시(placeholder)가 바뀝니다.
@@ -151,6 +151,7 @@ src/
 ├─ tester/              # API 테스트 페이지 (생성 코드 브라우저 실행기)
 ├─ generators/apiQuery/  # 첫 번째 생성기
 │  ├─ parseUrl.ts        # URL · curl → 메서드/파라미터/함수명
+│  ├─ analyze.ts         # "URL 분석" — 입력값 채우기 + 결과 보고
 │  ├─ inferType.ts       # JSON → 구조 추론 (배열 병합, optional, null)
 │  ├─ printType.ts       # 구조 → interface / 타입 가드
 │  ├─ spec.ts            # 입력 정규화
