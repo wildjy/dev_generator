@@ -9,6 +9,7 @@
  │   │    └─ app/registry (GENERATORS) ── features/api-codegen 생성기 (지금은 하나)
  │   │         └─ app/ApiFormWithSwagger ── 입력 폼 ① 위에 widgets/swagger-api-picker 를 끼워 조립 (feature 끼리 import 금지라 app 에서)
  │   ├─ pages/guide ── 사용 설명서 (메뉴 › 안내, 헤더 "설명서") — 내용 model/content.ts, 이미지 public/guide
+ │   ├─ pages/api-patterns ── API 코드 패턴 가이드 (메뉴 › 안내) — 내용 model/content.ts, 예제는 생성기 결과
  │   ├─ pages/swagger ── Swagger 연결 (메뉴 › 연결)
  │   └─ pages/api-test ── API 테스트 (메뉴 › 검증)
  └─ localStorage (키 접두어 dev-generator:)
@@ -19,7 +20,8 @@ scripts/
  ├─ gate.mjs ── 로컬 중계 서버 (Node, 의존성 없음)
  ├─ dark-mode.cjs ── 다크모드 PostCSS 플러그인
  ├─ draw-icons.mjs ── 로컬 아이콘 SVG 생성
- └─ guide-shots.mjs ── 사용 설명서 이미지 촬영 (npm run guide:shots)
+ ├─ guide-shots.mjs ── 사용 설명서 이미지 촬영 (npm run guide:shots)
+ └─ patterns-md.mjs ── 패턴 가이드 → docs/api-patterns.md (npm run docs:patterns)
 ```
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
@@ -43,6 +45,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 ├─ widgets/                  # 여러 페이지가 쓰는 큰 화면 조각
 │  ├─ output-panel/          # OutputPanel · StackBar(쌓기 목록) — 레벨 탭 · 파일 탭 · 복사/저장
 │  ├─ app-menu/              # MenuDrawer — 우측 메뉴
+│  ├─ doc-viewer/            # DocViewer · DocBlock/DocChapter 타입 · useActiveChapter — 목차 + 블록 문서 화면 (사용 설명서 · 패턴 가이드)
 │  ├─ swagger-api-picker/    # SwaggerApiPicker — API 연동 ① 위 Swagger API 드롭다운 (swagger:source 의 문서)
 │  └─ icon-gallery/          # IconGallery — 로컬 아이콘 목록 팝업
 ├─ features/                 # 사용자 기능
@@ -157,10 +160,17 @@ interface Generator<Input, Settings> {
 ## 사용 설명서 (`src/pages/guide`)
 
 - 메뉴 › 안내 › 사용 설명서, 또는 헤더의 **설명서** 버튼. 장(chapter) 8개: 시작하기 · 5분 따라 하기 · API 연동 입력 · 출력/레벨/쌓기 · 툴바/설정 · Swagger 연결 · API 테스트 · 자주 묻는 질문.
-- 내용은 데이터(`model/content.ts`, 타입 `model/types.ts`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`NAVIGATE_EVENT`).
-- 목차는 스크롤 위치에 맞춰 표시(`model/useActiveChapter.ts`), 이미지는 눌러 크게(Esc 닫기).
+- 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`NAVIGATE_EVENT`).
+- 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix)` — ids 는 메모이즈해서 넘긴다), 이미지는 눌러 크게(Esc 닫기).
 - 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
-- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 16장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
+- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 17장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
+
+## API 코드 패턴 가이드 (`src/pages/api-patterns`)
+
+- 메뉴 › 안내 › API 코드 패턴 가이드. 11장: 한눈에 보기 · 레벨 고르기 · 파일 구조 · queryKey 설계 · 조회 훅 · 무한 스크롤 · 변경 훅과 캐시 갱신 · 오류 처리 · 처음 붙일 때 · 체크리스트 · 작업 순서.
+- 내용 `model/content.ts` (`PATTERNS: DocChapter[]`), 화면은 `DocViewer` (`idPrefix="patterns"`).
+- 생성 코드 예제는 `model/examples.ts` 의 `gen(inputs, level, file, { pick })` 가 **생성기를 실제로 돌린 결과** (예시 `API_SAMPLES` 를 `sample(name, patch)` 로 변형). `pick` 이름이 든 블록이 없으면 오류를 던져 예제가 조용히 비지 않는다.
+- `npm run docs:patterns` (`scripts/patterns-md.mjs`, esbuild 로 content.ts 를 묶어 실행) → `docs/api-patterns.md`. verify 마지막 단계가 최신인지 확인한다 → 생성 규칙을 바꾸면 문서도 다시 만든다.
 
 ## 색 규칙 (`src/shared/ui/kit/tone.ts`)
 

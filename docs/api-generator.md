@@ -30,7 +30,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `features/api-codegen/lib/genQuery.ts` + `lib/query/` | 훅 파일 조립 / `helpers.ts`(queryKey · enabled · 옵션 줄) · `queries.ts`(useQuery L1~L5) · `mutations.ts`(useMutation · 무효화 키, `generateMutations`) |
 | `features/api-codegen/lib/generate.ts` · `typeStack.ts` | 쌓기(`generateApiStack`) · 도메인별 파일 합치기 / 타입 파일 쌓기(`parseTypes` · `printTypes`) |
 | `features/api-codegen/lib/item.ts` · `validate.ts` | 쌓기 목록 키(`apiItemKey` · `apiItemLabel`) / 입력 검사(`validateApi`) |
-| `features/api-codegen/model/levels.ts` · `samples.ts` | 레벨 설명(`API_LEVELS`) / 예시 7종(`API_SAMPLES`) |
+| `features/api-codegen/model/levels.ts` · `samples.ts` | 레벨 설명(`API_LEVELS`) / 예시 8종(`API_SAMPLES` — 상품 목록은 페이지 번호 무한 스크롤, 재고 수정은 낙관적 업데이트, 마지막은 커서 무한 스크롤 · 계층형 키 리뷰 목록) |
 | `features/api-codegen/model/generator.ts` | 생성기 플러그인 `apiQueryGenerator` (`app/registry.ts` 에 등록) |
 | `features/api-codegen/model/useApiForm.ts` | 입력 화면 커스텀 훅 — 값 바꾸기 · URL 분석 · 파라미터 행 편집 · JSON 정렬 · 화면용 계산값 (`ApiFormModel`) |
 | `features/api-codegen/model/constants.ts` · `hints.ts` · `types.ts` | `STALE_PRESETS` · `KEY_STYLES` · `TYPE_OPTIONS` / 메서드 · 용도별 placeholder(`hintOf`) / `ApiFormProps` · `Hint` |
@@ -99,10 +99,10 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | 레벨 | 파일 | 특징 |
 |---|---|---|
 | L1 기본 | `api/index.ts`, `model/*.types.ts`, `ui/{domain}.queries.tsx` | `fetch` 직접 호출, 컴포넌트 안에서 바로 `useQuery`/`useMutation` (`XxxExample` 컴포넌트), 실패 시 `요청 실패: 404` |
-| L2 분리 | + `queries/*.ts` | 공통 `apiClient`(ky), 중첩 객체 interface 분리, 커스텀 훅 + enabled |
-| L3 팀 표준 | | 도메인 객체 `xxxApi`, JSDoc · 예시 주석, `queryKeys` + `queryOptions` 객체 + 훅, `export default queryOptions` |
-| L4 타입 안전 | | `Params` 단일 객체, `ApiResponse<T>`, `searchParams` · `AbortSignal`, Key Factory + v5 `queryOptions()`, `select` 제네릭, `UseMutationOptions` |
-| L5 고급 | | 엔드포인트 상수, 런타임 타입 가드 `isXxx()` + 구조 다르면 `warnShape`, Suspense · `prefetchXxx` · `invalidateXxx` 헬퍼, `keepPreviousData`, `mutationKey` + `onSettled` |
+| L2 분리 | + `queries/*.ts` | 공통 `apiClient`(ky), 중첩 객체 interface 분리, 커스텀 훅 + enabled, 무한 스크롤이면 `useXxxInfinite` |
+| L3 팀 표준 | | 도메인 객체 `xxxApi`, JSDoc · 예시 주석, `queryKeys` + `queryOptions` 객체 + 훅, `export default queryOptions`, 훅 오류 타입(설정) |
+| L4 타입 안전 | | `Params` 단일 객체, `ApiResponse<T>`, `searchParams` · `AbortSignal`, Key Factory + v5 `queryOptions()` · `infiniteQueryOptions()`, `select` 제네릭, `xxxMutations` (`mutationOptions()` + `mutationKey`) + `UseMutationOptions`, 캐시 직접 갱신(setData · 낙관적) |
+| L5 고급 | | 엔드포인트 상수, 런타임 타입 가드 `isXxx()` + 구조 다르면 `warnShape`, Suspense · `prefetchXxx` · `invalidateXxx` 헬퍼, `keepPreviousData`, `prefetchXxxInfinite`, `onSettled` 무효화 |
 
 ### 응답
 
@@ -119,8 +119,31 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `domainPrefix` | `['product', 'getProducts', categoryId]` → 도메인 단위 일괄 무효화 가능 |
 | `paramsObject` | `['getProducts', { categoryId }]` (L4+ 는 params 객체) |
 | `static` | `['getProducts']` (파라미터 있으면 경고) |
+| `hierarchical` | `['product', 'list', 'getProducts', params]` / 상세는 `'detail'` — key factory 에 `all` · `lists()` · `details()` 가 생겨 범위별 무효화 |
 
-변경 훅의 무효화: `invalidateKeys` 에 적은 조회마다 `invalidateQueries`. 키 모양은 **쌓여 있는 그 조회의 keyStyle · 도메인**을 따른다. 비어 있고 자신이 `domainPrefix` 면 도메인 전체(`['product']`).
+- 목록 · 상세 구분(`keyScopeOf`, `entities/api/lib/infinite.ts`): 무한 스크롤이거나 응답이 배열 · 목록 필드(`items` · `content` · `list` …)를 가지면 `list`, 아니면 path 파라미터가 있을 때 `detail`, 그 밖은 `list`.
+- 무한 스크롤 키는 일반 키 뒤에 `'infinite'` 를 붙여(`[..., 'getProducts', 'infinite', params]`) 같은 함수의 일반 캐시와 섞이지 않게 하면서, 함수 접두어 무효화에는 함께 걸린다.
+
+변경 훅의 무효화: `invalidateKeys` 에 적은 조회마다 `invalidateQueries`. 키 모양은 **쌓여 있는 그 조회의 keyStyle · 도메인**을 따른다 (`prefixKeyLit` — 계층형이면 `[...productKeys.lists(), 'getProducts']` 처럼 범위 + 함수 접두어). 쌓여 있지 않으면 이름으로 목록/상세를 짐작한다(`guessScope`). 비어 있고 자신이 `domainPrefix` 면 도메인 전체(`['product']`).
+
+### 무한 스크롤 (`ApiInput.infinite` = `'page'` | `'cursor'`, GET 만)
+
+- 명세: `buildInfinite` (`entities/api/lib/infinite.ts`) → `Spec.infinite = { mode, param, initial, pageArg, next, how }`. 페이지 · 커서 파라미터(`infiniteParam`)는 **쿼리 파라미터**여야 하고, 필수 커서는 선택으로 바꾼다(경고). L1 은 만들지 않는다.
+- 다음 페이지 판단식(`infiniteNext`)을 비우면 `autoInfiniteNext` 가 응답(래퍼 벗긴 뒤)을 보고 고른다: 커서 필드(`nextCursor` · `cursor` · `next` · `nextToken` · `lastId`) → 응답 배열 → `hasNext`/`hasMore` → `last`/`isLast` → `totalPages` → `totalCount`/`total`/`totalElements` + 목록 필드 → 목록 필드만. 못 고르면 경고 + 첫 페이지만.
+- 출력(`lib/query/infinite.ts`): L2 · L3 `useXxxInfinite` 훅 (L3 은 키 객체에 `xxxInfinite`), L4+ 키 factory `xxxInfinite(params: Omit<Params, 'page'>)` + `xxxQueries.xxxInfinite` (`infiniteQueryOptions`) + 훅, L5 `prefetchXxxInfinite`.
+
+### 캐시 직접 갱신 (`ApiInput.cacheMode` = `'setData'` | `'optimistic'`, 변경용 · L4+)
+
+- `cacheTarget` = 대상 조회 함수명 (예: `getProduct`). 대상 조회가 **같이 쌓여 있어야** 하고, 대상 키에 필요한 값이 변경 요청 값에 같은 이름 · 맞는 타입으로 있어야 한다 (`cachePlan`, `lib/query/mutations.ts`). 안 되면 출력 경고 + 코드에 `TODO` 주석 (무효화만 남음).
+- `setData`: `onSuccess` 에서 `setQueryData(대상 키, data)`. 응답 타입이 대상 조회와 같아야 한다.
+- `optimistic`: `onMutate`(cancelQueries → 이전 값 저장 → 요청 값을 합쳐 `setQueryData`) · `onError`(되돌림) · `onSettled`(대상 접두어 무효화). 콜백 시그니처는 React Query 5.90 (`onMutate(variables, context)`, `onError(error, variables, onMutateResult, context)`).
+- 사용자가 넘긴 `options` 는 생성 옵션 뒤에 펼친다. 같은 콜백을 넘기면 생성 콜백을 덮으니 `mutate(vars, { onSuccess })` 를 쓰도록 안내한다 (패턴 가이드 7장).
+
+### 훅 오류 타입 (`ApiSettings.errorType` · `errorImport`, L3+)
+
+- `Error`(기본) · `DefaultError`(+ 프로젝트에서 `Register { defaultError }`) · `HTTPError`(ky) · 직접 입력(클래스 이름 + import 문). `UseQueryOptions` · `UseMutationOptions` 의 오류 자리에 들어간다.
+- `Error` 가 아니면 `queryOptions<R, E, R, ReturnType<typeof keys.fn>>(...)` 처럼 제네릭을 명시한다 (추론하면 `Error` 로 굳어 훅 옵션과 충돌).
+
 
 ## 타입 생성
 
@@ -135,7 +158,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 - 출력할 때마다 입력이 목록에 쌓이고(같은 `domain.fnName` 은 갱신), **목록 전체를 다시 생성**한다.
 - 도메인별로 타입 파일 · queries/mutations 파일을 합친다. api 파일은 하나.
-- **타입 이름 충돌**: 먼저 쌓인 API 와 이름은 같은데 모양이 다르면 `taken` 으로 다시 만들어 `…2` 를 붙인다. `XxxParams` / `XxxRequest` 도 포함(→ 함수 시그니처와 선언이 항상 같은 이름). 같은 이름 · 같은 모양이면 한 번만 선언, 여러 도메인이면 처음 선언한 도메인에서만 import.
+- **타입 이름 충돌**: 먼저 쌓인 API 와 이름은 같은데 모양이 다르면 (모양 비교 `shapeOf` 는 예시 주석을 빼고 비교 — 예시 값만 다른 같은 타입은 하나로) `taken` 으로 다시 만들어 `…2` 를 붙인다. `XxxParams` / `XxxRequest` 도 포함(→ 함수 시그니처와 선언이 항상 같은 이름). 같은 이름 · 같은 모양이면 한 번만 선언, 여러 도메인이면 처음 선언한 도메인에서만 import.
 - 훅 이름이 겹치면 경고. Swagger 에서 쌓을 때는 `uniqueFnNames` 가 미리 피한다 (→ swagger-gate.md).
 
 ## 경고 (출력 패널)

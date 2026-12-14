@@ -28,6 +28,7 @@ npm run gate       # 빌드 후 게이트 (http://127.0.0.1:5180) — pregate �
 npm run dev        # 빌드 후 vite 개발 서버 — predev 가 build 를 먼저 실행
 npm run icons      # public/icons 아이콘 다시 그리기
 npm run guide:shots  # 사용 설명서 이미지 다시 찍기 (화면을 바꿨을 때) — public/guide
+npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (생성 규칙 · 가이드 내용을 바꿨을 때, verify 가 확인)
 ```
 
 환경: Windows + Git Bash. `python` 없음 — 파일 일괄 수정은 Node 스크립트(임시 폴더)나 Edit 도구로.
@@ -45,6 +46,7 @@ npm run guide:shots  # 사용 설명서 이미지 다시 찍기 (화면을 바�
 
 ## 자주 하는 작업
 
+- **팀용 패턴 가이드**: `src/pages/api-patterns/model/content.ts` (예제는 `examples.ts` 의 `gen()` 으로 생성기 결과) → `npm run docs:patterns`.
 - **생성 코드 모양 변경**: `src/features/api-codegen/lib/` 의 `api/` · `query/` · `genTypes.ts` · `src/entities/api/lib/printType.ts` → verify → `.verify-out/index.txt` 로 실패 케이스 위치 확인 (`--print` 로 코드 보기).
 - **입력 화면 변경**: `src/features/api-codegen/ui/sections/` (단계 ①~⑦), 상태 · 동작은 `model/useApiForm.ts`, "URL 분석" 규칙은 `model/analyze.ts`.
 - **Swagger 변환 규칙**: `src/features/swagger-import/lib/` (`readDoc` · `schema` · `convert`) → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.

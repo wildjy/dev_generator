@@ -2,6 +2,25 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-14 · `cec2206` — API 코드 패턴 가이드 페이지 · 문서 위젯
+
+- 왜: 팀과 처음 쓰는 작업자가 생성 코드를 어떤 레벨로 고르고, 화면에서 어떻게 쓰는지 예제로 볼 곳이 필요했음.
+- 메뉴 › 안내 › **API 코드 패턴 가이드** (`pages/api-patterns`) 11장. 생성 코드 예제는 생성기를 실제로 돌린 결과(`model/examples.ts`), 화면 사용 · Register · ky beforeError · QueryCache 전역 알림 · Provider 등 손으로 쓴 예제 포함.
+- 같은 내용을 `docs/api-patterns.md` 로 (`npm run docs:patterns`), verify 가 최신인지 확인.
+- 사용 설명서 화면 틀을 `widgets/doc-viewer` 로 분리해 두 페이지가 함께 씀. 목차 id 배열을 메모이즈.
+- 사용 설명서 ⑤ · 설정 설명에 계층형 키 · 무한 스크롤 · 캐시 직접 갱신 · 훅 오류 타입 추가, 이미지 17장 다시 촬영.
+- 검증: verify 325 케이스 · 실행 검사 9,984개 통과 + 문서 최신 확인. 헤드리스 Chrome 으로 패턴 가이드 · 설명서를 라이트 · 다크로 열어 11장 · 코드 22블록 · 목차 이동 확인, 콘솔 오류 0.
+
+## 2026-12-14 · `2781bef` — API 연동: 무한 스크롤 · 계층형 키 · 캐시 직접 갱신 · 오류 타입
+
+- 왜: L1~L5 를 실무 관례와 비교해 빠진 네 가지를 채움.
+- ① 무한 스크롤: GET 에서 페이지 번호 / 커서 선택 → L2+ `useXxxInfinite`, L4+ `infiniteQueryOptions`, L5 `prefetchXxxInfinite`. 다음 페이지 판단식은 응답 구조로 자동(`autoInfiniteNext`).
+- ② 계층형 키(`hierarchical`): `[도메인, list|detail, 함수, params]` + key factory `all` · `lists()` · `details()`, 무효화도 범위 접두어로.
+- ③ L4+ `xxxMutations` (`mutationOptions` + `mutationKey`), 캐시 직접 갱신 `setData` · `optimistic`(onMutate · 되돌림 · onSettled). 안 되면 경고 + TODO.
+- ④ 프로젝트 설정 훅 오류 타입 (`Error` · `DefaultError` · `HTTPError` · 직접 입력).
+- 쌓기 타입 비교에서 예시 주석을 무시(`shapeOf`) — 예시 값만 다른 같은 타입이 `…2` 로 갈라지던 문제.
+- 검증: 325 케이스 · 실행 검사 9,984개 (무한 스크롤 요청 · 키, setData 반영, 낙관적 병합 · 실패 되돌림). 일부러 망가뜨려 새 검사가 실패하는 것도 확인.
+
 ## 2026-12-14 · `f0404b3` — 스크롤이 생기는 모든 곳에 scrollbar-thin
 
 - 왜: 일부 영역(페이지 전체 · 코드 블록 · 팝업 · 드롭다운)은 여전히 굵은 기본 스크롤바였음.

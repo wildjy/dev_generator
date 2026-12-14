@@ -13,8 +13,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 0. **FSD 의존 규칙** (`scripts/check-fsd.mjs`, `npm run check:fsd` 로 따로도 실행) — 위 계층 import · 같은 계층 다른 슬라이스 · 공개 API 우회 · 슬라이스 밖 상대경로를 잡는다. 실패하면 이후 단계를 돌리지 않는다. 규칙은 architecture.md 의 폴더 절.
 1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안) 등 24개 (`parseCases`).
 2. **케이스 생성** — `.verify-out/cases/cNNN/` 에 파일로 쓴다. 목록은 `.verify-out/index.txt`.
-   - 예시 7종 × (조회/변경 반전 · keyStyle 4종) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST) = 단일 26
-   - 쌓기 4묶음 (예시 전부 · 도메인 prefix 무효화 · 같은 모양 공유 · keyStyle 혼합)
+   - 예시 8종 × (조회/변경 반전 · keyStyle 5종) + 무한 스크롤 변형 9 (페이지 · 커서 × 판단식 자동 경우들) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST)
+   - 쌓기 (예시 전부 · 도메인 prefix 무효화 · 같은 모양 공유 · keyStyle 혼합 · 계층형 · setData · 낙관적 · 다른 도메인 낙관적 · 대상 없음(TODO)) + 훅 오류 타입 3종(`DefaultError` · `HTTPError` · 직접 만든 `ApiError`, 케이스별 `settings`)
    - 예시 Swagger 문서: 전체 쌓기 + API 하나씩
    - `--openapi`: 그 문서 전체 쌓기 (+ `--singles` 면 하나씩)
    - 모두 L1~L5
@@ -29,9 +29,11 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
      - queryKey: 같은 인자 → 같은 키, 다른 인자 → 다른 키 (static 제외)
      - L5: prefetch 가 훅과 같은 키에 들어가는지, 구조가 다르면 경고가 뜨는지 (필수 필드가 있는 응답만)
      - 변경: 무효화 대상 조회를 먼저 캐시에 올리고, 실행 후 `isInvalidated` 인지 (없으면 `invalidateQueries` 호출 확인)
+     - 무한 스크롤(`checkInfinite`): 첫 페이지 · 다음 페이지 요청 값, 키가 일반 훅과 다르고 `'infinite'` 포함, L5 prefetch
+     - 캐시 직접 갱신: setData 는 응답이 대상 캐시에 들어가는지 (verify 는 수정 응답을 상세와 다른 값으로 둬 확인), 낙관적은 요청 값 병합 · 무효화 · 500 응답(`failStatus`) 시 되돌림
    - Swagger 문서 케이스는 문서마다 prefix 설정이 달라 `runRuntime` 을 따로 돌린다.
 
-결과 예 (문서 기준 커밋): 205 케이스, 실행 검사 3,760개 통과. 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
+결과 예 (문서 기준 커밋): 325 케이스, 실행 검사 9,984개 통과. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 

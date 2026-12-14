@@ -14,6 +14,8 @@
 | **폐쇄망 PC** | `dist/` 폴더(`index.html` + `fonts/` + `icons/` + `guide/`)만 복사 → `index.html` 더블클릭 |
 
 > 처음 쓰는 사람은 화면 오른쪽 위 **설명서** 버튼(메뉴 › 안내 › 사용 설명서)부터 보세요. 화면 이미지와 함께 기능별 사용 방법을 단계별로 설명합니다. 화면을 바꾸면 `npm run guide:shots` 로 이미지를 다시 찍습니다.
+>
+> 생성 코드를 팀에서 어떻게 쓰는지(레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리)는 메뉴 › 안내 › **API 코드 패턴 가이드**, 같은 내용의 문서는 [docs/api-patterns.md](docs/api-patterns.md) 입니다.
 
 - `dist/index.html` 에 JS/CSS 가 모두 들어 있어 서버나 Node.js 가 필요 없습니다. (`vite-plugin-singlefile`)
 - 입력값, 설정, 프리셋은 브라우저 localStorage 에 자동 저장됩니다.
@@ -111,7 +113,8 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 ## 검증
 
 ```bash
-npm run verify            # 단일 26개 + 쌓기 4묶음 + 예시 Swagger 변환, 레벨 5 조합을 ① tsc 타입 검사 ② 목 서버로 실제 실행 검사
+npm run docs:patterns     # 패턴 가이드 → docs/api-patterns.md (생성 규칙을 바꾸면 다시)
+npm run verify            # 예시 · 무한 스크롤 · 쌓기(캐시 갱신 · 오류 타입 포함) + 예시 Swagger 변환, 레벨 5 조합을 ① tsc 타입 검사 ② 목 서버로 실제 실행 검사
 npm run verify -- --print # 생성된 코드도 함께 출력
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
                           # 그 Swagger 문서의 API 를 전부 쌓아 L1~L5 로 생성 · 검사 (예시 문서 scripts/fixtures/openapi-sample.json 은 항상 포함)
@@ -136,6 +139,7 @@ scripts/
 ├─ fixtures/openapi-sample.json  # Swagger 변환 검사용 예시 문서
 ├─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons (+ dark/)
 ├─ guide-shots.mjs       # 사용 설명서 이미지 촬영 → public/guide (npm run guide:shots)
+├─ patterns-md.mjs       # 패턴 가이드 → docs/api-patterns.md (npm run docs:patterns)
 └─ dark-mode.cjs         # 다크모드 PostCSS 플러그인
 public/
 ├─ fonts/                # Pretendard (SIL OFL 1.1)

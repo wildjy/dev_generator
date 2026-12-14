@@ -2,13 +2,14 @@
 
 사용법 요약은 루트 [README.md](../README.md), 여기는 **구조 · 규칙 · 결정 사항을 자세히** 적는 곳입니다.
 
-> 문서 기준 커밋: `f0404b3` (2026-12-14) — 이 커밋까지의 내용이 반영되어 있습니다.
+> 문서 기준 커밋: `cec2206` (2026-12-14) — 이 커밋까지의 내용이 반영되어 있습니다.
 > 작업 후에는 [문서 갱신 규칙](#문서-갱신-규칙)대로 이 값과 해당 문서를 함께 고칩니다.
 
 | 문서 | 내용 |
 |---|---|
 | [architecture.md](architecture.md) | 전체 구조, **FSD 폴더 · 의존 규칙**, 화면 · 메뉴, 브라우저 저장 키, 빌드 · 다크모드, 색 규칙 |
 | [api-generator.md](api-generator.md) | API 연동 생성기: 입력 모델, URL · curl 해석, 레벨별 출력, 쌓기 규칙, 타입 생성 |
+| [api-patterns.md](api-patterns.md) | **팀용 API 코드 패턴 가이드** — 레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리 예제 (앱 메뉴 › 안내와 같은 내용, `npm run docs:patterns` 로 생성) |
 | [swagger-gate.md](swagger-gate.md) | 게이트(로컬 중계 서버)와 Swagger → 입력값 변환 규칙 |
 | [testing.md](testing.md) | `npm run verify`(FSD 규칙 · 주소 해석 · 타입 · 실행 검사), API 테스트 페이지, 브라우저 점검 방법 |
 | [decisions.md](decisions.md) | 정해진 방향 · 제약 (공개 저장소, sharedUI, 오프라인 …) |
