@@ -43,7 +43,8 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 1. **연결 정보 (프로필)** — 이 PC 의 localStorage 에만 저장, 여러 개를 바꿔 가며 사용.
    - Swagger 주소: 화면 주소 그대로 넣으면 문서 위치를 차례로 찾는다 — 입력값, `…-json`(NestJS), `/swagger-json`, `/v3/api-docs`(Spring), `/swagger/v1/swagger.json`(.NET), `/openapi.json`, `/swagger.json`, `/api-docs`, `/api-json`, origin 기준 `/v3/api-docs` …
    - API 서버 주소 (비우면 Swagger 주소의 origin), 공통 prefix (비우면 문서 경로들의 공통 앞부분), 공통 응답 래퍼 키.
-   - 연결에 성공하면 프로필과 문서를 자동 저장 (`swagger:doc:<id>`).
+   - **Swagger 주소 여러 개**: 한 서버에 문서가 여러 개면(서비스 · 그룹별 `/v3/api-docs/…`) 하나씩 넣고 "주소 추가" 또는 "연결 ▶". 연결 정보의 `specUrls` 에 쌓이고 2개부터 드롭다운(문서 제목 · 주소)이 생긴다. 드롭다운에서 고르면 받아 둔 문서를 바로 보여 주고, "연결 ▶" 은 고른 주소를 다시 불러온다. "+ 새 Swagger 주소" 로 입력, "목록에서 빼기" 로 삭제(받아 둔 문서도 지움).
+   - 연결에 성공하면 프로필과 문서를 자동 저장 — 문서는 주소별 `swagger:doc:<id>:<주소>` (예전 저장 `swagger:doc:<id>` 도 읽는다, 파일로 불러온 문서는 주소가 없으면 이 키).
    - 게이트 없이: 문서 JSON 을 **파일로 불러오기**.
    - **프로젝트 설정에 반영**: `api-query:settings.stripPrefix` 와 API 테스트 서버 주소를 바꾼다.
 2. **인증** — 로그인 요청(`GET /…/login?userId=…`)을 게이트로 실행해 받은 쿠키를 보관하거나, 브라우저에서 복사한 쿠키를 직접 넣는다. 보관 중인 쿠키 이름 표시.

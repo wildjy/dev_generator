@@ -1,7 +1,20 @@
 /** 연결 정보 만들기 · Swagger 문서 주소 후보 · origin */
 import type { Profile } from '../model/types';
 
-export const newProfile = (): Profile => ({ id: `s${Date.now().toString(36)}`, name: '', specUrl: '', serverUrl: '', stripPrefix: '', unwrapKey: '', loginRequest: '' });
+export const newProfile = (): Profile => ({ id: `s${Date.now().toString(36)}`, name: '', specUrl: '', specUrls: [], serverUrl: '', stripPrefix: '', unwrapKey: '', loginRequest: '' });
+
+/** 예전 저장값(주소 하나)도 목록 형태로 맞춘다 */
+export const normalizeProfile = (p: Profile): Profile => (p.specUrls ? p : { ...p, specUrls: p.specUrl.trim() ? [p.specUrl.trim()] : [] });
+
+/** 주소를 목록에 추가 (이미 있으면 그대로) */
+export function withSpecUrl(p: Profile, url: string): Profile {
+  const u = url.trim();
+  const list = p.specUrls ?? [];
+  return !u || list.includes(u) ? p : { ...p, specUrls: [...list, u] };
+}
+
+/** 드롭다운 표시 이름: 문서 제목 · 주소 */
+export const specLabel = (p: Profile, url: string) => (p.specTitles?.[url] ? `${p.specTitles[url]} · ${url}` : url);
 
 /** Swagger 화면 주소에서 문서(JSON) 주소 후보 */
 export function specCandidates(url: string): string[] {

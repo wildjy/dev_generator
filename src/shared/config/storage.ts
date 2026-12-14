@@ -34,8 +34,8 @@ export const STORAGE_KEY = {
     current: 'swagger:current',
     /** 변환할 때 기본으로 쓰는 입력값 (도메인 · 응답 방식 등) */
     base: 'swagger:base',
-    /** 연결 정보별로 받아 둔 문서 */
-    doc: (profileId: string) => `swagger:doc:${profileId}`,
+    /** 받아 둔 문서 — 연결 정보 + Swagger 주소별 (주소 없이 = 예전 저장 방식 · 파일로 불러온 문서) */
+    doc: (profileId: string, specUrl?: string) => (specUrl ? `swagger:doc:${profileId}:${specUrl}` : `swagger:doc:${profileId}`),
   },
 } as const;
 

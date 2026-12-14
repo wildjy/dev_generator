@@ -6,7 +6,18 @@ import { generateApi } from '@/features/api-codegen';
 import { type ApiInput, type ApiSettings, defaultApiInput, defaultApiSettings } from '@/entities/api';
 import { type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
 import type { Profile } from './types';
-import { newProfile, originOf, specCandidates } from '../lib/profile';
+import { newProfile, normalizeProfile, originOf, specCandidates, withSpecUrl } from '../lib/profile';
+
+/** 받아 둔 문서 읽기 — 주소별 저장, 없으면 예전 방식(연결 정보별 하나)으로 저장된 문서 */
+function loadDoc(p: Profile, url: string): OpenApiDoc | null {
+  const u = url.trim();
+  const raw = (u && loadRaw<unknown>(STORAGE_KEY.swagger.doc(p.id, u), null)) || (!u || (p.specUrls ?? []).length <= 1 ? loadRaw<unknown>(STORAGE_KEY.swagger.doc(p.id), null) : null);
+  try {
+    return raw ? readOpenApi(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Swagger 연결 화면의 상태와 동작.
@@ -14,19 +25,12 @@ import { newProfile, originOf, specCandidates } from '../lib/profile';
  * - API 고르기 · 미리보기 · "API 연동" 목록에 쌓기
  */
 export function useSwaggerConnect() {
-  const [profiles, setProfiles] = useState<Profile[]>(() => loadRaw(STORAGE_KEY.swagger.profiles, []));
+  const [profiles, setProfiles] = useState<Profile[]>(() => loadRaw<Profile[]>(STORAGE_KEY.swagger.profiles, []).map(normalizeProfile));
   const [prof, setProf] = useState<Profile>(() => {
     const id = loadRaw<string>(STORAGE_KEY.swagger.current, '');
     return profiles.find((p) => p.id === id) ?? profiles[0] ?? newProfile();
   });
-  const [doc, setDoc] = useState<OpenApiDoc | null>(() => {
-    const raw = loadRaw<unknown>(STORAGE_KEY.swagger.doc(prof.id), null);
-    try {
-      return raw ? readOpenApi(raw) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [doc, setDoc] = useState<OpenApiDoc | null>(() => loadDoc(prof, prof.specUrl));
   const [loading, setLoading] = useState<string>('');
   const [msg, setMsg] = useState<{ tone: 'info' | 'warn' | 'error'; items: string[] } | null>(null);
   const [gate, setGate] = useState<GateStatus | null>(null);
@@ -61,16 +65,18 @@ export function useSwaggerConnect() {
     save(STORAGE_KEY.swagger.profiles, next);
     setMsg({ tone: 'info', items: [`연결 정보 "${p.name}" 을(를) 이 PC 에 저장했습니다.`] });
   };
+  /** 저장된 연결이면 목록에도 반영 */
+  const persist = (p: Profile) => {
+    if (!profiles.some((x) => x.id === p.id)) return;
+    const next = profiles.map((x) => (x.id === p.id ? p : x));
+    setProfiles(next);
+    save(STORAGE_KEY.swagger.profiles, next);
+  };
   const switchProfile = (id: string) => {
     const p = id === '__new' ? newProfile() : profiles.find((x) => x.id === id);
     if (!p) return;
     setProf(p);
-    const raw = loadRaw<unknown>(STORAGE_KEY.swagger.doc(p.id), null);
-    try {
-      setDoc(raw ? readOpenApi(raw) : null);
-    } catch {
-      setDoc(null);
-    }
+    setDoc(loadDoc(p, p.specUrl));
     setSelected([]);
     setPreviewKey('');
     setMsg(null);
@@ -80,16 +86,61 @@ export function useSwaggerConnect() {
     setProfiles(next);
     save(STORAGE_KEY.swagger.profiles, next);
     remove(STORAGE_KEY.swagger.doc(prof.id));
+    for (const u of prof.specUrls ?? []) remove(STORAGE_KEY.swagger.doc(prof.id, u));
     switchProfile(next[0]?.id ?? '__new');
+  };
+
+  /* ── Swagger 주소 여러 개 */
+  /** 드롭다운에서 주소 고르기 ('__new' = 새 주소 입력) — 받아 둔 문서가 있으면 바로 보여 준다 */
+  const selectSpec = (url: string) => {
+    const u = url === '__new' ? '' : url;
+    const p = { ...prof, specUrl: u };
+    setProf(p);
+    persist(p);
+    setDoc(u ? loadDoc(p, u) : null);
+    setSelected([]);
+    setPreviewKey('');
+    setMsg(u ? null : { tone: 'info', items: ['새 Swagger 주소를 입력하고 "연결 ▶" 또는 "주소 추가" 를 누르세요.'] });
+  };
+  /** 입력한 주소를 목록에 추가 (연결은 하지 않음) */
+  const addSpecUrl = () => {
+    const u = prof.specUrl.trim();
+    if (!u) return setMsg({ tone: 'error', items: ['추가할 Swagger 주소를 입력하세요.'] });
+    if ((prof.specUrls ?? []).includes(u)) return setMsg({ tone: 'info', items: ['이미 목록에 있는 주소입니다.'] });
+    const p = withSpecUrl(prof, u);
+    setProf(p);
+    persist(p);
+    setMsg({ tone: 'info', items: [`Swagger 주소를 추가했습니다 (${(p.specUrls ?? []).length}개). "연결 ▶" 을 누르면 이 주소의 문서를 불러옵니다.`] });
+  };
+  /** 고른 주소를 목록에서 빼기 (받아 둔 문서도 지움) */
+  const removeSpecUrl = () => {
+    const u = prof.specUrl.trim();
+    const list = (prof.specUrls ?? []).filter((x) => x !== u);
+    const titles = { ...prof.specTitles };
+    delete titles[u];
+    remove(STORAGE_KEY.swagger.doc(prof.id, u));
+    const p = { ...prof, specUrls: list, specTitles: titles, specUrl: list[0] ?? '' };
+    setProf(p);
+    persist(p);
+    setDoc(p.specUrl ? loadDoc(p, p.specUrl) : null);
+    setSelected([]);
+    setPreviewKey('');
+    setMsg({ tone: 'info', items: [`목록에서 뺐습니다: ${u}`] });
   };
 
   /* ── 문서 불러오기 */
   const accept = (raw: unknown, from: string) => {
     const d = readOpenApi(raw);
     setDoc(d);
-    save(STORAGE_KEY.swagger.doc(prof.id), raw);
-    // 연결에 성공하면 연결 정보도 저장 (새로고침해도 문서 · 설정 유지)
-    const p = { ...prof, name: prof.name.trim() || d.title || prof.specUrl.replace(/^https?:\/\//, '').slice(0, 40) || '이름 없음' };
+    const spec = prof.specUrl.trim();
+    save(STORAGE_KEY.swagger.doc(prof.id, spec || undefined), raw);
+    // 연결에 성공하면 연결 정보도 저장 (새로고침해도 문서 · 설정 유지). 주소는 목록에 추가 → 2개 이상이면 드롭다운
+    const base = spec && from !== '파일' ? withSpecUrl(prof, spec) : prof;
+    const p = {
+      ...base,
+      specTitles: spec && d.title ? { ...base.specTitles, [spec]: d.title } : base.specTitles,
+      name: prof.name.trim() || d.title || prof.specUrl.replace(/^https?:\/\//, '').slice(0, 40) || '이름 없음',
+    };
     const next = profiles.some((x) => x.id === p.id) ? profiles.map((x) => (x.id === p.id ? p : x)) : [...profiles, p];
     setProfiles(next);
     setProf(p);
@@ -260,5 +311,8 @@ export function useSwaggerConnect() {
 
   const gateOn = hasGate();
 
-  return { profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn };
+  /** 이 연결에 등록한 Swagger 주소 (2개 이상이면 드롭다운) */
+  const specList = prof.specUrls ?? [];
+
+  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn };
 }

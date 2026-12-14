@@ -125,7 +125,7 @@ interface Generator<Input, Settings> {
 | `api-query:input` / `:settings` / `:level` / `:presets` / `:stack` | API 연동 생성기 상태 (쌓기 목록 = `ApiInput[]`) |
 | `swagger:profiles` | Swagger 연결 프로필 목록 |
 | `swagger:current` | 선택된 프로필 id |
-| `swagger:doc:<프로필 id>` | 불러온 OpenAPI 문서 원본 (새로고침해도 유지) |
+| `swagger:doc:<프로필 id>:<Swagger 주소>` | 불러온 OpenAPI 문서 원본 — 주소별 (새로고침해도 유지). 주소 없는 `swagger:doc:<프로필 id>` 는 예전 저장 · 파일로 불러온 문서 |
 | `swagger:base` | (선택) 변환 시 기본으로 깔 입력값 |
 | `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 (`:selected` 는 "실행 테스트 ▶" 가 현재 API 로 바꿔 둔다) |
 

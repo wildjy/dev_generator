@@ -5,11 +5,11 @@
  */
 import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PARAM_TONE, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
 import { apiItemKey } from '@/features/api-codegen';
-import { originOf } from '../lib/profile';
+import { originOf, specLabel } from '../lib/profile';
 import { useSwaggerConnect } from '../model/useSwaggerConnect';
 
 export function SwaggerPage() {
-  const { profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn } = useSwaggerConnect();
+  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn } = useSwaggerConnect();
 
   return (
     <div className="split">
@@ -50,8 +50,32 @@ export function SwaggerPage() {
             <Field label="이름">
               <Input value={prof.name} placeholder="예: 정시 API (dev)" onChange={(e) => set('name', e.target.value)} />
             </Field>
-            <Field label="Swagger 주소 *" hint="Swagger 화면 주소 또는 문서(JSON) 주소">
-              <Input mono value={prof.specUrl} placeholder="https://api.example.com/swagger" onChange={(e) => set('specUrl', e.target.value)} />
+            <Field
+              label={specList.length > 1 ? `Swagger 주소 * (${specList.length}개)` : 'Swagger 주소 *'}
+              hint='Swagger 화면 주소 또는 문서(JSON) 주소. 문서가 여러 개면 하나씩 넣고 "주소 추가"(또는 연결) — 2개부터 위 드롭다운에서 골라 연결합니다'
+              addClass="md:col-span-2"
+            >
+              {specList.length > 1 && (
+                <div className="flex gap-2">
+                  <SelectBox
+                    addClass="flex-1 min-w-0"
+                    value={specList.includes(prof.specUrl.trim()) ? prof.specUrl.trim() : '__new'}
+                    options={[...specList.map((u) => ({ value: u, label: specLabel(prof, u) })), { value: '__new', label: '+ 새 Swagger 주소' }]}
+                    onChange={selectSpec}
+                  />
+                  {specList.includes(prof.specUrl.trim()) && (
+                    <ToolButton addClass="shrink-0 h-10 md:h-10 lg:h-10" onClick={removeSpecUrl}>
+                      목록에서 빼기
+                    </ToolButton>
+                  )}
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Input mono value={prof.specUrl} placeholder="https://api.example.com/swagger" onChange={(e) => set('specUrl', e.target.value)} />
+                <ToolButton addClass="shrink-0 h-10 md:h-10 lg:h-10" onClick={addSpecUrl} disabled={!prof.specUrl.trim() || specList.includes(prof.specUrl.trim())}>
+                  주소 추가
+                </ToolButton>
+              </div>
             </Field>
             <Field label="API 서버 주소" hint={`비우면 ${originOf(prof.specUrl) || 'Swagger 주소의 origin'}`}>
               <Input mono value={prof.serverUrl} placeholder={originOf(prof.specUrl) || 'https://api.example.com'} onChange={(e) => set('serverUrl', e.target.value)} />
