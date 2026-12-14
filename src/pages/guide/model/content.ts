@@ -3,7 +3,7 @@
  * 이미지는 public/guide/*.webp — 화면이 바뀌면 `npm run guide:shots` 로 다시 찍는다 (scripts/guide-shots.mjs).
  * 화면 문구 · 버튼 이름을 바꾸면 여기 설명도 같이 고친다.
  */
-import type { GuideChapter } from './types';
+import type { DocChapter as GuideChapter } from '@/widgets/doc-viewer';
 
 export const GUIDE: GuideChapter[] = [
   {
@@ -148,14 +148,17 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
         ],
       },
       { type: 'h', text: '(5) queryKey · useQuery 옵션 (변경용이면 useMutation 옵션)' },
-      { type: 'figure', src: '07-options.webp', caption: 'queryKey 방식마다 미리보기가 바로 보입니다' },
+      { type: 'figure', src: '07-options.webp', caption: 'queryKey 방식마다 미리보기가 바로 보이고, 목록 조회는 아래에서 무한 스크롤을 고릅니다' },
       {
         type: 'list',
         items: [
-          '**queryKey** 는 React Query 의 캐시 주소입니다. 함수명 기반 · 도메인 prefix · 파라미터 객체 · 고정 키 중에서 고릅니다. 팀에서 정한 방식이 없으면 **도메인 prefix** 를 권합니다 (변경 후 도메인 단위로 무효화하기 쉬움).',
+          '**queryKey** 는 React Query 의 캐시 주소입니다. 함수명 기반 · 도메인 prefix · 파라미터 객체 · 고정 키 · 계층형 중에서 고릅니다. 팀에서 정한 방식이 없으면 **계층형** 을 권합니다 — `[\'product\', \'list\', \'getProducts\', params]` 처럼 도메인 › 목록/상세 › 함수로 나뉘어, 저장 후 "상품 목록 전부" · "상품 상세 전부"처럼 범위를 골라 무효화할 수 있습니다.',
           '**staleTime**: 이 시간 동안은 다시 요청하지 않습니다. **refetchOnWindowFocus**: 탭으로 돌아올 때 다시 요청할지.',
           '**추가 enabled 조건**: 예) `!!categoryId` — 값이 있을 때만 요청.',
+          '**무한 스크롤** (GET 조회): **페이지 번호** 또는 **커서** 를 고르면 `useXxxInfinite` 훅이 함께 만들어집니다 (L2 이상). 페이지 · 커서를 보내는 쿼리 파라미터를 고르고, "다음 페이지 판단식"은 비워 두면 응답의 `hasNext` · `totalCount` · `nextCursor` 같은 필드를 보고 자동으로 정합니다. 자동으로 못 고르면 노란 경고가 뜹니다.',
           '변경용(useMutation)이면 **무효화할 조회 함수명**에 저장 후 다시 불러와야 할 조회 API 를 적습니다 (예: `getProductList`). 성공하면 그 캐시를 새로 고칩니다.',
+          '**캐시 직접 갱신** (변경용 · L4 이상): **응답으로 덮어쓰기** 는 수정 API 의 응답을 상세 캐시에 바로 넣고, **낙관적 업데이트** 는 요청과 동시에 화면을 바꾸고 실패하면 되돌립니다. 대상 조회 함수명(예: `getProduct`)을 적고, 그 조회 API 를 **먼저 쌓아 두어야** 만들어집니다.',
+          '어떤 방식을 언제 쓰는지, 생성 코드를 화면에서 어떻게 쓰는지는 메뉴 › 안내 › **API 코드 패턴 가이드** 에 예제와 함께 있습니다.',
         ],
       },
       { type: 'h', text: '(6) 응답 타입, (7) Request Body 예시' },
@@ -251,6 +254,7 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
           '**ky 인스턴스 호출식**: 생성 코드에서 요청할 때 쓰는 이름.',
           '**타입 파일 · api 파일 import 경로**: 생성 파일끼리 서로 import 하는 경로.',
           '**URL 에서 제거할 prefix**: apiClient 의 `prefixUrl` 에 이미 들어 있는 공통 경로 (예: `/shop/api`). 주소에서 이 부분을 빼고 코드를 만듭니다.',
+          '**훅 오류 타입** (L3 이상): 훅의 `error` 타입. 기본 `Error`, 팀 전체에서 한 번에 정하려면 **DefaultError** (+ 프로젝트의 `Register` 선언), ky 오류를 그대로 쓰면 **HTTPError**, 직접 만든 클래스면 이름과 import 문을 적습니다.',
           '**기본값으로** 를 누르면 처음 값으로 돌아갑니다.',
         ],
       },

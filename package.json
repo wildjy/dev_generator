@@ -14,7 +14,8 @@
     "pregate": "npm run build",
     "gate": "node scripts/gate.mjs --open",
     "icons": "node scripts/draw-icons.mjs",
-    "guide:shots": "npm run build && node scripts/guide-shots.mjs && npm run build"
+    "guide:shots": "npm run build && node scripts/guide-shots.mjs && npm run build",
+    "docs:patterns": "node scripts/patterns-md.mjs"
   },
   "dependencies": {
     "@tanstack/query-core": "5.90.20",

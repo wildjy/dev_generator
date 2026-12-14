@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { API_QUERY_ID, NAVIGATE_BACK_EVENT, NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
+import { ApiPatternsPage } from '@/pages/api-patterns';
 import { ApiTestPage } from '@/pages/api-test';
 import { GeneratorPage } from '@/pages/generator';
 import { GuidePage } from '@/pages/guide';
@@ -88,6 +89,7 @@ export default function App() {
   if (item.page === 'api-test') page = <ApiTestPage key="api-test" />;
   else if (item.page === 'swagger') page = <SwaggerPage key="swagger" />;
   else if (item.page === 'guide') page = <GuidePage key="guide" />;
+  else if (item.page === 'api-patterns') page = <ApiPatternsPage key="api-patterns" />;
   else if (gen) page = <GeneratorPage key={gen.id} gen={gen} />;
   else page = <PlannedPage item={item} />;
 

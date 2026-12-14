@@ -15,7 +15,7 @@ export interface MenuItem {
   /** 화면 안의 도구 (생성기 아님) */
   tool?: 'icons';
   /** 생성기가 아닌 전용 페이지 */
-  page?: 'api-test' | 'swagger' | 'guide';
+  page?: 'api-test' | 'swagger' | 'guide' | 'api-patterns';
   status: 'ready' | 'planned';
 }
 
@@ -28,7 +28,10 @@ export interface MenuGroup {
 export const MENU: MenuGroup[] = [
   {
     title: '안내',
-    items: [{ id: 'guide', title: '사용 설명서', desc: '화면 이미지와 함께 보는 기능별 사용 방법', page: 'guide', status: 'ready' }],
+    items: [
+      { id: 'guide', title: '사용 설명서', desc: '화면 이미지와 함께 보는 기능별 사용 방법', page: 'guide', status: 'ready' },
+      { id: 'api-patterns', title: 'API 코드 패턴 가이드', desc: '레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리 예제', page: 'api-patterns', status: 'ready' },
+    ],
   },
   {
     title: '페이지 생성 단계',

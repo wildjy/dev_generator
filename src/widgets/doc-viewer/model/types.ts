@@ -1,9 +1,9 @@
-/** 사용 설명서 — 장(chapter)과 그 안의 블록 */
+/** 문서 화면 — 장(chapter)과 그 안의 블록 (사용 설명서 · API 코드 패턴 가이드가 함께 쓴다) */
 
 /** 본문 글: `코드` · **굵게** 를 쓸 수 있다 */
 export type Rich = string;
 
-export type GuideBlock =
+export type DocBlock =
   | { type: 'p'; text: Rich }
   /** 순서가 있는 따라 하기 */
   | { type: 'steps'; items: Rich[] }
@@ -17,7 +17,7 @@ export type GuideBlock =
   /** 장 안의 소제목 */
   | { type: 'h'; text: string };
 
-export interface GuideChapter {
+export interface DocChapter {
   id: string;
   /** 목차 · 제목 */
   title: string;
@@ -25,5 +25,5 @@ export interface GuideChapter {
   summary: string;
   /** "이 화면 열기" 로 갈 메뉴 id */
   open?: { menu: string; label: string };
-  blocks: GuideBlock[];
+  blocks: DocBlock[];
 }

@@ -1,7 +1,7 @@
-/** 사용 설명서 — 글 · 블록 · 이미지 */
+/** 문서 화면 — 글 · 블록 · 이미지 */
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { CodeBlock, Notice, cn } from '@/shared/ui';
-import type { GuideBlock, Rich } from '../model/types';
+import type { DocBlock, Rich } from '../model/types';
 
 /** `코드` · **굵게** 를 바꿔 보여 준다 */
 export function RichText({ text }: { text: Rich }) {
@@ -94,7 +94,7 @@ function Figure({ src, caption, marks }: { src: string; caption: Rich; marks?: R
   );
 }
 
-export function Block({ b }: { b: GuideBlock }): ReactNode {
+export function Block({ b }: { b: DocBlock }): ReactNode {
   switch (b.type) {
     case 'h':
       return <h3 className="mt-3 pt-3 border-t border-grayBlue-100 text-md font-bold text-gray-900 first:mt-0 first:pt-0 first:border-0">{b.text}</h3>;

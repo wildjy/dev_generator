@@ -8,7 +8,7 @@ export const API_LEVELS: Record<Level, LevelInfo> = {
   },
   2: {
     title: '분리',
-    summary: '공통 apiClient(ky) · 중첩 객체를 interface 로 분리 · 커스텀 훅 + enabled',
+    summary: '공통 apiClient(ky) · 중첩 객체를 interface 로 분리 · 커스텀 훅 + enabled · 무한 스크롤 훅',
   },
   3: {
     title: '팀 표준',
@@ -16,10 +16,10 @@ export const API_LEVELS: Record<Level, LevelInfo> = {
   },
   4: {
     title: '타입 안전',
-    summary: 'Params 단일 객체 · searchParams/AbortSignal · Key Factory + v5 queryOptions() · select 제네릭 · UseMutationOptions',
+    summary: 'Params 단일 객체 · searchParams/AbortSignal · Key Factory + v5 queryOptions() / infiniteQueryOptions() · select 제네릭 · mutationOptions() · 캐시 직접 갱신',
   },
   5: {
     title: '고급',
-    summary: '엔드포인트 상수 · 런타임 타입가드 · Suspense/prefetch/invalidate 헬퍼 · keepPreviousData · mutationKey/onSettled',
+    summary: '엔드포인트 상수 · 런타임 타입가드 · Suspense/prefetch/invalidate 헬퍼 · keepPreviousData · onSettled 로 서버와 다시 맞추기',
   },
 };

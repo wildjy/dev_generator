@@ -304,3 +304,12 @@ if (rt.failures.length) {
   process.exit(1);
 }
 console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응답 · queryKey · 캐시 무효화 · 무한 스크롤 · 캐시 직접 갱신)`);
+
+// API 코드 패턴 가이드 문서(docs/api-patterns.md)가 화면 내용 · 지금 생성 규칙과 같은지 (예제 코드는 생성기 결과)
+const { buildPatternsMd, PATTERNS_MD } = await import('./patterns-md.mjs');
+const patternsMd = await buildPatternsMd();
+if (readFileSync(PATTERNS_MD, 'utf8') !== patternsMd) {
+  console.error('   ✘ docs/api-patterns.md 가 최신이 아닙니다 — npm run docs:patterns 로 다시 만드세요.');
+  process.exit(1);
+}
+console.log('   ✔ API 코드 패턴 가이드 문서가 최신입니다 (예제 코드 = 지금 생성 결과)');
