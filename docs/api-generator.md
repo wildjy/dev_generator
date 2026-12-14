@@ -22,7 +22,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `spec.ts` | `buildSpec`, 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor`), `wireRespExpr` |
 | `genTypes.ts` / `genApi.ts` / `genQuery.ts` | 레벨별 코드 조립 |
 | `generate.ts` | 레벨 설명(`API_LEVELS`), 예시 7종(`API_SAMPLES`), 쌓기(`generateApiStack`), 검증(`validateApi`), `apiItemKey` |
-| `Form.tsx` | 입력 화면 (① 주소 ② 메서드 · 용도 ③ 이름 ④ 파라미터 ⑤ queryKey · 옵션 ⑥ 응답 ⑦ 요청 본문) |
+| `Form.tsx` | 입력 화면 (① 주소 ② 메서드 · 용도 ③ 이름 ④ 파라미터 ⑤ queryKey · 옵션 ⑥ 응답 ⑦ 요청 본문). ① 아래 `UrlAnatomy` 가 주소를 색으로 나눠 보여 주고(경로 파라미터 보라 · 쿼리 키 청록 · 선택 쿼리 점선 밑줄 · origin/prefix 흐림), ④ 파라미터 행은 위치별 색 띠 · 배경 · 이름 색, 제목 옆에 위치별 개수 |
 | `naming.ts` | camel / Pascal, 식별자 검사, 단수형, 훅 이름 |
 
 ## 입력 (`ApiInput`)

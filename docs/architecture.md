@@ -20,7 +20,7 @@ scripts/
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
 - **생성 코드의 대상**: `ky` 1.14.3 · `@tanstack/react-query` 5.90.20 (실행 검사도 이 버전으로 돌린다).
-- **UI**: `src/sharedUI` 공통 컴포넌트를 래퍼 `src/framework/ui.tsx` 로 감싸 쓴다 (`ToolButton`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`).
+- **UI**: `src/sharedUI` 공통 컴포넌트를 래퍼 `src/framework/ui.tsx` 로 감싸 쓴다 (`ToolButton`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
 
 ## 폴더
 
@@ -111,6 +111,21 @@ interface Generator<Input, Settings> {
   - 유채색은 색상(hue)을 유지한 채 밝기만 바꾼다 (밝은 배경 → 어두운 톤, 어두운 글자 → 밝은 톤). 투명도 유지.
 - 자동으로 안 되는 것(입력칸, 그라데이션, 스크롤바)은 `src/styles.css` 에서 `.dark` 로 직접 보정.
 - 아이콘은 `public/icons/dark/` 에 다크용 SVG 가 따로 있다 (`npm run icons`).
+
+## 색 규칙 (`src/framework/ui.tsx`)
+
+같은 뜻에는 화면 어디서나 같은 색을 쓴다. 새 화면도 아래 상수를 가져다 쓴다.
+
+| 대상 | 색 | 상수 · 부품 |
+|---|---|---|
+| 메서드 | GET 초록 · POST 파랑 · PUT 주황 · PATCH 보라 · DELETE 빨강 | `METHOD_TONE`, `MethodPill` |
+| 파라미터 위치 | path 보라 · query 청록 · body 주황 | `PARAM_TONE` (text · chip · bar · row), `InBadge` |
+| 주소의 origin · 공통 prefix | 흐린 회색 (prefix 는 취소선 = 생성 코드에서 빠짐) | `Form.tsx` 의 `UrlAnatomy` |
+| 섹션 | `Section tone` — blue · violet · teal · amber · green · gray · rose | 왼쪽 색 띠 + 번호 배지 + 옅은 머리말 배경 |
+
+- 섹션 색 배정: API 연동 화면은 ①② 파랑 · ③ 회색 · ④ 보라 · ⑤ 청록(쿼리) / 장미(변경) · ⑥ 초록 · ⑦ 주황, API 테스트 · Swagger 연결 화면도 같은 계열로 맞춘다.
+- **옅은 배경은 "원색 + 낮은 투명도"**(`bg-[#14b8a6]/[0.06]`)로 쓴다. 다크 변환이 투명도 있는 진한 색은 그대로 두므로 라이트에서는 옅게, 다크에서는 어두운 바탕 위 은은한 색으로 보인다. `#f3fbf9` 같은 아주 옅은 색은 밝기에 따라 무채색이 되거나 진한 색이 돼 결과가 일정하지 않다.
+- 입력칸 글자색은 다크 입력칸 규칙(`styles.css`)이 덮어쓰므로, 파라미터 이름 칸은 `ptext-path|query|body` 클래스로 라이트 · 다크 색을 따로 준다.
 
 ## 전역 스타일 주의
 

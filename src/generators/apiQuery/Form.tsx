@@ -3,7 +3,9 @@ import {
   ChipGroup,
   Field,
   Input,
+  MethodPill,
   Notice,
+  PARAM_TONE,
   Section,
   SelectBox,
   TextArea,
@@ -171,6 +173,103 @@ function SchemaStatus({ src, text }: { src?: SchemaSource; text: string }) {
   );
 }
 
+/**
+ * 주소를 부분별로 색칠해 보여 준다 (입력칸 아래 "구조 보기").
+ * origin · 공통 prefix = 흐림, 경로 파라미터 = 보라, 쿼리 키 = 청록 (선택은 점선 밑줄), 값 = 회색
+ */
+function UrlAnatomy({ v, prefix }: { v: ApiInput; prefix: string }) {
+  const p = parseUrl(v.url);
+  if (!v.url.trim() || !p.fullPath) return null;
+  const method = p.method ?? v.method;
+  const origin = /^[a-z]+:\/\/[^/]+/i.exec(p.fullPath)?.[0] ?? '';
+  const norm = prefix.trim().replace(/\/+$/, '');
+  const normPrefix = norm && !norm.startsWith('/') ? `/${norm}` : norm;
+  const hasPrefix = !!normPrefix && (p.path === normPrefix || p.path.startsWith(`${normPrefix}/`));
+  const rest = hasPrefix ? p.path.slice(normPrefix.length) : p.path;
+  const qIdx = p.normalized.indexOf('?');
+  const query = qIdx >= 0 ? p.normalized.slice(qIdx + 1) : '';
+  const rowOf = (name: string) => v.params.find((r) => r.name === name);
+
+  return (
+    <div className="flex flex-col gap-1.5 px-3 py-2 rounded-lg border border-grayBlue-200 bg-grayBlue-50">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <MethodPill method={method} />
+        <code className="font-mono text-xs break-all leading-6">
+          {origin && <span className="text-gray-400">{origin}</span>}
+          {hasPrefix && (
+            <span className="text-gray-400 line-through decoration-gray-300" title="공통 prefix — apiClient prefixUrl 에 포함되어 생성 코드에서 빠짐">
+              {normPrefix}
+            </span>
+          )}
+          {rest.split(/(\{[^}]+\}|:[A-Za-z_$][\w$]*)/).map((seg, i) =>
+            /^\{.+\}$|^:/.test(seg) ? (
+              <span key={i} className={cn('px-1 rounded font-semi', PARAM_TONE.path.chip)} title="경로 파라미터">
+                {seg}
+              </span>
+            ) : (
+              <span key={i} className="text-gray-900">
+                {seg}
+              </span>
+            ),
+          )}
+          {query && <span className="text-gray-400">?</span>}
+          {query.split('&').filter(Boolean).map((pair, i) => {
+            const eq = pair.indexOf('=');
+            const key = decodeURIComponent(eq >= 0 ? pair.slice(0, eq) : pair).replace(/\[\]$/, '');
+            const val = eq >= 0 ? pair.slice(eq + 1) : '';
+            const row = rowOf(key);
+            const optional = row ? !row.required : false;
+            return (
+              <span key={i}>
+                {i > 0 && <span className="text-gray-400">&amp;</span>}
+                <span
+                  className={cn('font-semi', PARAM_TONE.query.text, optional && 'underline decoration-dotted underline-offset-4')}
+                  title={optional ? '선택 쿼리 — 값이 없으면 요청에서 빠짐' : '쿼리 파라미터'}
+                >
+                  {key}
+                </span>
+                {eq >= 0 && <span className="text-gray-400">=</span>}
+                {val && <span className={/^\{.*\}$/.test(decodeURIComponent(val)) ? 'text-[#5fa8a0]' : 'text-gray-500'}>{decodeURIComponent(val)}</span>}
+              </span>
+            );
+          })}
+        </code>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-gray-500">
+        <span className="flex items-center gap-1">
+          <span className={cn('px-1 rounded font-semi font-mono', PARAM_TONE.path.chip)}>{'{path}'}</span> 경로 파라미터
+        </span>
+        <span className="flex items-center gap-1">
+          <span className={cn('font-semi font-mono', PARAM_TONE.query.text)}>query</span> 쿼리 (점선 = 선택)
+        </span>
+        {(origin || hasPrefix) && (
+          <span className="flex items-center gap-1">
+            <span className="font-mono text-gray-400 line-through">prefix</span> 생성 코드에서 빠지는 부분
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 파라미터 위치별 개수 칩 */
+function ParamCounts({ params }: { params: ParamRow[] }) {
+  const named = params.filter((p) => p.name.trim());
+  const count = (w: ParamRow['in']) => named.filter((p) => p.in === w).length;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span>{named.length}개</span>
+      {(['path', 'query', 'body'] as const).map((w) =>
+        count(w) ? (
+          <span key={w} className={cn('px-1.5 py-0.5 rounded font-mono font-semi', PARAM_TONE[w].chip)}>
+            {w} {count(w)}
+          </span>
+        ) : null,
+      )}
+    </span>
+  );
+}
+
 export function ApiForm({ value: v, onChange, settings }: Props) {
   const set = <K extends keyof ApiInput>(k: K, val: ApiInput[K]) => onChange({ ...v, [k]: val });
   const isMutation = v.method !== 'GET' && v.purpose === 'mutation';
@@ -225,6 +324,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
       {/* ① API 주소 */}
       <Section
         step={1}
+        tone="blue"
         title="API 주소"
         desc={'Swagger 의 "GET /path?x={x}" 형태나 curl 명령을 그대로 붙여넣으면 메서드·파라미터·함수명이 자동으로 채워집니다. 같은 쿼리가 여러 번 나오면(ids=1&ids=2) 배열로 잡습니다.'}
         aside={
@@ -248,9 +348,23 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
             analyzeUrl(text.trim());
           }}
         />
+        <UrlAnatomy v={v} prefix={settings.stripPrefix} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-gray-500">
           <span>
-            ky 상대경로 <code className="px-1.5 py-0.5 rounded bg-grayBlue-100 text-gray-800">{rel || '-'}</code>
+            ky 상대경로{' '}
+            <code className="px-1.5 py-0.5 rounded bg-grayBlue-100 text-gray-800 font-mono">
+              {rel
+                ? rel.split(/(\{[^}]+\})/).map((seg, i) =>
+                    seg.startsWith('{') ? (
+                      <span key={i} className={cn('font-semi', PARAM_TONE.path.text)}>
+                        {seg}
+                      </span>
+                    ) : (
+                      seg
+                    ),
+                  )
+                : '-'}
+            </code>
           </span>
           {settings.stripPrefix && <span>prefix "{settings.stripPrefix}" 제거됨</span>}
           {!settings.stripPrefix && v.url.trim() && <span>공통 prefix 는 ⚙ 프로젝트 설정에서 제거할 수 있습니다</span>}
@@ -261,7 +375,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
       </Section>
 
       {/* ② 메서드 · 용도 */}
-      <Section step={2} title="메서드 · 용도">
+      <Section step={2} tone="blue" title="메서드 · 용도" aside={<MethodPill method={v.method} addClass="text-xs" />}>
         <ChipGroup
           options={METHODS.map((m) => ({ value: m, label: m }))}
           value={v.method}
@@ -283,7 +397,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
       </Section>
 
       {/* ③ 이름 · 설명 */}
-      <Section step={3} title="이름 · 설명">
+      <Section step={3} tone="gray" title="이름 · 설명">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Field label="도메인" hint={<>→ {camelCase(v.domain) || 'common'}Api · {camelCase(v.domain) || 'common'}Keys</>}>
             <Input value={v.domain} onChange={(e) => set('domain', e.target.value)} placeholder="common" />
@@ -308,8 +422,9 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
       {/* ④ 파라미터 */}
       <Section
         step={4}
+        tone="violet"
         title="파라미터"
-        sub={`${v.params.length}개`}
+        sub={<ParamCounts params={v.params} />}
         aside={
           <ToolButton mode="tertiary" onClick={() => set('params', [...v.params, emptyParam({ in: v.method === 'GET' ? 'query' : 'query' })])}>
             + 추가
@@ -324,7 +439,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
               <li>※ URL 분석으로 추가된 파라미터는 모두 "필수"입니다. 선택 파라미터는 필수 스위치를 꺼 주세요.</li>
               <li>※ 한 번만 나온 쿼리(예: ids=1)는 단일 값으로 잡힙니다. 여러 값을 받는다면 타입을 number[] / string[] 로 바꿔 주세요.</li>
             </ul>
-            <div className="hidden md:grid param-grid text-2xs text-gray-500 px-1">
+            <div className="hidden md:grid param-grid text-2xs text-gray-600 font-semi pl-3 pr-1">
               <span>이름</span>
               <span>타입</span>
               <span>위치</span>
@@ -333,8 +448,11 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
               <span />
             </div>
             {v.params.map((p, i) => (
-              <div key={p.id} className="param-grid items-center p-2 md:p-1 rounded-lg bg-grayBlue-50 md:bg-transparent">
-                <Input value={p.name} onChange={(e) => setParam(p.id, { name: e.target.value })} placeholder={h.param} mono />
+              <div
+                key={p.id}
+                className={cn('param-grid items-center p-2 md:py-1.5 md:pr-1 md:pl-2 rounded-lg border-l-4', PARAM_TONE[p.in].bar, PARAM_TONE[p.in].row)}
+              >
+                <Input value={p.name} onChange={(e) => setParam(p.id, { name: e.target.value })} placeholder={h.param} mono addClass={`ptext-${p.in}`} />
                 <SelectBox name={`type-${p.id}`} value={p.type} options={TYPE_OPTIONS} onChange={(t) => setParam(p.id, { type: t })} />
                 <SelectBox
                   name={`in-${p.id}`}
@@ -376,7 +494,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
 
       {/* ⑤ Query / Mutation 옵션 */}
       {!isMutation ? (
-        <Section step={5} title="queryKey · useQuery 옵션" desc="queryKey 는 캐시 주소입니다. 파라미터가 바뀌면 키도 달라져야 합니다.">
+        <Section step={5} tone="teal" title="queryKey · useQuery 옵션" desc="queryKey 는 캐시 주소입니다. 파라미터가 바뀌면 키도 달라져야 합니다.">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2" role="radiogroup">
             {KEY_STYLES.map((k) => {
               const on = v.keyStyle === k.value;
@@ -426,7 +544,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
           </div>
         </Section>
       ) : (
-        <Section step={5} title="useMutation 옵션" desc="저장 후 다시 불러와야 하는 조회 API 를 적으면 성공 시 캐시를 무효화합니다. (L3 이상)">
+        <Section step={5} tone="rose" title="useMutation 옵션" desc="저장 후 다시 불러와야 하는 조회 API 를 적으면 성공 시 캐시를 무효화합니다. (L3 이상)">
           <Field label="무효화할 조회 함수명 (쉼표 구분)">
             <Input mono value={v.invalidateKeys} onChange={(e) => set('invalidateKeys', e.target.value)} placeholder={h.invalidate || 'getProducts, getProduct'} />
           </Field>
@@ -444,6 +562,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
       {/* ⑥ 응답 타입 */}
       <Section
         step={6}
+        tone="green"
         title="응답 타입"
         sub="Response Example Value"
         aside={<ToolButton onClick={() => formatJson('responseExample')}>JSON 정렬</ToolButton>}
@@ -483,6 +602,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
       {v.method !== 'GET' && (
         <Section
           step={7}
+          tone="amber"
           title="Request Body 예시"
           sub="선택"
           aside={<ToolButton onClick={() => formatJson('bodyExample')}>JSON 정렬</ToolButton>}

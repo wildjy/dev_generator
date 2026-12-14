@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CodeBlock } from '../framework/CodeBlock';
 import { loadRaw, save } from '../framework/io';
-import { ChipGroup, cn, Field, Input, Notice, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '../framework/ui';
+import { ChipGroup, cn, Field, InBadge, Input, MethodPill, Notice, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '../framework/ui';
 import type { Level } from '../framework/types';
 import { apiItemKey, generateApiStack } from '../generators/apiQuery/generate';
 import { defaultApiInput, defaultApiSettings, type ApiInput, type ApiSettings, type ParamRow } from '../generators/apiQuery/model';
@@ -55,11 +55,6 @@ function Card({ title, aside, children, tone }: { title: string; aside?: ReactNo
 }
 
 const statusTone = (status?: number) => (status === undefined ? 'gray' : status < 300 ? 'teal' : status < 500 ? 'amber' : 'red');
-
-export function MethodPill({ method }: { method: string }) {
-  const color: Record<string, string> = { GET: 'bg-[#e3f4ea] text-[#1d7a46]', POST: 'bg-blue-50 text-blue-800', PUT: 'bg-[#fff4e0] text-[#b26b00]', PATCH: 'bg-[#f1e9ff] text-[#6b3fc4]', DELETE: 'bg-[#ffecea] text-red-700' };
-  return <span className={cn('px-1.5 py-0.5 rounded text-2xs font-bold font-mono', color[method] ?? 'bg-gray-100')}>{method}</span>;
-}
 
 function KV({ rows }: { rows: [string, string][] }) {
   if (!rows.length) return <p className="text-2xs text-gray-400">없음</p>;
@@ -471,7 +466,7 @@ export function ApiTester() {
     <div className="split">
       {/* 왼쪽: 설정 */}
       <div className="flex flex-col gap-3 min-w-0">
-        <Section step={1} title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
+        <Section step={1} tone="blue" title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
           <ul className="flex flex-col gap-1.5">
             {all.map(({ input, spec }) => {
               const k = apiItemKey(input);
@@ -502,6 +497,7 @@ export function ApiTester() {
 
         <Section
           step={2}
+          tone="violet"
           title="요청 값"
           desc={
             <>
@@ -519,7 +515,7 @@ export function ApiTester() {
                 label={`${r.name}${r.required ? ' *' : ''}`}
                 hint={
                   <>
-                    {r.in} · {r.type}
+                    <InBadge where={r.in} /> <span className="font-mono">{r.type}</span>
                     {r.type.endsWith('[]') ? ' · 쉼표로 구분' : ''}
                     {r.desc ? ` · ${r.desc}` : ''}
                   </>
@@ -556,7 +552,7 @@ export function ApiTester() {
           </button>
         </Section>
 
-        <Section step={3} title="서버">
+        <Section step={3} tone="teal" title="서버">
           <ChipGroup
             options={[
               { value: 'mock', label: '목 서버 (응답 예시로 흉내)' },

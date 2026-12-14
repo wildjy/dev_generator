@@ -7,10 +7,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { CodeBlock } from '../framework/CodeBlock';
 import { gateFetch, gateSetCookie, gateStatus, hasGate, type GateStatus } from '../framework/gate';
 import { loadRaw, pickTextFile, save } from '../framework/io';
-import { ChipGroup, cn, Field, Input, Notice, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '../framework/ui';
+import { ChipGroup, cn, Field, InBadge, Input, MethodPill, Notice, PARAM_TONE, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '../framework/ui';
 import { apiItemKey, generateApi } from '../generators/apiQuery/generate';
 import { defaultApiInput, defaultApiSettings, type ApiInput, type ApiSettings } from '../generators/apiQuery/model';
-import { MethodPill } from '../tester/ApiTester';
 import { readOpenApi, toApiInput, uniqueFnNames, type OpenApiDoc, type Operation } from './openapi';
 
 interface Profile {
@@ -318,6 +317,7 @@ export function SwaggerPage() {
       <div className="flex flex-col gap-3 min-w-0">
         <Section
           step={1}
+          tone="blue"
           title="Swagger 연결"
           desc="Swagger 주소와 서버 정보를 넣고 연결하면 API 목록을 불러옵니다. 연결 정보는 이 PC 에만 저장됩니다."
           aside={<StatusBadge tone={gateOn ? 'teal' : 'gray'}>{gateOn ? '게이트 연결됨' : '게이트 없음'}</StatusBadge>}
@@ -375,7 +375,7 @@ export function SwaggerPage() {
         </Section>
 
         {gateOn && (
-          <Section step={2} title="인증" desc="로그인이 필요한 API 는 게이트가 쿠키를 보관해 함께 보냅니다. 게이트를 끄면 쿠키도 사라집니다.">
+          <Section step={2} tone="rose" title="인증" desc="로그인이 필요한 API 는 게이트가 쿠키를 보관해 함께 보냅니다. 게이트를 끄면 쿠키도 사라집니다.">
             <div className="flex flex-wrap items-center gap-2 text-2xs">
               <span className="text-gray-500">{serverUrl ? new URL(serverUrl).host : '서버 주소 없음'} 쿠키:</span>
               {cookieNames.length ? cookieNames.map((n) => <StatusBadge key={n} tone="teal" size="sm">{n}</StatusBadge>) : <span className="text-gray-400">없음</span>}
@@ -406,6 +406,7 @@ export function SwaggerPage() {
         {doc && (
           <Section
             step={gateOn ? 3 : 2}
+            tone="violet"
             title="API 목록"
             sub={`${filtered.length} / ${doc.ops.length}개`}
             desc="고른 API 를 쌓으면 주소 · 파라미터 · 요청/응답 구조가 자동으로 채워집니다. 타입은 Swagger 스키마 그대로 만듭니다 (nullable · 선택 필드 · enum · 설명)."
@@ -483,6 +484,7 @@ export function SwaggerPage() {
         ) : (
           <>
             <Section
+              tone="teal"
               title="변환 결과"
               sub={`${preview.input.method} ${preview.input.domain}.${preview.input.fnName}`}
               aside={
@@ -525,8 +527,10 @@ export function SwaggerPage() {
                   <tbody>
                     {preview.input.params.map((p) => (
                       <tr key={p.id}>
-                        <td className="font-mono">{p.name}</td>
-                        <td>{p.in}</td>
+                        <td className={cn('font-mono font-semi', PARAM_TONE[p.in].text)}>{p.name}</td>
+                        <td>
+                          <InBadge where={p.in} />
+                        </td>
                         <td className="font-mono">{p.type}</td>
                         <td>{p.required ? '✓' : ''}</td>
                         <td className="text-gray-500">{p.desc}</td>
@@ -537,7 +541,7 @@ export function SwaggerPage() {
               )}
               {preview.notes.length > 0 && <Notice tone="warn" items={preview.notes} />}
             </Section>
-            <Section title="생성될 타입 (L3)" desc="Swagger 스키마에서 바로 만든 타입입니다. 쌓은 뒤 예시를 고치면 그 예시로 다시 추론합니다.">
+            <Section tone="green" title="생성될 타입 (L3)" desc="Swagger 스키마에서 바로 만든 타입입니다. 쌓은 뒤 예시를 고치면 그 예시로 다시 추론합니다.">
               {preview.types ? <CodeBlock code={preview.types} /> : <p className="text-2xs text-gray-400">선언할 타입이 없습니다.</p>}
             </Section>
           </>

@@ -361,7 +361,7 @@ function PlannedPage({ item }: { item: MenuItem }) {
   return (
     <div className="flex-1 px-5 py-6">
       <div className="max-w-[760px] mx-auto flex flex-col gap-3">
-        <Section step={item.step} title={item.title} sub="준비 중" desc={item.desc}>
+        <Section step={item.step} tone="gray" title={item.title} sub="준비 중" desc={item.desc}>
           <Notice
             items={[
               '이 단계의 생성기는 아직 준비 중입니다.',
