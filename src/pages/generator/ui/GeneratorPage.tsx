@@ -9,7 +9,7 @@ import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
  * 어떤 생성기(Generator 플러그인)든 같은 화면으로 돌린다.
  */
 export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
-  const { input, setInput, settings, setSettings, level, setLevel, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
+  const { stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -148,20 +148,16 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
             <ToolButton onClick={() => setDialog(null)}>취소</ToolButton>
             <ToolButton
               mode="primary"
-              onClick={() => {
-                setInput(gen.defaultInput());
-                setSnapshot(null);
-                setErrors([]);
-                setDialog(null);
-                notify('입력을 초기화했습니다.');
-              }}
+              onClick={resetAll}
             >
               초기화
             </ToolButton>
           </>
         }
       >
-        <p className="text-sm text-gray-700">입력한 내용과 출력 결과를 모두 비웁니다. 프리셋과 설정은 유지됩니다.</p>
+        <p className="text-sm text-gray-700">
+          입력한 내용과 출력 결과를 모두 비웁니다{stackCount > 0 && <> — 쌓인 API <b>{stackCount}개</b> 목록도 함께 비워집니다 (API 테스트도 같은 목록을 씁니다)</>}. 프리셋과 설정은 유지됩니다.
+        </p>
       </Modal>
 
       <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass="fixed bottom-6 z-[120] text-sm md:text-sm lg:text-sm">

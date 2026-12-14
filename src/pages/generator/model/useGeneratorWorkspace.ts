@@ -104,6 +104,16 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  /** 초기화 — 입력 · 출력(snapshot) · 오류 · 쌓인 목록까지 비운다 (프리셋 · 설정 · 레벨은 유지). 쌓기 생성기는 출력이 쌓인 목록으로 그려지므로 목록도 비워야 오른쪽이 비워진다 */
+  const resetAll = () => {
+    setInput(gen.defaultInput());
+    setSnapshot(null);
+    setErrors([]);
+    if (canStack) setStack([]);
+    setDialog(null);
+    notify(canStack && stack.length ? `입력과 쌓인 API ${stack.length}개 · 출력 결과를 초기화했습니다.` : '입력과 출력 결과를 초기화했습니다.');
+  };
+
   const openSavePreset = () => {
     setPresetName((input as { fnName?: string }).fnName || '');
     setDialog('savePreset');
@@ -151,5 +161,5 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const Form = gen.Form;
   const SettingsForm = gen.SettingsForm;
 
-  return { input, setInput, settings, setSettings, level, setLevel, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
+  return { stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
 }
