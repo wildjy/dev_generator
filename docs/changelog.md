@@ -2,6 +2,12 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-14 · `7904b1d` — dev · gate 전에 빌드, 얇은 스크롤바
+
+- `predev` · `pregate` 로 `npm run dev` · `npm run gate` 가 빌드를 먼저 실행 (게이트가 항상 최신 `dist` 를 제공).
+- 스크롤 영역(출력 파일 탭 · 코드 블록 · TextArea · API 테스트 표 · Swagger 목록 · 우측 메뉴)에 `scrollbar-thin`.
+- 검증: dev 실행 순서 확인, 브라우저 scrollbar-width thin · 오류 0, verify 통과.
+
 ## 2026-12-14 · `0a42fb8` — 생성기 툴바 sticky
 
 - 예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화 툴바가 스크롤해도 헤더 아래에 붙어 있음. 헤더 높이는 `App` 이 재서 CSS 변수 `--app-header-h` 로.
