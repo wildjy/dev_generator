@@ -1,9 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
+import { InfoBox } from '@/sharedUI/Info/InfoBox';
+import Tab from '@/sharedUI/Tab/Tab';
+import { ToastPopup } from '@/sharedUI/ToastPopup/ToastPopup';
 import { CodeBlock } from './CodeBlock';
 import { copyText, downloadText } from './io';
 import type { GenerateResult, Level, LevelInfo } from './types';
 import { LEVELS } from './types';
-import { Badge, Notice, StepList, Tabs, Toast, ToolButton } from './ui';
+import { InfoText, Notice, StatusBadge, ToolButton } from './ui';
 
 interface Props {
   result: GenerateResult | null;
@@ -18,7 +21,7 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
   /** 0 = 전체 합본, 1.. = files[i-1] */
   const [tabIdx, setTabIdx] = useState(0);
   const [toast, setToast] = useState('');
-  const clearToast = useCallback(() => setToast(''), []);
+  const [toastOn, setToastOn] = useState(false);
 
   const files = result?.files ?? [];
   const idx = tabIdx > files.length ? 0 : tabIdx;
@@ -28,8 +31,8 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
   const lineCount = code ? code.split('\n').length : 0;
 
   const notify = (msg: string) => {
-    setToast('');
-    setTimeout(() => setToast(msg));
+    setToast(msg);
+    setToastOn(true);
   };
   const copy = async () =>
     notify((await copyText(code)) ? `${current ? current.label : '전체 합본'} 을(를) 클립보드에 복사했습니다.` : '복사 실패 — 코드를 직접 선택해서 복사하세요.');
@@ -40,45 +43,42 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl px-4 py-4 md:px-5 flex flex-col gap-3">
-      {/* 레벨 선택 */}
-      <Tabs
-        variant="segment"
-        value={level}
-        onChange={onLevel}
-        items={LEVELS.map((l) => ({
-          value: l,
-          label: (
-            <span className="flex flex-col items-center gap-0.5">
+    <div className="bg-white border border-grayBlue-200 rounded-xl px-4 py-4 md:px-5 flex flex-col gap-3">
+      {/* 레벨 선택 — sharedUI Tab (type2 세그먼트) */}
+      <Tab initTab={level - 1} modeType="type2">
+        <Tab.List addClass="w-full">
+          {LEVELS.map((l) => (
+            <Tab.Button key={l} addClass="flex-1 flex-col gap-0.5 py-2 h-auto md:h-auto" returnIndex={(i) => onLevel((i + 1) as Level)}>
               <b className="text-sm md:text-md">L{l}</b>
               <span className="text-3xs md:text-2xs opacity-80">{levels[l].title}</span>
-            </span>
-          ),
-        }))}
-      />
+            </Tab.Button>
+          ))}
+        </Tab.List>
+      </Tab>
       <Notice>
         <b>Level {level} · {levels[level].title}</b> — {levels[level].summary}
       </Notice>
 
       {!result ? (
-        <div className="px-6 py-8 rounded-xl bg-slate-50 border border-dashed border-slate-300">
-          <p className="mb-4 text-center text-md font-semi text-gray-800">왼쪽에서 입력한 뒤 출력 버튼을 누르세요</p>
-          <StepList
+        <InfoBox addClass="mt-0 sm:mt-0 md:mt-0 px-6 md:bg-grayBlue-50 border border-dashed border-grayBlue-300 text-left">
+          <p className="mb-3 text-center text-md font-semi text-gray-800">왼쪽에서 입력한 뒤 출력 버튼을 누르세요</p>
+          <InfoText
+            icon="number"
             addClass="max-w-[440px] mx-auto"
-            items={[
-              'API 주소를 붙여넣고 "URL 분석"',
-              '메서드 · 용도(조회/변경) 선택',
-              '파라미터 확인, queryKey 방식 선택',
-              '응답 Example Value 붙여넣기',
-              '출력 ▶ 후 L1~L5 를 바꿔 보며 복사',
+            texts={[
+              { text: '① API 주소를 붙여넣고 "URL 분석"' },
+              { text: '② 메서드 · 용도(조회/변경) 선택' },
+              { text: '③ 파라미터 확인, queryKey 방식 선택' },
+              { text: '④ 응답 Example Value 붙여넣기' },
+              { text: '⑤ 출력 ▶ 후 L1~L5 를 바꿔 보며 복사' },
             ]}
           />
-          <p className="mt-5 text-center text-2xs text-gray-400">상단 "예시 불러오기"로 메서드 · 용도별 샘플 입력을 채워볼 수 있습니다.</p>
-        </div>
+          <p className="mt-4 text-center text-2xs text-gray-400">상단 "예시 불러오기"로 메서드 · 용도별 샘플 입력을 채워볼 수 있습니다.</p>
+        </InfoBox>
       ) : (
         <>
           {stale && (
-            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 text-2xs md:text-xs text-blue-900">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 text-2xs md:text-xs text-blue-1000">
               <span>입력이 바뀌었습니다. 아래 코드는 이전 입력 기준입니다.</span>
               <ToolButton mode="tertiary" onClick={onGenerate}>
                 다시 출력
@@ -87,14 +87,20 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
           )}
           {result.warnings.length > 0 && <Notice tone="warn" items={result.warnings} />}
 
-          {/* 파일 탭 */}
+          {/* 파일 탭 — sharedUI Tab (type4 밑줄) */}
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <Tabs
-              value={idx}
-              onChange={setTabIdx}
-              addClass="min-w-0 border-b-0"
-              items={[{ value: 0, label: '전체 합본' }, ...files.map((f, i) => ({ value: i + 1, label: f.label, addClass: 'font-mono' }))]}
-            />
+            <Tab initTab={idx} modeType="type4" addClass="min-w-0">
+              <Tab.List>
+                <Tab.Button addClass="px-3 py-2 text-sm md:text-sm lg:text-sm" returnIndex={setTabIdx}>
+                  전체 합본
+                </Tab.Button>
+                {files.map((f) => (
+                  <Tab.Button key={f.path} addClass="px-3 py-2 text-sm md:text-sm lg:text-sm font-mono" returnIndex={setTabIdx}>
+                    {f.label}
+                  </Tab.Button>
+                ))}
+              </Tab.List>
+            </Tab>
             <div className="flex gap-2 pb-1">
               <ToolButton mode="tertiary" onClick={copy}>
                 복사
@@ -106,30 +112,32 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
             <span>
               {current ? (
                 <>
-                  추천 경로 <code className="px-1.5 py-0.5 rounded bg-slate-100 text-gray-800">{current.path}</code>
+                  추천 경로 <code className="px-1.5 py-0.5 rounded bg-grayBlue-100 text-gray-800">{current.path}</code>
                 </>
               ) : (
                 <>파일 {files.length}개 합본</>
               )}
             </span>
             <span className="flex items-center gap-1">
-              <Badge tone="blue" bold>
+              <StatusBadge tone="blue" size="sm" bold>
                 L{level}
-              </Badge>
+              </StatusBadge>
               {result.warnings.length > 0 && (
-                <Badge tone="amber">
+                <StatusBadge tone="amber" size="sm">
                   경고 {result.warnings.length}
-                </Badge>
+                </StatusBadge>
               )}
-              <Badge tone="gray">
+              <StatusBadge tone="gray" size="sm">
                 {lineCount}줄
-              </Badge>
+              </StatusBadge>
             </span>
           </div>
           <CodeBlock code={code} />
         </>
       )}
-      <Toast message={toast} onClose={clearToast} />
+      <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass="fixed bottom-6 z-[120] text-sm md:text-sm lg:text-sm">
+        {toast}
+      </ToastPopup>
     </div>
   );
 }

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ToastPopup } from '@/sharedUI/ToastPopup/ToastPopup';
+import { cn } from '@/sharedUI/common/cn';
 import { OutputPanel } from './framework/OutputPanel';
 import { downloadText, load, loadRaw, pickTextFile, save } from './framework/io';
+import { LOCAL_ICONS } from './framework/iconList';
 import { GENERATORS } from './framework/registry';
 import type { AnyGenerator, GenerateResult, Level } from './framework/types';
-import { cn, Field, Input, Modal, Notice, PrimaryButton, SelectBox, Toast, ToolButton } from './framework/ui';
+import { Field, Input, Modal, Notice, PrimaryButton, SelectBox, ToolButton } from './framework/ui';
 
 interface Preset {
   name: string;
@@ -23,7 +26,7 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [presetName, setPresetName] = useState('');
   const [toast, setToast] = useState('');
-  const clearToast = useCallback(() => setToast(''), []);
+  const [toastOn, setToastOn] = useState(false);
 
   useEffect(() => save(`${gen.id}:input`, input), [gen.id, input]);
   useEffect(() => save(`${gen.id}:settings`, settings), [gen.id, settings]);
@@ -31,8 +34,8 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
   useEffect(() => save(`${gen.id}:presets`, presets), [gen.id, presets]);
 
   const notify = (msg: string) => {
-    setToast('');
-    setTimeout(() => setToast(msg));
+    setToast(msg);
+    setToastOn(true);
   };
 
   // 출력 버튼을 누른 시점의 입력(snapshot)으로 생성 → 레벨/설정 변경 시 즉시 재생성
@@ -116,7 +119,7 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 */}
-      <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 bg-white border-b border-slate-200">
+      <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 bg-white border-b border-grayBlue-200">
         <SelectBox
           value=""
           placeholder="예시 불러오기…"
@@ -208,7 +211,7 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
         {presets.length === 0 ? (
           <Notice items={['저장된 프리셋이 없습니다.', '입력 후 툴바의 "현재 입력 저장"을 누르세요.']} />
         ) : (
-          <ul className="flex flex-col divide-y divide-slate-200 border border-slate-200 rounded-lg">
+          <ul className="flex flex-col divide-y divide-grayBlue-200 border border-grayBlue-200 rounded-lg">
             {presets.map((p) => {
               const info = p.input as { method?: string; url?: string };
               return (
@@ -265,13 +268,52 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
         <p className="text-sm text-gray-700">입력한 내용과 출력 결과를 모두 비웁니다. 프리셋과 설정은 유지됩니다.</p>
       </Modal>
 
-      <Toast message={toast} onClose={clearToast} />
+      <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass="fixed bottom-6 z-[120] text-sm md:text-sm lg:text-sm">
+        {toast}
+      </ToastPopup>
     </div>
+  );
+}
+
+/** sharedUI 가 쓰는 로컬 아이콘 목록 */
+function IconGallery({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [dark, setDark] = useState(false);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={`로컬 아이콘 ${LOCAL_ICONS.length}종`}
+      desc="sharedUI 컴포넌트가 쓰는 아이콘입니다. 모두 로컬 SVG(public/icons)라 폐쇄망에서도 표시됩니다."
+      width="md:w-[760px]"
+      footer={
+        <>
+          <ToolButton onClick={() => setDark(!dark)}>{dark ? '밝은 배경' : '어두운 배경'}</ToolButton>
+          <ToolButton mode="primary" onClick={onClose}>
+            닫기
+          </ToolButton>
+        </>
+      }
+    >
+      <ul className="grid grid-cols-3 md:grid-cols-5 gap-2">
+        {LOCAL_ICONS.map((name) => {
+          const onDark = dark || /white/.test(name) || name === 'icon_checked.svg' || name === 'icon_checkbox_checked.svg';
+          return (
+            <li key={name} className="flex flex-col items-center gap-1.5 p-2 border border-grayBlue-200 rounded-lg">
+              <span className={cn('w-full h-16 flex items-center justify-center rounded', onDark ? 'bg-[#272727]' : 'bg-grayBlue-50')}>
+                <img src={`icons/${name}`} alt={name} className="max-w-[56px] max-h-[40px]" />
+              </span>
+              <code className="text-[10px] text-gray-500 break-all text-center leading-tight">{name.replace('.svg', '')}</code>
+            </li>
+          );
+        })}
+      </ul>
+    </Modal>
   );
 }
 
 export default function App() {
   const [genId, setGenId] = useState(() => loadRaw('active', GENERATORS[0].id));
+  const [iconsOpen, setIconsOpen] = useState(false);
   const gen = GENERATORS.find((g) => g.id === genId) ?? GENERATORS[0];
   useEffect(() => save('active', gen.id), [gen.id]);
 
@@ -291,14 +333,23 @@ export default function App() {
               onClick={() => setGenId(g.id)}
               className={cn(
                 'px-3 py-1.5 rounded-lg border text-sm transition-colors',
-                g.id === gen.id ? 'bg-blue-600 border-blue-600 text-white' : 'border-[#2c3447] text-[#c9d1e3] hover:border-[#4a5570]',
+                g.id === gen.id ? 'bg-blue-800 border-blue-800 text-white' : 'border-[#2c3447] text-[#c9d1e3] hover:border-[#4a5570]',
               )}
             >
               {g.name}
             </button>
           ))}
         </nav>
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setIconsOpen(true)}
+          className="px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570]"
+        >
+          아이콘 목록
+        </button>
       </header>
+      <IconGallery open={iconsOpen} onClose={() => setIconsOpen(false)} />
       <GeneratorWorkspace key={gen.id} gen={gen} />
     </div>
   );

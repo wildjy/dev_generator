@@ -9,7 +9,7 @@
 |---|---|
 | 개발 PC (인터넷 O) | `npm install` → `npm run dev` |
 | 배포용 빌드 | `npm run build` → `dist/` 생성 |
-| **폐쇄망 PC** | `dist/` 폴더(`index.html` + `fonts/`)만 복사 → `index.html` 더블클릭 |
+| **폐쇄망 PC** | `dist/` 폴더(`index.html` + `fonts/` + `icons/`)만 복사 → `index.html` 더블클릭 |
 
 - `dist/index.html` 에 JS/CSS 가 모두 들어 있어 서버나 Node.js 가 필요 없습니다. (`vite-plugin-singlefile`)
 - 입력값, 설정, 프리셋은 브라우저 localStorage 에 자동 저장됩니다.
@@ -64,17 +64,19 @@ npm run verify -- --print # 생성된 코드도 함께 출력
 
 ```
 scripts/
-└─ verify.mjs            # 생성 코드 컴파일 검증
+├─ verify.mjs            # 생성 코드 컴파일 검증
+└─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons
 public/
-└─ fonts/                # Pretendard (SIL OFL 1.1)
+├─ fonts/                # Pretendard (SIL OFL 1.1)
+└─ icons/                # sharedUI 가 쓰는 아이콘 28종 (로컬 SVG)
 src/
 ├─ framework/            # 생성기에 상관없는 공통 틀
 │  ├─ types.ts           # Generator 인터페이스 (플러그인 규격)
 │  ├─ registry.ts        # 생성기 등록
 │  ├─ OutputPanel.tsx    # 레벨 선택 · 탭 · 복사/저장
 │  ├─ CodeBlock.tsx      # 외부 의존성 없는 하이라이터
-│  ├─ ui.tsx             # 화면 공통 컴포넌트 (버튼 · 입력 · 탭 · 모달 · 토스트 등)
-│  ├─ cn.ts              # 클래스 결합 (clsx + tailwind-merge)
+│  ├─ ui.tsx             # sharedUI 래퍼 (ToolButton, ChipGroup, Modal 등)
+│  ├─ iconList.ts        # 아이콘 이름 목록 (npm run icons 가 자동 생성)
 │  └─ io.ts              # 클립보드 · 파일 · localStorage
 ├─ generators/apiQuery/  # 첫 번째 생성기
 │  ├─ parseUrl.ts        # URL → 메서드/파라미터/함수명
@@ -84,15 +86,34 @@ src/
 │  ├─ genTypes.ts · genApi.ts · genQuery.ts   # 레벨별 코드 생성
 │  ├─ generate.ts        # 레벨 설명 · 검증 · 예시 입력
 │  └─ Form.tsx           # 입력 화면
-└─ styles.css            # Tailwind + 레이아웃 · 코드 뷰어 스타일
+├─ sharedUI/             # 공통 UI 컴포넌트 (회사 전용 부분은 대체 · 제외)
+├─ shims/next-link.tsx   # next/link → <a> (vite alias)
+├─ styles/globals.css    # sharedUI 기본 스타일
+└─ styles.css            # 레이아웃 · 코드 뷰어 스타일
 ```
 
 ### 새 생성기 추가
 
 `src/generators/<이름>/index.ts` 에서 `Generator<Input, Settings>` 를 구현해 export 하고, `framework/registry.ts` 에 추가하면 상단 탭에 나타납니다.
 
-## 화면 구성
+## sharedUI (공통 UI 컴포넌트)
 
-- 화면 컴포넌트는 `src/framework/ui.tsx` 에 Tailwind 로 직접 만들었습니다. 외부 UI 라이브러리 · 이미지 · CDN 을 쓰지 않고, 아이콘도 인라인 SVG 라 폐쇄망에서 그대로 보입니다.
-- Tailwind 는 기본 팔레트를 쓰고, 글자 크기 `3xs` · `2xs` · `md` 와 굵기 `md` · `semi` 만 추가했습니다. (`tailwind.config.ts`, `src/framework/cn.ts`)
-- 모달은 우상단 X · ESC · 바깥 클릭 · 하단 버튼으로 닫힙니다.
+- 화면은 `src/sharedUI` 의 공통 UI 컴포넌트를 그대로 사용합니다. 화면 코드에서는 `src/framework/ui.tsx` 래퍼를 거칩니다.
+
+  | 화면 요소 | sharedUI 컴포넌트 |
+  |---|---|
+  | 버튼 · 버튼 묶음 | `Button`, `ButtonBox` |
+  | 메서드/용도 선택 | `Chip` (filter) |
+  | 입력칸 · 선택칸 · 필수 토글 | `TextInput`, `Select`, `Toggle` |
+  | 섹션 제목 · 설명 | `Title`, `SubTitle` |
+  | 안내 · 경고 · 오류 | `InfoText`, `InfoBox` |
+  | 레벨 선택 · 파일 탭 | `Tab` (type2 · type4) |
+  | 설정 · 프리셋 · 저장 · 초기화 팝업 | `LayerPopup` |
+  | 알림 | `ToastPopup` |
+  | 출력 레벨 · 경고 수 · 줄 수 표시 | `StatusBadge` |
+
+- 회사 전용 부분은 다음처럼 바꿨습니다.
+  - **외부 이미지 → 로컬 아이콘**: 컴포넌트가 외부 서버에서 불러오던 아이콘을 `public/icons/*.svg` 로 새로 그리고, 소스의 주소를 `icons/<이름>.svg` 상대경로로 바꿨습니다. 폐쇄망 · `file://` 에서도 그대로 보입니다. 아이콘을 고치려면 `scripts/draw-icons.mjs` 수정 후 `npm run icons`. 화면 우상단 **아이콘 목록**에서 확인할 수 있습니다.
+  - **업무 전용 컴포넌트 제외**: 광고 배너, 쿠폰, 서비스 전용 레이아웃, 성적 · 리포트 · 합격예측 화면, 대학 검색, 사내 공통 코드 정의는 범용 UI 가 아니라서 넣지 않았습니다.
+  - storybook · 백업(`bak`) 파일은 넣지 않았습니다.
+  - `next/link` 는 `src/shims/next-link.tsx` 로 대체합니다. (vite alias + tsconfig paths)

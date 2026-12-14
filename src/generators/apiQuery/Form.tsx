@@ -230,7 +230,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-gray-500">
           <span>
-            ky 상대경로 <code className="px-1.5 py-0.5 rounded bg-slate-100 text-gray-800">{rel || '-'}</code>
+            ky 상대경로 <code className="px-1.5 py-0.5 rounded bg-grayBlue-100 text-gray-800">{rel || '-'}</code>
           </span>
           {settings.stripPrefix && <span>prefix "{settings.stripPrefix}" 제거됨</span>}
           {!settings.stripPrefix && v.url.trim() && <span>공통 prefix 는 ⚙ 프로젝트 설정에서 제거할 수 있습니다</span>}
@@ -309,7 +309,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
               <span />
             </div>
             {v.params.map((p, i) => (
-              <div key={p.id} className="param-grid items-center p-2 md:p-1 rounded-lg bg-slate-50 md:bg-transparent">
+              <div key={p.id} className="param-grid items-center p-2 md:p-1 rounded-lg bg-grayBlue-50 md:bg-transparent">
                 <Input value={p.name} onChange={(e) => setParam(p.id, { name: e.target.value })} placeholder={h.param} mono />
                 <SelectBox name={`type-${p.id}`} value={p.type} options={TYPE_OPTIONS} onChange={(t) => setParam(p.id, { type: t })} />
                 <SelectBox
@@ -365,10 +365,10 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
                   onClick={() => set('keyStyle', k.value)}
                   className={cn(
                     'text-left px-3 py-2 rounded-lg border transition-colors',
-                    on ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-400',
+                    on ? 'border-blue-800 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-400',
                   )}
                 >
-                  <span className={cn('text-sm', on ? 'text-blue-600 font-semi' : 'text-gray-800')}>{k.label}</span>
+                  <span className={cn('text-sm', on ? 'text-blue-800 font-semi' : 'text-gray-800')}>{k.label}</span>
                   <span className="ml-2 text-2xs text-gray-400">{k.hint}</span>
                   <code className="block mt-1 text-[12px] text-gray-600 break-all font-mono">{keyPreview(v, k.value)}</code>
                 </button>

@@ -13,7 +13,8 @@
     "types": ["vite/client", "node"],
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "next/link": ["./src/shims/next-link.tsx"]
     }
   },
   "include": ["src"]

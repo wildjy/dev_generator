@@ -1,18 +1,9 @@
 /*
- * Tailwind + 프레임 전용 보조 스타일 (레이아웃 · 코드 뷰어).
+ * 프레임 전용 보조 스타일 (레이아웃 · 코드 뷰어). 기본 디자인은 sharedUI + globals.css.
  * 웹폰트/CDN 없이 로컬 폰트(Pretendard) + 시스템 폰트만 사용.
  */
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 html {
   scrollbar-gutter: stable; /* 모달이 스크롤을 막아도 화면이 옆으로 밀리지 않게 */
-}
-body {
-  margin: 0;
-  font-family: theme('fontFamily.sans');
-  -webkit-font-smoothing: antialiased;
 }
 :root {
   --bg: #f4f5f7;
