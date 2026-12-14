@@ -71,7 +71,7 @@ export const DropDownMore: React.FC<DropDownMoreType> = ({ children, icon, addCl
         </button>
         { isOpen && (
           <div className={`absolute ${PosTop} right-0 z-10`}>
-            <div className={`max-h-[10rem] whitespace-pre bg-white border border-gray-300 rounded-lg scroll overflow-hidden overflow-y-auto`}>
+            <div className={`max-h-[10rem] whitespace-pre bg-white border border-gray-300 rounded-lg scroll scrollbar-thin overflow-hidden overflow-y-auto`}>
               { children }
             </div>
           </div>

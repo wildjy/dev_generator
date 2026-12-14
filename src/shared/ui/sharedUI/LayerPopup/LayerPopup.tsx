@@ -319,7 +319,7 @@ const LayerPopup: LayerPopupType = ({
 
           {atScroll ? (
             <div
-              className={`${ScrollBodyPadding} flex flex-col w-full h-full scroll overflow-auto`}
+              className={`${ScrollBodyPadding} flex flex-col w-full h-full scroll scrollbar-thin overflow-auto`}
             >
               {children}
             </div>
@@ -344,7 +344,7 @@ const PopupBody: React.FC<PopupBodyProps> = ({ children, addClass }) => {
       className={`${cn(
         'pb-.5 popup-body flex-1 scroll relative',
         type !== 'full' && BodyMargin,
-        type !== 'scroll' && 'overflow-hidden overflow-y-auto',
+        type !== 'scroll' && 'overflow-hidden overflow-y-auto scrollbar-thin',
         addClass
       )}`}
     >

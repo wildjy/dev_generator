@@ -182,7 +182,7 @@ const PopupBody: React.FC<PopupBodyProps> = ({ children, addClass }) => {
 
   return (
     <div
-      className={`${type === 'full' ? '' : BodyMargin} ${cn('popup-body pb-.5 flex-1 scroll overflow-x-hidden overflow-y-auto', addClass)}`}
+      className={`${type === 'full' ? '' : BodyMargin} ${cn('popup-body pb-.5 flex-1 scroll scrollbar-thin overflow-x-hidden overflow-y-auto', addClass)}`}
     >
       {children}
     </div>

@@ -29,7 +29,7 @@ export function CodeBlock({ code }: { code: string }) {
   const nodes = useMemo(() => highlight(code), [code]);
   const lineCount = code.split('\n').length;
   return (
-    <div className="code">
+    <div className="code scrollbar-thin">
       <pre className="code-gutter" aria-hidden>
         {Array.from({ length: lineCount }, (_, i) => i + 1).join('\n')}
       </pre>

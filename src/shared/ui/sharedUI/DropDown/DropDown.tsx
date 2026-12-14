@@ -202,7 +202,7 @@ const DropDownBoxVariants = cva(`DropDownBox..`, {
 
 const DropDownInnerBoxVariants = cva(
   `
-  inner-box scroll overflow-auto bg-white border border-gray-300 rounded-lg transition-all duration-300
+  inner-box scroll scrollbar-thin overflow-auto bg-white border border-gray-300 rounded-lg transition-all duration-300
   `,
   {
     variants: {
