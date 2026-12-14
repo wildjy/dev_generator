@@ -1,5 +1,5 @@
 // sharedUI 컴포넌트가 쓰는 UI 아이콘을 로컬 SVG 로 직접 그린다. (외부 이미지 없음)
-//   node scripts/draw-icons.mjs  → public/icons/*.svg 생성
+//   node scripts/draw-icons.mjs  → public/icons/*.svg (+ 다크모드용 public/icons/dark/*.svg) 생성
 // 색상은 디자인 토큰 기준: 기본 #242533, 보조 #666666, 비활성 #C4C4C4, 파랑 #0069E2(blue-800),
 // 성공 #07BC0C, 오류 #FF2361, 회색 #999999
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -102,6 +102,12 @@ for (const [name, d] of Object.entries(paging)) {
 }
 
 for (const [name, content] of Object.entries(icons)) writeFileSync(join(out, name), content);
+
+// 다크모드용: 어두운 선 색만 밝게 바꾼 버전 (scripts/dark-mode.cjs 가 .dark 에서 이 경로로 연결)
+const DARK = { [C.ink]: '#D7DBE6', [C.sub]: '#A3ABBB', [C.dot]: '#B4BBC8', [C.off]: '#5A6170' };
+mkdirSync(join(out, 'dark'), { recursive: true });
+for (const [name, content] of Object.entries(icons))
+  writeFileSync(join(out, 'dark', name), Object.entries(DARK).reduce((acc, [from, to]) => acc.split(from).join(to), content));
 
 // 화면의 "아이콘 목록" 팝업에서 쓸 이름 목록
 const listFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'framework', 'iconList.ts');

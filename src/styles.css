@@ -10,6 +10,11 @@ html {
   --code-bg: #1e2230;
   --code-text: #d7dbe6;
 }
+/* 다크모드 — 색상 규칙은 scripts/dark-mode.cjs 가 자동 생성, 여기엔 변수만 */
+.dark {
+  --bg: #0f1218;
+  color-scheme: dark;
+}
 
 body { background: var(--bg); }
 .app { font-size: 14px; background: var(--bg); color: #1d2330; }

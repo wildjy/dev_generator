@@ -21,7 +21,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateApi, API_SAMPLES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateApi, generateApiStack, API_SAMPLES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -58,6 +58,15 @@ variants.push({ name: 'text 응답', input: { ...GET(), url: 'GET /api/v1/health
 variants.push({ name: 'boolean 응답', input: { ...GET(), url: 'GET /api/v1/products/{productId}/in-stock', fnName: 'checkInStock', params: [{ id: 'x', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: 'true', typeName: '', unwrapKey: '', enabledBy: 'userId' } });
 variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POST /api/v1/carts/{cartId}/items', fnName: 'addCartItems', purpose: 'mutation', params: [{ id: 'z', name: 'cartId', type: 'string', in: 'path', required: true, desc: '' }], bodyExample: '[{"productId":1,"option":null},{"productId":2}]', responseExample: '{"added":2}' } });
 
+// 쌓기: 여러 API 를 한 번에 (도메인 2개 · 조회+변경 · 타입 이름 충돌 · 같은 타입 공유)
+const all = API_SAMPLES.map((x) => x.input());
+const stacks = [
+  { name: '쌓기: 예시 7종 전부', inputs: all },
+  { name: '쌓기: 상품 조회 2 + 수정 (도메인 prefix 무효화)', inputs: [all[0], all[1], { ...all[4], invalidateKeys: 'getProducts, getProduct' }] },
+  { name: '쌓기: 같은 응답 모양 공유', inputs: [all[1], { ...all[1], fnName: 'getProductPreview', url: 'GET /api/v1/products/{productId}/preview' }] },
+  { name: '쌓기: 같은 도메인 조회 키 방식 혼합', inputs: [{ ...all[0], keyStyle: 'fnName' }, { ...all[1], keyStyle: 'domainPrefix' }, { ...all[2], keyStyle: 'paramsObject' }] },
+];
+
 const print = process.argv.includes('--print');
 let n = 0;
 const index = [];
@@ -70,6 +79,18 @@ for (const v of variants) {
       write(join(dir, f.path), f.code);
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
     }
+  }
+}
+for (const v of stacks) {
+  for (const level of [1, 2, 3, 4, 5]) {
+    const dir = join(out, 'cases', `c${String(n++).padStart(3, '0')}`);
+    const res = generateApiStack(v.inputs, settings, level);
+    index.push(`${dir}  ←  ${v.name} / L${level}`);
+    for (const f of res.files) {
+      write(join(dir, f.path), f.code);
+      if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
+    }
+    if (print && res.warnings.length) console.log(`\n----- 경고: ${res.warnings.join(' | ')}`);
   }
 }
 writeFileSync(join(out, 'index.txt'), index.join('\n'));
@@ -104,7 +125,7 @@ write(
   ),
 );
 
-console.log(`생성 케이스: ${n}개 (${variants.length} 입력 × 5 레벨) → tsc 검사 중...`);
+console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨 → tsc 검사 중...`);
 try {
   execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
   console.log('✔ 모든 생성 코드가 타입 검사를 통과했습니다.');

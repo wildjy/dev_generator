@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ToastPopup } from '@/sharedUI/ToastPopup/ToastPopup';
 import { cn } from '@/sharedUI/common/cn';
 import { OutputPanel } from './framework/OutputPanel';
 import { downloadText, load, loadRaw, pickTextFile, save } from './framework/io';
 import { LOCAL_ICONS } from './framework/iconList';
+import { MENU, MENU_ITEMS, type MenuItem } from './framework/menu';
 import { GENERATORS } from './framework/registry';
 import type { AnyGenerator, GenerateResult, Level } from './framework/types';
-import { Field, Input, Modal, Notice, PrimaryButton, SelectBox, ToolButton } from './framework/ui';
+import { Field, Input, Modal, Notice, PrimaryButton, Section, SelectBox, StatusBadge, ToolButton } from './framework/ui';
 
 interface Preset {
   name: string;
@@ -27,11 +28,15 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
   const [presetName, setPresetName] = useState('');
   const [toast, setToast] = useState('');
   const [toastOn, setToastOn] = useState(false);
+  /** 쌓기 목록 (생성기가 generateMany 를 지원할 때) */
+  const canStack = !!gen.generateMany && !!gen.itemKey;
+  const [stack, setStack] = useState<unknown[]>(() => loadRaw(`${gen.id}:stack`, []));
 
   useEffect(() => save(`${gen.id}:input`, input), [gen.id, input]);
   useEffect(() => save(`${gen.id}:settings`, settings), [gen.id, settings]);
   useEffect(() => save(`${gen.id}:level`, level), [gen.id, level]);
   useEffect(() => save(`${gen.id}:presets`, presets), [gen.id, presets]);
+  useEffect(() => save(`${gen.id}:stack`, stack), [gen.id, stack]);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -39,23 +44,60 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
   };
 
   // 출력 버튼을 누른 시점의 입력(snapshot)으로 생성 → 레벨/설정 변경 시 즉시 재생성
+  //   쌓기 지원 생성기는 쌓인 목록 전체로 생성 (출력할 때마다 목록에 추가/갱신)
   const result: GenerateResult | null = useMemo(() => {
-    if (!snapshot) return null;
     try {
+      if (canStack) return stack.length ? gen.generateMany!(stack, settings, level) : null;
+      if (!snapshot) return null;
       return gen.generate(JSON.parse(snapshot), settings, level);
     } catch (e) {
       return { files: [], warnings: [`생성 중 오류: ${(e as Error).message}`] };
     }
-  }, [gen, snapshot, settings, level]);
+  }, [gen, canStack, stack, snapshot, settings, level]);
 
-  const stale = snapshot !== null && snapshot !== JSON.stringify(input);
+  const keyOf = (v: unknown) => (gen.itemKey ? gen.itemKey(v) : '');
+  const labelOf = (v: unknown) => (gen.itemLabel ? gen.itemLabel(v) : keyOf(v));
+  const currentIndex = canStack ? stack.findIndex((it) => keyOf(it) === keyOf(input)) : -1;
+  const currentChanged = currentIndex >= 0 && JSON.stringify(stack[currentIndex]) !== JSON.stringify(input);
+  const stale = canStack ? currentChanged : snapshot !== null && snapshot !== JSON.stringify(input);
 
   const generate = () => {
     const errs = gen.validate(input);
     setErrors(errs);
     if (errs.length) return;
-    setSnapshot(JSON.stringify(input));
+    if (!canStack) {
+      setSnapshot(JSON.stringify(input));
+      return;
+    }
+    const copy = JSON.parse(JSON.stringify(input));
+    if (currentIndex >= 0) {
+      setStack(stack.map((it, i) => (i === currentIndex ? copy : it)));
+      notify(`목록의 "${labelOf(input)}" 을(를) 갱신했습니다.`);
+    } else {
+      setStack([...stack, copy]);
+      notify(`"${labelOf(input)}" 을(를) 목록에 추가했습니다. (총 ${stack.length + 1}개)`);
+    }
   };
+
+  const stackProps = canStack
+    ? {
+        items: stack.map((it) => ({ key: keyOf(it), label: labelOf(it) })),
+        currentIndex,
+        currentLabel: labelOf(input),
+        onLoad: (i: number) => {
+          setInput(JSON.parse(JSON.stringify(stack[i])));
+          notify(`"${labelOf(stack[i])}" 을(를) 입력창에 불러왔습니다.`);
+        },
+        onRemove: (i: number) => {
+          notify(`"${labelOf(stack[i])}" 을(를) 목록에서 뺐습니다.`);
+          setStack(stack.filter((_, j) => j !== i));
+        },
+        onClear: () => {
+          setStack([]);
+          notify('쌓인 목록을 모두 비웠습니다.');
+        },
+      }
+    : undefined;
 
   // Ctrl+Enter 로 출력
   useEffect(() => {
@@ -147,12 +189,13 @@ function GeneratorWorkspace({ gen }: { gen: AnyGenerator }) {
           <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
             {errors.length > 0 && <Notice tone="error" items={errors} />}
             <PrimaryButton onClick={generate}>
-              출력 ▶ <span className="ml-2 text-2xs font-normal opacity-70">Ctrl + Enter</span>
+              출력 ▶{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
+              <span className="ml-2 text-2xs font-normal opacity-70">Ctrl + Enter</span>
             </PrimaryButton>
           </div>
         </div>
         <div className="lg:sticky lg:top-[72px] min-w-0">
-          <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} stale={stale} onGenerate={generate} />
+          <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} stale={stale} onGenerate={generate} stack={stackProps} />
         </div>
       </div>
 
@@ -311,46 +354,157 @@ function IconGallery({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
+/** 아직 생성기가 없는 단계 */
+function PlannedPage({ item }: { item: MenuItem }) {
+  return (
+    <div className="flex-1 px-5 py-6">
+      <div className="max-w-[760px] mx-auto flex flex-col gap-3">
+        <Section step={item.step} title={item.title} sub="준비 중" desc={item.desc}>
+          <Notice
+            items={[
+              '이 단계의 생성기는 아직 준비 중입니다.',
+              '추가 방법: src/generators/<이름> 에 Generator 구현 → framework/registry.ts 등록 → framework/menu.ts 에서 generatorId 연결',
+            ]}
+          />
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+const IconSvg = ({ d, className }: { d: string; className?: string }) => (
+  <svg viewBox="0 0 24 24" className={cn('w-5 h-5', className)} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+const ICON_MENU = 'M4 6h16M4 12h16M4 18h16';
+const ICON_SUN = 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m11.32 0 1.41 1.41M4.93 4.93l1.41 1.41M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z';
+const ICON_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z';
+
+/** 우측에서 열리는 메뉴 */
+function MenuDrawer({ open, active, onSelect, onClose }: { open: boolean; active: string; onSelect: (m: MenuItem) => void; onClose: () => void }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  return (
+    <div className={cn('fixed inset-0 z-[90] transition-opacity', open ? 'opacity-100' : 'opacity-0 pointer-events-none')} aria-hidden={!open}>
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <nav
+        aria-label="메뉴"
+        className={cn(
+          'absolute top-0 right-0 h-full w-[340px] max-w-[88vw] bg-white shadow-xl flex flex-col transition-transform',
+          open ? 'translate-x-0' : 'translate-x-full',
+        )}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-grayBlue-200">
+          <b className="text-md text-gray-900">메뉴</b>
+          <button type="button" onClick={onClose} className="px-2 py-1 rounded text-gray-500 hover:bg-grayBlue-50 text-sm" aria-label="메뉴 닫기">
+            닫기 ✕
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-5">
+          {MENU.map((g) => (
+            <div key={g.title}>
+              <p className="px-2 text-2xs font-semi text-gray-500">{g.title}</p>
+              {g.desc && <p className="px-2 mt-0.5 text-3xs text-gray-400">{g.desc}</p>}
+              <ul className="mt-2 flex flex-col gap-1">
+                {g.items.map((m) => {
+                  const on = m.id === active;
+                  return (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelect(m)}
+                        className={cn(
+                          'w-full text-left flex items-start gap-3 px-3 py-2.5 rounded-lg border transition-colors',
+                          on ? 'border-blue-800 bg-blue-50' : 'border-transparent hover:bg-grayBlue-50',
+                        )}
+                      >
+                        {m.step ? (
+                          <span className={cn('mt-0.5 w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-2xs font-bold', on ? 'bg-blue-800 text-white' : 'bg-grayBlue-100 text-gray-600')}>
+                            {m.step}
+                          </span>
+                        ) : (
+                          <span className="mt-0.5 w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-2xs bg-grayBlue-100 text-gray-600">⋯</span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className={cn('text-sm', on ? 'font-semi text-blue-800' : 'text-gray-900')}>{m.title}</span>
+                            {m.status === 'planned' && (
+                              <StatusBadge tone="gray" size="sm">
+                                준비 중
+                              </StatusBadge>
+                            )}
+                          </span>
+                          <span className="block mt-0.5 text-3xs md:text-2xs text-gray-500">{m.desc}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+const headerBtn = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
+
 export default function App() {
-  const [genId, setGenId] = useState(() => loadRaw('active', GENERATORS[0].id));
+  const [active, setActive] = useState(() => loadRaw('menu', MENU_ITEMS[0].id));
+  const [menuOpen, setMenuOpen] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
-  const gen = GENERATORS.find((g) => g.id === genId) ?? GENERATORS[0];
-  useEffect(() => save('active', gen.id), [gen.id]);
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => save('menu', active), [active]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    save('theme', dark ? 'dark' : 'light');
+  }, [dark]);
+
+  const item = MENU_ITEMS.find((m) => m.id === active && !m.tool) ?? MENU_ITEMS[0];
+  const gen = item.generatorId ? GENERATORS.find((g) => g.id === item.generatorId) : undefined;
+
+  const select = (m: MenuItem) => {
+    setMenuOpen(false);
+    if (m.tool === 'icons') setIconsOpen(true);
+    else setActive(m.id);
+  };
+
+  let page: ReactNode;
+  if (gen) page = <GeneratorWorkspace key={gen.id} gen={gen} />;
+  else page = <PlannedPage item={item} />;
 
   return (
     <div className="app min-h-screen flex flex-col">
-      <header className="sticky top-0 z-40 flex items-center gap-6 px-5 py-2.5 bg-[#151a26] text-white">
+      <header className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
         <div className="flex flex-col">
           <b className="text-md">개발 자동화 프레임</b>
           <span className="text-3xs md:text-2xs text-[#9aa3b5]">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
         </div>
-        <nav className="flex gap-1.5">
-          {GENERATORS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              title={g.description}
-              onClick={() => setGenId(g.id)}
-              className={cn(
-                'px-3 py-1.5 rounded-lg border text-sm transition-colors',
-                g.id === gen.id ? 'bg-blue-800 border-blue-800 text-white' : 'border-[#2c3447] text-[#c9d1e3] hover:border-[#4a5570]',
-              )}
-            >
-              {g.name}
-            </button>
-          ))}
-        </nav>
+        <span className="hidden md:flex items-center gap-2 pl-4 border-l border-[#2c3447] text-sm text-[#c9d1e3]">
+          {item.step && <span className="px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
+          <span>{item.title}</span>
+          <span className="text-2xs text-[#7d879b]">{item.desc}</span>
+        </span>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={() => setIconsOpen(true)}
-          className="px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570]"
-        >
-          아이콘 목록
+        <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
+          <IconSvg d={dark ? ICON_SUN : ICON_MOON} className="w-4 h-4" />
+          <span className="hidden sm:inline">{dark ? '라이트' : '다크'}</span>
+        </button>
+        <button type="button" className={headerBtn} onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
+          <IconSvg d={ICON_MENU} className="w-4 h-4" />
+          메뉴
         </button>
       </header>
+      <MenuDrawer open={menuOpen} active={item.id} onSelect={select} onClose={() => setMenuOpen(false)} />
       <IconGallery open={iconsOpen} onClose={() => setIconsOpen(false)} />
-      <GeneratorWorkspace key={gen.id} gen={gen} />
+      {page}
     </div>
   );
 }

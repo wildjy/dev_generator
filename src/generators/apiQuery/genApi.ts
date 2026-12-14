@@ -83,15 +83,13 @@ function level2(s: Spec): string {
   ].join('\n');
 }
 
-function level3(s: Spec): string {
+function entry3(s: Spec): string {
   const args = positionalArgs(s);
   return [
-    `export const ${s.apiObj} = {`,
     jsdoc(docLines(s, true), '  ').trimEnd(),
     `  ${s.fnName}: async (${sigOf(args)}): Promise<${s.respExpr}> => {`,
     ...positionalBody(s, '    '),
     '  },',
-    '};',
   ].join('\n');
 }
 
@@ -148,9 +146,8 @@ function objectSig(s: Spec) {
   return parts.join(', ');
 }
 
-function level4(s: Spec): string {
+function entry4(s: Spec): string {
   return [
-    `export const ${s.apiObj} = {`,
     jsdoc([
       s.desc || s.fnName,
       s.paramsArgType ? '@param params - 요청 파라미터' : null,
@@ -160,55 +157,84 @@ function level4(s: Spec): string {
     `  ${s.fnName}: async (${objectSig(s)}): Promise<${s.respExpr}> => {`,
     ...objectBody(s, '    ', null),
     '  },',
-    '};',
   ].join('\n');
 }
 
-function level5(s: Spec): string {
-  const ENDPOINTS = `${s.domain.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase()}_ENDPOINTS`;
-  const ep = s.pathParams.length
+const endpointsName = (s: Spec) => `${s.domain.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase()}_ENDPOINTS`;
+
+const endpointLine = (s: Spec) =>
+  s.pathParams.length
     ? `  ${s.fnName}: (${s.pathParams.map((p) => `${p.name}: ${p.type}`).join(', ')}) =>\n    ${strLit(fillPath(s.relPath, (n) => `encodeURIComponent(${n})`))},`
     : `  ${s.fnName}: ${strLit(s.relPath)},`;
+
+const needsWarn = (s: Spec) => s.respKind === 'json' && !!s.respModel && s.respExpr !== 'unknown';
+
+const WARN_SHAPE =
+  "/** 개발 환경에서 응답 구조가 타입 정의와 다르면 경고 (운영에서는 무시) */\nconst warnShape = (where: string, data: unknown) => {\n  if (process.env.NODE_ENV !== 'production') {\n    console.warn(`[${where}] 응답 구조가 타입 정의와 다릅니다.`, data);\n  }\n};";
+
+function entry5(s: Spec): string {
+  const ENDPOINTS = endpointsName(s);
   const endpointExpr = s.pathParams.length
     ? `${ENDPOINTS}.${s.fnName}(${s.pathParams.map((p) => p.name).join(', ')})`
     : `${ENDPOINTS}.${s.fnName}`;
-  const needsWarn = s.respKind === 'json' && !!s.respModel && s.respExpr !== 'unknown';
-
   const exampleCall = s.isMutation
     ? `const { mutate } = ${s.hookName}(); mutate(${s.paramsArgType ? '{ ... }' : ''});`
     : `const { data } = ${s.hookName}(${s.paramsArgType ? '{ ... }' : ''});`;
-
   return [
-    `/** 엔드포인트 경로 모음 — 경로 변경 시 이곳만 수정 */\nconst ${ENDPOINTS} = {\n${ep}\n} as const;`,
-    needsWarn
-      ? "/** 개발 환경에서 응답 구조가 타입 정의와 다르면 경고 (운영에서는 무시) */\nconst warnShape = (where: string, data: unknown) => {\n  if (process.env.NODE_ENV !== 'production') {\n    console.warn(`[${where}] 응답 구조가 타입 정의와 다릅니다.`, data);\n  }\n};"
-      : '',
-    [
-      `export const ${s.apiObj} = {`,
-      jsdoc([
-        s.desc || s.fnName,
-        s.paramsArgType ? '@param params - 요청 파라미터' : null,
-        !s.isMutation ? '@param signal - 요청 취소 시그널 (React Query 연동)' : null,
-        `API Spec: ${s.method} ${s.rawPath}`,
-        `@returns ${s.respExpr}`,
-        `@example ${exampleCall}`,
-      ], '  ').trimEnd(),
-      `  ${s.fnName}: async (${objectSig(s)}): Promise<${s.respExpr}> => {`,
-      ...objectBody(s, '    ', endpointExpr),
-      '  },',
-      '};',
-    ].join('\n'),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+    jsdoc([
+      s.desc || s.fnName,
+      s.paramsArgType ? '@param params - 요청 파라미터' : null,
+      !s.isMutation ? '@param signal - 요청 취소 시그널 (React Query 연동)' : null,
+      `API Spec: ${s.method} ${s.rawPath}`,
+      `@returns ${s.respExpr}`,
+      `@example ${exampleCall}`,
+    ], '  ').trimEnd(),
+    `  ${s.fnName}: async (${objectSig(s)}): Promise<${s.respExpr}> => {`,
+    ...objectBody(s, '    ', endpointExpr),
+    '  },',
+  ].join('\n');
 }
 
-export function genApi(s: Spec, typeNames: string[], guardNames: string[]): string {
-  const body = [level1, level2, level3, level4, level5][s.level - 1](s);
+/** 같은 도메인끼리 묶기 (처음 나온 순서 유지) */
+export function groupByDomain<T extends { domain: string }>(items: T[]): T[][] {
+  const map = new Map<string, T[]>();
+  for (const it of items) {
+    if (!map.has(it.domain)) map.set(it.domain, []);
+    map.get(it.domain)!.push(it);
+  }
+  return [...map.values()];
+}
+
+/** 파일 하나에 들어갈 import 할 이름 — 도메인별 타입 파일 */
+export interface TypeSource {
+  from: string;
+  typeNames: string[];
+  guardNames: string[];
+}
+
+/**
+ * api 파일 조립. 여러 API 를 쌓으면 도메인 객체(xxxApi) · 엔드포인트 상수에 항목이 추가된다.
+ * sources: 이 파일이 import 할 타입 파일들 (도메인 순서대로)
+ */
+export function assembleApi(specs: Spec[], sources: TypeSource[]): string {
+  const L = specs[0].level;
+  let body: string;
+  if (L <= 2) body = specs.map((s) => (L === 1 ? level1(s) : level2(s))).join('\n\n');
+  else {
+    const groups = groupByDomain(specs);
+    const entry = L === 3 ? entry3 : L === 4 ? entry4 : entry5;
+    const objects = groups.map((g) => `export const ${g[0].apiObj} = {\n${g.map(entry).join('\n')}\n};`);
+    if (L < 5) body = objects.join('\n\n');
+    else {
+      const endpoints = groups.map(
+        (g) => `/** 엔드포인트 경로 모음 — 경로 변경 시 이곳만 수정 */\nconst ${endpointsName(g[0])} = {\n${g.map(endpointLine).join('\n')}\n} as const;`,
+      );
+      body = [...endpoints, specs.some(needsWarn) ? WARN_SHAPE : '', ...objects].filter(Boolean).join('\n\n');
+    }
+  }
   const imports = [
-    s.level >= 2 ? s.settings.apiClientImport : '',
-    importLine(body, guardNames, s.typesImport, false),
-    importLine(body, typeNames, s.typesImport, true),
+    L >= 2 ? specs[0].settings.apiClientImport : '',
+    ...sources.flatMap((src) => [importLine(body, src.guardNames, src.from, false), importLine(body, src.typeNames, src.from, true)]),
   ].filter(Boolean);
   return joinBlocks(imports.join('\n'), body);
 }

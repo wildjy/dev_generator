@@ -7,11 +7,6 @@ import { argsFor, namesOf, positionalArgs, requiredPrimRows, sigOf } from './spe
 
 const apiCall = (s: Spec, args: string) => (s.level <= 2 ? `${s.fnName}(${args})` : `${s.apiObj}.${s.fnName}(${args})`);
 
-const apiImport = (s: Spec) =>
-  s.level <= 2
-    ? `import { ${s.fnName} } from '${s.settings.apiImportPath}';`
-    : `import { ${s.apiObj} } from '${s.settings.apiImportPath}';`;
-
 const enabledByArg = (s: Spec): Arg[] => (s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : []);
 
 /** queryKey 요소 (함수명 뒤에 붙는 부분) */
@@ -117,30 +112,24 @@ function query2(s: Spec): string {
     .join('\n');
 }
 
-function query3(s: Spec): string {
+/** L3 항목: queryKeys / queryOptions 객체의 한 줄(묶음) + 훅 */
+function parts3(s: Spec) {
   const pArgs = positionalArgs(s);
   const hookArgs = positionalArgs(s, enabledByArg(s));
   const en = enabledExpr(s, false);
   const enHook = s.enabledBy ? enabledExpr(s, true) : '';
   const names = namesOf(pArgs);
-  return [
-    '// ※ 기존 파일에 추가할 때는 queryKeys / queryOptions 객체에 항목만 추가하세요.',
-    [
-      'const queryKeys = {',
-      `  ${s.fnName}: (${sigOf(pArgs)}) => ${keyArray(s)} as const,`,
-      '};',
-    ].join('\n'),
-    [
-      'const queryOptions = {',
+  return {
+    key: `  ${s.fnName}: (${sigOf(pArgs)}) => ${keyArray(s)} as const,`,
+    option: [
       `  ${s.fnName}: (${sigOf(pArgs)}) => ({`,
       `    queryKey: queryKeys.${s.fnName}(${names}),`,
       `    queryFn: () => ${apiCall(s, names)},`,
       ...(en ? [`    enabled: ${en}, // 필수 값이 있을 때만 실행`] : []),
       ...lines('    ', optionLines(s, true)),
       '  }),',
-      '};',
     ].join('\n'),
-    [
+    hook: [
       s.desc ? `// ${s.desc}` : '',
       `export const ${s.hookName} = (${sigOf(hookArgs)}) => {`,
       '  return useQuery({',
@@ -151,40 +140,58 @@ function query3(s: Spec): string {
     ]
       .filter(Boolean)
       .join('\n'),
+  };
+}
+
+function query3(specs: Spec[]): string {
+  const ps = specs.map(parts3);
+  return [
+    '// ※ 기존 파일에 추가할 때는 queryKeys / queryOptions 객체에 항목만 추가하세요.',
+    ['const queryKeys = {', ...ps.map((p) => p.key), '};'].join('\n'),
+    ['const queryOptions = {', ...ps.map((p) => p.option), '};'].join('\n'),
+    ...ps.map((p) => p.hook),
     'export default queryOptions;',
   ].join('\n\n');
 }
 
-/** L4/L5 공통: key factory + queryOptions */
-function keysAndOptions(s: Spec): string {
-  const args = argsFor(s);
-  const sig = sigOf(args);
-  const names = namesOf(args);
-  const root = `${s.keysObj}Root`;
-  const isDomain = s.keyStyle === 'domainPrefix';
-  const opt = [...optionLines(s, true)];
-  if (s.level >= 5 && s.paramsArgType) opt.push('placeholderData: keepPreviousData, // 파라미터가 바뀌는 동안 이전 데이터 유지 (깜빡임 방지)');
+/** L4/L5 공통: key factory + queryOptions (같은 도메인의 API 가 쌓이면 항목이 추가된다) */
+function keysAndOptions(specs: Spec[]): string {
+  const f = specs[0];
+  const root = `${f.keysObj}Root`;
+  const hasDomain = specs.some((s) => s.keyStyle === 'domainPrefix');
+  const keyEntries = specs.map((s) => {
+    const isDomain = s.keyStyle === 'domainPrefix';
+    return `  ${s.fnName}: (${sigOf(argsFor(s))}) => ${keyArray(s, undefined, isDomain ? `...${root}` : undefined)} as const,`;
+  });
+  const optEntries = specs.map((s) => {
+    const names = namesOf(argsFor(s));
+    const opt = [...optionLines(s, true)];
+    if (s.level >= 5 && s.paramsArgType) opt.push('placeholderData: keepPreviousData, // 파라미터가 바뀌는 동안 이전 데이터 유지 (깜빡임 방지)');
+    return [
+      `  ${s.fnName}: (${sigOf(argsFor(s))}) =>`,
+      '    queryOptions({',
+      `      queryKey: ${s.keysObj}.${s.fnName}(${names}),`,
+      `      queryFn: ({ signal }) => ${s.apiObj}.${s.fnName}(${[names, 'signal'].filter(Boolean).join(', ')}),`,
+      ...lines('      ', opt),
+      '    }),',
+    ].join('\n');
+  });
 
   return [
     [
-      isDomain ? `const ${root} = ['${s.domain}'] as const;\n` : '',
+      hasDomain ? `const ${root} = ['${f.domain}'] as const;\n` : '',
       jsdoc(['queryKey 팩토리 — 키는 반드시 여기서만 만든다 (무효화/프리페치 시 재사용)']).trimEnd(),
-      `export const ${s.keysObj} = {`,
-      isDomain ? `  all: ${root},` : '',
-      `  ${s.fnName}: (${sig}) => ${keyArray(s, undefined, isDomain ? `...${root}` : undefined)} as const,`,
+      `export const ${f.keysObj} = {`,
+      hasDomain ? `  all: ${root},` : '',
+      ...keyEntries,
       '};',
     ]
       .filter(Boolean)
       .join('\n'),
     [
       jsdoc(['queryOptions 모음 — useQuery / useSuspenseQuery / prefetchQuery / getQueryData 에서 공통 사용']).trimEnd(),
-      `export const ${s.queriesObj} = {`,
-      `  ${s.fnName}: (${sig}) =>`,
-      '    queryOptions({',
-      `      queryKey: ${s.keysObj}.${s.fnName}(${names}),`,
-      `      queryFn: ({ signal }) => ${s.apiObj}.${s.fnName}(${[names, 'signal'].filter(Boolean).join(', ')}),`,
-      ...lines('      ', opt),
-      '    }),',
+      `export const ${f.queriesObj} = {`,
+      ...optEntries,
       '};',
     ].join('\n'),
   ].join('\n\n');
@@ -216,11 +223,16 @@ function queryHook45(s: Spec): string {
     .join('\n');
 }
 
-function query4(s: Spec): string {
-  return [keysAndOptions(s), queryHook45(s)].join('\n\n');
+function query4(specs: Spec[]): string {
+  return [keysAndOptions(specs), ...specs.map(queryHook45)].join('\n\n');
 }
 
-function query5(s: Spec): string {
+function query5(specs: Spec[]): string {
+  return [keysAndOptions(specs), ...specs.map(query5Extras)].join('\n\n');
+}
+
+/** L5: 훅 + Suspense · prefetch · invalidate 헬퍼 */
+function query5Extras(s: Spec): string {
   const args = argsFor(s);
   const sig = sigOf(args);
   const names = namesOf(args);
@@ -231,7 +243,6 @@ function query5(s: Spec): string {
     ? `params ? ${s.keysObj}.${s.fnName}(params) : ${prefixKey}`
     : `${s.keysObj}.${s.fnName}()`;
   return [
-    keysAndOptions(s),
     queryHook45(s),
     [
       jsdoc(['Suspense 버전 — <Suspense> 경계 안에서 사용. data 가 항상 정의되어 있다.']).trimEnd(),
@@ -280,7 +291,15 @@ function mutationVars(s: Spec): MutVars {
   return { type: t, fnExpr: `({ ${namesOf(args)} }: ${t}) => ${apiCall(s, namesOf(args))}` };
 }
 
-const invalidateKeyLit = (s: Spec, k: string) => (s.keyStyle === 'domainPrefix' ? `['${s.domain}', '${k}']` : `['${k}']`);
+/** 함께 쌓인 조회 API (무효화 키를 그 API 의 queryKey 방식에 맞추기 위해) */
+let stackQueries: Spec[] = [];
+
+const invalidateKeyLit = (s: Spec, k: string) => {
+  const target = stackQueries.find((q) => q.fnName === k);
+  const style = target ? target.keyStyle : s.keyStyle;
+  const domain = target ? target.domain : s.domain;
+  return style === 'domainPrefix' ? `['${domain}', '${k}']` : `['${k}']`;
+};
 
 function mutation1(s: Spec): string {
   const v = mutationVars(s);
@@ -399,31 +418,45 @@ function mutation45(s: Spec): string {
 
 /* ───────────────────────────── 조립 ───────────────────────────── */
 
-export function genQuery(s: Spec, typeNames: string[]): { code: string; tsx: boolean } {
+/**
+ * 같은 도메인 · 같은 종류(조회/변경)의 API 들을 한 파일로 조립.
+ * 조회는 queryKeys / queryOptions 객체에 항목이 쌓이고, 변경은 훅이 차례로 쌓인다.
+ * allQueries: 전체 스택의 조회 API (변경 훅의 무효화 키를 맞추는 데 사용)
+ */
+export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Spec[]): { code: string; tsx: boolean } {
+  const s = specs[0];
+  const L = s.level;
   let body: string;
   const rq = new Set<string>();
   const rqTypes = new Set<string>();
 
   if (!s.isMutation) {
-    body = [query1, query2, query3, query4, query5][s.level - 1](s);
+    body =
+      L === 1 ? specs.map(query1).join('\n\n') : L === 2 ? specs.map(query2).join('\n\n') : L === 3 ? query3(specs) : L === 4 ? query4(specs) : query5(specs);
     rq.add('useQuery');
-    if (s.level >= 4) {
+    if (L >= 4) {
       rq.add('queryOptions');
       rqTypes.add('UseQueryOptions');
     }
-    if (s.level >= 5) {
+    if (L >= 5) {
       rq.add('useSuspenseQuery');
       rqTypes.add('QueryClient');
       if (body.includes('keepPreviousData')) rq.add('keepPreviousData');
     }
   } else {
-    body = [mutation1, mutation2, mutation3, mutation45, mutation45][s.level - 1](s);
+    stackQueries = allQueries;
+    body = specs.map((m) => [mutation1, mutation2, mutation3, mutation45, mutation45][L - 1](m)).join('\n\n');
+    stackQueries = [];
     rq.add('useMutation');
     if (body.includes('useQueryClient()')) rq.add('useQueryClient');
-    if (s.level >= 4) rqTypes.add('UseMutationOptions');
+    if (L >= 4) rqTypes.add('UseMutationOptions');
   }
 
   const rqImport = `import { ${[...[...rq].sort(), ...[...rqTypes].sort().map((t) => `type ${t}`)].join(', ')} } from '@tanstack/react-query';`;
-  const imports = [rqImport, apiImport(s), importLine(body, typeNames, s.typesImport, true)].filter(Boolean);
-  return { code: joinBlocks(imports.join('\n'), body), tsx: s.level === 1 };
+  const apiImport =
+    L <= 2
+      ? `import { ${specs.map((x) => x.fnName).join(', ')} } from '${s.settings.apiImportPath}';`
+      : `import { ${s.apiObj} } from '${s.settings.apiImportPath}';`;
+  const imports = [rqImport, apiImport, importLine(body, typeNames, s.typesImport, true)].filter(Boolean);
+  return { code: joinBlocks(imports.join('\n'), body), tsx: L === 1 };
 }

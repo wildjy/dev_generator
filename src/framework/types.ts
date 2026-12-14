@@ -43,6 +43,15 @@ export interface Generator<Input, Settings> {
   validate: (input: Input) => string[];
   /** 예시 입력들 */
   samples: { name: string; input: () => Input }[];
+  /**
+   * (선택) 쌓기 — 여러 입력을 한 번에 생성해 같은 파일로 합친다.
+   * 구현하면 "출력" 때마다 입력이 목록에 쌓이고 결과가 누적된다.
+   */
+  generateMany?: (inputs: Input[], settings: Settings, level: Level) => GenerateResult;
+  /** 쌓기 목록에서 같은 항목으로 볼 기준 (같으면 새로 쌓지 않고 갱신) */
+  itemKey?: (input: Input) => string;
+  /** 쌓기 목록에 보일 이름 */
+  itemLabel?: (input: Input) => string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

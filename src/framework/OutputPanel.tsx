@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { cn } from '@/sharedUI/common/cn';
 import { InfoBox } from '@/sharedUI/Info/InfoBox';
 import Tab from '@/sharedUI/Tab/Tab';
 import { ToastPopup } from '@/sharedUI/ToastPopup/ToastPopup';
@@ -8,6 +9,58 @@ import type { GenerateResult, Level, LevelInfo } from './types';
 import { LEVELS } from './types';
 import { InfoText, Notice, StatusBadge, ToolButton } from './ui';
 
+export interface StackProps {
+  items: { key: string; label: string }[];
+  /** 현재 입력과 같은 항목의 위치 (-1 이면 목록에 없음) */
+  currentIndex: number;
+  currentLabel: string;
+  onLoad: (i: number) => void;
+  onRemove: (i: number) => void;
+  onClear: () => void;
+}
+
+/** 쌓인 목록 — 출력할 때마다 추가/갱신, 같은 도메인은 한 파일로 합쳐진다 */
+function StackBar({ stack }: { stack: StackProps }) {
+  const { items, currentIndex } = stack;
+  return (
+    <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-grayBlue-200 bg-grayBlue-50">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-2xs text-gray-600">
+          <b className="text-gray-900">쌓인 API {items.length}개</b> · 같은 도메인은 한 파일로 합쳐지고 queryKey · 타입이 함께 늘어납니다
+        </span>
+        {items.length > 0 && (
+          <button type="button" onClick={stack.onClear} className="shrink-0 text-2xs text-gray-500 underline hover:text-red-700">
+            모두 비우기
+          </button>
+        )}
+      </div>
+      {items.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {items.map((it, i) => (
+            <li
+              key={it.key}
+              className={cn(
+                'flex items-center rounded-md border bg-white text-2xs font-mono',
+                i === currentIndex ? 'border-blue-800 text-blue-800' : 'border-grayBlue-200 text-gray-700',
+              )}
+            >
+              <button type="button" title={`${it.key} — 입력창에 불러오기`} onClick={() => stack.onLoad(i)} className="pl-2 pr-1 py-1 hover:underline">
+                {it.label}
+              </button>
+              <button type="button" title="목록에서 빼기" aria-label={`${it.label} 빼기`} onClick={() => stack.onRemove(i)} className="px-1.5 py-1 text-gray-400 hover:text-red-700">
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {currentIndex < 0 && items.length > 0 && (
+        <span className="text-3xs md:text-2xs text-gray-500">현재 입력({stack.currentLabel})은 목록에 없습니다. 출력하면 목록에 추가됩니다.</span>
+      )}
+    </div>
+  );
+}
+
 interface Props {
   result: GenerateResult | null;
   level: Level;
@@ -15,9 +68,11 @@ interface Props {
   levels: Record<Level, LevelInfo>;
   stale: boolean;
   onGenerate: () => void;
+  /** 쌓기 지원 생성기일 때 */
+  stack?: StackProps;
 }
 
-export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate }: Props) {
+export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate, stack }: Props) {
   /** 0 = 전체 합본, 1.. = files[i-1] */
   const [tabIdx, setTabIdx] = useState(0);
   const [toast, setToast] = useState('');
@@ -48,8 +103,8 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
       <Tab initTab={level - 1} modeType="type2">
         <Tab.List addClass="w-full">
           {LEVELS.map((l) => (
-            <Tab.Button key={l} addClass="flex-1 flex-col gap-0.5 py-2 h-auto md:h-auto" returnIndex={(i) => onLevel((i + 1) as Level)}>
-              <b className="text-sm md:text-md">L{l}</b>
+            <Tab.Button key={l} addClass="flex-1 flex-col gap-0 py-1 h-auto md:h-auto" returnIndex={(i) => onLevel((i + 1) as Level)}>
+              <b className="text-xs md:text-sm">L{l}</b>
               <span className="text-3xs md:text-2xs opacity-80">{levels[l].title}</span>
             </Tab.Button>
           ))}
@@ -58,6 +113,8 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
       <Notice>
         <b>Level {level} · {levels[level].title}</b> — {levels[level].summary}
       </Notice>
+
+      {stack && <StackBar stack={stack} />}
 
       {!result ? (
         <InfoBox addClass="mt-0 sm:mt-0 md:mt-0 px-6 md:bg-grayBlue-50 border border-dashed border-grayBlue-300 text-left">
@@ -79,7 +136,7 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
         <>
           {stale && (
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 text-2xs md:text-xs text-blue-1000">
-              <span>입력이 바뀌었습니다. 아래 코드는 이전 입력 기준입니다.</span>
+              <span>{stack ? `입력이 바뀌었습니다. 출력하면 목록의 "${stack.currentLabel}" 이(가) 갱신됩니다.` : '입력이 바뀌었습니다. 아래 코드는 이전 입력 기준입니다.'}</span>
               <ToolButton mode="tertiary" onClick={onGenerate}>
                 다시 출력
               </ToolButton>
@@ -89,13 +146,13 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate 
 
           {/* 파일 탭 — sharedUI Tab (type4 밑줄) */}
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <Tab initTab={idx} modeType="type4" addClass="min-w-0">
+            <Tab initTab={idx} modeType="type4" addClass="min-w-0 max-w-full overflow-x-auto">
               <Tab.List>
-                <Tab.Button addClass="px-3 py-2 text-sm md:text-sm lg:text-sm" returnIndex={setTabIdx}>
+                <Tab.Button addClass="px-3 py-2 whitespace-nowrap text-sm sm:text-sm md:text-sm lg:text-sm xl:text-sm" returnIndex={setTabIdx}>
                   전체 합본
                 </Tab.Button>
                 {files.map((f) => (
-                  <Tab.Button key={f.path} addClass="px-3 py-2 text-sm md:text-sm lg:text-sm font-mono" returnIndex={setTabIdx}>
+                  <Tab.Button key={f.path} addClass="px-3 py-2 whitespace-nowrap text-sm sm:text-sm md:text-sm lg:text-sm xl:text-sm font-mono" returnIndex={setTabIdx}>
                     {f.label}
                   </Tab.Button>
                 ))}

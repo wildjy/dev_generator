@@ -57,7 +57,10 @@ export interface Spec {
 const cleanRows = (rows: ParamRow[]) =>
   rows.filter((r) => r.name.trim()).map((r) => ({ ...r, name: r.name.trim() }));
 
-export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level): Spec {
+/**
+ * @param taken 이미 다른 API 가 다른 모양으로 쓰고 있는 타입 이름 (쌓기 시 충돌 회피)
+ */
+export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, taken: string[] = []): Spec {
   const warnings: string[] = [];
   const parsed = parseUrl(input.url);
   const isMutation = input.method !== 'GET' && input.purpose === 'mutation';
@@ -91,7 +94,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level):
       // 객체가 아니면(배열 등) 요소 타입을 XxxRequestItem 으로 두고 XxxRequest 는 별칭으로 출력
       bodyModel = buildModel(shape, isObj ? bodyTypeName : `${bodyTypeName}Item`, {
         dedupe: level >= 3,
-        reserved: [paramsTypeName, ...(isObj ? [] : [bodyTypeName])],
+        reserved: [paramsTypeName, ...(isObj ? [] : [bodyTypeName]), ...taken],
       });
       bodyMode = isObj ? 'exampleFields' : 'exampleWhole';
       if (bodyRows.length) warnings.push('Body 예시가 있어 body 위치 파라미터 행은 무시합니다.');
@@ -109,7 +112,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level):
   let respModel: TypeModel | undefined;
   let wrapper: Spec['wrapper'];
   const ex = input.responseExample.trim();
-  const reserved = [paramsTypeName, bodyTypeName, ...(bodyModel?.decls.map((d) => d.name) ?? []), 'ApiResponse'];
+  const reserved = [paramsTypeName, bodyTypeName, ...(bodyModel?.decls.map((d) => d.name) ?? []), 'ApiResponse', ...taken];
 
   if (input.responseKind === 'void' || (input.responseKind === 'auto' && !ex && isMutation)) {
     respKind = 'void';

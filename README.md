@@ -16,6 +16,23 @@
 - 팀원과 공유할 때는 상단 **내보내기/가져오기**(JSON 파일)를 사용합니다.
 - `file://` 환경에서 클립보드 접근이 막히면 `execCommand` 방식으로 복사합니다. 그래도 실패하면 코드를 직접 선택해서 복사하세요.
 
+## 화면 구성
+
+- **메뉴(우상단)**: 페이지 하나를 만드는 순서대로 단계별 생성기를 고릅니다. 지금은 1단계 **API 연동**이 준비되어 있고, 2~5단계(상태·폼 / UI 컴포넌트 / 페이지 조립 / 목 데이터·테스트)는 "준비 중"으로 자리만 잡아 두었습니다. 메뉴 구성은 `src/framework/menu.ts` 에서 바꿉니다.
+- **다크모드(우상단)**: 선택은 브라우저에 저장되고, 처음에는 OS 설정을 따릅니다. 색상은 `scripts/dark-mode.cjs`(PostCSS 플러그인)가 모든 색상 규칙의 `.dark` 버전을 자동으로 만들기 때문에 sharedUI 를 고치지 않아도 전체 화면에 적용됩니다. 아이콘은 `public/icons/dark` 의 밝은 버전으로 바뀝니다.
+
+## API 쌓기
+
+**출력**을 누를 때마다 현재 입력이 오른쪽 **쌓인 API 목록**에 추가되고, 결과 코드는 목록 전체로 다시 만들어집니다.
+
+- 같은 도메인의 API 는 한 파일로 합쳐집니다.
+  - types: 도메인별 한 파일에 타입이 차례로 쌓입니다. 똑같은 선언은 한 번만 남고, 이름이 같은데 모양이 다르면 나중 API 의 타입을 다른 이름(예: `ProductDetail2`)으로 만들고 경고를 띄웁니다.
+  - api: `xxxApi` 객체(L5 는 엔드포인트 상수도)에 함수가 추가됩니다.
+  - queries: `queryKeys` · `queryOptions`(L4+ 는 Key Factory · `xxxQueries`) 객체에 항목이 추가되고 훅이 늘어납니다.
+  - mutations: 훅이 추가되고, 무효화 키는 **함께 쌓인 조회 API 의 queryKey 방식(도메인 prefix 등)** 을 따라 자동으로 맞춰집니다.
+- 도메인과 함수명이 같은 입력을 다시 출력하면 새로 쌓지 않고 그 항목을 갱신합니다.
+- 목록의 항목을 누르면 입력창에 불러오고, ✕ 로 뺄 수 있습니다. 목록은 브라우저에 저장됩니다.
+
 ## 사용 순서
 
 1. API 주소를 붙여넣고 **URL 분석**을 누릅니다. Swagger 의 `GET /path?x={x}` 형태 그대로 붙여넣어도 됩니다. 메서드, path/query 파라미터, 함수명이 자동으로 채워집니다.
@@ -54,7 +71,7 @@
 ## 검증
 
 ```bash
-npm run verify            # 22개 입력 × 레벨 5 = 110개 조합을 실제 ky / @tanstack/react-query 타입으로 tsc 검사
+npm run verify            # 단일 22개 + 쌓기 4묶음, 레벨 5 = 130개 조합을 실제 ky / @tanstack/react-query 타입으로 tsc 검사
 npm run verify -- --print # 생성된 코드도 함께 출력
 ```
 
@@ -65,7 +82,8 @@ npm run verify -- --print # 생성된 코드도 함께 출력
 ```
 scripts/
 ├─ verify.mjs            # 생성 코드 컴파일 검증
-└─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons
+├─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons (+ dark/)
+└─ dark-mode.cjs         # 다크모드 PostCSS 플러그인
 public/
 ├─ fonts/                # Pretendard (SIL OFL 1.1)
 └─ icons/                # sharedUI 가 쓰는 아이콘 28종 (로컬 SVG)
@@ -73,6 +91,7 @@ src/
 ├─ framework/            # 생성기에 상관없는 공통 틀
 │  ├─ types.ts           # Generator 인터페이스 (플러그인 규격)
 │  ├─ registry.ts        # 생성기 등록
+│  ├─ menu.ts            # 우상단 메뉴 (페이지 생성 단계)
 │  ├─ OutputPanel.tsx    # 레벨 선택 · 탭 · 복사/저장
 │  ├─ CodeBlock.tsx      # 외부 의존성 없는 하이라이터
 │  ├─ ui.tsx             # sharedUI 래퍼 (ToolButton, ChipGroup, Modal 등)

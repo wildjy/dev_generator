@@ -1,6 +1,6 @@
 import type { Generator } from '../../framework/types';
 import { ApiForm, ApiSettingsForm } from './Form';
-import { API_LEVELS, API_SAMPLES, generateApi, validateApi } from './generate';
+import { API_LEVELS, API_SAMPLES, apiItemKey, apiItemLabel, generateApi, generateApiStack, validateApi } from './generate';
 import type { ApiInput, ApiSettings } from './model';
 import { defaultApiInput, defaultApiSettings } from './model';
 
@@ -16,4 +16,7 @@ export const apiQueryGenerator: Generator<ApiInput, ApiSettings> = {
   generate: generateApi,
   validate: validateApi,
   samples: API_SAMPLES,
+  generateMany: generateApiStack,
+  itemKey: apiItemKey,
+  itemLabel: apiItemLabel,
 };

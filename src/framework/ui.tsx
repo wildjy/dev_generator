@@ -57,7 +57,7 @@ export function ChipGroup<T extends string | number>({
           aria-checked={value === o.value}
           isActive={value === o.value}
           disabled={o.disabled}
-          addClass={cn('px-3 py-1.5 border text-sm', o.disabled && 'opacity-40 cursor-not-allowed', value === o.value && 'font-semi')}
+          addClass={cn('px-2.5 py-1 border text-xs sm:text-xs md:text-xs lg:text-xs', o.disabled && 'opacity-40 cursor-not-allowed', value === o.value && 'font-semi')}
           onClick={() => !o.disabled && onChange(o.value)}
           title={o.label}
         />
