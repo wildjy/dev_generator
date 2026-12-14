@@ -74,6 +74,10 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
   - 오류: 실제로 던져진 오류 타입(`HTTPError` · `TimeoutError` · `TypeError` · `SyntaxError` …), 메시지, 원인, 서버 오류 본문, 화면에서 처리하는 예시 코드
   - 응답 타입 검사: 받은 값을 생성된 타입과 필드 단위로 비교 (누락 · 타입 다름 · 추가 필드)
   - React Query: queryKey · 상태 · 실패 횟수, 변경 후 무효화된 조회 캐시, L5 응답 구조 경고
+- **실사용 화면** 탭: 마지막 실행 값으로 생성 훅을 쓰는 화면 컴포넌트를 진짜 React Query 로 그립니다 (파란 창 테두리 = 실제 화면).
+  - 화면 코드 두 버전: **순수 tsx + Tailwind** / **sharedUI 컴포넌트** (import 경로 = 프로젝트 설정 "sharedUI 경로"). 복사해서 프로젝트 `ui/` 에 넣으면 됩니다.
+  - 조회 = 테스트한 훅의 화면(`XxxView`) + 무한 스크롤이면 "더 보기" 목록(`XxxInfiniteList`). 목 서버는 페이지마다 id 를 바꿔 3페이지까지 돌려주고 끝냅니다.
+  - 변경 = 입력 폼(`XxxForm`) + 무효화 · 캐시 갱신 대상 조회 화면. 응답 지연(1 · 3초)으로 로딩 · 낙관적 업데이트 · 되돌림을 천천히 봅니다.
 
 ## 사용 순서
 
@@ -152,7 +156,7 @@ src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 
 ├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기) · app-menu · icon-gallery
 ├─ features/
 │  ├─ api-codegen/       # 첫 번째 생성기: ui/ApiForm · ui/sections(입력 화면) · model/useApiForm · model/analyze(URL 분석) · lib/gen* · lib/api · lib/query(레벨별 코드 생성)
-│  ├─ api-test/          # 생성 코드 브라우저 실행기 (model/runTest · lib/loader · mock · classify · checkType)
+│  ├─ api-test/          # 생성 코드 브라우저 실행기 (model/runTest · env · usagePreview · lib/loader · mock · paged · classify · checkType · usage/)
 │  └─ swagger-import/    # OpenAPI → 입력값 변환 (lib/readDoc · schema · convert)
 ├─ entities/api/         # ApiInput 모델 · Spec(입력 정규화) · parseUrl · naming · inferType(JSON → 구조) · printType(구조 → interface)
 └─ shared/
