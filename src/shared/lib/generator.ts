@@ -34,7 +34,7 @@ export interface Generator<Input, Settings> {
   defaultInput: () => Input;
   defaultSettings: () => Settings;
   /** 입력 패널 */
-  Form: FC<{ value: Input; onChange: (next: Input) => void; settings: Settings }>;
+  Form: FC<{ value: Input; onChange: (next: Input) => void; settings: Settings; onSettingsChange?: (next: Settings) => void }>;
   /** 설정 패널 (프로젝트 관례: import 경로 등) */
   SettingsForm: FC<{ value: Settings; onChange: (next: Settings) => void }>;
   levels: Record<Level, LevelInfo>;

@@ -16,7 +16,7 @@ import { ResultView } from './ResultView';
 import { useApiTester } from '../model/useApiTester';
 
 export function ApiTestPage() {
-  const { settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
+  const { prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
 
   return (
     <div className="flex-1 flex flex-col">
@@ -114,6 +114,18 @@ export function ApiTestPage() {
           </Section>
 
           <Section step={3} tone="teal" title="서버">
+            {prefixNotInUrl && (
+              <Notice tone="warn">
+                <div className="flex flex-col gap-1.5">
+                  <span>
+                    프로젝트 설정의 prefix <code className="font-mono">{settings.stripPrefix}</code> 가 이 API 주소에 없어 요청 주소 앞에 붙습니다. 다른 프로젝트(Swagger 연결 등)에서 채워진 값이면 비우세요.
+                  </span>
+                  <ToolButton addClass="self-start" onClick={clearPrefix}>
+                    prefix 비우기
+                  </ToolButton>
+                </div>
+              </Notice>
+            )}
             <ChipGroup
               options={[
                 { value: 'mock', label: '목 서버 (응답 예시로 흉내)' },

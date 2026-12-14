@@ -60,6 +60,8 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 | `lib/uniqueNames.ts` | `uniqueFnNames` — 여러 API 를 쌓을 때 함수명 겹침 해결 |
 | `model/types.ts` · `constants.ts` | `OpenApiDoc` · `Operation` · `ConvertResult` · `ConvertOptions` / `MAX_DEPTH` · `JS_RESERVED` |
 
+쌓을 때 "API 연동" 프로젝트 설정의 prefix 가 비어 있으면 이 Swagger 의 공통 prefix 로 채운다. 이 값은 다른 API(예시 등)에도 그대로 남으므로, 주소에 없는 prefix 가 설정돼 있으면 API 연동 ① · API 테스트 ③ 에 경고와 "prefix 비우기" 버튼이 나온다.
+
 화면 쪽 상태 · 동작은 `src/pages/swagger/model/useSwaggerConnect.ts`, 연결 정보 도우미는 `lib/profile.ts`.
 
 `readOpenApi(raw)` → `{ version, title, serverUrl, ops, commonPrefix }`, `toApiInput(doc, op, base, { unwrapKey })` → `{ input, notes }`.

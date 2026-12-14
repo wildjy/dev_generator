@@ -5,7 +5,7 @@ import { AnalyzeResult } from '../parts/AnalyzeResult';
 
 /** ① API 주소 — 입력 · 구조 보기 · URL 분석 결과 · ky 상대경로 */
 export function UrlSection({ f }: { f: ApiFormModel }) {
-  const { v, settings, set, rel, analysis, setAnalysis, analyzeUrl, h, unknownPathParams } = f;
+  const { v, settings, set, rel, analysis, setAnalysis, analyzeUrl, h, unknownPathParams, prefixNotInUrl, clearPrefix } = f;
   return (
     <>
       <Section
@@ -62,9 +62,27 @@ export function UrlSection({ f }: { f: ApiFormModel }) {
                 : '-'}
             </code>
           </span>
-          {settings.stripPrefix && <span>prefix "{settings.stripPrefix}" 제거됨</span>}
+          {settings.stripPrefix && !prefixNotInUrl && <span>prefix "{settings.stripPrefix}" 제거됨</span>}
           {!settings.stripPrefix && v.url.trim() && <span>공통 prefix 는 ⚙ 프로젝트 설정에서 제거할 수 있습니다</span>}
         </div>
+        {prefixNotInUrl && (
+          <Notice tone="warn">
+            <div className="flex flex-col gap-1.5">
+              <span>
+                ⚙ 프로젝트 설정의 prefix <code className="font-mono">{settings.stripPrefix}</code> 가 이 주소에 없습니다. 생성 코드는 apiClient(prefix 포함) 기준이라 실제 요청은{' '}
+                <code className="font-mono">
+                  {settings.stripPrefix.replace(/\/+$/, '')}/{rel}
+                </code>{' '}
+                가 됩니다. 다른 프로젝트(Swagger 연결 등)에서 채워진 값이면 비우세요.
+              </span>
+              {clearPrefix && (
+                <ToolButton addClass="self-start" onClick={clearPrefix}>
+                  prefix 비우기
+                </ToolButton>
+              )}
+            </div>
+          </Notice>
+        )}
         {unknownPathParams.length > 0 && (
           <Notice tone="warn" items={[`경로 파라미터 ${unknownPathParams.map((n) => `{${n}}`).join(', ')} 가 아직 파라미터 목록에 없습니다. "URL 분석"을 누르세요.`]} />
         )}

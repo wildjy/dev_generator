@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { type ApiInput, type ParamRow, parseExample, parseUrl, toRelativePath } from '@/entities/api';
+import { type ApiInput, type ParamRow, parseExample, parseUrl, prefixMissing, toRelativePath } from '@/entities/api';
 import { analyzeApiUrl, type AnalyzeReport } from './analyze';
 import { STALE_PRESETS } from './constants';
 import { hintOf } from './hints';
@@ -9,7 +9,7 @@ import type { ApiFormProps } from './types';
  * API 입력 폼의 상태와 동작 — 값 바꾸기 · URL 분석 · 파라미터 행 편집 · JSON 정렬 · 화면용 계산값.
  * 섹션 컴포넌트(ui/sections)는 이 훅이 돌려준 모델(ApiFormModel)만 받아 그린다.
  */
-export function useApiForm({ value: v, onChange, settings }: ApiFormProps) {
+export function useApiForm({ value: v, onChange, settings, onSettingsChange }: ApiFormProps) {
   const set = <K extends keyof ApiInput>(k: K, val: ApiInput[K]) => onChange({ ...v, [k]: val });
   const isMutation = v.method !== 'GET' && v.purpose === 'mutation';
   const parsed = useMemo(() => parseUrl(v.url), [v.url]);
@@ -49,7 +49,11 @@ export function useApiForm({ value: v, onChange, settings }: ApiFormProps) {
   const staleIsPreset = STALE_PRESETS.some((s) => s.value === v.staleTime && s.value !== '__custom');
   const unknownPathParams = parsed.pathParams.filter((n) => !v.params.some((p) => p.name === n));
 
-  return { v, settings, onChange, set, isMutation, parsed, rel, analysis, setAnalysis, analyzeUrl, setParam, moveParam, formatJson, h, staleIsPreset, unknownPathParams };
+  /** 설정한 prefix 가 이 주소에 없음 → 요청 주소가 prefix + 주소가 된다 */
+  const prefixNotInUrl = !!v.url.trim() && prefixMissing(parsed.path, settings.stripPrefix);
+  const clearPrefix = onSettingsChange ? () => onSettingsChange({ ...settings, stripPrefix: '' }) : undefined;
+
+  return { prefixNotInUrl, clearPrefix, v, settings, onChange, set, isMutation, parsed, rel, analysis, setAnalysis, analyzeUrl, setParam, moveParam, formatJson, h, staleIsPreset, unknownPathParams };
 }
 
 export type ApiFormModel = ReturnType<typeof useApiForm>;

@@ -19,7 +19,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `entities/api/model/shape.ts` · `spec.types.ts` | 구조 타입 `Shape` · `Field` · `ObjectShape` / 명세 타입 `Spec` · `Arg` · `BodyMode` |
 | `entities/api/model/constants.ts` · `defaults.ts` | `METHODS` / 기본값 `defaultApiInput` · `defaultApiSettings` · `emptyParam` · `newParamId` |
 | `entities/api/lib/params.ts` | `isArrayType`, `schemaShape` (스키마 구조 고르기) |
-| `entities/api/lib/parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 함수명 제안(`suggestFnName`) |
+| `entities/api/lib/parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 설정 prefix 가 주소에 없는지(`prefixMissing` → ① 경고 · "prefix 비우기"), 함수명 제안(`suggestFnName`) |
 | `features/api-codegen/model/analyze.ts` | "URL 분석" — 해석 결과로 입력값 채우기(`analyzeApiUrl`) + 결과 보고(`AnalyzeReport`), 도메인 제안(`suggestDomain`) |
 | `entities/api/lib/inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
 | `entities/api/lib/printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |

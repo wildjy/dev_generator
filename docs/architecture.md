@@ -100,7 +100,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 interface Generator<Input, Settings> {
   id; name; description;
   defaultInput(); defaultSettings();
-  Form;          // 입력 패널 (value, onChange, settings)
+  Form;          // 입력 패널 (value, onChange, settings, onSettingsChange? — 입력 화면에서 설정을 바꿀 때)
   SettingsForm;  // ⚙ 프로젝트 설정 팝업
   levels: Record<Level, { title; summary }>;
   generate(input, settings, level): { files: OutputFile[]; warnings: string[] };

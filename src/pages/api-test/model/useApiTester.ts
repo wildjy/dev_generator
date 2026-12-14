@@ -3,7 +3,7 @@ import { DEFAULT_TEST_SERVER, STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey, generateApiStack } from '@/features/api-codegen';
-import { type ApiInput, type ApiSettings, buildSpec, defaultApiInput, defaultApiSettings } from '@/entities/api';
+import { type ApiInput, type ApiSettings, buildSpec, defaultApiInput, defaultApiSettings, prefixMissing } from '@/entities/api';
 import { type RunResult, runTest, type Scenario, SCENARIOS } from '@/features/api-test';
 import type { Texts } from './types';
 import { initialTexts, toValues } from '../lib/values';
@@ -14,7 +14,13 @@ import { initialTexts, toValues } from '../lib/values';
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
  */
 export function useApiTester() {
-  const settings = useMemo<ApiSettings>(() => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}) }), []);
+  const [settings, setSettings] = useState<ApiSettings>(() => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}) }));
+  /** 남아 있는 prefix 비우기 — "API 연동" 의 프로젝트 설정에도 저장 */
+  const clearPrefix = () => {
+    const next = { ...settings, stripPrefix: '' };
+    setSettings(next);
+    save(STORAGE_KEY.apiQuery.settings, next);
+  };
   const stack = useMemo(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []), []);
   const fallback = useMemo(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }), []);
   const inputs = stack.length ? stack : [fallback];
@@ -92,5 +98,7 @@ export function useApiTester() {
   const current = shown >= 0 ? history[shown] : undefined;
   const apiFile = files.find((f) => f.path === 'api/index.ts');
 
-  return { settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+  const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
+
+  return { prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
 }

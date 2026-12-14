@@ -168,6 +168,18 @@ export function parseUrl(raw: string): ParsedUrl {
   return { method: httpMethod, path, fullPath, pathParams, queryParams, body, fromCurl, normalized };
 }
 
+/**
+ * 설정한 공통 prefix 가 이 주소에 없는지 — 없으면 생성 코드가 prefix + 주소로 요청한다.
+ * 다른 프로젝트(예: Swagger 연결로 채운 prefix)의 설정이 남아 있을 때 주로 생긴다.
+ */
+export function prefixMissing(path: string, stripPrefix: string): boolean {
+  const prefix = stripPrefix.trim().replace(/\/+$/, '');
+  if (!prefix || !path.trim()) return false;
+  const norm = prefix.startsWith('/') ? prefix : `/${prefix}`;
+  const pp = path.startsWith('/') ? path : `/${path}`;
+  return pp !== norm && !pp.startsWith(`${norm}/`);
+}
+
 /** '{x}' 와 ':x' 를 '{x}' 로 통일하고 prefix / 선행 슬래시 제거 → ky 상대경로 */
 export function toRelativePath(path: string, stripPrefix: string): string {
   let p = path.replace(PATH_PARAM, (_, a, b) => `{${a ?? b}}`);

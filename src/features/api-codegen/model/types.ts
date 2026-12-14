@@ -5,6 +5,8 @@ export interface ApiFormProps {
   value: ApiInput;
   onChange: (next: ApiInput) => void;
   settings: ApiSettings;
+  /** 프로젝트 설정 바꾸기 (예: 남아 있는 prefix 비우기) */
+  onSettingsChange?: (next: ApiSettings) => void;
 }
 
 /** 메서드 · 용도에 맞춘 입력 예시 (placeholder) */
