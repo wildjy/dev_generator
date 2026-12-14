@@ -48,7 +48,7 @@ export function SwaggerPage() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3 gap-y-2">
             <Field label="이름">
-              <Input value={prof.name} placeholder="예: 정시 API (dev)" onChange={(e) => set('name', e.target.value)} />
+              <Input value={prof.name} placeholder="예: API (dev)" onChange={(e) => set('name', e.target.value)} />
             </Field>
             <Field
               label={specList.length > 1 ? `Swagger 주소 * (${specList.length}개)` : 'Swagger 주소 *'}
