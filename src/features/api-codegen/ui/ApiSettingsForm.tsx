@@ -2,7 +2,7 @@ import { Field, Input, SelectBox } from '@/shared/ui';
 import type { ApiSettings } from '@/entities/api';
 import { ERROR_TYPES } from '../model/constants';
 
-/** ⚙ 프로젝트 설정 팝업 — apiClient · import 경로 · prefix · 오류 타입 */
+/** ⚙ 프로젝트 설정 팝업 — apiClient · import 경로 · prefix · 오류 타입 · sharedUI 경로 */
 export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; onChange: (n: ApiSettings) => void }) {
   const set = <K extends keyof ApiSettings>(k: K, val: ApiSettings[K]) => onChange({ ...s, [k]: val });
   const err = s.errorType?.trim() || 'Error';
@@ -37,6 +37,9 @@ export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; on
           <Input mono value={s.errorImport ?? ''} onChange={(e) => set('errorImport', e.target.value)} placeholder="import type { ApiError } from '@/shared/api';" />
         </Field>
       )}
+      <Field label="sharedUI 경로 (API 테스트 › 실사용 화면)" hint="sharedUI 버전 화면 코드의 import 경로. 예: @/shared/ui/sharedUI → @/shared/ui/sharedUI/Button">
+        <Input mono value={s.sharedUiPath ?? ''} onChange={(e) => set('sharedUiPath', e.target.value)} placeholder="@/shared/ui/sharedUI" />
+      </Field>
     </div>
   );
 }

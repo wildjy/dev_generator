@@ -98,4 +98,6 @@ export interface ApiSettings {
   errorType?: string;
   /** 오류 타입 import 문 (예: import type { ApiError } from '@/shared/api';) */
   errorImport?: string;
+  /** 실사용 화면 코드(sharedUI 버전)가 가져올 sharedUI 폴더 경로 (예: @/shared/ui/sharedUI → @/shared/ui/sharedUI/Button) */
+  sharedUiPath?: string;
 }

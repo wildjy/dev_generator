@@ -49,4 +49,5 @@ export const defaultApiSettings = (): ApiSettings => ({
   stripPrefix: '',
   errorType: 'Error',
   errorImport: '',
+  sharedUiPath: '@/shared/ui/sharedUI',
 });

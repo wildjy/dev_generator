@@ -28,6 +28,8 @@ export const STORAGE_KEY = {
     mode: 'tester:mode',
     baseUrl: 'tester:baseUrl',
     headers: 'tester:headers',
+    usageFlavor: 'tester:usageFlavor',
+    usageDelay: 'tester:usageDelay',
   },
   swagger: {
     profiles: 'swagger:profiles',

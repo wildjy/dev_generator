@@ -11,21 +11,19 @@ import { QueryClient } from '@tanstack/query-core';
 import ky from 'ky';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
-import { gateFetch, hasGate } from '@/shared/api/gate';
 import { checkType } from '../lib/checkType';
 import { classify } from '../lib/classify';
 import { defaultValue, entryName, mutationVars, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
-import { mockBody, mockRespond, routeRegExp } from '../lib/mock';
-import { KY_TIMEOUT, MOCK_ORIGIN, RUNNER_TIMEOUT } from './constants';
-import type { Exchange, RunOptions, RunResult, Scenario } from './types';
+import { RUNNER_TIMEOUT } from './constants';
+import { createEnv } from './env';
+import type { Exchange, RunOptions, RunResult } from './types';
 
 /* ───────────────────────────── 실행 ───────────────────────────── */
 
 export async function runTest(o: RunOptions): Promise<RunResult> {
   const { spec: s, level } = o;
   const steps: string[] = [];
-  const exchanges: Exchange[] = [];
   const warns: string[] = [];
   const started = performance.now();
   const result: RunResult = {
@@ -36,59 +34,16 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
     kind: s.isMutation ? 'mutation' : 'query',
     ok: false,
     ms: 0,
-    exchanges,
+    exchanges: [] as Exchange[],
     hasData: false,
     warns,
     steps,
   };
 
-  const origin = o.mode === 'mock' ? MOCK_ORIGIN : o.baseUrl.replace(/\/+$/, '');
-  const routes = o.all.map(({ input, spec }) => ({
-    method: spec.method,
-    re: routeRegExp(spec, o.settings.stripPrefix),
-    body: (sc: Scenario) => mockBody(input, spec, sc),
-  }));
-
-  // 요청을 기록하는 fetch (ky · L1 fetch 모두 이것을 쓴다)
-  const tracedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    let target: RequestInfo | URL = input;
-    if (typeof input === 'string' && input.startsWith('/')) target = origin + input;
-    const req = new Request(target, init);
-    if (o.mode === 'real') for (const [k, v] of Object.entries(o.headers)) if (!req.headers.has(k)) req.headers.set(k, v);
-    const ex: Exchange = {
-      method: req.method,
-      url: req.url,
-      reqHeaders: [...req.headers.entries()],
-      reqBody: ['GET', 'HEAD'].includes(req.method) ? null : await req.clone().text(),
-      ms: 0,
-    };
-    exchanges.push(ex);
-    steps.push(`요청 → ${req.method} ${req.url}`);
-    const t0 = performance.now();
-    try {
-      const res = o.mode === 'mock' ? await mockRespond(req, o.scenario, routes) : hasGate() ? await gateFetch(req) : await fetch(req);
-      ex.ms = Math.round(performance.now() - t0);
-      ex.status = res.status;
-      ex.statusText = res.statusText;
-      ex.resHeaders = [...res.headers.entries()];
-      ex.resBody = await res.clone().text();
-      steps.push(`응답 ← ${res.status} ${res.statusText} (${ex.ms}ms)`);
-      return res;
-    } catch (e) {
-      ex.ms = Math.round(performance.now() - t0);
-      ex.failed = `${(e as Error).name}: ${(e as Error).message}`;
-      steps.push(`연결 실패 ✕ ${ex.failed}`);
-      throw e;
-    }
-  };
-
+  const env = createEnv({ ...o, steps });
+  const { tracedFetch, clientModule } = env;
+  result.exchanges = env.exchanges;
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 50 }, mutations: { retryDelay: 50 } } });
-  const kyInstance = ky.create({ prefixUrl: `${origin}${o.settings.stripPrefix}`, fetch: tracedFetch, timeout: KY_TIMEOUT, retry: 0 });
-  const clientFn = Object.assign(
-    (...a: unknown[]) => (a.length && (typeof a[0] === 'string' || a[0] instanceof URL || a[0] instanceof Request) ? (kyInstance as (...x: unknown[]) => unknown)(...a) : kyInstance),
-    kyInstance,
-  );
-  const clientModule = new Proxy({} as Record<string, unknown>, { get: (_t, k) => (k === '__esModule' ? true : k === 'then' ? undefined : clientFn) });
 
   let captured: { kind: string; options: Record<string, unknown> }[] = [];
   const hookResult = (kind: string) => (opts: Record<string, unknown>) => {

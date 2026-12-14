@@ -187,6 +187,11 @@ try {
   await waitFor(`!document.body.innerText.includes('실행 중…') && document.body.innerText.includes('시나리오 전체 —')`, 60000);
   await sleep(400);
   await shot('16-test-matrix.webp', `window.__g.rect([window.__g.smallest(['시나리오 전체 —', '네트워크 오류', '시간 초과'])])`);
+  await click('실사용 화면');
+  await waitFor(`document.body.innerText.includes('이 화면의 코드')`);
+  await sleep(800);
+  await shot('17-test-usage.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement.nextElementSibling], 0, 1300)`);
+  await click('실행 결과');
 
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');

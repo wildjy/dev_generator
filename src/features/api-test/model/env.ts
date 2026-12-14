@@ -1,0 +1,93 @@
+/**
+ * 생성 코드를 돌릴 요청 환경 — 요청을 기록하는 fetch · ky 인스턴스 · apiClient 모듈.
+ * 실행 테스트(runTest)와 실사용 화면 미리보기(usagePreview)가 함께 쓴다.
+ */
+import ky from 'ky';
+import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
+import { gateFetch, hasGate } from '@/shared/api/gate';
+import { delay, mockBody, mockRespond, routeRegExp } from '../lib/mock';
+import { KY_TIMEOUT, MOCK_ORIGIN } from './constants';
+import type { Exchange, Scenario } from './types';
+
+export interface EnvOptions {
+  settings: ApiSettings;
+  all: { input: ApiInput; spec: Spec }[];
+  mode: 'mock' | 'real';
+  scenario: Scenario;
+  baseUrl: string;
+  headers: Record<string, string>;
+  /** 시나리오를 이 API 의 요청에만 적용 (다른 API 는 정상 응답). 없으면 모든 요청에 */
+  scenarioOnly?: Spec;
+  /** 목 서버 응답 전 지연 (ms) — 로딩 · 처리 중 화면을 보려고 */
+  delayMs?: number;
+  /** 요청 기록이 바뀔 때마다 (화면 실시간 표시) */
+  onChange?: () => void;
+  steps?: string[];
+}
+
+export function createEnv(o: EnvOptions) {
+  const exchanges: Exchange[] = [];
+  const steps = o.steps ?? [];
+  const origin = o.mode === 'mock' ? MOCK_ORIGIN : o.baseUrl.replace(/\/+$/, '');
+  const routes = o.all.map(({ input, spec }) => ({
+    spec,
+    method: spec.method,
+    re: routeRegExp(spec, o.settings.stripPrefix),
+    body: (sc: Scenario) => mockBody(input, spec, sc),
+  }));
+  const scenarioFor = (req: Request): Scenario => {
+    if (!o.scenarioOnly) return o.scenario;
+    const path = new URL(req.url).pathname;
+    const r = routes.find((x) => x.method === req.method && x.re.test(path));
+    return r?.spec.fnName === o.scenarioOnly.fnName && r.spec.domain === o.scenarioOnly.domain ? o.scenario : 'ok';
+  };
+
+  // 요청을 기록하는 fetch (ky · L1 fetch 모두 이것을 쓴다)
+  const tracedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    let target: RequestInfo | URL = input;
+    if (typeof input === 'string' && input.startsWith('/')) target = origin + input;
+    const req = new Request(target, init);
+    if (o.mode === 'real') for (const [k, v] of Object.entries(o.headers)) if (!req.headers.has(k)) req.headers.set(k, v);
+    const ex: Exchange = {
+      method: req.method,
+      url: req.url,
+      reqHeaders: [...req.headers.entries()],
+      reqBody: ['GET', 'HEAD'].includes(req.method) ? null : await req.clone().text(),
+      ms: 0,
+    };
+    exchanges.push(ex);
+    o.onChange?.();
+    steps.push(`요청 → ${req.method} ${req.url}`);
+    const t0 = performance.now();
+    try {
+      let res: Response;
+      if (o.mode === 'mock') {
+        if (o.delayMs) await delay(o.delayMs, req.signal);
+        res = await mockRespond(req, scenarioFor(req), routes);
+      } else res = hasGate() ? await gateFetch(req) : await fetch(req);
+      ex.ms = Math.round(performance.now() - t0);
+      ex.status = res.status;
+      ex.statusText = res.statusText;
+      ex.resHeaders = [...res.headers.entries()];
+      ex.resBody = await res.clone().text();
+      steps.push(`응답 ← ${res.status} ${res.statusText} (${ex.ms}ms)`);
+      return res;
+    } catch (e) {
+      ex.ms = Math.round(performance.now() - t0);
+      ex.failed = `${(e as Error).name}: ${(e as Error).message}`;
+      steps.push(`연결 실패 ✕ ${ex.failed}`);
+      throw e;
+    } finally {
+      o.onChange?.();
+    }
+  };
+
+  const kyInstance = ky.create({ prefixUrl: `${origin}${o.settings.stripPrefix}`, fetch: tracedFetch, timeout: KY_TIMEOUT + (o.delayMs ?? 0), retry: 0 });
+  const clientFn = Object.assign(
+    (...a: unknown[]) => (a.length && (typeof a[0] === 'string' || a[0] instanceof URL || a[0] instanceof Request) ? (kyInstance as (...x: unknown[]) => unknown)(...a) : kyInstance),
+    kyInstance,
+  );
+  /** 프로젝트의 apiClient 모듈 자리 (import 방식이 무엇이든 ky 인스턴스를 돌려준다) */
+  const clientModule = new Proxy({} as Record<string, unknown>, { get: (_t, k) => (k === '__esModule' ? true : k === 'then' ? undefined : clientFn) });
+  return { exchanges, tracedFetch, kyInstance, clientModule };
+}

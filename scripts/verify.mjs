@@ -24,6 +24,7 @@ await build({
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
+      "export { usageView } from './features/api-test/lib/usage';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -34,7 +35,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { cachePlan, generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { usageView, cachePlan, generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -200,6 +201,20 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
 if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argOf('--openapi')), argOf('--unwrap'), process.argv.includes('--singles'));
 
 const print = process.argv.includes('--print');
+/** 실사용 화면 코드 (API 테스트 › 실사용 화면) — L2 이상, Tailwind · sharedUI 둘 다 같은 케이스 폴더의 ui/ 에 써서 tsc 로 검사 */
+let usageCount = 0;
+const writeUsage = (dir, inputs, s, level) => {
+  if (level < 2) return;
+  const res = generateApiStack(inputs, s, level);
+  for (const spec of res.specs)
+    for (const flavor of ['tailwind', 'sharedui']) {
+      const v = usageView(spec, flavor, res.files, s);
+      if (!v) continue;
+      write(join(dir, v.file.path), v.file.code);
+      usageCount++;
+      if (print) console.log(`\n===== 실사용 화면 / L${level} / ${v.file.path} =====\n${v.file.code}`);
+    }
+};
 let n = 0;
 const index = [];
 const runCases = [];
@@ -209,6 +224,7 @@ for (const v of variants) {
     const res = generateApi(v.input, settings, level);
     index.push(`${dir}  ←  ${v.name} / L${level}`);
     runCases.push({ name: `${v.name} / L${level}`, dir, level, inputs: [v.input], files: res.files.map((f) => f.path) });
+    writeUsage(dir, [v.input], settings, level);
     for (const f of res.files) {
       write(join(dir, f.path), f.code);
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
@@ -221,6 +237,7 @@ for (const v of stacks) {
     const res = generateApiStack(v.inputs, v.settings ?? settings, level);
     index.push(`${dir}  ←  ${v.name} / L${level}`);
     runCases.push({ name: `${v.name} / L${level}`, dir, level, inputs: v.inputs, files: res.files.map((f) => f.path) });
+    writeUsage(dir, v.inputs, v.settings ?? settings, level);
     for (const f of res.files) {
       write(join(dir, f.path), f.code);
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
@@ -239,6 +256,7 @@ for (const set of openapiSets) {
       const res = generateApiStack(g.inputs, set.settings, level);
       index.push(`${dir}  ←  ${g.name} / L${level}`);
       openapiCases.push({ set, c: { name: `${g.name} / L${level}`, dir, level, inputs: g.inputs, files: res.files.map((f) => f.path) } });
+      writeUsage(dir, g.inputs, set.settings, level);
       for (const f of res.files) {
         write(join(dir, f.path), f.code);
         if (print) console.log(`\n===== ${g.name} / L${level} / ${f.path} =====\n${f.code}`);
@@ -265,6 +283,8 @@ write(
         baseUrl: '.',
         paths: {
           '@/shared/api': ['cases/shared/api/index.ts'],
+          '@/shared/ui/sharedUI/*': [join(root, 'src/shared/ui/sharedUI/*')],
+          'next/link': [join(root, 'src/shared/lib/next-link.tsx')],
           ky: [join(root, 'node_modules/ky')],
           '@tanstack/react-query': [join(root, 'node_modules/@tanstack/react-query')],
           react: [join(root, 'node_modules/@types/react')],
@@ -278,7 +298,7 @@ write(
   ),
 );
 
-console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨 + Swagger 변환 ${openapiCases.length}개`);
+console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨 + Swagger 변환 ${openapiCases.length}개 · 실사용 화면 코드 ${usageCount}개`);
 console.log('1) tsc 타입 검사 중...');
 try {
   execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });

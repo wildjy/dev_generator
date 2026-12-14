@@ -17,7 +17,10 @@ const shapeOf = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(
  *   - query : queryKeys · queryOptions 객체에 항목 추가 + 훅 추가
  *   - mutation : 훅 추가. 무효화 키는 함께 쌓인 조회 API 의 queryKey 방식을 따른다.
  */
-export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, level: Level): GenerateResult {
+/** 쌓기 결과 + API 마다 실제로 쓴 명세 (타입 이름 충돌로 바뀐 이름 포함, inputs 와 같은 순서) */
+export type StackResult = GenerateResult & { specs: Spec[] };
+
+export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, level: Level): StackResult {
   const warnings: string[] = [];
   const specs: Spec[] = [];
   const typeCodes: string[] = [];
@@ -111,7 +114,7 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
   const dup = names.filter((n, i) => names.indexOf(n) !== i);
   if (dup.length) warnings.push(`훅 이름이 겹칩니다: ${[...new Set(dup)].join(', ')} — 함수명을 다르게 지정하세요.`);
 
-  return { warnings, files };
+  return { warnings, files, specs };
 }
 
 export function generateApi(input: ApiInput, settings: ApiSettings, level: Level): GenerateResult {

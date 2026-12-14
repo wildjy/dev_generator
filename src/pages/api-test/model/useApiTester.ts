@@ -4,7 +4,7 @@ import { loadRaw, save } from '@/shared/lib/io';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey, generateApiStack } from '@/features/api-codegen';
 import { type ApiInput, type ApiSettings, buildSpec, defaultApiInput, defaultApiSettings, prefixMissing } from '@/entities/api';
-import { type RunResult, runTest, type Scenario, SCENARIOS } from '@/features/api-test';
+import { type PreviewOptions, type RunResult, runTest, type Scenario, SCENARIOS, type UsageFlavor } from '@/features/api-test';
 import type { Texts } from './types';
 import { initialTexts, toValues } from '../lib/values';
 
@@ -38,15 +38,24 @@ export function useApiTester() {
   const [running, setRunning] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [showCode, setShowCode] = useState(false);
+  /** 결과 영역 탭: 실행 결과 / 실사용 화면 */
+  const [resultTab, setResultTab] = useState<'result' | 'usage'>('result');
+  const [usageFlavor, setUsageFlavor] = useState<UsageFlavor>(() => loadRaw(STORAGE_KEY.tester.usageFlavor, 'tailwind'));
+  const [usageDelay, setUsageDelay] = useState<number>(() => loadRaw(STORAGE_KEY.tester.usageDelay, 0));
+  /** 마지막 "테스트 실행" 의 입력 — 실사용 화면은 이 값으로 그린다 */
+  const [lastRun, setLastRun] = useState<(Omit<PreviewOptions, 'flavor' | 'delayMs' | 'onChange'> & { at: number }) | null>(null);
 
   useEffect(() => save(STORAGE_KEY.tester.level, level), [level]);
   useEffect(() => save(STORAGE_KEY.tester.selected, selKey), [selKey]);
   useEffect(() => save(STORAGE_KEY.tester.mode, mode), [mode]);
   useEffect(() => save(STORAGE_KEY.tester.baseUrl, baseUrl), [baseUrl]);
   useEffect(() => save(STORAGE_KEY.tester.headers, headersText), [headersText]);
+  useEffect(() => save(STORAGE_KEY.tester.usageFlavor, usageFlavor), [usageFlavor]);
+  useEffect(() => save(STORAGE_KEY.tester.usageDelay, usageDelay), [usageDelay]);
 
   const all = useMemo(() => inputs.map((input) => ({ input, spec: buildSpec(input, settings, level) })), [inputs, settings, level]);
-  const files = useMemo(() => generateApiStack(inputs, settings, level).files, [inputs, settings, level]);
+  const stackRes = useMemo(() => generateApiStack(inputs, settings, level), [inputs, settings, level]);
+  const files = stackRes.files;
   const idx = Math.max(0, all.findIndex((x) => apiItemKey(x.input) === selKey));
   const cur = all[idx];
   const texts = textsByApi[apiItemKey(cur.input)] ?? initialTexts(cur.input, cur.spec);
@@ -75,6 +84,7 @@ export function useApiTester() {
     setRunning('run');
     setMatrix(null);
     const r = await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode, scenario, baseUrl, headers });
+    setLastRun({ at: r.at, files, specs: stackRes.specs, settings, level, spec: cur.spec, all, values, mode, scenario, baseUrl, headers });
     setHistory((h) => [r, ...h].slice(0, 20));
     setShown(0);
     setRunning(null);
@@ -90,6 +100,7 @@ export function useApiTester() {
       out.push(await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode: 'mock', scenario: sc.id, baseUrl, headers }));
     }
     setMatrix(out);
+    setLastRun({ at: Date.now(), files, specs: stackRes.specs, settings, level, spec: cur.spec, all, values, mode: 'mock', scenario, baseUrl, headers });
     setHistory((h) => [...out.slice().reverse(), ...h].slice(0, 30));
     setShown(-1);
     setRunning(null);
@@ -100,5 +111,5 @@ export function useApiTester() {
 
   const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
 
-  return { prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+  return { resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
 }

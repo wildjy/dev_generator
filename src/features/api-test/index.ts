@@ -4,3 +4,5 @@ export { SCENARIOS } from './model/constants';
 export { runTest } from './model/runTest';
 export { checkType } from './lib/checkType';
 export { defaultValue } from './lib/args';
+export { buildPreview, type Preview, type PreviewOptions, type PreviewView } from './model/usagePreview';
+export type { UsageFlavor } from './lib/usage';

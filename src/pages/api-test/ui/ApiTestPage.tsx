@@ -13,10 +13,11 @@ import { statusTone } from '../lib/format';
 import { initialTexts, rowsOf } from '../lib/values';
 import { Card, Mini } from './parts/Display';
 import { ResultView } from './ResultView';
+import { UsagePanel } from './UsagePanel';
 import { useApiTester } from '../model/useApiTester';
 
 export function ApiTestPage() {
-  const { prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
+  const { resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -175,104 +176,143 @@ export function ApiTestPage() {
 
         {/* 오른쪽: 결과 */}
         <div className="flex flex-col gap-3 min-w-0">
-          {matrix && (
-            <Card title={`시나리오 전체 — ${cur.spec.method} ${cur.spec.fnName} · L${level}`} aside={running === 'all' && <span className="text-2xs text-gray-500">{matrix.length}/{SCENARIOS.length}</span>}>
-              <p className="text-2xs text-gray-500">같은 요청에 서버가 다르게 응답할 때 생성 코드가 어떻게 동작하는지 보여 줍니다. 행을 누르면 자세히 봅니다.</p>
-              <table className="plain-table w-full text-xs">
-                <thead className="text-gray-500 text-2xs">
-                  <tr className="text-left">
-                    <th className="font-semi py-1">시나리오</th>
-                    <th className="font-semi py-1">HTTP</th>
-                    <th className="font-semi py-1">결과</th>
-                    <th className="font-semi py-1">오류 타입</th>
-                    <th className="font-semi py-1 text-right">시간</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matrix.map((r, i) => {
-                    const st = r.exchanges[r.exchanges.length - 1]?.status;
-                    const typeBad = r.typeRows?.some((x) => x.status === 'missing' || x.status === 'type');
-                    const active = shown === -1 - i - 1;
-                    return (
-                      <tr
-                        key={i}
-                        onClick={() => setShown(-1 - i - 1)}
-                        className={cn('border-t border-grayBlue-100 cursor-pointer hover:bg-grayBlue-50', active && 'bg-blue-50')}
-                      >
-                        <td className="py-1.5">{SCENARIOS.find((s) => s.id === r.scenario)?.label}</td>
-                        <td className="py-1.5">{st !== undefined ? <StatusBadge tone={statusTone(st)} size="sm">{st}</StatusBadge> : <span className="text-gray-400">-</span>}</td>
-                        <td className="py-1.5">
-                          {r.ok ? (
-                            typeBad || r.warns.length ? (
-                              <span className="text-[#b26b00]">⚠ 성공 · 타입 다름{r.warns.length ? ' · 경고' : ''}</span>
-                            ) : (
-                              <span className="text-[#1d7a46]">✓ 성공</span>
-                            )
-                          ) : (
-                            <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
-                          )}
-                        </td>
-                        <td className="py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
-                        <td className="py-1.5 text-right text-2xs text-gray-500">{r.ms}ms</td>
+          <div role="tablist" className="flex gap-1 border-b border-grayBlue-200">
+            {(
+              [
+                ['result', '실행 결과', '요청 · 응답 · 오류 · 타입 · 캐시'],
+                ['usage', '실사용 화면', lastRun ? '생성 훅으로 만든 화면을 그려 봄' : '테스트 실행 후'],
+              ] as const
+            ).map(([id, label, sub]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={resultTab === id}
+                onClick={() => setResultTab(id)}
+                className={cn('-mb-px px-4 py-2 border-b-2 text-left', resultTab === id ? 'border-blue-800 text-blue-800' : 'border-transparent text-gray-500 hover:text-gray-800')}
+              >
+                <span className="block text-sm font-semi">{label}</span>
+                <span className="block text-3xs text-gray-400">{sub}</span>
+              </button>
+            ))}
+          </div>
+
+          {resultTab === 'usage' &&
+            (lastRun ? (
+              <UsagePanel run={lastRun} flavor={usageFlavor} setFlavor={setUsageFlavor} delayMs={usageDelay} setDelayMs={setUsageDelay} />
+            ) : (
+              <div className="bg-white border border-dashed border-grayBlue-300 rounded-xl px-6 py-10 text-center">
+                <p className="text-md font-semi text-gray-800">왼쪽에서 "테스트 실행 ▶" 을 누르면 실사용 화면을 그립니다</p>
+                <p className="mt-2 text-xs text-gray-500 leading-relaxed">
+                  생성된 훅을 쓰는 화면 컴포넌트(Tailwind · sharedUI)를 진짜 React Query 로 그려
+                  <br />
+                  로딩 · 오류 · 빈 화면 · 더 보기 · 저장 흐름과 그 코드를 보여 줍니다.
+                </p>
+              </div>
+            ))}
+
+          {resultTab === 'result' && (
+            <>
+              {matrix && (
+                <Card title={`시나리오 전체 — ${cur.spec.method} ${cur.spec.fnName} · L${level}`} aside={running === 'all' && <span className="text-2xs text-gray-500">{matrix.length}/{SCENARIOS.length}</span>}>
+                  <p className="text-2xs text-gray-500">같은 요청에 서버가 다르게 응답할 때 생성 코드가 어떻게 동작하는지 보여 줍니다. 행을 누르면 자세히 봅니다.</p>
+                  <table className="plain-table w-full text-xs">
+                    <thead className="text-gray-500 text-2xs">
+                      <tr className="text-left">
+                        <th className="font-semi py-1">시나리오</th>
+                        <th className="font-semi py-1">HTTP</th>
+                        <th className="font-semi py-1">결과</th>
+                        <th className="font-semi py-1">오류 타입</th>
+                        <th className="font-semi py-1 text-right">시간</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </Card>
-          )}
-
-          {(() => {
-            const r = shown <= -2 && matrix ? matrix[-shown - 2] : current;
-            if (!r)
-              return (
-                <div className="bg-white border border-dashed border-grayBlue-300 rounded-xl px-6 py-10 text-center">
-                  <p className="text-md font-semi text-gray-800">왼쪽에서 값을 넣고 테스트를 실행하세요</p>
-                  <p className="mt-2 text-xs text-gray-500 leading-relaxed">
-                    "API 연동" 에서 만든 코드를 그대로 실행합니다.
-                    <br />
-                    요청 · 응답 · 반환값 · 오류 타입 · 응답 타입 검사 · queryKey · 캐시 무효화를 보여 줍니다.
-                  </p>
-                </div>
-              );
-            return <ResultView r={r} spec={cur.spec} />;
-          })()}
-
-          {history.length > 0 && (
-            <Card title="실행 기록" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => { setHistory([]); setMatrix(null); }}>지우기</button>}>
-              <ul className="flex flex-col gap-1">
-                {history.map((r, i) => (
-                  <li key={r.at + i}>
-                    <button
-                      type="button"
-                      onClick={() => setShown(i)}
-                      className={cn('w-full flex items-center gap-2 px-2 py-1 rounded text-left text-2xs hover:bg-grayBlue-50', shown === i && 'bg-blue-50')}
-                    >
-                      <span className={r.ok ? 'text-[#1d7a46]' : 'text-red-700'}>{r.ok ? '✓' : '✕'}</span>
-                      <span className="font-mono text-gray-900">{r.api}</span>
-                      <span className="text-gray-500">L{r.level} · {r.scenario === 'real' ? '실제 서버' : SCENARIOS.find((s) => s.id === r.scenario)?.label}</span>
-                      <span className="flex-1" />
-                      <span className="font-mono text-gray-500">{r.error?.name ?? `HTTP ${r.exchanges[r.exchanges.length - 1]?.status ?? '-'}`}</span>
-                      <span className="text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-
-          {apiFile && (
-            <Card title="실행한 생성 코드" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => setShowCode(!showCode)}>{showCode ? '접기' : `펼치기 (${files.length}개 파일)`}</button>}>
-              {showCode ? (
-                files.map((f) => (
-                  <Mini key={f.path} label={f.path}>
-                    <CodeBlock code={f.code} />
-                  </Mini>
-                ))
-              ) : (
-                <p className="text-2xs text-gray-500">"API 연동" 의 L{level} 출력과 같은 코드입니다 ({files.map((f) => f.path).join(', ')}).</p>
+                    </thead>
+                    <tbody>
+                      {matrix.map((r, i) => {
+                        const st = r.exchanges[r.exchanges.length - 1]?.status;
+                        const typeBad = r.typeRows?.some((x) => x.status === 'missing' || x.status === 'type');
+                        const active = shown === -1 - i - 1;
+                        return (
+                          <tr
+                            key={i}
+                            onClick={() => setShown(-1 - i - 1)}
+                            className={cn('border-t border-grayBlue-100 cursor-pointer hover:bg-grayBlue-50', active && 'bg-blue-50')}
+                          >
+                            <td className="py-1.5">{SCENARIOS.find((s) => s.id === r.scenario)?.label}</td>
+                            <td className="py-1.5">{st !== undefined ? <StatusBadge tone={statusTone(st)} size="sm">{st}</StatusBadge> : <span className="text-gray-400">-</span>}</td>
+                            <td className="py-1.5">
+                              {r.ok ? (
+                                typeBad || r.warns.length ? (
+                                  <span className="text-[#b26b00]">⚠ 성공 · 타입 다름{r.warns.length ? ' · 경고' : ''}</span>
+                                ) : (
+                                  <span className="text-[#1d7a46]">✓ 성공</span>
+                                )
+                              ) : (
+                                <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
+                              )}
+                            </td>
+                            <td className="py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
+                            <td className="py-1.5 text-right text-2xs text-gray-500">{r.ms}ms</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </Card>
               )}
-            </Card>
+
+              {(() => {
+                const r = shown <= -2 && matrix ? matrix[-shown - 2] : current;
+                if (!r)
+                  return (
+                    <div className="bg-white border border-dashed border-grayBlue-300 rounded-xl px-6 py-10 text-center">
+                      <p className="text-md font-semi text-gray-800">왼쪽에서 값을 넣고 테스트를 실행하세요</p>
+                      <p className="mt-2 text-xs text-gray-500 leading-relaxed">
+                        "API 연동" 에서 만든 코드를 그대로 실행합니다.
+                        <br />
+                        요청 · 응답 · 반환값 · 오류 타입 · 응답 타입 검사 · queryKey · 캐시 무효화를 보여 줍니다.
+                      </p>
+                    </div>
+                  );
+                return <ResultView r={r} spec={cur.spec} />;
+              })()}
+
+              {history.length > 0 && (
+                <Card title="실행 기록" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => { setHistory([]); setMatrix(null); }}>지우기</button>}>
+                  <ul className="flex flex-col gap-1">
+                    {history.map((r, i) => (
+                      <li key={r.at + i}>
+                        <button
+                          type="button"
+                          onClick={() => setShown(i)}
+                          className={cn('w-full flex items-center gap-2 px-2 py-1 rounded text-left text-2xs hover:bg-grayBlue-50', shown === i && 'bg-blue-50')}
+                        >
+                          <span className={r.ok ? 'text-[#1d7a46]' : 'text-red-700'}>{r.ok ? '✓' : '✕'}</span>
+                          <span className="font-mono text-gray-900">{r.api}</span>
+                          <span className="text-gray-500">L{r.level} · {r.scenario === 'real' ? '실제 서버' : SCENARIOS.find((s) => s.id === r.scenario)?.label}</span>
+                          <span className="flex-1" />
+                          <span className="font-mono text-gray-500">{r.error?.name ?? `HTTP ${r.exchanges[r.exchanges.length - 1]?.status ?? '-'}`}</span>
+                          <span className="text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+
+              {apiFile && (
+                <Card title="실행한 생성 코드" aside={<button type="button" className="text-2xs text-gray-500 underline" onClick={() => setShowCode(!showCode)}>{showCode ? '접기' : `펼치기 (${files.length}개 파일)`}</button>}>
+                  {showCode ? (
+                    files.map((f) => (
+                      <Mini key={f.path} label={f.path}>
+                        <CodeBlock code={f.code} />
+                      </Mini>
+                    ))
+                  ) : (
+                    <p className="text-2xs text-gray-500">"API 연동" 의 L{level} 출력과 같은 코드입니다 ({files.map((f) => f.path).join(', ')}).</p>
+                  )}
+                </Card>
+              )}
+            </>
           )}
         </div>
       </div>

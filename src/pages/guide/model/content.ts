@@ -254,6 +254,7 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
           '**ky 인스턴스 호출식**: 생성 코드에서 요청할 때 쓰는 이름.',
           '**타입 파일 · api 파일 import 경로**: 생성 파일끼리 서로 import 하는 경로.',
           '**URL 에서 제거할 prefix**: apiClient 의 `prefixUrl` 에 이미 들어 있는 공통 경로 (예: `/shop/api`). 주소에서 이 부분을 빼고 코드를 만듭니다.',
+          '**sharedUI 경로**: API 테스트 › 실사용 화면의 sharedUI 버전 코드가 가져올 경로 (기본 `@/shared/ui/sharedUI` → `@/shared/ui/sharedUI/Button`).',
           '**훅 오류 타입** (L3 이상): 훅의 `error` 타입. 기본 `Error`, 팀 전체에서 한 번에 정하려면 **DefaultError** (+ 프로젝트의 `Register` 선언), ky 오류를 그대로 쓰면 **HTTPError**, 직접 만든 클래스면 이름과 import 문을 적습니다.',
           '**기본값으로** 를 누르면 처음 값으로 돌아갑니다.',
         ],
@@ -371,7 +372,7 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
           '**테스트 실행 ▶** 을 누릅니다.',
         ],
       },
-      { type: 'figure', src: '15-test-result.webp', caption: '오른쪽 — 실행 순서, 요청 · 응답, 반환값, 타입 검사, React Query 상태' },
+      { type: 'figure', src: '15-test-result.webp', caption: '오른쪽 "실행 결과" 탭 — 실행 순서, 요청 · 응답, 반환값, 타입 검사, React Query 상태' },
       {
         type: 'table',
         head: ['결과 카드', '여기서 보는 것'],
@@ -391,6 +392,18 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
         items: [
           '**시나리오 전체** 를 누르면 정상 · 느린 응답 · 구조 다름 · 빈 응답 · HTML 응답 · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과를 차례로 실행해 표로 보여 줍니다.',
           '표의 행을 누르면 그 상황의 자세한 결과를 봅니다. 화면에서 어떤 오류를 처리해야 하는지 정할 때 쓰세요.',
+        ],
+      },
+      { type: 'h', text: '실사용 화면 — 생성 훅으로 만든 화면 그려 보기' },
+      { type: 'figure', src: '17-test-usage.webp', caption: '"실사용 화면" 탭 — 생성 훅을 쓰는 화면 컴포넌트를 진짜 React Query 로 그리고, 그 코드를 함께 보여 줍니다' },
+      {
+        type: 'list',
+        items: [
+          '테스트를 실행한 뒤 오른쪽 위 **실사용 화면** 탭을 누르면, 생성된 훅을 쓰는 **화면 컴포넌트**를 마지막 요청 값으로 그려 봅니다 (L2 이상, L1 은 생성 코드의 XxxExample).',
+          '조회는 로딩 · 오류(다시 시도) · 빈 화면 · 데이터(목록은 표, 상세는 항목 · 값), 무한 스크롤은 **더 보기** · 마지막 안내, 변경은 입력 폼 → 처리 중 → 성공 · 실패까지 실제로 눌러 볼 수 있습니다.',
+          '변경 API 는 무효화 · 캐시 갱신 대상 조회 화면을 **함께** 그립니다. 응답 지연을 3초로 두고 저장하면 낙관적 업데이트(바로 바뀜)와 다시 불러오기를 눈으로 볼 수 있고, 시나리오를 500 으로 두면 되돌림을 봅니다.',
+          '**화면 코드** 는 두 가지입니다 — **순수 tsx + Tailwind** (어느 프로젝트에도) / **sharedUI 컴포넌트** (Button · TextInput · TableBase · NoData · Spinner · StatusBadge). 아래 "이 화면의 코드" 를 **복사** 해 프로젝트 ui 폴더에 넣으면 됩니다.',
+          '목 서버 시나리오는 테스트하는 API 요청에만 적용되고, 함께 그리는 다른 조회는 정상 응답합니다. 미리보기는 재시도하지 않으며(실제 기본값은 3번), 앱 전역 CSS(sharedUI globals.css)가 함께 적용된 모습입니다.',
         ],
       },
       {
