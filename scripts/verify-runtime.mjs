@@ -252,6 +252,22 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
         checkRequest(tag, requests[0], expReq);
         check(tag, isDeepStrictEqual(got, expRet), `반환값 ${show(got)}\n      (기대 ${show(expRet)})`);
         check(tag, !warns.length, `응답 구조 경고가 잘못 뜸: ${warns[0]}`);
+        // 선택 쿼리를 비우면 쿼리스트링에서 빠져야 한다 (page= 처럼 빈 값으로 나가면 안 됨)
+        const optional = s.queryParams.filter((q) => !q.required).map((q) => q.name);
+        if (optional.length) {
+          const vOmit = { ...v };
+          optional.forEach((n) => (vOmit[n] = undefined));
+          const capOmit = capture(hook, queryHookArgs(s, vOmit));
+          requests = [];
+          try {
+            await newClient().fetchQuery(capOmit.options);
+            const exp = expectRequest(input, s, vOmit);
+            optional.forEach((n) => delete exp.query[n]);
+            checkRequest(`${tag} (선택 쿼리 생략)`, requests[0], exp);
+          } catch (e) {
+            fail(tag, `선택 쿼리 생략 호출 실패 — ${e.message}`);
+          }
+        }
         // L5: prefetch 가 훅과 같은 키에 넣는지, 구조가 다르면 경고가 뜨는지
         if (c.level >= 5) {
           const base = s.hookName.replace(/^use/, '');

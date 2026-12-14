@@ -6,11 +6,35 @@ import { positionalArgs, sigOf, wireRespExpr } from './spec';
 
 const kyMethod = (m: Spec['method']) => m.toLowerCase();
 
-/** L1~L3: 쿼리스트링을 템플릿에 직접 붙인다 */
+/** 값을 넣지 않으면 생략되는 선택 쿼리가 있는지 */
+const hasOptionalQuery = (s: Spec) => s.queryParams.some((q) => !q.required);
+
+/** L1~L3: 필수 쿼리만 있으면 템플릿에 직접 붙인다 (선택 쿼리가 있으면 '') */
 const inlineQuery = (s: Spec) =>
-  s.queryParams.length
-    ? `?${s.queryParams.map((q) => `${q.name}=\${${q.required ? q.name : `${q.name} ?? ''`}}`).join('&')}`
+  s.queryParams.length && !hasOptionalQuery(s)
+    ? `?${s.queryParams.map((q) => `${q.name}=\${${q.name}}`).join('&')}`
     : '';
+
+/**
+ * L1: 선택 쿼리가 있으면 URLSearchParams 로 값이 있는 것만 붙인다.
+ * 반환: [쿼리 조립 줄들, URL 뒤에 붙일 템플릿 조각]
+ */
+function fetchQuery(s: Spec, pad: string): [string[], string] {
+  if (!hasOptionalQuery(s)) return [[], inlineQuery(s)];
+  const lines = [`${pad}const query = new URLSearchParams();`];
+  for (const q of s.queryParams) {
+    const set = `query.set('${q.name}', String(${q.name}));`;
+    lines.push(q.required ? `${pad}${set}` : `${pad}if (${q.name} !== undefined) ${set}`);
+  }
+  // 필수 쿼리가 하나라도 있으면 쿼리스트링은 항상 비어 있지 않다
+  if (s.queryParams.some((q) => q.required)) return [lines, '?${query}'];
+  lines.push(`${pad}const qs = query.toString();`);
+  return [lines, "${qs ? `?${qs}` : ''}"];
+}
+
+/** L2/L3: 선택 쿼리가 있으면 ky searchParams 로 넘긴다 (undefined 값은 ky 가 뺀다) */
+const kySearchParams = (s: Spec) =>
+  hasOptionalQuery(s) ? `searchParams: { ${s.queryParams.map((q) => q.name).join(', ')} }` : null;
 
 /** 위치 인자 방식의 json body 식 */
 const positionalJson = (s: Spec): string | null => {
@@ -38,7 +62,8 @@ const docLines = (s: Spec, withParams: boolean) => [
 /* ─────────────────────────────── L1 ─────────────────────────────── */
 function level1(s: Spec): string {
   const args = positionalArgs(s);
-  const url = strLit(fillPath(s.fullPath, (n) => n) + inlineQuery(s));
+  const [queryLines, querySuffix] = fetchQuery(s, '  ');
+  const url = strLit(fillPath(s.fullPath, (n) => n) + querySuffix);
   const json = positionalJson(s);
   const init =
     s.method === 'GET'
@@ -59,6 +84,7 @@ function level1(s: Spec): string {
   return [
     `// ${s.desc ? `${s.desc} — ` : ''}${s.method} ${s.rawPath}`,
     `export async function ${s.fnName}(${sigOf(args)}): Promise<${s.respExpr}> {`,
+    ...queryLines,
     `  const res = await fetch(${url}${init});`,
     "  if (!res.ok) throw new Error(`요청 실패: ${res.status}`);",
     ...ret,
@@ -70,7 +96,8 @@ function level1(s: Spec): string {
 function positionalBody(s: Spec, pad: string): string[] {
   const url = strLit(fillPath(s.relPath, (n) => n) + inlineQuery(s));
   const json = positionalJson(s);
-  const call = `${s.settings.apiClientCall}.${kyMethod(s.method)}(${url}${json ? `, { json: ${json} }` : ''})`;
+  const opts = [kySearchParams(s), json ? `json: ${json}` : null].filter(Boolean);
+  const call = `${s.settings.apiClientCall}.${kyMethod(s.method)}(${url}${opts.length ? `, { ${opts.join(', ')} }` : ''})`;
   if (s.respKind === 'void') return [`${pad}await ${call};`, ...(s.isMutation ? [] : [`${pad}return null;`])];
   return [`${pad}const response = await ${call};`, ...kyReturn(s, pad)];
 }
