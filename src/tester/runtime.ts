@@ -514,6 +514,8 @@ const entryName = (s: Spec, level: number) =>
 
 /** 다른 API 의 값 이름이 겹치면 그 값을, 없으면 기본 예시값 */
 export function defaultValue(type: string): unknown {
+  if (type === 'number[]') return [1, 2];
+  if (type === 'string[]') return ['a', 'b'];
   if (type === 'number') return 1;
   if (type === 'boolean') return true;
   return 'test';

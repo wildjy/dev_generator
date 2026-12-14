@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 
 await build({
   stdin: {
-    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';",
+    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';\nexport { parseUrl } from './parseUrl';",
     resolveDir: join(root, 'src/generators/apiQuery'),
     loader: 'ts',
   },
@@ -26,7 +26,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -62,6 +62,50 @@ variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...G
 variants.push({ name: 'text 응답', input: { ...GET(), url: 'GET /api/v1/health', fnName: 'getHealth', params: [], responseExample: 'OK', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'boolean 응답', input: { ...GET(), url: 'GET /api/v1/products/{productId}/in-stock', fnName: 'checkInStock', params: [{ id: 'x', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: 'true', typeName: '', unwrapKey: '', enabledBy: 'userId' } });
 variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POST /api/v1/carts/{cartId}/items', fnName: 'addCartItems', purpose: 'mutation', params: [{ id: 'z', name: 'cartId', type: 'string', in: 'path', required: true, desc: '' }], bodyExample: '[{"productId":1,"option":null},{"productId":2}]', responseExample: '{"added":2}' } });
+
+// curl 입력: 같은 쿼리 키 반복(배열) · 선택 쿼리 · -d 본문. 파라미터는 화면의 "URL 분석"처럼 parseUrl 결과로 채운다
+const CURL_GET = `curl -X 'GET' \\
+  'https://api.example.com/api/v1/reports/distribution?majorId=76101641&years=2026&years=2025&years=2024&areaCode=1&tags=a&tags=b' \\
+  -H 'accept: application/json'`;
+const CURL_POST = `curl -X POST "https://api.example.com/api/v1/carts/%7BcartId%7D/coupons" -H "Content-Type: application/json" -d '{"code":"WELCOME","amount":3000}'`;
+const parseCases = [];
+const fromCurl = (curl, optional = []) => {
+  const p = parseUrl(curl);
+  const params = [
+    ...p.pathParams.map((name) => ({ id: name, name, type: 'string', in: 'path', required: true, desc: '' })),
+    ...p.queryParams.map((q) => ({ id: q.name, name: q.name, type: q.type, in: 'query', required: !optional.includes(q.name), desc: '' })),
+  ];
+  return { p, params };
+};
+{
+  const { p, params } = fromCurl(CURL_GET, ['areaCode', 'tags']);
+  parseCases.push(['curl GET 메서드', p.method, 'GET']);
+  parseCases.push(['curl GET 경로', p.path, '/api/v1/reports/distribution']);
+  parseCases.push(['curl GET 쿼리 타입', p.queryParams.map((q) => `${q.name}:${q.type}`).join(' '), 'majorId:number years:number[] areaCode:number tags:string[]']);
+  parseCases.push(['curl GET 정리된 주소', p.normalized, 'GET https://api.example.com/api/v1/reports/distribution?majorId=76101641&years=2026&years=2025&years=2024&areaCode=1&tags=a&tags=b']);
+  variants.push({ name: 'curl GET 배열 쿼리 (raw curl 입력)', input: { ...GET(), url: CURL_GET, fnName: 'getDistribution', params, keyStyle: 'fnName', enabledBy: '' } });
+  variants.push({ name: 'curl GET 배열 쿼리 [paramsObject]', input: { ...GET(), url: p.normalized, fnName: 'getDistribution', params, keyStyle: 'paramsObject', enabledBy: '' } });
+  const req = params.map((r) => ({ ...r, required: true }));
+  variants.push({ name: '배열 쿼리 모두 필수', input: { ...GET(), url: p.normalized, fnName: 'getDistribution', params: req, enabledBy: '' } });
+}
+{
+  const { p, params } = fromCurl(CURL_POST);
+  parseCases.push(['curl POST 메서드', p.method, 'POST']);
+  parseCases.push(['curl POST 경로 파라미터', p.pathParams.join(','), 'cartId']);
+  parseCases.push(['curl POST 본문', p.body, '{"code":"WELCOME","amount":3000}']);
+  variants.push({ name: 'curl POST -d 본문', input: { ...POST_Q(), url: CURL_POST, fnName: 'applyCoupon', purpose: 'mutation', params, bodyExample: p.body, responseExample: '{"discount":3000}', invalidateKeys: '' } });
+}
+// 그 밖의 주소 형태
+parseCases.push(['줄바꿈 이어쓰기 없는 curl', parseUrl("curl 'https://h/api/v1/x?id=1'").queryParams.map((q) => q.type).join(), 'number']);
+parseCases.push(['curl --request=', parseUrl('curl --request=DELETE https://h/api/v1/x/{id}').method, 'DELETE']);
+parseCases.push(['curl -d 만 있으면 POST', parseUrl("curl https://h/api/v1/x --data-raw '{\"a\":1}'").method, 'POST']);
+parseCases.push(['{x} 형태 쿼리', parseUrl('GET /api/v1/x?ids={ids}&ids={ids}&q={q}').queryParams.map((q) => `${q.name}:${q.type}`).join(' '), 'ids:string[] q:string']);
+parseCases.push(['ids[] 형태', parseUrl('GET /api/v1/x?ids[]=1&ids[]=2').queryParams.map((q) => `${q.name}:${q.type}`).join(' '), 'ids:number[]']);
+parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pathParams.join(), 'id']);
+const parseFails = parseCases.filter(([, got, exp]) => got !== exp);
+console.log(parseFails.length ? `   ✘ 주소 해석 ${parseCases.length}개 중 ${parseFails.length}개 실패` : `   ✔ 주소 해석 ${parseCases.length}개 모두 통과 (curl · 배열 쿼리)`);
+for (const [name, got, exp] of parseFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
+if (parseFails.length) process.exitCode = 1;
 
 // 쌓기: 여러 API 를 한 번에 (도메인 2개 · 조회+변경 · 타입 이름 충돌 · 같은 타입 공유)
 const all = API_SAMPLES.map((x) => x.input());

@@ -29,6 +29,8 @@ export default function apiClient() { return ky.create({ prefixUrl: globalThis._
 
 /** 파라미터 타입별 예시 값 (두 벌: 키가 파라미터마다 달라지는지 보려고) */
 const sampleValue = (type, name, alt) => {
+  if (type === 'number[]') return alt ? [3, 4, 5] : [1, 2];
+  if (type === 'string[]') return alt ? [`${name}-c`] : [`${name}-a`, `${name}-b`];
   if (type === 'number') return alt ? 202 : 101;
   if (type === 'boolean') return !alt;
   return alt ? `${name}-b` : `${name}-a`;
@@ -76,9 +78,10 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const origin = `http://127.0.0.1:${server.address().port}`;
   rt.prefixUrl = `${origin}${settings.stripPrefix}/`.replace(/\/+$/, '/');
-  // L1 은 fetch('/api/v1/...') 상대경로 → 목 서버로
+  // L1 은 fetch('/api/v1/...') 상대경로 또는 https://host/... 절대경로 → 목 서버로
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (u, init) => realFetch(typeof u === 'string' && u.startsWith('/') ? origin + u : u, init);
+  globalThis.fetch = (u, init) =>
+    realFetch(typeof u === 'string' ? (u.startsWith('/') ? origin + u : u.replace(/^https?:\/\/[^/]+/, origin)) : u, init);
   globalThis.alert = () => {};
   const realWarn = console.warn;
   let warns = [];
@@ -163,7 +166,8 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
     const expectRequest = (input, s, v) => ({
       method: s.method,
       path: s.rawPath.replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(String(v[n]))),
-      query: Object.fromEntries(s.queryParams.map((q) => [q.name, String(v[q.name])])),
+      // 키 → 보내야 할 값 목록 (배열은 값마다 같은 키로 반복)
+      query: Object.fromEntries(s.queryParams.map((q) => [q.name, [v[q.name]].flat().map(String)])),
       body: s.bodyMode === 'none' ? undefined : s.bodyMode === 'rows' ? Object.fromEntries(s.bodyRows.map((r) => [r.name, v[r.name]])) : v.body,
     });
     const expectReturn = (input, s) => {
@@ -177,8 +181,10 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       if (!check(what, !!req, '요청이 서버에 도착하지 않음')) return;
       check(what, req.method === exp.method, `메서드 ${req.method} (기대 ${exp.method})`);
       check(what, req.path === exp.path, `경로 ${req.path} (기대 ${exp.path})`);
-      for (const [k, val] of Object.entries(exp.query))
-        check(what, req.query.get(k) === val, `쿼리 ${k}=${req.query.get(k)} (기대 ${val})`);
+      for (const [k, val] of Object.entries(exp.query)) {
+        const got = req.query.getAll(k);
+        check(what, isDeepStrictEqual(got, val), `쿼리 ${k}=${got.join('|')} (기대 ${val.join('|')})`);
+      }
       const extra = [...req.query.keys()].filter((k) => !(k in exp.query));
       check(what, !extra.length, `정의되지 않은 쿼리 ${extra.join(', ')}`);
       if (exp.body === undefined) check(what, req.body === '', `본문이 없어야 하는데 ${req.body}`);

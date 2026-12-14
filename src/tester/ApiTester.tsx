@@ -343,7 +343,10 @@ const rowsOf = (s: Spec): ParamRow[] => [...s.pathParams, ...s.queryParams, ...(
 
 function initialTexts(input: ApiInput, s: Spec): Texts {
   const t: Texts = {};
-  for (const r of rowsOf(s)) t[r.name] = r.required ? String(defaultValue(r.type)) : '';
+  for (const r of rowsOf(s)) {
+    const d = defaultValue(r.type);
+    t[r.name] = r.required ? (Array.isArray(d) ? d.join(', ') : String(d)) : '';
+  }
   if (s.enabledBy) t[s.enabledBy] = 'test';
   if (s.bodyMode === 'exampleFields' || s.bodyMode === 'exampleWhole') t.__body = pretty(input.bodyExample);
   return t;
@@ -358,7 +361,14 @@ function toValues(s: Spec, t: Texts): { values: Record<string, unknown>; errors:
       if (r.required) errors.push(`${r.name} 은(는) 필수입니다.`);
       continue;
     }
-    if (r.type === 'number') {
+    if (r.type.endsWith('[]')) {
+      // 배열: 쉼표로 구분 (예: 2026, 2025)
+      const items = raw.split(',').map((x) => x.trim()).filter(Boolean);
+      if (r.type === 'number[]') {
+        if (items.some((x) => Number.isNaN(Number(x)))) errors.push(`${r.name} 은(는) 쉼표로 구분한 숫자여야 합니다.`);
+        values[r.name] = items.map(Number);
+      } else values[r.name] = items;
+    } else if (r.type === 'number') {
       if (Number.isNaN(Number(raw))) errors.push(`${r.name} 은(는) 숫자여야 합니다.`);
       values[r.name] = Number(raw);
     } else if (r.type === 'boolean') values[r.name] = raw === 'true';
@@ -509,6 +519,7 @@ export function ApiTester() {
                 hint={
                   <>
                     {r.in} · {r.type}
+                    {r.type.endsWith('[]') ? ' · 쉼표로 구분' : ''}
                     {r.desc ? ` · ${r.desc}` : ''}
                   </>
                 }

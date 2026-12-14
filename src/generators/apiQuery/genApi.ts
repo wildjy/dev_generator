@@ -1,6 +1,7 @@
 import { fillPath, importLine, joinBlocks, jsdoc, strLit } from './codeUtil';
 import { access } from './naming';
 import { checkExpr } from './printType';
+import { isArrayType } from './model';
 import type { Spec } from './spec';
 import { positionalArgs, sigOf, wireRespExpr } from './spec';
 
@@ -9,9 +10,29 @@ const kyMethod = (m: Spec['method']) => m.toLowerCase();
 /** 값을 넣지 않으면 생략되는 선택 쿼리가 있는지 */
 const hasOptionalQuery = (s: Spec) => s.queryParams.some((q) => !q.required);
 
-/** L1~L3: 필수 쿼리만 있으면 템플릿에 직접 붙인다 (선택 쿼리가 있으면 '') */
+/** 같은 키를 여러 번 보내는 배열 쿼리가 있는지 */
+const hasArrayQuery = (s: Spec) => s.queryParams.some((q) => isArrayType(q.type));
+
+/**
+ * URLSearchParams 를 한 줄씩 채우는 코드.
+ * 필수 값은 set, 선택 값은 있을 때만, 배열은 값마다 append (ids=1&ids=2)
+ */
+function searchParamLines(s: Spec, pad: string, v: string): string[] {
+  const lines = [`${pad}const ${v} = new URLSearchParams();`];
+  for (const q of s.queryParams) {
+    if (isArrayType(q.type)) {
+      lines.push(`${pad}for (const value of ${q.required ? q.name : `${q.name} ?? []`}) ${v}.append('${q.name}', String(value));`);
+      continue;
+    }
+    const set = `${v}.set('${q.name}', String(${q.name}));`;
+    lines.push(q.required ? `${pad}${set}` : `${pad}if (${q.name} !== undefined) ${set}`);
+  }
+  return lines;
+}
+
+/** L1~L3: 필수 · 단일 값 쿼리만 있으면 템플릿에 직접 붙인다 (그 외에는 '') */
 const inlineQuery = (s: Spec) =>
-  s.queryParams.length && !hasOptionalQuery(s)
+  s.queryParams.length && !hasOptionalQuery(s) && !hasArrayQuery(s)
     ? `?${s.queryParams.map((q) => `${q.name}=\${${q.name}}`).join('&')}`
     : '';
 
@@ -20,21 +41,26 @@ const inlineQuery = (s: Spec) =>
  * 반환: [쿼리 조립 줄들, URL 뒤에 붙일 템플릿 조각]
  */
 function fetchQuery(s: Spec, pad: string): [string[], string] {
-  if (!hasOptionalQuery(s)) return [[], inlineQuery(s)];
-  const lines = [`${pad}const query = new URLSearchParams();`];
-  for (const q of s.queryParams) {
-    const set = `query.set('${q.name}', String(${q.name}));`;
-    lines.push(q.required ? `${pad}${set}` : `${pad}if (${q.name} !== undefined) ${set}`);
-  }
-  // 필수 쿼리가 하나라도 있으면 쿼리스트링은 항상 비어 있지 않다
-  if (s.queryParams.some((q) => q.required)) return [lines, '?${query}'];
+  if (!hasOptionalQuery(s) && !hasArrayQuery(s)) return [[], inlineQuery(s)];
+  const lines = searchParamLines(s, pad, 'query');
+  // 필수 단일 값 쿼리가 하나라도 있으면 쿼리스트링은 항상 비어 있지 않다
+  if (s.queryParams.some((q) => q.required && !isArrayType(q.type))) return [lines, '?${query}'];
   lines.push(`${pad}const qs = query.toString();`);
   return [lines, "${qs ? `?${qs}` : ''}"];
 }
 
-/** L2/L3: 선택 쿼리가 있으면 ky searchParams 로 넘긴다 (undefined 값은 ky 가 뺀다) */
-const kySearchParams = (s: Spec) =>
-  hasOptionalQuery(s) ? `searchParams: { ${s.queryParams.map((q) => q.name).join(', ')} }` : null;
+/**
+ * ky searchParams 옵션.
+ * - 배열 쿼리가 있으면 앞에서 만든 URLSearchParams 변수 (searchParamLines)
+ * - 아니면 객체 (undefined 값은 ky 가 뺀다)
+ * - always=false(L2/L3) 이면 선택 · 배열 쿼리가 없을 때 null (URL 템플릿에 직접 붙임)
+ */
+const kySearchParams = (s: Spec, always: boolean) => {
+  if (!s.queryParams.length) return null;
+  if (hasArrayQuery(s)) return 'searchParams';
+  if (!always && !hasOptionalQuery(s)) return null;
+  return `searchParams: { ${s.queryParams.map((q) => q.name).join(', ')} }`;
+};
 
 /** 위치 인자 방식의 json body 식 */
 const positionalJson = (s: Spec): string | null => {
@@ -96,10 +122,11 @@ function level1(s: Spec): string {
 function positionalBody(s: Spec, pad: string): string[] {
   const url = strLit(fillPath(s.relPath, (n) => n) + inlineQuery(s));
   const json = positionalJson(s);
-  const opts = [kySearchParams(s), json ? `json: ${json}` : null].filter(Boolean);
+  const opts = [kySearchParams(s, false), json ? `json: ${json}` : null].filter(Boolean);
   const call = `${s.settings.apiClientCall}.${kyMethod(s.method)}(${url}${opts.length ? `, { ${opts.join(', ')} }` : ''})`;
-  if (s.respKind === 'void') return [`${pad}await ${call};`, ...(s.isMutation ? [] : [`${pad}return null;`])];
-  return [`${pad}const response = await ${call};`, ...kyReturn(s, pad)];
+  const pre = hasArrayQuery(s) ? searchParamLines(s, pad, 'searchParams') : [];
+  if (s.respKind === 'void') return [...pre, `${pad}await ${call};`, ...(s.isMutation ? [] : [`${pad}return null;`])];
+  return [...pre, `${pad}const response = await ${call};`, ...kyReturn(s, pad)];
 }
 
 function level2(s: Spec): string {
@@ -143,7 +170,9 @@ function objectBody(s: Spec, pad: string, endpointExpr: string | null): string[]
 
   const url = endpointExpr ?? strLit(fillPath(s.relPath, (n) => `encodeURIComponent(${n})`));
   const opts: string[] = [];
-  if (s.queryParams.length) opts.push(`searchParams: { ${s.queryParams.map((q) => q.name).join(', ')} },`);
+  const sp = kySearchParams(s, true);
+  if (sp) opts.push(`${sp},`);
+  if (hasArrayQuery(s)) lines.push(...searchParamLines(s, '', 'searchParams'));
   if (jsonExpr) opts.push(`json: ${jsonExpr},`);
   if (!s.isMutation) opts.push('signal,');
   const optStr = opts.length ? `, {\n${opts.map((o) => `${pad}  ${o}`).join('\n')}\n${pad}}` : '';

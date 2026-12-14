@@ -3,7 +3,10 @@ export const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 /** query = 조회용(useQuery), mutation = 변경용(useMutation) */
 export type Purpose = 'query' | 'mutation';
-export type ParamType = 'string' | 'number' | 'boolean';
+export type ParamType = 'string' | 'number' | 'boolean' | 'string[]' | 'number[]';
+
+/** 배열 타입인지 (같은 쿼리 키를 여러 번 보내는 파라미터) */
+export const isArrayType = (t: string) => t.endsWith('[]');
 export type ParamIn = 'path' | 'query' | 'body';
 
 export interface ParamRow {

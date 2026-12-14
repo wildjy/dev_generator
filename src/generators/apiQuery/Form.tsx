@@ -119,6 +119,8 @@ const TYPE_OPTIONS = [
   { value: 'string' as const, label: 'string' },
   { value: 'number' as const, label: 'number' },
   { value: 'boolean' as const, label: 'boolean' },
+  { value: 'string[]' as const, label: 'string[]' },
+  { value: 'number[]' as const, label: 'number[]' },
 ];
 
 function keyPreview(v: ApiInput, style: KeyStyle): string {
@@ -166,8 +168,10 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
   const rel = toRelativePath(parsed.path, settings.stripPrefix);
 
   /** URL 에서 메서드/파라미터/함수명을 채운다 (기존 행은 유지) */
-  const analyzeUrl = (url = v.url, base: ApiInput = v) => {
-    const p = parseUrl(url);
+  const analyzeUrl = (raw = v.url, base: ApiInput = v) => {
+    const p = parseUrl(raw);
+    // curl 은 "METHOD url" 한 줄로 바꿔 저장한다 (헤더 등은 생성에 쓰지 않음)
+    const url = p.fromCurl ? p.normalized : raw;
     const method = p.method ?? base.method;
     const purpose = method === 'GET' ? 'query' : p.method ? (method === 'POST' ? base.purpose : 'mutation') : base.purpose;
     const params = [...base.params];
@@ -176,7 +180,13 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
     for (const q of p.queryParams)
       if (!params.some((r) => r.name === q.name)) params.push(emptyParam({ name: q.name, type: q.type, in: 'query' }));
     const fnName = base.fnName || suggestFnName(p.path, method, method !== 'GET' && purpose === 'mutation');
-    onChange({ ...base, url, method, purpose, params, fnName });
+    // curl -d 본문이 JSON 이면 요청 본문 예시로 채운다
+    let bodyExample = base.bodyExample;
+    if (p.body && !bodyExample.trim()) {
+      const r = parseExample(p.body);
+      if (r.ok) bodyExample = JSON.stringify(r.value, null, 2);
+    }
+    onChange({ ...base, url, method, purpose, params, fnName, bodyExample });
   };
 
   const setParam = (id: string, patch: Partial<ParamRow>) =>
@@ -206,7 +216,7 @@ export function ApiForm({ value: v, onChange, settings }: Props) {
       <Section
         step={1}
         title="API 주소"
-        desc={'Swagger 의 "GET /path?x={x}" 형태를 그대로 붙여넣으면 메서드·파라미터·함수명이 자동으로 채워집니다.'}
+        desc={'Swagger 의 "GET /path?x={x}" 형태나 curl 명령을 그대로 붙여넣으면 메서드·파라미터·함수명이 자동으로 채워집니다. 같은 쿼리가 여러 번 나오면(ids=1&ids=2) 배열로 잡습니다.'}
         aside={
           <ToolButton mode="tertiary" onClick={() => analyzeUrl()} disabled={!v.url.trim()}>
             URL 분석

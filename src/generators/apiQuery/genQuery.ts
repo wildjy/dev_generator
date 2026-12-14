@@ -38,7 +38,11 @@ function keyArray(s: Spec, elems = keyElems(s), rootSpread?: string): string {
 /** enabled 조건식 */
 function enabledExpr(s: Spec, withEnabledBy: boolean): string {
   const prefix = s.level >= 4 ? 'params.' : '';
-  const parts = requiredPrimRows(s).map((r) => (r.type === 'number' ? `${prefix}${r.name} != null` : `!!${prefix}${r.name}`));
+  const parts = requiredPrimRows(s).map((r) =>
+    r.type === 'number' ? `${prefix}${r.name} != null`
+    : r.type.endsWith('[]') ? `${prefix}${r.name}.length > 0`
+    : `!!${prefix}${r.name}`,
+  );
   if (withEnabledBy && s.enabledBy) parts.push(`!!${s.enabledBy}`);
   return parts.join(' && ');
 }
