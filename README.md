@@ -94,7 +94,24 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 
 ## 예시 (상단 "예시 불러오기")
 
-메서드 × 용도 조합마다 하나씩, 일반적인 상품 · 주문 API 로 구성했습니다.
+목록 맨 위의 **필수 8개**는 실무에서 거의 매번 만나는 API 이고, 그 아래 **기본 8개**는 메서드 × 용도 조합마다 하나씩입니다 (상품 · 주문 · 회원).
+
+### 필수
+
+| 예시 | 주소 | 보여주는 것 |
+|---|---|---|
+| 로그인 | `POST /api/v1/auth/login` | 토큰 응답 타입, 성공 후 내 정보 캐시를 응답으로 채우기(setData, L4+) |
+| 내 정보 | `GET /api/v1/members/me` | 파라미터 없음, 고정 키, 10분 캐시, 토큰이 있을 때만 요청(`enabledBy: accessToken`) |
+| 공통 코드 | `GET /api/v1/codes?group=…` | 응답이 배열 그대로(`CodeItem[]`), 캐시 무기한(`Infinity`) — 선택 상자 옵션 |
+| 관리자 목록 | `GET /api/v1/orders?status=…&status=…&from=&to=&keyword=&page=` | 배열 쿼리(값마다 append), 기간 · 검색어 선택 값(비면 안 보냄), 페이지 번호 표 |
+| 종속 조회 | `GET /api/v1/orders/{orderId}/items` | 앞에서 고른 값이 있어야 요청 — 필수 파라미터라 `enabled: !!orderId` 자동 |
+| 상태 변경 | `PATCH /api/v1/orders/{orderId}/status` | enum body(`'PAID' \| 'SHIPPED' \| …`), 응답으로 상세 캐시 갱신 + 목록 무효화 |
+| 일괄 삭제 | `POST /api/v1/products/bulk-delete` | 배열 body(`{ ids: number[] }`), 처리 건수 응답, 목록 무효화 |
+| 중복 확인 | `GET /api/v1/members/check-id?loginId=…` | 입력값이 있을 때만 요청, boolean 응답, `staleTime: 0` |
+
+함께 쌓으면 캐시 연결까지 확인됩니다: 로그인 → 내 정보, 주문 목록 · 상세 · 품목 + 상태 변경.
+
+### 기본
 
 | 메서드 · 용도 | 예시 | 보여주는 것 |
 |---|---|---|
@@ -105,6 +122,7 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 | PUT · 변경 | 상품 전체 수정 `PUT /api/v1/products/{productId}` | path + body 예시 |
 | PATCH · 변경 | 재고 수정 `PATCH /api/v1/products/{productId}/stock` | path + body 1개, 응답 없음 |
 | DELETE · 변경 | 상품 삭제 `DELETE /api/v1/products/{productId}` | path 만, 응답 없음(void) |
+| GET · 조회 | 상품 리뷰 `GET /api/v1/products/{productId}/reviews?cursor=…` | 커서 무한 스크롤, 계층형 키 |
 
 ## 레벨
 

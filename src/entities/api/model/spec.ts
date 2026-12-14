@@ -24,6 +24,13 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   const P = pascalCase(fnName);
 
   const rows = cleanRows(input.params);
+  const sameAsParam = rows.find((r) => r.name === camelCase(input.enabledBy));
+  if (sameAsParam)
+    warnings.push(
+      sameAsParam.required
+        ? `enabled 조건 "${sameAsParam.name}" 은(는) 파라미터 이름과 같아 무시했습니다 — 필수 파라미터라 이미 값이 있을 때만 요청합니다.`
+        : `enabled 조건 "${sameAsParam.name}" 은(는) 파라미터 이름과 같아 무시했습니다 — 이 값이 있을 때만 요청하려면 파라미터를 필수로 바꾸세요.`,
+    );
   for (const r of rows) if (!isIdent(r.name)) warnings.push(`파라미터 이름 "${r.name}" 은(는) 식별자로 쓸 수 없습니다.`);
   const pathParams = rows.filter((r) => r.in === 'path').map((r) => ({ ...r, required: true }));
   const queryParams = rows.filter((r) => r.in === 'query');
@@ -186,7 +193,8 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     respModel,
     wrapper,
     typesImport,
-    enabledBy: camelCase(input.enabledBy),
+    // 파라미터와 같은 이름이면 인자를 두 번 받게 되므로 뺀다 (필수 파라미터는 이미 값이 있을 때만 요청)
+    enabledBy: sameAsParam ? '' : camelCase(input.enabledBy),
     invalidate: input.invalidateKeys.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
     keyStyle: input.keyStyle,
     keyScope: keyScopeOf(pathParams.length, respModel?.root, !!infinite),

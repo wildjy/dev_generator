@@ -19,7 +19,7 @@ await build({
     // 화면(UI) 없이 생성 규칙만 묶는다 — 슬라이스 index 는 화면까지 끌고 오므로 lib/model 파일을 직접 가리킨다
     contents: [
       "export * from './features/api-codegen/lib/generate';",
-      "export { API_SAMPLES } from './features/api-codegen/model/samples';",
+      "export { API_SAMPLES, BASIC_SAMPLES } from './features/api-codegen/model/samples';",
       "export { analyzeApiUrl, suggestDomain } from './features/api-codegen/model/analyze';",
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
@@ -35,7 +35,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -65,12 +65,13 @@ for (const sample of API_SAMPLES) {
     if (keyStyle !== base.keyStyle && base.method === 'GET') variants.push({ name: `${sample.name} [${keyStyle}]`, input: { ...base, keyStyle } });
 }
 // 엣지: 파라미터/응답 없음, text · boolean 응답, body 배열
-const GET = () => API_SAMPLES.find((x) => x.input().method === 'GET').input();
+const GET = () => BASIC_SAMPLES.find((x) => x.input().method === 'GET').input();
 const json = (v) => JSON.stringify(v, null, 2);
-const POST_Q = () => API_SAMPLES.find((x) => { const i = x.input(); return i.method === 'POST' && i.purpose === 'query'; }).input();
+const POST_Q = () => BASIC_SAMPLES.find((x) => { const i = x.input(); return i.method === 'POST' && i.purpose === 'query'; }).input();
 variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...GET(), url: 'GET /api/v1/categories', fnName: 'getCategories', params: [], responseExample: '', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'text 응답', input: { ...GET(), url: 'GET /api/v1/health', fnName: 'getHealth', params: [], responseExample: 'OK', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'boolean 응답', input: { ...GET(), url: 'GET /api/v1/products/{productId}/in-stock', fnName: 'checkInStock', params: [{ id: 'x', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: 'true', typeName: '', unwrapKey: '', enabledBy: 'userId' } });
+variants.push({ name: 'enabled 조건이 파라미터 이름과 같음 (인자 중복 없이)', input: { ...GET(), url: 'GET /api/v1/orders/{orderId}/memo', fnName: 'getOrderMemo', params: [{ id: 'm', name: 'orderId', type: 'string', in: 'path', required: true, desc: '' }], enabledBy: 'orderId', infinite: '', responseExample: '{"memo":"문 앞"}', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POST /api/v1/carts/{cartId}/items', fnName: 'addCartItems', purpose: 'mutation', params: [{ id: 'z', name: 'cartId', type: 'string', in: 'path', required: true, desc: '' }], bodyExample: '[{"productId":1,"option":null},{"productId":2}]', responseExample: '{"added":2}' } });
 
 // 무한 스크롤: 응답 모양별 자동 판단식 · 직접 입력 · 문자열 페이지 · 페이지 파라미터뿐인 API
@@ -158,9 +159,16 @@ for (const [name, got, exp] of parseFails) console.log(`     - ${name}: ${got} (
 if (parseFails.length) process.exitCode = 1;
 
 // 쌓기: 여러 API 를 한 번에 (도메인 2개 · 조회+변경 · 타입 이름 충돌 · 같은 타입 공유)
-const all = API_SAMPLES.map((x) => x.input());
+const all = BASIC_SAMPLES.map((x) => x.input());
+/** 필수 예시 — 함수명으로 찾는다 */
+const ess = (fn) => API_SAMPLES.map((x) => x.input()).find((i) => i.fnName === fn);
+const getOrder = { ...ess('getOrderItems'), url: 'GET /api/v1/orders/{orderId}', fnName: 'getOrder', description: '주문 상세', enabledBy: '', typeName: 'OrderDetail', responseExample: ess('updateOrderStatus').responseExample.replace('CANCELED', 'PAID') };
 const stacks = [
   { name: '쌓기: 예시 전부', inputs: all },
+  { name: '쌓기: 필수 예시 전부', inputs: API_SAMPLES.filter((x) => x.name.startsWith('필수')).map((x) => x.input()) },
+  { name: '쌓기: 로그인 → 내 정보 (setData)', inputs: [ess('getMe'), ess('login')] },
+  { name: '쌓기: 주문 목록 · 상세 · 품목 + 상태 변경 (setData + 무효화)', inputs: [ess('getOrders'), getOrder, ess('getOrderItems'), ess('updateOrderStatus')] },
+  { name: '쌓기: 필수 + 기본 예시 전부', inputs: API_SAMPLES.map((x) => x.input()) },
   { name: '쌓기: 상품 조회 2 + 수정 (도메인 prefix 무효화)', inputs: [all[0], all[1], { ...all[4], invalidateKeys: 'getProducts, getProduct' }] },
   { name: '쌓기: 같은 응답 모양 공유', inputs: [all[1], { ...all[1], fnName: 'getProductPreview', url: 'GET /api/v1/products/{productId}/preview' }] },
   { name: '쌓기: 같은 도메인 조회 키 방식 혼합', inputs: [{ ...all[0], keyStyle: 'fnName' }, { ...all[1], keyStyle: 'domainPrefix' }, { ...all[2], keyStyle: 'paramsObject' }] },

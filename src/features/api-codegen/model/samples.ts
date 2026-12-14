@@ -1,5 +1,5 @@
 /** "예시 불러오기" 입력 — 메서드 × 용도 조합마다 하나씩, 일반 도메인(상품 · 주문) */
-import { type ApiInput, type ApiSettings, emptyParam } from '@/entities/api';
+import { type ApiInput, type ApiSettings, emptyParam, type Shape } from '@/entities/api';
 
 const base = (): Omit<ApiInput, 'url' | 'method' | 'purpose' | 'fnName' | 'description' | 'params'> => ({
   domain: 'product',
@@ -18,7 +18,199 @@ const base = (): Omit<ApiInput, 'url' | 'method' | 'purpose' | 'fnName' | 'descr
 
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
-export const API_SAMPLES: { name: string; input: () => ApiInput }[] = [
+/** 상태 변경 body — enum 은 Swagger 스키마에서만 오므로 스키마 모양을 함께 둔다 (예시를 고치면 예시 추론으로) */
+const statusBody = json({ status: 'CANCELED', reason: '고객 요청' });
+const statusBodyShape: Shape = {
+  kind: 'object',
+  fields: [
+    { key: 'status', optional: false, desc: '바꿀 주문 상태', shape: { kind: 'prim', t: 'string', example: 'CANCELED', enum: ['PAID', 'SHIPPED', 'DELIVERED', 'CANCELED'] } },
+    { key: 'reason', optional: true, desc: '변경 사유 (취소 시)', shape: { kind: 'prim', t: 'string', example: '고객 요청' } },
+  ],
+};
+
+/**
+ * 필수 — 실무에서 거의 매번 만나는 API 8개 (목록 맨 위).
+ * 기존 예시가 다루지 않던 기능을 하나씩 맡는다: setData · 고정 키 + enabledBy · 배열 응답 · 배열 쿼리 · 필수 파라미터 enabled · enum · 배열 body · boolean 응답
+ */
+const ESSENTIAL_SAMPLES: { name: string; input: () => ApiInput }[] = [
+  {
+    name: '필수 · 로그인 (POST 변경 · 토큰 응답 · 내 정보 캐시 채우기)',
+    input: () => ({
+      ...base(),
+      url: 'POST /api/v1/auth/login',
+      method: 'POST',
+      purpose: 'mutation',
+      domain: 'member',
+      fnName: 'login',
+      description: '로그인 — 토큰과 회원 정보를 받는다',
+      params: [
+        emptyParam({ name: 'loginId', in: 'body', desc: '아이디' }),
+        emptyParam({ name: 'password', in: 'body', desc: '비밀번호' }),
+      ],
+      cacheMode: 'setData',
+      cacheTarget: 'getMe',
+      typeName: 'LoginResult',
+      responseExample: json({
+        accessToken: 'eyJhbGciOiJIUzI1NiJ9.example',
+        refreshToken: 'eyJhbGciOiJIUzI1NiJ9.refresh',
+        expiresIn: 3600,
+        member: { id: 7, name: '홍길동', role: 'ADMIN' },
+      }),
+    }),
+  },
+  {
+    name: '필수 · 내 정보 (파라미터 없음 · 고정 키 · 토큰 있을 때만 enabledBy)',
+    input: () => ({
+      ...base(),
+      url: 'GET /api/v1/members/me',
+      method: 'GET',
+      purpose: 'query',
+      domain: 'member',
+      fnName: 'getMe',
+      description: '로그인한 회원 정보 (헤더 · 권한 분기)',
+      params: [],
+      keyStyle: 'static',
+      enabledBy: 'accessToken',
+      staleTime: '1000 * 60 * 10',
+      refetchOnWindowFocus: 'false',
+      typeName: 'Me',
+      responseExample: json({ id: 7, name: '홍길동', role: 'ADMIN' }),
+    }),
+  },
+  {
+    name: '필수 · 공통 코드 (선택 상자 옵션 · 배열 응답 · 캐시 무기한)',
+    input: () => ({
+      ...base(),
+      url: 'GET /api/v1/codes?group={group}',
+      method: 'GET',
+      purpose: 'query',
+      domain: 'code',
+      fnName: 'getCodes',
+      description: '공통 코드 목록 (select 옵션 — 거의 바뀌지 않는 값)',
+      params: [emptyParam({ name: 'group', in: 'query', desc: "코드 그룹 (예: 'ORDER_STATUS')" })],
+      staleTime: 'Infinity',
+      refetchOnWindowFocus: 'false',
+      typeName: 'CodeItem',
+      responseExample: json([
+        { code: 'PAID', label: '결제 완료', sortOrder: 1 },
+        { code: 'SHIPPED', label: '배송 중', sortOrder: 2 },
+        { code: 'CANCELED', label: '취소', sortOrder: 3 },
+      ]),
+    }),
+  },
+  {
+    name: '필수 · 관리자 목록 (검색 조건 · 배열 쿼리 · 기간 · 페이지 번호)',
+    input: () => ({
+      ...base(),
+      url: 'GET /api/v1/orders?status=PAID&status=SHIPPED&from={from}&to={to}&keyword={keyword}&page=1&size=20',
+      method: 'GET',
+      purpose: 'query',
+      domain: 'order',
+      fnName: 'getOrders',
+      description: '주문 목록 (검색 조건 + 표 + 페이지 번호)',
+      params: [
+        emptyParam({ name: 'status', type: 'string[]', in: 'query', required: false, desc: '주문 상태 (여러 개)' }),
+        emptyParam({ name: 'from', in: 'query', required: false, desc: '시작일 (YYYY-MM-DD)' }),
+        emptyParam({ name: 'to', in: 'query', required: false, desc: '종료일 (YYYY-MM-DD)' }),
+        emptyParam({ name: 'keyword', in: 'query', required: false, desc: '주문번호 · 주문자 검색어' }),
+        emptyParam({ name: 'page', type: 'number', in: 'query', desc: '페이지 (1부터)' }),
+        emptyParam({ name: 'size', type: 'number', in: 'query', required: false, desc: '페이지 크기' }),
+      ],
+      keyStyle: 'paramsObject',
+      staleTime: '1000 * 30',
+      typeName: 'OrderPage',
+      unwrapKey: 'data',
+      responseExample: json({
+        code: 200,
+        message: 'OK',
+        data: {
+          totalCount: 2,
+          totalPages: 1,
+          page: 1,
+          items: [
+            { orderId: 'O-20261214-0001', status: 'PAID', ordererName: '홍길동', totalPrice: 39000, orderedAt: '2026-12-14T10:00:00' },
+            { orderId: 'O-20261213-0007', status: 'SHIPPED', ordererName: '김철수', totalPrice: 25000, orderedAt: '2026-12-13T15:20:00' },
+          ],
+        },
+      }),
+    }),
+  },
+  {
+    name: '필수 · 종속 조회 (앞에서 고른 값이 있어야 요청 · 필수 파라미터 enabled)',
+    input: () => ({
+      ...base(),
+      url: 'GET /api/v1/orders/{orderId}/items',
+      method: 'GET',
+      purpose: 'query',
+      domain: 'order',
+      fnName: 'getOrderItems',
+      description: '주문 품목 — 목록에서 주문을 고른 뒤에만 조회',
+      params: [emptyParam({ name: 'orderId', in: 'path', desc: '주문 번호 (비면 요청하지 않음)' })],
+      keyStyle: 'domainPrefix',
+      typeName: 'OrderItem',
+      responseExample: json([
+        { productId: 101, productName: '무선 키보드', quantity: 1, price: 39000 },
+        { productId: 102, productName: 'USB-C 허브', quantity: 2, price: 25000 },
+      ]),
+    }),
+  },
+  {
+    name: '필수 · 상태 변경 (enum body · 응답으로 상세 캐시 갱신)',
+    input: () => ({
+      ...base(),
+      url: 'PATCH /api/v1/orders/{orderId}/status',
+      method: 'PATCH',
+      purpose: 'mutation',
+      domain: 'order',
+      fnName: 'updateOrderStatus',
+      description: '주문 상태 변경 (승인 · 배송 · 취소 버튼)',
+      params: [emptyParam({ name: 'orderId', in: 'path', desc: '주문 번호' })],
+      invalidateKeys: 'getOrders',
+      cacheMode: 'setData',
+      cacheTarget: 'getOrder',
+      typeName: 'OrderDetail',
+      bodyExample: statusBody,
+      responseExample: json({ orderId: 'O-20261214-0001', status: 'CANCELED', ordererName: '홍길동', totalPrice: 39000, updatedAt: '2026-12-15T09:00:00' }),
+      schema: { body: { example: statusBody, shape: statusBodyShape } },
+    }),
+  },
+  {
+    name: '필수 · 일괄 삭제 (체크박스 선택 · 배열 body)',
+    input: () => ({
+      ...base(),
+      url: 'POST /api/v1/products/bulk-delete',
+      method: 'POST',
+      purpose: 'mutation',
+      fnName: 'deleteProducts',
+      description: '선택한 상품 한 번에 삭제',
+      params: [],
+      invalidateKeys: 'getProducts',
+      typeName: 'BulkDeleteResult',
+      bodyExample: json({ ids: [101, 102] }),
+      responseExample: json({ deletedCount: 2 }),
+    }),
+  },
+  {
+    name: '필수 · 중복 확인 (입력값이 있을 때만 요청 · boolean 응답)',
+    input: () => ({
+      ...base(),
+      url: 'GET /api/v1/members/check-id?loginId={loginId}',
+      method: 'GET',
+      purpose: 'query',
+      domain: 'member',
+      fnName: 'checkLoginId',
+      description: '아이디 중복 확인 (가입 · 등록 폼)',
+      params: [emptyParam({ name: 'loginId', in: 'query', desc: '확인할 아이디 (비면 요청하지 않음)' })],
+      staleTime: '0',
+      refetchOnWindowFocus: 'false',
+      typeName: 'IdCheckResult',
+      responseExample: json({ available: true }),
+    }),
+  },
+];
+
+/** 메서드 × 용도별 기본 예시 */
+export const BASIC_SAMPLES: { name: string; input: () => ApiInput }[] = [
   {
     name: 'GET · 조회 │ 상품 목록 (query + 공통 래퍼 data)',
     input: () => ({
@@ -195,5 +387,8 @@ export const API_SAMPLES: { name: string; input: () => ApiInput }[] = [
     }),
   },
 ];
+
+/** "예시 불러오기" 목록 — 필수 8개를 맨 위에 */
+export const API_SAMPLES = [...ESSENTIAL_SAMPLES, ...BASIC_SAMPLES];
 
 export type { ApiInput, ApiSettings };
