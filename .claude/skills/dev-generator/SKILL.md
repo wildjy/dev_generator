@@ -50,7 +50,7 @@ npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (�
 - **생성 코드 모양 변경**: `src/features/api-codegen/lib/` 의 `api/` · `query/` · `genTypes.ts` · `src/entities/api/lib/printType.ts` → verify → `.verify-out/index.txt` 로 실패 케이스 위치 확인 (`--print` 로 코드 보기).
 - **입력 화면 변경**: `src/features/api-codegen/ui/sections/` (단계 ①~⑦), 상태 · 동작은 `model/useApiForm.ts`, "URL 분석" 규칙은 `model/analyze.ts`.
 - **Swagger 변환 규칙**: `src/features/swagger-import/lib/` (`readDoc` · `schema` · `convert`) → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.
-- **API 테스트 실행기**: `src/features/api-test/` (`model/runTest` · `lib/loader` · `lib/classify` · `lib/checkType`), 화면 `src/pages/api-test/` (`model/useApiTester` · `ui/ApiTestPage`).
+- **API 테스트 실행기**: `src/features/api-test/` (`model/runTest` · `model/env` · `lib/loader` · `lib/classify` · `lib/checkType`), 실사용 화면 코드 `lib/usage/` · 미리보기 `model/usagePreview`, 화면 `src/pages/api-test/` (`model/useApiTester` · `ui/ApiTestPage`).
 - **새 메뉴 페이지**: `src/pages/<이름>/` (ui + index.ts) → `src/shared/config/menu.ts` (`page`) + `src/app/App.tsx` 분기. 페이지 간 이동은 `dev-generator:navigate` 이벤트.
 - **새 생성 단계**: `add-generator` 스킬.
 

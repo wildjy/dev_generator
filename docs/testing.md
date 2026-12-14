@@ -18,7 +18,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
    - 예시 Swagger 문서: 전체 쌓기 + API 하나씩
    - `--openapi`: 그 문서 전체 쌓기 (+ `--singles` 면 하나씩)
    - 모두 L1~L5
-3. **tsc 타입 검사** — `ky` · `@tanstack/react-query` · `@types/react` 실제 타입으로 `strict` 검사.
+3. **tsc 타입 검사** — `ky` · `@tanstack/react-query` · `@types/react` 실제 타입으로 `strict` 검사. L2 이상 케이스는 **실사용 화면 코드**(`usageView`, Tailwind · sharedUI 두 버전)도 케이스의 `ui/` 에 써서 함께 검사한다 (`@/shared/ui/sharedUI/*` · `next/link` 는 저장소 원본으로 경로 연결).
 4. **실행 검사** (`scripts/verify-runtime.mjs`) — 케이스마다 esbuild 로 묶어 실제로 실행한다.
    - `@/shared/api` → ky 스텁(목 서버 주소), `@tanstack/react-query` → 훅 옵션을 가로채는 shim (렌더 없이 진짜 `QueryClient` 로 실행)
    - Node http 목 서버가 `responseExample` 을 돌려준다 (메서드 + 경로 정규식으로 라우팅). L1 의 상대 · 절대 주소 fetch 도 목 서버로 돌린다.
@@ -33,7 +33,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
      - 캐시 직접 갱신: setData 는 응답이 대상 캐시에 들어가는지 (verify 는 수정 응답을 상세와 다른 값으로 둬 확인), 낙관적은 요청 값 병합 · 무효화 · 500 응답(`failStatus`) 시 되돌림
    - Swagger 문서 케이스는 문서마다 prefix 설정이 달라 `runRuntime` 을 따로 돌린다.
 
-결과 예 (문서 기준 커밋): 325 케이스, 실행 검사 9,984개 통과. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
+결과 예 (문서 기준 커밋): 325 케이스(실사용 화면 코드 920개 포함), 실행 검사 9,984개 통과. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 
@@ -52,6 +52,23 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
 - **응답 타입 검사** (`checkType`): 받은 값을 생성 타입 구조와 필드별로 비교 — 일치 · 누락 · 타입 다름 · 추가 필드.
 - React Query: queryKey · 상태 · 실패 횟수 · 무효화된 조회 · L5 구조 경고. 입력 값: path · query · body, 배열은 쉼표 구분, 선택 값은 비우면 안 보냄.
+- 요청 환경(`model/env.ts` 의 `createEnv`): 요청 기록 fetch · ky 인스턴스(지연만큼 시간 제한을 늘림) · apiClient 모듈. 실행기와 실사용 화면이 함께 쓴다.
+
+### 실사용 화면 탭
+
+결과 영역의 **실행 결과 / 실사용 화면** 탭. 마지막 "테스트 실행"(또는 시나리오 전체)의 값(`lastRun`)으로 생성 훅을 쓰는 화면 컴포넌트를 **진짜 React Query** 로 그린다.
+
+| 부분 | 파일 | 하는 일 |
+|---|---|---|
+| 화면 코드 생성 | `features/api-test/lib/usage/` (`views.ts` · `kit.ts` · `fields.ts`) | `usageView(spec, flavor, files, settings)` → `ui/XxxView.tsx` · `XxxInfiniteList` · `XxxForm` (sharedUI 는 `.sharedui.tsx`). L2 이상 |
+| 미리보기 실행 | `features/api-test/model/usagePreview.ts` | `buildPreview`: 생성 파일 + 화면 코드를 sucrase 로 불러 실제 `@tanstack/react-query` · sharedUI 모듈에 연결, props 는 실행기 규칙(`queryHookArgs` · `paramsObj` · `mutationVars`) |
+| 화면 | `pages/api-test/ui/UsagePanel.tsx` | 화면 버전 · 응답 지연(0 · 1 · 3초) · 처음부터 다시, 화면 오류 경계, 요청 기록, 코드 복사 |
+
+- 화면 코드: 조회 = 로딩 · 오류(다시 시도) · 데이터 없음 · 목록 표(`items` 등 목록 필드, 또는 배열 + 페이지 숫자뿐인 객체) / 상세 항목 · 새로 고침. 무한 스크롤 = 페이지별 표 + 더 보기 · 마지막 안내. 변경 = 원시 값 입력칸(enum 은 선택 상자, 목록 · 객체는 initial 값 그대로) → 처리 중 → 성공 · 실패. 변수 타입은 `Parameters<ReturnType<typeof useXxxMutation>['mutate']>[0]`.
+- sharedUI 버전: `Button` · `Input/TextInput` · `Loading`(Spinner) · `NoData` · `Badge`(StatusBadge) · `Table/TableBase`. import 경로 = 프로젝트 설정 `sharedUiPath` + 부품 경로.
+- 변경 API 는 무효화 · 캐시 갱신 대상 조회(쌓여 있는 것)의 화면도 같은 QueryClient 로 함께 그린다 → 낙관적 업데이트 · 다시 불러오기 · 되돌림 확인.
+- 목 서버 시나리오는 테스트하는 API 요청에만(`scenarioOnly`), 다른 조회는 정상. 미리보기 QueryClient 는 `retry: false`. 앱 전역 CSS(sharedUI globals.css)가 적용된 모습.
+- L1 은 생성 코드의 `XxxExample` 을 그대로 그린다.
 
 ## ③ 브라우저 점검 (작업할 때)
 

@@ -50,7 +50,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 │  └─ icon-gallery/          # IconGallery — 로컬 아이콘 목록 팝업
 ├─ features/                 # 사용자 기능
 │  ├─ api-codegen/           # API → 타입 · 함수 · 훅 생성 (ui/ApiForm · ui/sections · model/useApiForm · model/analyze · lib/gen* · lib/api · lib/query) → api-generator.md
-│  ├─ api-test/              # 생성 코드 브라우저 실행기 (model/runTest · lib/loader · mock · classify · checkType)
+│  ├─ api-test/              # 생성 코드 브라우저 실행기 (model/runTest · env · usagePreview · lib/loader · mock · classify · checkType · usage/ 실사용 화면 코드)
 │  └─ swagger-import/        # OpenAPI → ApiInput 변환 (lib/readDoc · schema · convert · uniqueNames)
 ├─ entities/
 │  └─ api/                   # API 정의(ApiInput) · 생성용 명세(Spec) · 주소 해석 · 이름 규칙 · 타입 추론/출력
@@ -163,7 +163,7 @@ interface Generator<Input, Settings> {
 - 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`NAVIGATE_EVENT`).
 - 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix)` — ids 는 메모이즈해서 넘긴다), 이미지는 눌러 크게(Esc 닫기).
 - 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
-- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 17장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
+- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 18장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
 
 ## API 코드 패턴 가이드 (`src/pages/api-patterns`)
 

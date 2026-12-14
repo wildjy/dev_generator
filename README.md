@@ -15,6 +15,8 @@
 
 > 처음 쓰는 사람은 화면 오른쪽 위 **설명서** 버튼(메뉴 › 안내 › 사용 설명서)부터 보세요. 화면 이미지와 함께 기능별 사용 방법을 단계별로 설명합니다. 화면을 바꾸면 `npm run guide:shots` 로 이미지를 다시 찍습니다.
 >
+> **API 테스트 › 실사용 화면** 탭에서는 생성 훅을 쓰는 화면 컴포넌트(Tailwind · sharedUI)를 실제로 그려 보고 코드를 복사할 수 있습니다.
+>
 > 생성 코드를 팀에서 어떻게 쓰는지(레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리)는 메뉴 › 안내 › **API 코드 패턴 가이드**, 같은 내용의 문서는 [docs/api-patterns.md](docs/api-patterns.md) 입니다.
 
 - `dist/index.html` 에 JS/CSS 가 모두 들어 있어 서버나 Node.js 가 필요 없습니다. (`vite-plugin-singlefile`)
