@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>개발 자동화 프레임</title>
+    <!-- Pretendard (로컬 폰트, SIL OFL 1.1 · public/fonts → dist/fonts) -->
+    <style>
+      @font-face {
+        font-family: "Pretendard";
+        font-weight: 700;
+        font-display: swap;
+        src: local("Pretendard Bold"),
+          url("fonts/Pretendard-Bold.woff2") format("woff2"),
+          url("fonts/Pretendard-Bold.woff") format("woff");
+      }
+      @font-face {
+        font-family: "Pretendard";
+        font-weight: 600;
+        font-display: swap;
+        src: local("Pretendard SemiBold"),
+          url("fonts/Pretendard-SemiBold.woff2") format("woff2"),
+          url("fonts/Pretendard-SemiBold.woff") format("woff");
+      }
+      @font-face {
+        font-family: "Pretendard";
+        font-weight: 500;
+        font-display: swap;
+        src: local("Pretendard Medium"),
+          url("fonts/Pretendard-Medium.woff2") format("woff2"),
+          url("fonts/Pretendard-Medium.woff") format("woff");
+      }
+      @font-face {
+        font-family: "Pretendard";
+        font-weight: 400;
+        font-display: swap;
+        src: local("Pretendard Regular"),
+          url("fonts/Pretendard-Regular.woff2") format("woff2"),
+          url("fonts/Pretendard-Regular.woff") format("woff");
+      }
+      @font-face {
+        font-family: "Pretendard";
+        font-weight: 300;
+        font-display: swap;
+        src: local("Pretendard Light"),
+          url("fonts/Pretendard-Light.woff2") format("woff2"),
+          url("fonts/Pretendard-Light.woff") format("woff");
+      }
+      @font-face {
+        font-family: "Pretendard";
+        font-weight: 100;
+        font-display: swap;
+        src: local("Pretendard Thin"),
+          url("fonts/Pretendard-Thin.woff2") format("woff2"),
+          url("fonts/Pretendard-Thin.woff") format("woff");
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

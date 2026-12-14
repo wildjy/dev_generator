@@ -1,0 +1,114 @@
+// 생성기 검증: 모든 예시 × 레벨(1~5) × (조회/변경) 조합의 출력 코드를
+// 실제 ky / @tanstack/react-query 타입으로 tsc 컴파일해 본다.
+//   npm run verify            → 컴파일 검증
+//   npm run verify -- --print → 생성된 코드도 출력
+import { build } from 'esbuild';
+import { execSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, '.verify-out');
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+await build({
+  entryPoints: [join(root, 'src/generators/apiQuery/generate.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: join(out, 'gen.mjs'),
+  logLevel: 'error',
+});
+const { generateApi, API_SAMPLES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+
+const settings = {
+  apiClientImport: "import apiClient from '@/shared/api';",
+  apiClientCall: 'apiClient()',
+  typesImportPath: '../model/{domain}.types',
+  apiImportPath: '../api',
+  stripPrefix: '/api/v1',
+};
+
+const write = (p, c) => {
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, c);
+};
+
+write(
+  join(out, 'cases/shared/api/index.ts'),
+  "import ky, { type KyInstance } from 'ky';\nexport default function apiClient(): KyInstance {\n  return ky.create({ prefixUrl: '/' });\n}\n",
+);
+
+// 변형 케이스: 각 예시를 조회/변경 양쪽으로, keyStyle 전부
+const variants = [];
+for (const sample of API_SAMPLES) {
+  const base = sample.input();
+  variants.push({ name: sample.name, input: base });
+  if (base.method !== 'GET') variants.push({ name: `${sample.name} [purpose 반전]`, input: { ...base, purpose: base.purpose === 'query' ? 'mutation' : 'query' } });
+  for (const keyStyle of ['fnName', 'domainPrefix', 'paramsObject', 'static'])
+    if (keyStyle !== base.keyStyle && base.method === 'GET') variants.push({ name: `${sample.name} [${keyStyle}]`, input: { ...base, keyStyle } });
+}
+// 엣지: 파라미터/응답 없음, text · boolean 응답, body 배열
+const GET = () => API_SAMPLES.find((x) => x.input().method === 'GET').input();
+const POST_Q = () => API_SAMPLES.find((x) => { const i = x.input(); return i.method === 'POST' && i.purpose === 'query'; }).input();
+variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...GET(), url: 'GET /api/v1/categories', fnName: 'getCategories', params: [], responseExample: '', typeName: '', unwrapKey: '' } });
+variants.push({ name: 'text 응답', input: { ...GET(), url: 'GET /api/v1/health', fnName: 'getHealth', params: [], responseExample: 'OK', typeName: '', unwrapKey: '' } });
+variants.push({ name: 'boolean 응답', input: { ...GET(), url: 'GET /api/v1/products/{productId}/in-stock', fnName: 'checkInStock', params: [{ id: 'x', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: 'true', typeName: '', unwrapKey: '', enabledBy: 'userId' } });
+variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POST /api/v1/carts/{cartId}/items', fnName: 'addCartItems', purpose: 'mutation', params: [{ id: 'z', name: 'cartId', type: 'string', in: 'path', required: true, desc: '' }], bodyExample: '[{"productId":1,"option":null},{"productId":2}]', responseExample: '{"added":2}' } });
+
+const print = process.argv.includes('--print');
+let n = 0;
+const index = [];
+for (const v of variants) {
+  for (const level of [1, 2, 3, 4, 5]) {
+    const dir = join(out, 'cases', `c${String(n++).padStart(3, '0')}`);
+    const res = generateApi(v.input, settings, level);
+    index.push(`${dir}  ←  ${v.name} / L${level}`);
+    for (const f of res.files) {
+      write(join(dir, f.path), f.code);
+      if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
+    }
+  }
+}
+writeFileSync(join(out, 'index.txt'), index.join('\n'));
+
+write(
+  join(out, 'tsconfig.json'),
+  JSON.stringify(
+    {
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'ESNext',
+        moduleResolution: 'bundler',
+        jsx: 'react-jsx',
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+        types: ['node', 'react'],
+        typeRoots: [join(root, 'node_modules/@types')],
+        baseUrl: '.',
+        paths: {
+          '@/shared/api': ['cases/shared/api/index.ts'],
+          ky: [join(root, 'node_modules/ky')],
+          '@tanstack/react-query': [join(root, 'node_modules/@tanstack/react-query')],
+          react: [join(root, 'node_modules/@types/react')],
+          'react/jsx-runtime': [join(root, 'node_modules/@types/react/jsx-runtime')],
+        },
+      },
+      include: ['cases/**/*'],
+    },
+    null,
+    2,
+  ),
+);
+
+console.log(`생성 케이스: ${n}개 (${variants.length} 입력 × 5 레벨) → tsc 검사 중...`);
+try {
+  execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
+  console.log('✔ 모든 생성 코드가 타입 검사를 통과했습니다.');
+} catch {
+  console.error(`✘ 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
+  process.exit(1);
+}

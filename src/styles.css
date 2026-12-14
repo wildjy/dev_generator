@@ -1,0 +1,77 @@
+/*
+ * Tailwind + 프레임 전용 보조 스타일 (레이아웃 · 코드 뷰어).
+ * 웹폰트/CDN 없이 로컬 폰트(Pretendard) + 시스템 폰트만 사용.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scrollbar-gutter: stable; /* 모달이 스크롤을 막아도 화면이 옆으로 밀리지 않게 */
+}
+body {
+  margin: 0;
+  font-family: theme('fontFamily.sans');
+  -webkit-font-smoothing: antialiased;
+}
+:root {
+  --bg: #f4f5f7;
+  --code-bg: #1e2230;
+  --code-text: #d7dbe6;
+}
+
+body { background: var(--bg); }
+.app { font-size: 14px; background: var(--bg); color: #1d2330; }
+code, .font-mono { font-family: Consolas, 'D2Coding', 'Courier New', monospace; }
+
+/* ── 2단 레이아웃 */
+.split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(440px, 1fr) minmax(500px, 1.15fr);
+  gap: 16px;
+  padding: 16px 20px;
+  align-items: start;
+}
+@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
+
+/* ── select 화살표 (data URI → 오프라인 OK) */
+.select-arrow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23666' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+/* ── 파라미터 행 그리드 */
+.param-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 100px 92px 48px minmax(0, 1.1fr) 76px;
+  gap: 6px;
+}
+@media (max-width: 767px) {
+  .param-grid { grid-template-columns: 1fr 1fr; }
+  .param-grid > :nth-child(1), .param-grid > :nth-child(5) { grid-column: span 2; }
+}
+.row-icon {
+  width: 24px; height: 28px; border-radius: 6px; font-size: 13px; line-height: 1;
+}
+.row-icon:hover:not(:disabled) { background: #eef1f5; color: #272727; }
+.row-icon:disabled { opacity: 0.3; cursor: default; }
+
+/* ── 코드 뷰어 */
+.code {
+  display: flex; background: var(--code-bg); color: var(--code-text); border-radius: 8px;
+  max-height: calc(100vh - 360px); min-height: 280px; overflow: auto; font-size: 12.5px; line-height: 1.6;
+}
+.code pre { margin: 0; padding: 12px 0; font-family: Consolas, 'D2Coding', 'Courier New', monospace; }
+.code-gutter {
+  padding: 12px 10px !important; text-align: right; color: #596075; user-select: none;
+  border-right: 1px solid #2c3243; position: sticky; left: 0; background: var(--code-bg);
+  white-space: pre !important;
+}
+.code-body { padding: 12px 14px !important; flex: 1; white-space: pre !important; }
+.c-com { color: #7f8aa3; font-style: italic; }
+.c-str { color: #a8d987; }
+.c-kw { color: #c79bf2; }
+.c-num { color: #f5b26b; }
+.c-type { color: #6fc3df; }
