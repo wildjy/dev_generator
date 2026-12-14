@@ -3,13 +3,13 @@
  * 완성된 CSS(Tailwind + sharedUI + 화면 스타일)의 색상 규칙마다 `.dark` 버전을 자동으로 만든다.
  * → sharedUI 컴포넌트를 하나도 고치지 않고 전체 화면에 다크모드를 적용할 수 있다.
  *
- * 변환 규칙 (HSL 기준, 색상(hue)은 유지)
- *   - 무채색 배경   : 밝은 회색/흰색 → 어두운 회색 (원래 어두운 배경은 그대로)
- *   - 무채색 글자   : 어두운 글자 → 밝은 글자 (원래 밝은 글자는 어두운/색 배경 위라 그대로)
- *   - 무채색 테두리 : 밝은 선 → 어두운 선
- *   - 유채색 배경   : 아주 옅은 틴트(blue-50 등) → 어두운 틴트, 진한 색(버튼)은 그대로
- *   - 유채색 글자   : 너무 어두운 색 → 밝게
- *   - 아이콘 배경 이미지 url(icons/x.svg) → url(icons/dark/x.svg)
+ * 변환 규칙 — 밝기만 뒤집지 않고 "역할"별 다크 팔레트(DARK)로 맞춘다
+ *   배경(무채색) : 흰색 → 카드(surface) · 아주 옅은 회색 → 안쪽 영역(inset) · 회색 → 올린 면(raised)
+ *   글자(무채색) : 진한 글자 → 주 글자 · 중간 → 보조 · 옅은 → 흐린 글자 (원래 밝은 글자는 유지)
+ *   테두리       : 옅은 선 → 구분선 · 중간 선 → 강한 구분선
+ *   유채색       : 옅은 틴트 배경 → 같은 색조의 어두운 틴트 · 어두운 글자색 → 밝게 · 진한 버튼색은 유지
+ *   아이콘 배경 이미지 url(icons/x.svg) → url(icons/dark/x.svg)
+ *   입력칸 · 페이지 배경 등은 src/styles.css 의 .dark 변수로 별도 지정
  * 제외: 이미 어두운 코드 뷰어(.code*, .c-*), 다크 전용으로 직접 쓴 규칙(.dark 포함)
  */
 
@@ -80,30 +80,74 @@ function fromHsl({ h, s, l }) {
   return { r: Math.round(f(h + 1 / 3) * 255), g: Math.round(f(h) * 255), b: Math.round(f(h - 1 / 3) * 255) };
 }
 
+/** 다크 팔레트 (GitHub 다크 계열, 약간 푸른 무채색) */
+const DARK = {
+  page: '#0d1117',
+  surface: '#161b22', // 카드 · 툴바 · 팝업
+  inset: '#1c2129', // 카드 안 옅은 영역 (gray-50 류)
+  raised: '#262c36', // 회색 면 (gray-100~200 류)
+  strong: '#343b46', // 진한 회색 면
+  line: '#2d333d', // 기본 구분선
+  lineStrong: '#3d4450', // 입력칸 테두리 등
+  text: '#e6edf3',
+  textSub: '#c3cad3',
+  textMuted: '#8b949e',
+  textFaint: '#6e7681',
+};
+const hex = (h) => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) });
+
 /** 다크 변환. 바꿀 필요 없으면 null */
 function darken(c, kind) {
   const hsl = toHsl(c);
   const { s, l } = hsl;
-  const neutral = s < 0.18 || l > 0.97 || l < 0.05;
+  const neutral = s < 0.2 || l > 0.97 || l < 0.05;
+  const keepAlpha = (rgb) => ({ ...rgb, alpha: c.alpha });
+
+  if (neutral) {
+    let t = null;
+    if (kind === 'bg') {
+      if (l >= 0.985) t = DARK.surface;
+      else if (l >= 0.94) t = DARK.inset;
+      else if (l >= 0.86) t = DARK.raised;
+      else if (l >= 0.6) t = DARK.strong;
+      else if (l >= 0.35) t = '#4a5260';
+    } else if (kind === 'fg') {
+      if (l <= 0.22) t = DARK.text;
+      else if (l <= 0.42) t = DARK.textSub;
+      else if (l <= 0.62) t = DARK.textMuted;
+      else if (l <= 0.8) t = DARK.textFaint;
+    } else if (kind === 'line') {
+      if (l >= 0.88) t = DARK.line;
+      else if (l >= 0.7) t = DARK.lineStrong;
+      else if (l >= 0.45) t = '#545d6b';
+    }
+    return t ? keepAlpha(hex(t)) : null;
+  }
+
+  // 유채색: 색조(hue)는 유지
   let nl = null;
   let ns = s;
-  if (neutral) {
-    if (kind === 'bg' && l >= 0.35) nl = 0.1 + (1 - l) * 0.5;
-    else if (kind === 'fg' && l <= 0.75) nl = 0.93 - l * 0.75;
-    else if (kind === 'line' && l >= 0.35) nl = 0.2 + (1 - l) * 0.55;
-  } else {
-    if (kind === 'bg' && l > 0.85) {
-      nl = 0.14 + (1 - l) * 0.6;
-      ns = Math.min(s, 0.45);
-    } else if (kind === 'fg' && l < 0.45) nl = 0.95 - l;
-    else if (kind === 'line' && l > 0.8) {
-      nl = 0.25 + (1 - l) * 0.5;
-      ns = Math.min(s, 0.4);
+  if (kind === 'bg') {
+    if (l > 0.85) {
+      nl = 0.16;
+      ns = Math.min(s, 0.5);
+    } else if (l > 0.7) {
+      nl = 0.24;
+      ns = Math.min(s, 0.5);
     }
+  } else if (kind === 'fg') {
+    if (l < 0.62) {
+      nl = Math.max(0.7, 1 - l * 0.6);
+      ns = Math.min(s, 0.9);
+    }
+  } else if (kind === 'line') {
+    if (l > 0.8) {
+      nl = 0.3;
+      ns = Math.min(s, 0.45);
+    } else if (l < 0.5) nl = 0.58;
   }
   if (nl === null) return null;
-  const { r, g, b } = fromHsl({ h: hsl.h, s: ns, l: nl });
-  return { r, g, b, alpha: c.alpha };
+  return keepAlpha(fromHsl({ h: hsl.h, s: ns, l: nl }));
 }
 
 const print = ({ r, g, b, alpha }) => (alpha === null ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${alpha})`);

@@ -12,9 +12,45 @@ html {
 }
 /* 다크모드 — 색상 규칙은 scripts/dark-mode.cjs 가 자동 생성, 여기엔 변수만 */
 .dark {
-  --bg: #0f1218;
+  --bg: #0d1117;
+  --code-bg: #0b0e13;
   color-scheme: dark;
 }
+/* 입력칸은 카드보다 한 단계 어둡게 (안으로 들어간 면) — 유틸리티 클래스보다 우선 */
+.dark input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.dark textarea,
+.dark select {
+  background-color: #0d1117 !important;
+  border-color: #3d4450;
+  color: #e6edf3;
+}
+.dark input:disabled,
+.dark textarea:disabled,
+.dark select:disabled {
+  background-color: #161b22 !important;
+  color: #6e7681;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #6e7681;
+}
+.dark input:focus,
+.dark textarea:focus,
+.dark select:focus {
+  border-color: #4d9fff;
+}
+/* 하단 고정 출력 버튼 뒤 그라데이션 */
+.dark .from-\[\#f4f5f7\] {
+  --tw-gradient-from: #0d1117 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(13 17 23 / 0) var(--tw-gradient-to-position) !important;
+}
+.dark .via-\[\#f4f5f7\] {
+  --tw-gradient-to: rgb(13 17 23 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), #0d1117 var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+/* 스크롤바 */
+.dark ::-webkit-scrollbar-thumb { background: #3d4450; border-radius: 8px; }
+.dark ::-webkit-scrollbar-track { background: transparent; }
 
 body { background: var(--bg); }
 .app { font-size: 14px; background: var(--bg); color: #1d2330; }
