@@ -1,0 +1,41 @@
+---
+name: add-generator
+description: dev-generator 프레임에 새 코드 생성기(메뉴의 "준비 중" 단계 — 상태·폼, UI 컴포넌트, 페이지 조립, 목 데이터·테스트 등)를 추가하는 절차. Generator 플러그인 구현, registry · 메뉴 연결, 검증 추가, 문서화까지.
+---
+
+# 새 생성기 추가
+
+프레임은 `Generator` 플러그인(`src/framework/types.ts`)을 꽂는 구조다. 작업 화면(입력 · 레벨 탭 · 출력 · 프리셋 · 설정 · 쌓기)은 `GeneratorWorkspace` 가 공통으로 제공한다.
+
+## 1. 설계 먼저
+
+- 입력(Input)과 설정(Settings) 모델을 정한다. 1단계(API 연동)의 결과를 이어받을지 결정 — 예: 상태 · 폼 단계가 `api-query:stack` 의 `ApiInput`(요청 타입 · 파라미터)을 읽어 시작값으로 쓰기.
+- 레벨 1~5 의 차이를 표로 정한다 (L3 = 팀 표준, L5 = 고급). `docs/api-generator.md` 의 레벨 표 참고.
+- 사용자에게 레벨 3 의 팀 관례(파일 위치 · 이름 규칙)를 확인한다.
+
+## 2. 구현
+
+```
+src/generators/<name>/
+├─ model.ts      # Input, Settings, 기본값
+├─ generate.ts   # LEVELS, SAMPLES, generate(), validate() (+ generateMany/itemKey/itemLabel)
+├─ Form.tsx      # 입력 화면 (framework/ui 의 Section · Field · ChipGroup …)
+└─ index.ts      # export const <name>Generator: Generator<Input, Settings>
+```
+
+- `src/framework/registry.ts` 의 `GENERATORS` 에 추가.
+- `src/framework/menu.ts` 에서 해당 단계 항목의 `status: 'ready'`, `generatorId: '<id>'`.
+- 저장 키는 자동으로 `dev-generator:<id>:input|settings|level|presets|stack`.
+- 예시(samples)는 상품 · 주문 같은 일반 도메인. 사내 데이터 금지.
+
+## 3. 검증
+
+- 생성 결과가 TypeScript 라면 `scripts/verify.mjs` 처럼 케이스 × 레벨로 파일을 만들어 `tsc` 로 검사하는 단계를 추가한다 (기존 스크립트를 확장하거나 생성기별 블록으로).
+- 실행 가능한 코드(훅 · 유틸)라면 실행 검사도 추가. React 컴포넌트는 최소한 타입 검사 + 브라우저 렌더 확인.
+- `npm run build`, `npm run verify`, 브라우저 라이트 · 다크 확인.
+
+## 4. 문서
+
+- `docs/<name>-generator.md` 새로 작성 (입력 · 레벨 표 · 규칙 · 한계) + `docs/README.md` 목록에 추가.
+- `docs/architecture.md` 메뉴 표, `docs/roadmap.md` 단계 표, 루트 README, `docs/changelog.md`.
+- `update-docs` 스킬 절차로 마무리.

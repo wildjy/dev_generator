@@ -1,0 +1,34 @@
+# 개발 자동화 프레임 — 상세 문서
+
+사용법 요약은 루트 [README.md](../README.md), 여기는 **구조 · 규칙 · 결정 사항을 자세히** 적는 곳입니다.
+
+> 문서 기준 커밋: `a63a446` (2026-12-14) — 이 커밋까지의 내용이 반영되어 있습니다.
+> 작업 후에는 [문서 갱신 규칙](#문서-갱신-규칙)대로 이 값과 해당 문서를 함께 고칩니다.
+
+| 문서 | 내용 |
+|---|---|
+| [architecture.md](architecture.md) | 전체 구조, 화면 · 메뉴, 데이터 흐름, 브라우저 저장 키, 빌드 · 다크모드 |
+| [api-generator.md](api-generator.md) | API 연동 생성기: 입력 모델, URL · curl 해석, 레벨별 출력, 쌓기 규칙, 타입 생성 |
+| [swagger-gate.md](swagger-gate.md) | 게이트(로컬 중계 서버)와 Swagger → 입력값 변환 규칙 |
+| [testing.md](testing.md) | `npm run verify`(타입 · 실행 검사), API 테스트 페이지, 브라우저 점검 방법 |
+| [decisions.md](decisions.md) | 정해진 방향 · 제약 (공개 저장소, sharedUI, 오프라인 …) |
+| [changelog.md](changelog.md) | 커밋 단위 변경 이력 |
+| [roadmap.md](roadmap.md) | 남은 일 · 알려진 한계 |
+
+Claude 작업용 절차서는 [`.claude/skills/`](../.claude/skills) 에 있습니다.
+
+| 스킬 | 쓰는 때 |
+|---|---|
+| `dev-generator` | 이 저장소에서 기능을 고치거나 추가할 때 (명령 · 구조 · 지켜야 할 규칙) |
+| `update-docs` | 작업을 마친 뒤 문서를 최신으로 맞출 때 |
+| `add-generator` | 메뉴의 "준비 중" 단계(상태 · 폼, UI 컴포넌트 …)를 새 생성기로 만들 때 |
+
+## 문서 갱신 규칙
+
+작업(커밋)을 마칠 때마다:
+
+1. [changelog.md](changelog.md) 맨 위에 항목 추가 (커밋 · 날짜 · 무엇을 · 왜 · 검증 결과).
+2. 바뀐 영역의 문서를 고친다 — 어느 문서인지는 `update-docs` 스킬의 대응표 참고.
+3. 위의 **문서 기준 커밋**을 최신 커밋으로 바꾼다.
+4. 사용자가 쓰는 방법이 바뀌었으면 루트 README 도 고친다.
+5. 공개 저장소이므로 사내 주소 · 회사명 · 업무 데이터는 문서에도 쓰지 않는다 (예시는 `example.com`, 상품 · 주문).

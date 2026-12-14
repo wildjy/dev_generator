@@ -1,0 +1,98 @@
+# Swagger 연결 · 게이트
+
+목표: **어떤 Swagger(OpenAPI) 서버든 연결 정보만 넣으면, API 를 골라 "API 연동" 입력값을 자동으로 채우고 같은 방식으로 생성**한다.
+
+```
+브라우저 (http://127.0.0.1:5180, window.__GATE__ = { token })
+   │  /__gate/proxy  (x-gate-token, x-gate-url)
+   ▼
+게이트 scripts/gate.mjs  ── 쿠키 보관 (호스트별, 메모리)
+   │  일반 HTTP 요청 (CORS 없음)
+   ▼
+Swagger 문서 · 실제 API 서버
+```
+
+## 게이트 (`scripts/gate.mjs`)
+
+```bash
+npm run build && npm run gate      # 브라우저 자동 열기 (--open)
+GATE_PORT=5190 npm run gate        # 포트 변경
+```
+
+- Node 기본 모듈만 쓴다 (의존성 없음, Node 18+ 의 `fetch`).
+- `GET /` → `dist/index.html` 에 `<script>window.__GATE__={token,port,version}</script>` 를 넣어 준다. 그 밖의 경로는 `dist/` 정적 파일 (상위 폴더 접근 차단).
+- 게이트 API (모두 `x-gate-token` 필요, Origin 이 있으면 `http://127.0.0.1:<port>` · `http://localhost:<port>` 만):
+
+| 경로 | 동작 |
+|---|---|
+| `ANY /__gate/proxy` | `x-gate-url` 의 주소로 같은 메서드 · 헤더 · 본문을 보내고 응답을 그대로 돌려준다. 보관한 쿠키 + `x-gate-cookie` 를 붙인다. 응답의 `Set-Cookie` 는 보관하고 `x-gate-stored-cookies` 로 이름을 알려 준다. `x-gate-ms` = 걸린 시간. 리다이렉트는 따라가지 않음, 30초 제한 |
+| `GET /__gate/status` | `{ ok, cookies: [{ host, names }] }` |
+| `POST /__gate/cookie` | `{ url, cookie }` — 그 호스트의 쿠키를 `a=1; b=2` 로 통째로 지정, 빈 값이면 삭제 |
+
+- 연결 실패는 `502 { gateError, code }`. 프런트의 `gateFetch` 가 이를 브라우저 fetch 처럼 `TypeError('게이트: …')` 로 바꾼다 → API 테스트에서 "네트워크 오류" 로 분류.
+- **보안**: `127.0.0.1` 에만 열림 / 실행마다 새 토큰 → 다른 사이트에서 게이트를 이용할 수 없음 / 쿠키는 메모리에만, 게이트를 끄면 사라짐 / `hop-by-hop` · `cookie` · `origin` · `referer` · `sec-*` 헤더는 전달하지 않음.
+
+## 프런트 (`src/framework/gate.ts`)
+
+- `hasGate()` — `window.__GATE__` 가 있는지 (= 게이트로 열었는지). `file://` 이면 false → 기존처럼 오프라인 동작.
+- `gateFetch(input, init)` — fetch 와 같은 모양. API 테스트의 "실제 서버" 모드는 게이트가 있으면 이것으로 호출한다.
+- `gateStatus()`, `gateSetCookie(url, cookie)`.
+
+## Swagger 연결 페이지 (`src/swagger/SwaggerPage.tsx`)
+
+1. **연결 정보 (프로필)** — 이 PC 의 localStorage 에만 저장, 여러 개를 바꿔 가며 사용.
+   - Swagger 주소: 화면 주소 그대로 넣으면 문서 위치를 차례로 찾는다 — 입력값, `…-json`(NestJS), `/swagger-json`, `/v3/api-docs`(Spring), `/swagger/v1/swagger.json`(.NET), `/openapi.json`, `/swagger.json`, `/api-docs`, `/api-json`, origin 기준 `/v3/api-docs` …
+   - API 서버 주소 (비우면 Swagger 주소의 origin), 공통 prefix (비우면 문서 경로들의 공통 앞부분), 공통 응답 래퍼 키.
+   - 연결에 성공하면 프로필과 문서를 자동 저장 (`swagger:doc:<id>`).
+   - 게이트 없이: 문서 JSON 을 **파일로 불러오기**.
+   - **프로젝트 설정에 반영**: `api-query:settings.stripPrefix` 와 API 테스트 서버 주소를 바꾼다.
+2. **인증** — 로그인 요청(`GET /…/login?userId=…`)을 게이트로 실행해 받은 쿠키를 보관하거나, 브라우저에서 복사한 쿠키를 직접 넣는다. 보관 중인 쿠키 이름 표시.
+3. **API 목록** — 검색(경로 · 요약 · operationId, 여러 단어), 태그 · 메서드 필터, `인증` · `쌓임` 표시, deprecated 는 취소선. 누르면 오른쪽에 변환 결과 + 생성될 L3 타입 미리보기.
+4. **쌓기** — 선택한 API 를 `api-query:stack` 에 넣는다. 같은 Swagger API(`schema.from` = `METHOD path`)는 갱신(사용자가 바꾼 함수명 · 도메인 · 타입 이름 유지). 마지막 API 를 입력창(`api-query:input`)에 띄우고, prefix · 테스트 서버 주소가 비어 있으면 채운다. "쌓고 API 연동으로 ▶" 는 페이지 이동까지.
+
+## 변환 규칙 (`src/swagger/openapi.ts`)
+
+`readOpenApi(raw)` → `{ version, title, serverUrl, ops, commonPrefix }`, `toApiInput(doc, op, base, { unwrapKey })` → `{ input, notes }`.
+
+| 항목 | 규칙 |
+|---|---|
+| 지원 형식 | OpenAPI 3.x, Swagger 2.0 (`definitions`, `in: body`, `host + basePath`) |
+| 메서드 · 용도 | GET → 조회. POST 는 요약 · 함수명에 `조회 · 목록 · 검색 · search · list · find · query` 가 있으면 조회, 그 외 변경. PUT/PATCH/DELETE → 변경 |
+| 함수명 | `operationId` 의 `_` 뒤 (`ProductController_getList` → `getList`). 없거나 JS 예약어(`delete` 등)면 경로로 제안 |
+| 도메인 | `operationId` 의 컨트롤러 이름 (`ProductController` → `product`), 없으면 prefix 뒤 첫 경로 |
+| 파라미터 | path-level + operation-level 병합. path/query 만 생성 대상 (header · cookie 는 안내). 타입: integer/number → `number`, boolean, 배열 → `number[]`/`string[]`, `oneOf` 는 함께 적힌 `type` 우선. 필수 · 설명 그대로 |
+| 주소 | `METHOD path?q={q}` |
+| 요청 본문 | `requestBody` 의 JSON 스키마 → 구조 + 예시. multipart/form 은 생성하지 않고 안내 |
+| 응답 | 200 · 201 · 2xx · default 중 첫 번째의 JSON 스키마 → 구조 + 예시, `typeName` = `$ref` 이름에서 `DTO`/`Dto` 제거 (배열이면 요소 이름, 인라인 객체면 `XxxResponse`). text → `text`. 스키마 없음: 변경용은 `void`, 조회용은 안내 |
+| 래퍼 | 프로필의 래퍼 키가 응답 스키마 최상위에 있을 때만 `unwrapKey` 설정 (타입 이름은 안쪽 스키마 이름) |
+| 설명 | `summary — description` |
+
+스키마 → 구조 (`schemaToShape`):
+
+| 스키마 | 결과 |
+|---|---|
+| `$ref` | 따라가서 변환, 객체에 스키마 이름(`name`) 부여. 같은 경로에서 다시 만나면(순환) `unknown` |
+| `allOf` | 객체 필드 합치기 + required 합치기. 하나뿐이면 그것 (nullable 래핑 패턴) |
+| `oneOf` / `anyOf` | `type` 이 함께 있으면 그 타입, 아니면 유니온 (같은 원시 타입 중복 제거) |
+| `nullable: true`, `type: [..., 'null']` | `| null` |
+| `enum` | 원시 + `enum` (리터럴 유니온), `null` 포함이면 `| null` |
+| `required` 에 없는 속성 | `?` |
+| 속성 없는 객체 · `additionalProperties` | `unknown` |
+| `description` | 필드 JSDoc |
+
+예시 값(`exampleFromShape`): `example` → `default` → `enum[0]` → 타입 기본값(0 · true · 키 이름, 날짜 같은 키는 ISO 문자열). 배열은 요소 1개, 유니온은 null 이 아닌 첫 선택지.
+
+함수명 충돌 (`uniqueFnNames(inputs, taken)`): L1/L2 는 api 파일에 함수가 나란히 export 되고 훅 이름도 겹치므로 **도메인이 달라도 전체에서 유일**해야 한다. 겹치면 도메인 이름을 붙이고(`getGrade` → `getGradeRegularTest`), 그래도 겹치면 번호.
+
+## 알려진 한계
+
+- 순환 참조 스키마의 안쪽은 `unknown` (예: 트리의 `children`).
+- 파라미터 `enum` 은 타입에 반영하지 않음 (`string` / `number`).
+- 헤더 · 쿠키 파라미터, 파일 업로드 본문은 생성 코드에 넣지 않음.
+- 실제 응답에만 있는 공통 래퍼(인터셉터)는 스키마에 없으면 알 수 없다 → 래퍼 키 지정 또는 예시를 실제 응답으로 교체.
+- 게이트 쿠키는 경로 · 만료 세부 규칙 없이 호스트 단위로만 보관.
+
+## 검증
+
+- 예시 문서 `scripts/fixtures/openapi-sample.json` (allOf · oneOf · nullable · enum · 배열 쿼리 · 순환 · 래퍼 · text · 204 · 예약어 · 헤더 파라미터)이 `npm run verify` 에 항상 포함된다.
+- 실제 문서 전체 검사: `npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]` — 모든 API 를 쌓아 L1~L5 생성 → 타입 검사 → 목 서버 실행 검사. 사내 문서는 저장소 밖(임시 폴더)에 두고 이 옵션으로만 쓴다.

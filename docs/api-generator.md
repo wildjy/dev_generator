@@ -1,0 +1,124 @@
+# API 연동 생성기 (`src/generators/apiQuery`)
+
+API 하나(또는 여럿)를 받아 **타입 · API 호출 함수 · useQuery/useMutation 훅**을 레벨 1~5 로 만든다.
+
+## 처리 흐름
+
+```
+ApiInput (폼 입력 · Swagger 변환 결과)
+  └─ buildSpec()  spec.ts ── 정규화: 경로 · 파라미터 정렬 · body 방식 · 응답 타입 모델 · 경고
+       ├─ genTypes()   genTypes.ts / printType.ts ── model/{domain}.types.ts
+       ├─ genApi       genApi.ts   ── api/index.ts
+       └─ genQuery     genQuery.ts ── queries/{domain}.queries.ts · {domain}.mutations.ts (L1 은 ui/*.tsx)
+  generate.ts: generateApi(input) = generateApiStack([input]) / 쌓기 · 도메인별 파일 합치기
+```
+
+| 파일 | 역할 |
+|---|---|
+| `model.ts` | `ApiInput`, `ApiSettings`, `ParamRow`, 기본값, `isArrayType`, `schemaShape` |
+| `parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 함수명 제안(`suggestFnName`) |
+| `inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
+| `printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |
+| `spec.ts` | `buildSpec`, 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor`), `wireRespExpr` |
+| `genTypes.ts` / `genApi.ts` / `genQuery.ts` | 레벨별 코드 조립 |
+| `generate.ts` | 레벨 설명(`API_LEVELS`), 예시 7종(`API_SAMPLES`), 쌓기(`generateApiStack`), 검증(`validateApi`), `apiItemKey` |
+| `Form.tsx` | 입력 화면 (① 주소 ② 메서드 · 용도 ③ 이름 ④ 파라미터 ⑤ queryKey · 옵션 ⑥ 응답 ⑦ 요청 본문) |
+| `naming.ts` | camel / Pascal, 식별자 검사, 단수형, 훅 이름 |
+
+## 입력 (`ApiInput`)
+
+| 필드 | 설명 |
+|---|---|
+| `url` | `GET /api/v1/products/{id}?page={page}` · 전체 URL · curl. 경로 파라미터는 `{x}` 또는 `:x` |
+| `method`, `purpose` | GET 은 조회만. POST 이상은 조회용(useQuery) / 변경용(useMutation) 선택 |
+| `domain` | 파일 · 객체 이름 단위 (`product` → `productApi`, `model/product.types.ts`) |
+| `fnName`, `hookName` | 훅 이름은 비우면 자동 (`useGetProducts`, `useUpdateProductMutation`) |
+| `params: ParamRow[]` | `name · type · in(path/query/body) · required · desc`. 타입: `string` `number` `boolean` `string[]` `number[]` |
+| `keyStyle` | `fnName` · `domainPrefix` · `paramsObject` · `static` |
+| `staleTime`, `refetchOnWindowFocus`, `enabledBy` | 조회 옵션. `enabledBy` = 추가 enabled 조건 인자 (예: userId) |
+| `invalidateKeys` | 변경 성공 후 무효화할 조회 함수명 (쉼표) |
+| `typeName`, `responseKind`, `responseExample`, `unwrapKey` | 응답. `auto`/`json`/`text`/`void`, 공통 래퍼 키(예: `data`) |
+| `bodyExample` | 요청 본문 예시 JSON |
+| `schema?` | Swagger 에서 온 구조 `{ response?, body?, from? }` — 아래 "타입 생성" 참고 |
+
+`ApiSettings`(⚙ 프로젝트 설정): `apiClientImport`, `apiClientCall`(예: `apiClient()`), `typesImportPath`(`{domain}` 치환), `apiImportPath`, `stripPrefix`(apiClient prefixUrl 에 포함된 경로 → 상대경로에서 뺀다).
+
+## 주소 해석 (`parseUrl`)
+
+- 형태: `METHOD 경로`, 전체 URL, 상대경로, **curl** (`-X` / `--request` / `-XPOST`, `-d` / `--data*` / `--json`, `--url`, 따옴표, 줄 끝 `\` `^` `` ` `` 이어쓰기). `-X` 없이 `-d` 만 있으면 POST.
+- 분석 결과 `normalized` = `METHOD url` 한 줄. 폼은 curl 을 이 형태로 바꿔 저장하고, `-d` 본문이 JSON 이면 본문 예시 칸을 채운다.
+- 쿼리: 같은 키가 여러 번(`ids=1&ids=2`, `ids[]=1`) → `number[]` / `string[]`. 한 번이면 값 모양으로 `number` / `boolean` / `string`. `{x}` 값은 string.
+- `%7Bx%7D` 처럼 인코딩된 경로 파라미터도 인식.
+- "URL 분석" 으로 추가된 파라미터는 모두 **필수**로 들어간다 (화면에 빨간 안내).
+
+## 인자 규칙
+
+- **L1~L3 위치 인자** (`positionalArgs`): path + query(필수 먼저) → body 행 또는 `body` → 필수 뒤에 `enabledBy` → 선택 인자.
+- **L4~L5 단일 객체** (`objectArgs`): `params: XxxParams`(path · query · body 를 한 객체로). body 예시만 있고 path/query 가 없으면 `params: XxxRequest`.
+- **mutation 변수**: L4+ 는 params 객체. 그 외 인자 0개 → `void`, 1개 → 그 값, 여럿 → 객체.
+- **enabled**: 필수 원시 파라미터가 있으면 자동 (`number` → `!= null`, 배열 → `.length > 0`, 그 외 `!!x`) + `enabledBy`.
+
+## 쿼리스트링
+
+| 상황 | L1 (fetch) | L2 · L3 (ky) | L4 · L5 (ky) |
+|---|---|---|---|
+| 필수 · 단일 값만 | URL 템플릿 `?a=${a}` | URL 템플릿 | `searchParams: { a }` |
+| 선택 파라미터 있음 | `URLSearchParams` 에 값 있는 것만 `set` | `searchParams: { a, b }` (undefined 는 ky 가 제외) | 같음 |
+| 배열 파라미터 있음 | `for (const v of ids) query.append('ids', String(v))` | `const searchParams = new URLSearchParams()` … `{ searchParams }` | 같음 |
+
+값을 넣지 않은 선택 쿼리는 어떤 레벨에서도 `page=` 처럼 빈 값으로 나가지 않는다.
+
+## 레벨별 출력
+
+| 레벨 | 파일 | 특징 |
+|---|---|---|
+| L1 기본 | `api/index.ts`, `model/*.types.ts`, `ui/{domain}.queries.tsx` | `fetch` 직접 호출, 컴포넌트 안에서 바로 `useQuery`/`useMutation` (`XxxExample` 컴포넌트), 실패 시 `요청 실패: 404` |
+| L2 분리 | + `queries/*.ts` | 공통 `apiClient`(ky), 중첩 객체 interface 분리, 커스텀 훅 + enabled |
+| L3 팀 표준 | | 도메인 객체 `xxxApi`, JSDoc · 예시 주석, `queryKeys` + `queryOptions` 객체 + 훅, `export default queryOptions` |
+| L4 타입 안전 | | `Params` 단일 객체, `ApiResponse<T>`, `searchParams` · `AbortSignal`, Key Factory + v5 `queryOptions()`, `select` 제네릭, `UseMutationOptions` |
+| L5 고급 | | 엔드포인트 상수, 런타임 타입 가드 `isXxx()` + 구조 다르면 `warnShape`, Suspense · `prefetchXxx` · `invalidateXxx` 헬퍼, `keepPreviousData`, `mutationKey` + `onSettled` |
+
+### 응답
+
+- 래퍼(`unwrapKey`): 응답 최상위의 그 키만 꺼내 반환. L1~L3 은 구체 타입(`XxxResponse`), L4+ 는 `ApiResponse<T>`.
+- `void`: 변경용이면 `Promise<void>`. **조회용인데 void** 면 `return null` (React Query 는 `undefined` 데이터를 오류로 본다) + 경고.
+- `text`: `response.text()` / `string`.
+- 예시가 비면 `unknown` + 경고.
+
+### queryKey · 무효화
+
+| keyStyle | 키 |
+|---|---|
+| `fnName` (기본) | `['getProducts', categoryId]` |
+| `domainPrefix` | `['product', 'getProducts', categoryId]` → 도메인 단위 일괄 무효화 가능 |
+| `paramsObject` | `['getProducts', { categoryId }]` (L4+ 는 params 객체) |
+| `static` | `['getProducts']` (파라미터 있으면 경고) |
+
+변경 훅의 무효화: `invalidateKeys` 에 적은 조회마다 `invalidateQueries`. 키 모양은 **쌓여 있는 그 조회의 keyStyle · 도메인**을 따른다. 비어 있고 자신이 `domainPrefix` 면 도메인 전체(`['product']`).
+
+## 타입 생성
+
+1. **예시 추론** (`inferType.infer`): 배열 요소를 모두 병합 → 일부 요소에만 있는 키는 `?`, `null` 은 `| null`, 빈 배열은 `unknown[]`, 예시가 `null` 뿐이면 `unknown` + TODO 주석.
+2. **Swagger 스키마** (`ApiInput.schema`): `{ example, shape }` 로 저장. **입력칸 예시가 `example` 과 같을 때만** `shape` 를 쓰고(`schemaShape`), 사용자가 예시를 고치면 예시 추론으로 돌아간다. 폼에 "◆ Swagger 스키마로 타입 생성" 표시.
+   - `Shape` 확장: 객체 `name`(스키마 이름 → 중첩 타입 이름), 필드 `desc`(→ JSDoc), 원시 `enum`(→ `'A' | 'B'`).
+3. **이름** (`buildModel`): 루트 = `typeName` 또는 함수명 기반(`getProducts` → `Products`), 중첩 = 키 이름 Pascal(배열은 단수형), `Item`/`Data`/`Info` 같은 흔한 이름은 부모 이름을 붙임, L3+ 는 같은 구조 중복 제거.
+4. 필드 없는 객체는 `export type X = Record<string, never>;` (interface 로 쓰면 문법 오류).
+5. L5 가드: 객체마다 `isXxx`, 선택 필드는 `undefined` 허용, 유니온에 `unknown` 이 있으면 `true` (TS 좁히기 보호).
+
+## 쌓기 (`generateApiStack`)
+
+- 출력할 때마다 입력이 목록에 쌓이고(같은 `domain.fnName` 은 갱신), **목록 전체를 다시 생성**한다.
+- 도메인별로 타입 파일 · queries/mutations 파일을 합친다. api 파일은 하나.
+- **타입 이름 충돌**: 먼저 쌓인 API 와 이름은 같은데 모양이 다르면 `taken` 으로 다시 만들어 `…2` 를 붙인다. `XxxParams` / `XxxRequest` 도 포함(→ 함수 시그니처와 선언이 항상 같은 이름). 같은 이름 · 같은 모양이면 한 번만 선언, 여러 도메인이면 처음 선언한 도메인에서만 import.
+- 훅 이름이 겹치면 경고. Swagger 에서 쌓을 때는 `uniqueFnNames` 가 미리 피한다 (→ swagger-gate.md).
+
+## 경고 (출력 패널)
+
+`spec.warnings` — URL 과 파라미터 불일치, 식별자가 아닌 이름, GET 에 body, static 키인데 파라미터 있음, 예시 JSON 파싱 실패, 래퍼 키 없음, 응답 예시 없음, 조회용 void 등.
+
+## 생성 규칙을 바꿀 때
+
+1. `src/generators/apiQuery/**` 수정
+2. `npm run verify` (→ testing.md) — 실패 케이스는 `.verify-out/index.txt` 에서 위치 확인
+3. 일부러 망가뜨려 검사가 잡는지 확인하면 더 좋다 (경로 · 쿼리 · 래퍼 · 키 등)
+4. 예시(`API_SAMPLES`)나 검증 케이스(`scripts/verify.mjs`)에 새 경우를 추가

@@ -1,0 +1,64 @@
+# 검증 · 테스트
+
+세 겹으로 확인한다: **① `npm run verify`(Node, 자동)** · **② API 테스트 페이지(브라우저, 눈으로)** · **③ 브라우저 점검(헤드리스 Chrome, 작업할 때)**.
+
+## ① `npm run verify` (`scripts/verify.mjs`)
+
+```bash
+npm run verify
+npm run verify -- --print                                   # 생성 코드 출력
+npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
+```
+
+1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST 등 13개 (`parseCases`).
+2. **케이스 생성** — `.verify-out/cases/cNNN/` 에 파일로 쓴다. 목록은 `.verify-out/index.txt`.
+   - 예시 7종 × (조회/변경 반전 · keyStyle 4종) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST) = 단일 26
+   - 쌓기 4묶음 (예시 전부 · 도메인 prefix 무효화 · 같은 모양 공유 · keyStyle 혼합)
+   - 예시 Swagger 문서: 전체 쌓기 + API 하나씩
+   - `--openapi`: 그 문서 전체 쌓기 (+ `--singles` 면 하나씩)
+   - 모두 L1~L5
+3. **tsc 타입 검사** — `ky` · `@tanstack/react-query` · `@types/react` 실제 타입으로 `strict` 검사.
+4. **실행 검사** (`scripts/verify-runtime.mjs`) — 케이스마다 esbuild 로 묶어 실제로 실행한다.
+   - `@/shared/api` → ky 스텁(목 서버 주소), `@tanstack/react-query` → 훅 옵션을 가로채는 shim (렌더 없이 진짜 `QueryClient` 로 실행)
+   - Node http 목 서버가 `responseExample` 을 돌려준다 (메서드 + 경로 정규식으로 라우팅). L1 의 상대 · 절대 주소 fetch 도 목 서버로 돌린다.
+   - 확인 항목:
+     - 요청: 메서드, 경로(파라미터 치환 · 인코딩), 쿼리 값(배열은 `getAll` 순서까지), 정의되지 않은 쿼리 없음, 본문
+     - **선택 쿼리를 비우고 호출하면 쿼리스트링에서 빠지는지**
+     - 반환값 (래퍼 해제, 변경 void → `undefined`, 조회 void → `null`)
+     - queryKey: 같은 인자 → 같은 키, 다른 인자 → 다른 키 (static 제외)
+     - L5: prefetch 가 훅과 같은 키에 들어가는지, 구조가 다르면 경고가 뜨는지 (필수 필드가 있는 응답만)
+     - 변경: 무효화 대상 조회를 먼저 캐시에 올리고, 실행 후 `isInvalidated` 인지 (없으면 `invalidateQueries` 호출 확인)
+   - Swagger 문서 케이스는 문서마다 prefix 설정이 달라 `runRuntime` 을 따로 돌린다.
+
+결과 예 (문서 기준 커밋): 205 케이스, 실행 검사 3,760개 통과. 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
+
+**검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
+
+## ② API 테스트 페이지 (`src/tester`)
+
+메뉴 › 검증 › API 테스트, 또는 출력 패널의 "실행 테스트 ▶". 쌓인 API 의 **생성 코드를 브라우저에서 그대로 실행**한다.
+
+- 실행기 (`runtime.ts`): 생성 파일을 `sucrase` 로 TS → CJS 변환 후 `new Function` 으로 실행. 모듈 해석 — 상대경로, `apiImportPath`, 타입 경로, 외부(`ky`, react-query shim, `react`), apiClient 모듈(Proxy, 호출 · ky 메서드 모두 가능).
+- 요청 기록 fetch (`tracedFetch`): 모든 요청 · 응답(헤더 · 본문 · 시간)을 기록. ky 는 `timeout 3000`, `retry 0`. 전체 실행 제한 6초(`RunnerTimeout`, L1 fetch 는 시간 제한이 없음을 알려 줌).
+- **목 서버 시나리오 11개**: 정상 · 느린 응답(1.5초) · 구조 다름(첫 키 제거 + 숫자 → 문자열) · 빈 응답(204) · HTML · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과. "시나리오 전체" = 비교표.
+- **실제 서버**: 서버 주소 + 헤더. 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
+- **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
+- **응답 타입 검사** (`checkType`): 받은 값을 생성 타입 구조와 필드별로 비교 — 일치 · 누락 · 타입 다름 · 추가 필드.
+- React Query: queryKey · 상태 · 실패 횟수 · 무효화된 조회 · L5 구조 경고. 입력 값: path · query · body, 배열은 쉼표 구분, 선택 값은 비우면 안 보냄.
+
+## ③ 브라우저 점검 (작업할 때)
+
+헤드리스 Chrome 을 CDP(WebSocket)로 조작하는 일회성 스크립트를 임시 폴더에 만들어 쓴다 (저장소에 넣지 않음).
+
+- `dist/index.html` 을 `file://` 로, 또는 게이트를 띄우고 `http://127.0.0.1:5180` 으로 연다.
+- React 입력은 네이티브 setter + `input` 이벤트로 값을 넣는다. 클릭은 가능하면 `Input.dispatchMouseEvent`(실제 마우스)로 — JS `click()` 은 다른 요소에 가려진 버튼도 눌러 버려 문제를 숨긴다 (팝업 X 버튼 사례).
+- 확인한 흐름: 예시 쌓기 → 출력 → API 테스트 L1~L5 · 시나리오 전체 / curl 붙여넣기 → URL 분석 → 출력 / Swagger 연결 → 검색 → 미리보기 → 쌓기 → API 연동 → API 테스트(실제 서버, 게이트) / 다크모드 캡처 / 콘솔 오류 없음.
+- 다크모드 점검: 화면 요소의 계산된 색을 모아 밝은 배경 · 어두운 글자가 남았는지 확인.
+
+## 작업 후 체크리스트
+
+- [ ] `npm run build` (tsc 포함) 통과
+- [ ] `npm run verify` 통과 (생성 규칙 · 변환기를 건드렸다면 필수)
+- [ ] 화면을 바꿨다면 브라우저로 라이트 · 다크 확인
+- [ ] 공개 저장소 점검: 사내 주소 · 회사명 문자열이 diff · `dist/index.html` 에 없는지
+- [ ] 문서 갱신 (docs/README.md 의 갱신 규칙)
