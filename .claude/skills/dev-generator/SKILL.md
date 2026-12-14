@@ -24,7 +24,8 @@ npm run build      # tsc -b + vite build → dist/index.html (dist 는 커밋한
 npm run verify     # FSD 규칙 → 주소 해석 → 생성 → tsc → 목 서버 실행 검사
 npm run check:fsd  # FSD 의존 규칙만 검사
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]   # 실제 Swagger 전체 검사
-npm run gate       # 게이트 (http://127.0.0.1:5180), 빌드 후
+npm run gate       # 빌드 후 게이트 (http://127.0.0.1:5180) — pregate 가 build 를 먼저 실행
+npm run dev        # 빌드 후 vite 개발 서버 — predev 가 build 를 먼저 실행
 npm run icons      # public/icons 아이콘 다시 그리기
 ```
 

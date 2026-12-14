@@ -33,7 +33,7 @@ export function CodeBlock({ code }: { code: string }) {
       <pre className="code-gutter" aria-hidden>
         {Array.from({ length: lineCount }, (_, i) => i + 1).join('\n')}
       </pre>
-      <pre className="code-body">
+      <pre className="code-body scrollbar-thin">
         <code>{nodes}</code>
       </pre>
     </div>

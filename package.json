@@ -4,12 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "npm run build",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "verify": "node scripts/check-fsd.mjs && node scripts/verify.mjs",
     "check:fsd": "node scripts/check-fsd.mjs",
+    "pregate": "npm run build",
     "gate": "node scripts/gate.mjs --open",
     "icons": "node scripts/draw-icons.mjs"
   },

@@ -15,7 +15,7 @@ Swagger 문서 · 실제 API 서버
 ## 게이트 (`scripts/gate.mjs`)
 
 ```bash
-npm run build && npm run gate      # 브라우저 자동 열기 (--open)
+npm run gate                       # 빌드(pregate) 후 게이트 시작 · 브라우저 자동 열기 (--open)
 GATE_PORT=5190 npm run gate        # 포트 변경
 ```
 

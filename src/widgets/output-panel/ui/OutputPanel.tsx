@@ -83,7 +83,7 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate,
 
           {/* 파일 탭 — sharedUI Tab (type4 밑줄) */}
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <Tab initTab={idx} modeType="type4" addClass="min-w-0 max-w-full overflow-x-auto">
+            <Tab initTab={idx} modeType="type4" addClass="min-w-0 max-w-full overflow-x-auto scrollbar-thin">
               <Tab.List>
                 <Tab.Button addClass="px-3 py-2 whitespace-nowrap text-sm sm:text-sm md:text-sm lg:text-sm xl:text-sm" returnIndex={setTabIdx}>
                   전체 합본

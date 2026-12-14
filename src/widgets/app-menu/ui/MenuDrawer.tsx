@@ -26,7 +26,7 @@ export function MenuDrawer({ open, active, onSelect, onClose }: { open: boolean;
             닫기 ✕
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-5">
+        <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-3 flex flex-col gap-5">
           {MENU.map((g) => (
             <div key={g.title}>
               <p className="px-2 text-2xs font-semi text-gray-500">{g.title}</p>

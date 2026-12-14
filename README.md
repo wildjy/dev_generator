@@ -9,7 +9,7 @@
 
 | 상황 | 방법 |
 |---|---|
-| 개발 PC (인터넷 O) | `npm install` → `npm run dev` |
+| 개발 PC (인터넷 O) | `npm install` → `npm run dev` (빌드도 먼저 함께 실행 — `dist/` 갱신) |
 | 배포용 빌드 | `npm run build` → `dist/` 생성 |
 | **폐쇄망 PC** | `dist/` 폴더(`index.html` + `fonts/` + `icons/`)만 복사 → `index.html` 더블클릭 |
 
@@ -40,8 +40,7 @@
 실제 Swagger(OpenAPI) 문서에 연결해 API 를 고르면 **"API 연동" 입력값을 자동으로 채워 쌓습니다.**
 
 ```bash
-npm run build
-npm run gate        # http://127.0.0.1:5180 이 열림 (GATE_PORT 로 포트 변경)
+npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로 포트 변경)
 ```
 
 - **게이트**(`scripts/gate.mjs`): 내 PC 에서만 열리는 작은 중계 서버입니다. 페이지 대신 Swagger 문서 · API 를 호출하므로 CORS 제약이 없고, 서버가 준 로그인 쿠키를 보관해 다음 요청에 붙입니다.

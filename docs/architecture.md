@@ -134,6 +134,7 @@ interface Generator<Input, Settings> {
 ## 빌드 · 배포
 
 - `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 958KB / gzip 269KB) + `dist/fonts` · `dist/icons`.
+- `npm run dev` · `npm run gate` 는 `predev` · `pregate` 로 빌드를 먼저 실행한다 (게이트는 `dist/index.html` 을 제공하므로 항상 최신 빌드로 열린다). 그래서 실행할 때마다 `dist/` 가 바뀐다.
 - 폐쇄망 PC 에는 `dist` 폴더만 복사해 `index.html` 을 더블클릭(`file://`)해도 동작한다. `dist/` 는 저장소에 커밋한다.
 - `@/` 별칭 = `src/`, `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체 (`vite.config.ts`, `tsconfig.json`).
 - 번들 크기의 대부분은 API 테스트용 `sucrase`(TS → JS 변환) · `ky` · `query-core`.

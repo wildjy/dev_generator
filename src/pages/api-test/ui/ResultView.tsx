@@ -100,7 +100,7 @@ export function ResultView({ r, spec }: { r: RunResult; spec?: Spec }) {
           <p className="text-2xs text-gray-500">
             받은 값을 생성된 타입 <b className="font-mono">{r.expectedType}</b> (응답 예시 기준)과 비교했습니다. TypeScript 타입은 실행 중에 검사되지 않으므로, 다르면 화면에서 undefined 를 읽는 오류로 이어질 수 있습니다.
           </p>
-          <div className="max-h-[320px] overflow-auto rounded-lg border border-grayBlue-100">
+          <div className="max-h-[320px] overflow-auto scrollbar-thin rounded-lg border border-grayBlue-100">
             <table className="plain-table w-full text-2xs">
               <thead className="sticky top-0 bg-grayBlue-50 text-gray-600">
                 <tr>

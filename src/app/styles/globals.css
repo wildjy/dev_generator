@@ -90,6 +90,10 @@ pre {
     text-wrap: balance;
   }
 
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+
   .scroll::-webkit-scrollbar {
     width: 0.25rem;
     height: 0.25rem;
