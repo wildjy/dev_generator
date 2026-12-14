@@ -21,7 +21,7 @@ const positionalJson = (s: Spec): string | null => {
 
 /** 응답 반환부 (ky). varName = 응답 객체 */
 function kyReturn(s: Spec, pad: string): string[] {
-  if (s.respKind === 'void') return [];
+  if (s.respKind === 'void') return s.isMutation ? [] : [`${pad}return null;`];
   if (s.respKind === 'text') return [`${pad}return response.text();`];
   if (s.wrapper) {
     return [`${pad}const result = await response.json<${wireRespExpr(s)}>();`, `${pad}return ${access('result', s.wrapper.key)};`];
@@ -48,7 +48,9 @@ function level1(s: Spec): string {
         : `, { method: '${s.method}' }`;
   const ret =
     s.respKind === 'void'
-      ? []
+      ? s.isMutation
+        ? []
+        : ['  return null;']
       : s.respKind === 'text'
         ? ['  return res.text();']
         : s.wrapper
@@ -69,7 +71,7 @@ function positionalBody(s: Spec, pad: string): string[] {
   const url = strLit(fillPath(s.relPath, (n) => n) + inlineQuery(s));
   const json = positionalJson(s);
   const call = `${s.settings.apiClientCall}.${kyMethod(s.method)}(${url}${json ? `, { json: ${json} }` : ''})`;
-  if (s.respKind === 'void') return [`${pad}await ${call};`];
+  if (s.respKind === 'void') return [`${pad}await ${call};`, ...(s.isMutation ? [] : [`${pad}return null;`])];
   return [`${pad}const response = await ${call};`, ...kyReturn(s, pad)];
 }
 
@@ -120,7 +122,7 @@ function objectBody(s: Spec, pad: string, endpointExpr: string | null): string[]
   const optStr = opts.length ? `, {\n${opts.map((o) => `${pad}  ${o}`).join('\n')}\n${pad}}` : '';
   const call = `${s.settings.apiClientCall}.${kyMethod(s.method)}(${url}${optStr})`;
 
-  if (s.respKind === 'void') return [...lines.map((l) => pad + l), `${pad}await ${call};`];
+  if (s.respKind === 'void') return [...lines.map((l) => pad + l), `${pad}await ${call};`, ...(s.isMutation ? [] : [`${pad}return null;`])];
   lines.push(`const response = await ${call};`);
   const out = lines.map((l) => pad + l);
 

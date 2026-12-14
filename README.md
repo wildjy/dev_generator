@@ -71,9 +71,15 @@
 ## 검증
 
 ```bash
-npm run verify            # 단일 22개 + 쌓기 4묶음, 레벨 5 = 130개 조합을 실제 ky / @tanstack/react-query 타입으로 tsc 검사
+npm run verify            # 단일 22개 + 쌓기 4묶음, 레벨 5 = 130개 조합을 ① tsc 타입 검사 ② 목 서버로 실제 실행 검사
 npm run verify -- --print # 생성된 코드도 함께 출력
 ```
+
+**실행 검사**는 생성된 코드를 실제로 실행해 로컬 목 서버(응답 예시를 그대로 돌려주는 서버)로 요청을 보냅니다. React 화면 없이 `useQuery` / `useMutation` 에 넘긴 옵션을 가로채 진짜 `QueryClient` 로 실행합니다.
+
+- API 함수: 메서드, 경로(path 파라미터 치환), 쿼리스트링, 요청 본문, 반환값(공통 래퍼 해제)
+- 조회 훅: 같은 인자면 같은 queryKey, 다른 인자면 다른 queryKey, queryFn 결과 / L5 는 prefetch 가 훅과 같은 키에 들어가는지, 응답 구조가 다르면 경고가 뜨는지
+- 변경 훅: 요청과 반환값, 저장 후 무효화 대상 조회의 캐시가 실제로 무효화되는지 (쌓기 묶음에서는 다른 도메인의 조회까지)
 
 생성 규칙(`src/generators/**`)을 수정한 뒤에는 반드시 실행하세요.
 
@@ -81,7 +87,8 @@ npm run verify -- --print # 생성된 코드도 함께 출력
 
 ```
 scripts/
-├─ verify.mjs            # 생성 코드 컴파일 검증
+├─ verify.mjs            # 생성 코드 검증 (타입 검사 → 실행 검사)
+├─ verify-runtime.mjs    # 실행 검사: 생성 코드를 실제로 돌려 목 서버에 요청
 ├─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons (+ dark/)
 └─ dark-mode.cjs         # 다크모드 PostCSS 플러그인
 public/

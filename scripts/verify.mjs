@@ -1,6 +1,7 @@
 // 생성기 검증: 모든 예시 × 레벨(1~5) × (조회/변경) 조합의 출력 코드를
-// 실제 ky / @tanstack/react-query 타입으로 tsc 컴파일해 본다.
-//   npm run verify            → 컴파일 검증
+//   1) 실제 ky / @tanstack/react-query 타입으로 tsc 컴파일하고
+//   2) 실제로 실행해 목 서버로 요청을 보내 본다 (scripts/verify-runtime.mjs)
+//   npm run verify            → 컴파일 + 실행 검증
 //   npm run verify -- --print → 생성된 코드도 출력
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
@@ -14,14 +15,18 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 await build({
-  entryPoints: [join(root, 'src/generators/apiQuery/generate.ts')],
+  stdin: {
+    contents: "export * from './generate';\nexport { buildSpec, positionalArgs, argsFor } from './spec';",
+    resolveDir: join(root, 'src/generators/apiQuery'),
+    loader: 'ts',
+  },
   bundle: true,
   format: 'esm',
   platform: 'node',
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateApi, generateApiStack, API_SAMPLES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -70,11 +75,13 @@ const stacks = [
 const print = process.argv.includes('--print');
 let n = 0;
 const index = [];
+const runCases = [];
 for (const v of variants) {
   for (const level of [1, 2, 3, 4, 5]) {
     const dir = join(out, 'cases', `c${String(n++).padStart(3, '0')}`);
     const res = generateApi(v.input, settings, level);
     index.push(`${dir}  ←  ${v.name} / L${level}`);
+    runCases.push({ name: `${v.name} / L${level}`, dir, level, inputs: [v.input], files: res.files.map((f) => f.path) });
     for (const f of res.files) {
       write(join(dir, f.path), f.code);
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
@@ -86,6 +93,7 @@ for (const v of stacks) {
     const dir = join(out, 'cases', `c${String(n++).padStart(3, '0')}`);
     const res = generateApiStack(v.inputs, settings, level);
     index.push(`${dir}  ←  ${v.name} / L${level}`);
+    runCases.push({ name: `${v.name} / L${level}`, dir, level, inputs: v.inputs, files: res.files.map((f) => f.path) });
     for (const f of res.files) {
       write(join(dir, f.path), f.code);
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
@@ -125,11 +133,23 @@ write(
   ),
 );
 
-console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨 → tsc 검사 중...`);
+console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨`);
+console.log('1) tsc 타입 검사 중...');
 try {
   execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
-  console.log('✔ 모든 생성 코드가 타입 검사를 통과했습니다.');
+  console.log('   ✔ 모든 생성 코드가 타입 검사를 통과했습니다.');
 } catch {
-  console.error(`✘ 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
+  console.error(`   ✘ 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
   process.exit(1);
 }
+
+console.log('2) 실행 검사 중 (목 서버로 실제 요청)...');
+const { runRuntime } = await import('./verify-runtime.mjs');
+const rt = await runRuntime({ root, out, cases: runCases, settings, helpers: { buildSpec, positionalArgs, argsFor } });
+if (rt.failures.length) {
+  console.error(`   ✘ 실행 검사 ${rt.checks}개 중 ${rt.failures.length}개 실패:`);
+  for (const f of rt.failures.slice(0, 40)) console.error(`     - ${f}`);
+  if (rt.failures.length > 40) console.error(`     ... 외 ${rt.failures.length - 40}개`);
+  process.exit(1);
+}
+console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응답 · queryKey · 캐시 무효화)`);

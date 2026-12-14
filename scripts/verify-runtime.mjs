@@ -1,0 +1,319 @@
+// 생성 코드 실행 검사: 생성된 api / 훅 코드를 실제로 실행해 목(mock) 서버로 요청을 보내 본다.
+//   - api 함수  : 메서드 · 경로(path 파라미터 치환) · 쿼리스트링 · 요청 본문 · 반환값(래퍼 해제)
+//   - 조회 훅   : queryKey 가 파라미터마다 구분되는지, queryFn 결과가 맞는지 (L5: prefetch · 응답 구조 검증)
+//   - 변경 훅   : 요청 · 반환값, 성공 후 무효화 대상 조회 캐시가 실제로 무효화되는지
+// 훅은 React 렌더 없이 검사한다: useQuery / useMutation 이 받은 옵션을 가로채 진짜 QueryClient 로 실행.
+import { build } from 'esbuild';
+import { createServer } from 'node:http';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual, inspect } from 'node:util';
+
+const SHIM = `
+import { QueryClient, MutationObserver } from '@tanstack/query-core';
+export * from '@tanstack/query-core';
+export const queryOptions = (o) => o;
+export const mutationOptions = (o) => o;
+const g = globalThis.__rt;
+const hookResult = (kind, o) => { g.captured.push({ kind, options: o }); return { data: undefined, isLoading: false, isPending: false, isError: false, mutate: () => {}, mutateAsync: async () => {} }; };
+export const useQuery = (o) => hookResult('query', o);
+export const useSuspenseQuery = (o) => hookResult('suspense', o);
+export const useMutation = (o) => hookResult('mutation', o);
+export const useQueryClient = () => g.client;
+`;
+const CLIENT_STUB = `
+import ky from 'ky';
+export default function apiClient() { return ky.create({ prefixUrl: globalThis.__rt.prefixUrl, retry: 0 }); }
+`;
+
+/** 파라미터 타입별 예시 값 (두 벌: 키가 파라미터마다 달라지는지 보려고) */
+const sampleValue = (type, name, alt) => {
+  if (type === 'number') return alt ? 202 : 101;
+  if (type === 'boolean') return !alt;
+  return alt ? `${name}-b` : `${name}-a`;
+};
+
+const parseJson = (t) => {
+  try {
+    return { ok: true, value: JSON.parse(t) };
+  } catch {
+    return { ok: false };
+  }
+};
+/** 서버가 돌려줄 응답: 응답 예시 그대로 (예시가 비었는데 json 이면 임의 JSON) */
+const mockResponse = (input, s) => input.responseExample.trim() || (s.respKind === 'json' ? '{"ok":true}' : '');
+const getPath = (obj, key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
+const show = (v) => inspect(v, { depth: 4, breakLength: Infinity });
+
+export async function runRuntime({ root, out, cases, settings, helpers }) {
+  const { buildSpec, positionalArgs, argsFor } = helpers;
+  const rt = (globalThis.__rt = { captured: [], client: null, prefixUrl: '' });
+
+  // ── 목 서버: 요청을 기록하고, 경로가 맞는 API 의 응답 예시를 돌려준다
+  let routes = [];
+  let requests = [];
+  let override = null;
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      const url = new URL(req.url, 'http://x');
+      requests.push({ method: req.method, path: url.pathname, query: url.searchParams, body: raw });
+      const r = routes.find((x) => x.method === req.method && x.re.test(url.pathname));
+      const body = override ?? (r ? r.response : '');
+      if (!r && override === null) {
+        res.writeHead(404).end();
+        return;
+      }
+      if (body === '') {
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': parseJson(body).ok ? 'application/json' : 'text/plain' }).end(body);
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  rt.prefixUrl = `${origin}${settings.stripPrefix}/`.replace(/\/+$/, '/');
+  // L1 은 fetch('/api/v1/...') 상대경로 → 목 서버로
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (u, init) => realFetch(typeof u === 'string' && u.startsWith('/') ? origin + u : u, init);
+  globalThis.alert = () => {};
+  const realWarn = console.warn;
+  let warns = [];
+  console.warn = (...a) => warns.push(a.join(' '));
+
+  const shimPath = join(out, 'rt-shim.mjs');
+  const stubPath = join(out, 'rt-client.mjs');
+  writeFileSync(shimPath, SHIM);
+  writeFileSync(stubPath, CLIENT_STUB);
+
+  const { QueryClient } = await import(pathToFileURL(join(root, 'node_modules/@tanstack/query-core/build/modern/index.js')).href);
+
+  const failures = [];
+  let checks = 0;
+
+  for (const c of cases) {
+    // 케이스의 생성 파일을 한 번들로
+    const entry = join(c.dir, 'rt-entry.ts');
+    writeFileSync(entry, c.files.map((f, i) => `export * as m${i} from './${f.replace(/\.tsx?$/, '')}';`).join('\n'));
+    const bundle = join(c.dir, 'rt-bundle.mjs');
+    try {
+      await build({
+        entryPoints: [entry],
+        bundle: true,
+        format: 'esm',
+        platform: 'node',
+        outfile: bundle,
+        logLevel: 'silent',
+        jsx: 'automatic',
+        alias: { '@/shared/api': stubPath, '@tanstack/react-query': shimPath },
+        external: ['ky', '@tanstack/query-core', 'react', 'react/jsx-runtime'],
+        nodePaths: [join(root, 'node_modules')],
+      });
+    } catch (e) {
+      failures.push(`${c.name}: 번들 실패 — ${e.message.split('\n')[0]}`);
+      continue;
+    }
+    const mod = await import(pathToFileURL(bundle).href);
+    const exportsAll = Object.assign({}, ...Object.values(mod));
+
+    const specs = c.inputs.map((input) => ({ input, s: buildSpec(input, settings, c.level) }));
+    routes = specs.map(({ input, s }) => ({
+      method: s.method,
+      re: new RegExp(`^${s.rawPath.replace(/\{[^}]+\}/g, '[^/]+')}$`),
+      response: mockResponse(input, s),
+    }));
+
+    const fail = (what, msg) => failures.push(`${c.name} / ${what}: ${msg}`);
+    const check = (what, cond, msg) => {
+      checks++;
+      if (!cond) fail(what, msg);
+      return cond;
+    };
+
+    // 예시 인자 만들기
+    const bodyValue = (input, s) => {
+      if (s.bodyMode === 'rows') return Object.fromEntries(s.bodyRows.map((r) => [r.name, sampleValue(r.type, r.name)]));
+      if (s.bodyMode === 'exampleFields' || s.bodyMode === 'exampleWhole') return JSON.parse(input.bodyExample);
+      return undefined;
+    };
+    /** 모든 인자 값 (이름 → 값). alt = 두 번째 벌 */
+    const values = (input, s, alt = false) => {
+      const v = {};
+      for (const r of [...s.pathParams, ...s.queryParams]) v[r.name] = sampleValue(r.type, r.name, alt);
+      if (s.bodyMode === 'rows') Object.assign(v, bodyValue(input, s));
+      else if (s.bodyMode !== 'none') v.body = bodyValue(input, s);
+      if (s.enabledBy) v[s.enabledBy] = 'user-1';
+      return v;
+    };
+    /** L4+ params 객체 */
+    const paramsObj = (s, v) => {
+      if (!s.paramsArgType) return undefined;
+      const pq = [...s.pathParams, ...s.queryParams];
+      if (!pq.length) return s.bodyMode === 'exampleWhole' ? { body: v.body } : s.bodyMode === 'rows' ? Object.fromEntries(s.bodyRows.map((r) => [r.name, v[r.name]])) : v.body;
+      const o = Object.fromEntries(pq.map((r) => [r.name, v[r.name]]));
+      if (s.bodyMode === 'rows') s.bodyRows.forEach((r) => (o[r.name] = v[r.name]));
+      else if (s.bodyMode === 'exampleFields') Object.assign(o, v.body);
+      else if (s.bodyMode === 'exampleWhole') o.body = v.body;
+      return o;
+    };
+    /** 서버가 받아야 할 것 */
+    const expectRequest = (input, s, v) => ({
+      method: s.method,
+      path: s.rawPath.replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(String(v[n]))),
+      query: Object.fromEntries(s.queryParams.map((q) => [q.name, String(v[q.name])])),
+      body: s.bodyMode === 'none' ? undefined : s.bodyMode === 'rows' ? Object.fromEntries(s.bodyRows.map((r) => [r.name, v[r.name]])) : v.body,
+    });
+    const expectReturn = (input, s) => {
+      const raw = mockResponse(input, s);
+      if (s.respKind === 'void') return s.isMutation ? undefined : null;
+      if (s.respKind === 'text') return raw;
+      const p = JSON.parse(raw);
+      return s.wrapper ? getPath(p, s.wrapper.key) : p;
+    };
+    const checkRequest = (what, req, exp) => {
+      if (!check(what, !!req, '요청이 서버에 도착하지 않음')) return;
+      check(what, req.method === exp.method, `메서드 ${req.method} (기대 ${exp.method})`);
+      check(what, req.path === exp.path, `경로 ${req.path} (기대 ${exp.path})`);
+      for (const [k, val] of Object.entries(exp.query))
+        check(what, req.query.get(k) === val, `쿼리 ${k}=${req.query.get(k)} (기대 ${val})`);
+      const extra = [...req.query.keys()].filter((k) => !(k in exp.query));
+      check(what, !extra.length, `정의되지 않은 쿼리 ${extra.join(', ')}`);
+      if (exp.body === undefined) check(what, req.body === '', `본문이 없어야 하는데 ${req.body}`);
+      else {
+        const b = parseJson(req.body);
+        check(what, b.ok && isDeepStrictEqual(b.value, exp.body), `본문 ${req.body} (기대 ${JSON.stringify(exp.body)})`);
+      }
+    };
+
+    const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    /** 훅/컴포넌트를 호출해 넘긴 옵션을 가로챈다 */
+    const capture = (fn, args) => {
+      rt.captured = [];
+      fn(...args);
+      return rt.captured[0];
+    };
+    const queryEntry = (s) => (c.level === 1 ? exportsAll[`${s.hookName.replace(/^use/, '')}Example`] : exportsAll[s.hookName]);
+    const mutationEntry = (s) =>
+      c.level === 1 ? exportsAll[`${s.hookName.replace(/^use/, '').replace(/Mutation$/, '')}Example`] : exportsAll[s.hookName];
+    const queryHookArgs = (s, v) => {
+      if (c.level === 1) {
+        const names = positionalArgs(s, s.enabledBy ? [{ name: s.enabledBy }] : []).map((a) => a.name);
+        return [Object.fromEntries(names.map((n) => [n, v[n]]))];
+      }
+      const extra = s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : [];
+      const list = c.level >= 4 ? argsFor(s, extra) : positionalArgs(s, extra);
+      return list.map((a) => (a.name === 'params' ? paramsObj(s, v) : v[a.name]));
+    };
+    const mutationVars = (s, v) => {
+      if (c.level >= 4) return paramsObj(s, v);
+      const args = positionalArgs(s);
+      if (!args.length) return undefined;
+      if (args.length === 1) return v[args[0].name];
+      return Object.fromEntries(args.map((a) => [a.name, v[a.name]]));
+    };
+
+    // 조회 훅 옵션 (무효화 확인용으로 재사용)
+    const queryOpts = new Map();
+
+    for (const { input, s } of specs) {
+      const v = values(input, s);
+      const expReq = expectRequest(input, s, v);
+      const expRet = expectReturn(input, s);
+      const tag = `${s.method} ${s.fnName}`;
+
+      if (!s.isMutation) {
+        const hook = queryEntry(s);
+        if (!check(tag, typeof hook === 'function', '조회 훅/컴포넌트를 찾지 못함')) continue;
+        const cap = capture(hook, queryHookArgs(s, v));
+        if (!check(tag, cap && Array.isArray(cap.options.queryKey) && typeof cap.options.queryFn === 'function', 'useQuery 옵션(queryKey/queryFn) 없음')) continue;
+        queryOpts.set(s.fnName, cap.options);
+        // 같은 인자 → 같은 키, 다른 인자 → 다른 키 (static 제외)
+        const again = capture(hook, queryHookArgs(s, v)).options.queryKey;
+        check(tag, isDeepStrictEqual(again, cap.options.queryKey), 'queryKey 가 호출마다 달라짐');
+        const hasArgs = s.pathParams.length + s.queryParams.length > 0;
+        if (hasArgs && s.keyStyle !== 'static') {
+          const other = capture(hook, queryHookArgs(s, values(input, s, true))).options.queryKey;
+          check(tag, !isDeepStrictEqual(other, cap.options.queryKey), `파라미터가 달라도 queryKey 가 같음 ${show(other)}`);
+        }
+        // 실제 실행
+        rt.client = newClient();
+        requests = [];
+        warns = [];
+        let got;
+        try {
+          got = await rt.client.fetchQuery(cap.options);
+        } catch (e) {
+          fail(tag, `queryFn 실패 — ${e.message}`);
+          continue;
+        }
+        checkRequest(tag, requests[0], expReq);
+        check(tag, isDeepStrictEqual(got, expRet), `반환값 ${show(got)}\n      (기대 ${show(expRet)})`);
+        check(tag, !warns.length, `응답 구조 경고가 잘못 뜸: ${warns[0]}`);
+        // L5: prefetch 가 훅과 같은 키에 넣는지, 구조가 다르면 경고가 뜨는지
+        if (c.level >= 5) {
+          const base = s.hookName.replace(/^use/, '');
+          const prefetch = exportsAll[`prefetch${base}`];
+          if (check(tag, typeof prefetch === 'function', `prefetch${base} 없음`)) {
+            const qc = newClient();
+            await prefetch(qc, ...(s.paramsArgType ? [paramsObj(s, v)] : []));
+            check(tag, isDeepStrictEqual(qc.getQueryData(cap.options.queryKey), expRet), 'prefetch 결과가 훅의 queryKey 캐시에 없음');
+          }
+          if (s.respKind === 'json' && s.respModel && s.respExpr !== 'unknown') {
+            warns = [];
+            override = JSON.stringify(s.wrapper ? { [s.wrapper.key]: { unexpected: true } } : { unexpected: true });
+            await newClient().fetchQuery(cap.options).catch(() => {});
+            override = null;
+            check(tag, warns.length > 0, '응답 구조가 달라도 경고가 뜨지 않음');
+          }
+        }
+      }
+    }
+
+    for (const { input, s } of specs) {
+      if (!s.isMutation) continue;
+      const v = values(input, s);
+      const tag = `${s.method} ${s.fnName}`;
+      const hook = mutationEntry(s);
+      if (!check(tag, typeof hook === 'function', '변경 훅/컴포넌트를 찾지 못함')) continue;
+      const vars = mutationVars(s, v);
+      const client = (rt.client = newClient());
+      const cap = capture(hook, c.level === 1 ? [{ variables: vars }] : []);
+      if (!check(tag, cap && typeof cap.options.mutationFn === 'function', 'useMutation 옵션(mutationFn) 없음')) continue;
+
+      // 무효화 대상 조회를 먼저 캐시에 올려 둔다
+      const targets = s.level >= 3 ? s.invalidate.filter((k) => queryOpts.has(k)) : [];
+      for (const k of targets) await client.fetchQuery(queryOpts.get(k)).catch(() => {});
+      const invalidated = [];
+      const realInv = client.invalidateQueries.bind(client);
+      client.invalidateQueries = (f, o) => (invalidated.push(f?.queryKey), realInv(f, o));
+
+      requests = [];
+      let got;
+      try {
+        got = await client.getMutationCache().build(client, cap.options).execute(vars);
+      } catch (e) {
+        fail(tag, `mutationFn 실패 — ${e.message}`);
+        continue;
+      }
+      checkRequest(tag, requests[0], expectRequest(input, s, v));
+      check(tag, isDeepStrictEqual(got, expectReturn(input, s)), `반환값 ${show(got)}`);
+
+      if (s.level >= 3) {
+        for (const k of s.invalidate) {
+          if (queryOpts.has(k)) {
+            const st = client.getQueryState(queryOpts.get(k).queryKey);
+            check(tag, !!st?.isInvalidated, `저장 후 ${k} 캐시가 무효화되지 않음 (보낸 키 ${show(invalidated)}, 대상 키 ${show(queryOpts.get(k).queryKey)})`);
+          } else check(tag, invalidated.some((key) => Array.isArray(key) && key.includes(k)), `${k} 무효화 호출이 없음`);
+        }
+      }
+    }
+  }
+
+  console.warn = realWarn;
+  globalThis.fetch = realFetch;
+  server.close();
+  return { checks, failures };
+}

@@ -117,6 +117,11 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   if (input.responseKind === 'void' || (input.responseKind === 'auto' && !ex && isMutation)) {
     respKind = 'void';
     respExpr = 'void';
+    if (!isMutation) {
+      // React Query 는 조회 결과가 undefined 이면 오류로 처리한다 → null 을 돌려준다
+      respExpr = 'null';
+      warnings.push('조회용(useQuery)인데 응답이 없음(void)으로 되어 있어 data 가 null 이 됩니다. 응답이 없는 API 라면 변경용(useMutation)이 맞는지 확인하세요.');
+    }
   } else if (input.responseKind === 'text') {
     respKind = 'text';
     respExpr = 'string';
