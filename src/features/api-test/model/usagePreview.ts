@@ -20,7 +20,7 @@ import * as SharedNoData from '@/shared/ui/sharedUI/NoData';
 import * as SharedTableBase from '@/shared/ui/sharedUI/Table/TableBase';
 import { defaultValue, entryName, mutationVars, paramsObj, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
-import { SHARED_UI_PARTS, type UsageFlavor, usageView } from '../lib/usage';
+import { SHARED_UI_PARTS, type UsageFlavor, usageViews } from '../lib/usage';
 import { createEnv } from './env';
 import type { Exchange, Scenario } from './types';
 
@@ -58,6 +58,8 @@ export interface PreviewView {
   /** 화면 코드 (L1 은 생성 코드의 예시 컴포넌트 파일) */
   file?: OutputFile;
   name: string;
+  /** 이 화면이 쓰는 생성 훅 */
+  hook: string;
   Component: ComponentType<Record<string, unknown>>;
   props: Record<string, unknown>;
 }
@@ -135,15 +137,18 @@ export function buildPreview(o: PreviewOptions): Preview {
 
   const plan = [{ role: 'main' as const, spec: main, values: o.values }, ...targets.map((t) => ({ role: 'target' as const, spec: specOf(t.spec), values: valuesFor(t, o.values) }))];
   const extra: OutputFile[] = [];
-  const views = plan.map((p) => {
+  const views = plan.flatMap((p) => {
     if (o.level === 1) {
       const file = o.files.find((f) => f.path.startsWith('ui/') && f.code.includes(`function ${entryName(p.spec, 1)}(`));
-      return { ...p, kind: (p.spec.isMutation ? 'mutation' : 'query') as 'query' | 'mutation', name: entryName(p.spec, 1), file };
+      return [{ ...p, kind: (p.spec.isMutation ? 'mutation' : 'query') as 'query' | 'infinite' | 'mutation', name: entryName(p.spec, 1), hook: p.spec.isMutation ? 'useMutation' : 'useQuery', file }];
     }
-    const u = usageView(p.spec, o.flavor, o.files, o.settings);
-    if (!u) throw new Error(`${p.spec.fnName} 의 실사용 화면 코드를 만들지 못했습니다.`);
-    extra.push(u.file);
-    return { ...p, kind: u.kind, name: u.name, file: u.file };
+    const us = usageViews(p.spec, o.flavor, o.files, o.settings);
+    if (!us.length) throw new Error(`${p.spec.fnName} 의 실사용 화면 코드를 만들지 못했습니다.`);
+    // 변경의 대상 조회는 테스트한 것과 같은 일반 조회 화면 하나만
+    return (p.role === 'target' ? us.slice(0, 1) : us).map((u) => {
+      extra.push(u.file);
+      return { ...p, kind: u.kind, name: u.name, hook: u.hook, file: u.file };
+    });
   });
 
   const root = (o.settings.sharedUiPath?.trim() || '@/shared/ui/sharedUI').replace(/\/+$/, '');
@@ -180,9 +185,10 @@ export function buildPreview(o: PreviewOptions): Preview {
       const what = v.kind === 'mutation' ? '변경 화면' : v.kind === 'infinite' ? '무한 스크롤 목록' : '조회 화면';
       return {
         role: v.role,
-        title: v.role === 'main' ? `${what} — ${v.name}` : `영향받는 조회 — ${v.name} (${v.spec.fnName})`,
+        title: v.role === 'main' ? `${what} — ${v.name} · ${v.hook}` : `영향받는 조회 — ${v.name} · ${v.hook}`,
         file: v.file,
         name: v.name,
+        hook: v.hook,
         Component: C,
         props: propsFor(v.spec, o.level, v.kind, v.values),
       };

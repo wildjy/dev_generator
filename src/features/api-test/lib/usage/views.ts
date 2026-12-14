@@ -15,6 +15,8 @@ export interface UsageView {
   kind: 'query' | 'infinite' | 'mutation';
   /** 컴포넌트 이름 (예: ProductsView) */
   name: string;
+  /** 이 화면이 쓰는 생성 훅 (예: useProducts · useProductsInfinite) */
+  hook: string;
   file: OutputFile;
 }
 
@@ -296,23 +298,23 @@ function mutationView(s: Spec, k: Kit, files: OutputFile[], mutationsFrom: strin
 
 /**
  * API 하나의 실사용 화면 코드 (L2 이상, L1 은 생성 코드의 XxxExample 이 그 역할).
+ * 조회는 테스트한 훅(useXxx)의 화면 + 무한 스크롤이면 useXxxInfinite 목록 화면까지 두 개.
  * files = 같은 레벨의 생성 결과 (훅 · 타입 import 경로를 여기서 찾는다)
  */
-export function usageView(s: Spec, flavor: UsageFlavor, files: OutputFile[], settings: { sharedUiPath?: string }): UsageView | null {
-  if (s.level < 2) return null;
-  const k = kitOf(flavor);
+export function usageViews(s: Spec, flavor: UsageFlavor, files: OutputFile[], settings: { sharedUiPath?: string }): UsageView[] {
+  if (s.level < 2) return [];
   const suffix = flavor === 'sharedui' ? '.sharedui' : '';
-  const from = `../queries/${s.domain}.${s.isMutation ? 'mutations' : 'queries'}`;
-  if (!files.some((f) => f.path === `queries/${s.domain}.${s.isMutation ? 'mutations' : 'queries'}.ts`)) return null;
-  if (s.isMutation) {
-    const name = `${baseName(s)}Form`;
-    return { kind: 'mutation', name, file: { path: `ui/${name}${suffix}.tsx`, label: `${name} (${flavor === "sharedui" ? "sharedUI" : "Tailwind"})`, code: mutationView(s, k, files, from, settings) } };
-  }
-  if (s.infinite) {
-    const name = `${baseName(s)}InfiniteList`;
-    return { kind: 'infinite', name, file: { path: `ui/${name}${suffix}.tsx`, label: `${name} (${flavor === "sharedui" ? "sharedUI" : "Tailwind"})`, code: infiniteView(s, k, files, from, settings) } };
-  }
-  const name = `${baseName(s)}View`;
-  return { kind: 'query', name, file: { path: `ui/${name}${suffix}.tsx`, label: `${name} (${flavor === "sharedui" ? "sharedUI" : "Tailwind"})`, code: queryView(s, k, files, from, settings) } };
+  const kind = s.isMutation ? 'mutations' : 'queries';
+  if (!files.some((f) => f.path === `queries/${s.domain}.${kind}.ts`)) return [];
+  const from = `../queries/${s.domain}.${kind}`;
+  const make = (k: UsageView['kind'], name: string, hook: string, code: (kit: Kit) => string): UsageView => ({
+    kind: k,
+    name,
+    hook,
+    file: { path: `ui/${name}${suffix}.tsx`, label: `${name} (${flavor === 'sharedui' ? 'sharedUI' : 'Tailwind'})`, code: code(kitOf(flavor)) },
+  });
+  if (s.isMutation) return [make('mutation', `${baseName(s)}Form`, s.hookName, (k) => mutationView(s, k, files, from, settings))];
+  const out = [make('query', `${baseName(s)}View`, s.hookName, (k) => queryView(s, k, files, from, settings))];
+  if (s.infinite) out.push(make('infinite', `${baseName(s)}InfiniteList`, `${s.hookName}Infinite`, (k) => infiniteView(s, k, files, from, settings)));
+  return out;
 }
-

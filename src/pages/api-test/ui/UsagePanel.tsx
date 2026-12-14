@@ -177,7 +177,7 @@ export function UsagePanel({
                     <p className="text-2xs text-gray-500">
                       {l1
                         ? '"API 연동" L1 출력의 예시 컴포넌트입니다.'
-                        : `생성 훅(${v.file.code.match(/import \{ (use\w+) \} from '\.\.\/queries/)?.[1] ?? ''})을 쓰는 화면 컴포넌트입니다. 프로젝트의 ui 폴더에 넣고 import 경로만 맞추면 됩니다.`}
+                        : `생성 훅 ${v.hook} 을 쓰는 화면 컴포넌트입니다. 프로젝트의 ui 폴더에 넣고 import 경로만 맞추면 됩니다.`}
                     </p>
                     <CodeBlock code={v.file.code} />
                   </Card>

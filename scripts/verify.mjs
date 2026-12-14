@@ -24,7 +24,7 @@ await build({
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
-      "export { usageView } from './features/api-test/lib/usage';",
+      "export { usageViews } from './features/api-test/lib/usage';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -35,7 +35,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { usageView, cachePlan, generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -208,11 +208,11 @@ const writeUsage = (dir, inputs, s, level) => {
   const res = generateApiStack(inputs, s, level);
   for (const spec of res.specs)
     for (const flavor of ['tailwind', 'sharedui']) {
-      const v = usageView(spec, flavor, res.files, s);
-      if (!v) continue;
-      write(join(dir, v.file.path), v.file.code);
-      usageCount++;
-      if (print) console.log(`\n===== 실사용 화면 / L${level} / ${v.file.path} =====\n${v.file.code}`);
+      for (const v of usageViews(spec, flavor, res.files, s)) {
+        write(join(dir, v.file.path), v.file.code);
+        usageCount++;
+        if (print) console.log(`\n===== 실사용 화면 / L${level} / ${v.file.path} =====\n${v.file.code}`);
+      }
     }
 };
 let n = 0;

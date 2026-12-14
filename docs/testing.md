@@ -33,7 +33,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
      - 캐시 직접 갱신: setData 는 응답이 대상 캐시에 들어가는지 (verify 는 수정 응답을 상세와 다른 값으로 둬 확인), 낙관적은 요청 값 병합 · 무효화 · 500 응답(`failStatus`) 시 되돌림
    - Swagger 문서 케이스는 문서마다 prefix 설정이 달라 `runRuntime` 을 따로 돌린다.
 
-결과 예 (문서 기준 커밋): 325 케이스(실사용 화면 코드 920개 포함), 실행 검사 9,984개 통과. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
+결과 예 (문서 기준 커밋): 325 케이스(실사용 화면 코드 1,176개 포함), 실행 검사 9,984개 통과. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 
@@ -60,7 +60,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 
 | 부분 | 파일 | 하는 일 |
 |---|---|---|
-| 화면 코드 생성 | `features/api-test/lib/usage/` (`views.ts` · `kit.ts` · `fields.ts`) | `usageView(spec, flavor, files, settings)` → `ui/XxxView.tsx` · `XxxInfiniteList` · `XxxForm` (sharedUI 는 `.sharedui.tsx`). L2 이상 |
+| 화면 코드 생성 | `features/api-test/lib/usage/` (`views.ts` · `kit.ts` · `fields.ts`) | `usageViews(spec, flavor, files, settings)` → `ui/XxxView.tsx`(테스트한 훅 useXxx) + 무한 스크롤이면 `XxxInfiniteList`(useXxxInfinite), 변경은 `XxxForm` (sharedUI 는 `.sharedui.tsx`). L2 이상. 카드 제목에 컴포넌트 · 훅 이름 |
 | 미리보기 실행 | `features/api-test/model/usagePreview.ts` | `buildPreview`: 생성 파일 + 화면 코드를 sucrase 로 불러 실제 `@tanstack/react-query` · sharedUI 모듈에 연결, props 는 실행기 규칙(`queryHookArgs` · `paramsObj` · `mutationVars`) |
 | 화면 | `pages/api-test/ui/UsagePanel.tsx` | 화면 버전 · 응답 지연(0 · 1 · 3초) · 처음부터 다시, 화면 오류 경계, 요청 기록, 코드 복사 |
 
