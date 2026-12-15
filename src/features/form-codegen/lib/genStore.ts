@@ -18,6 +18,12 @@ const file = (path: string, code: string[]): OutputFile => ({ label: path.split(
 /** 상태 모양 · 동작 (방식 공통) */
 function shape(c: Ctx) {
   const d = c.n.data;
+  if (c.list)
+    return {
+      fields: [`  /** 목록에서 고른 항목의 키 */`, `  selectedKey: string | null;`],
+      init: '{ selectedKey: null }',
+      actions: [`  select: (key: string | null) => void;`, `  reset: () => void;`],
+    };
   return c.kind === 'search'
     ? {
         fields: [`  /** 마지막으로 검색한 조건 (아직 없으면 null) */`, `  applied: ${d} | null;`, `  /** 결과에서 고른 행 */`, `  selectedKey: string | null;`],
@@ -32,6 +38,8 @@ function shape(c: Ctx) {
 }
 
 const typeImport = (c: Ctx) => `import type { ${c.n.data} } from '${local(c.files.model)}';`;
+/** 검색 조건 Data 타입을 가져와야 하는지 (목록 모드는 폼 모델이 없다) */
+const needsData = (c: Ctx) => c.kind === 'search' && !c.list;
 
 function stateInterface(c: Ctx, name: string, withActions: boolean): string[] {
   const s = shape(c);
@@ -41,8 +49,10 @@ function stateInterface(c: Ctx, name: string, withActions: boolean): string[] {
 /* ───────── Redux Toolkit createSlice ───────── */
 function sliceFile(c: Ctx): OutputFile {
   const n = c.n;
-  const search = c.kind === 'search';
-  const reducers = search
+  const search = needsData(c);
+  const reducers = c.list
+    ? [`    select(state: ${n.state}, action: PayloadAction<string | null>) {`, `      state.selectedKey = action.payload;`, `    },`, `    reset() {`, `      return initialState;`, `    },`]
+    : search
     ? [
         `    apply(state: ${n.state}, action: PayloadAction<${n.data}>) {`,
         `      state.applied = action.payload;`,
@@ -57,7 +67,7 @@ function sliceFile(c: Ctx): OutputFile {
       ]
     : [`    open(state) {`, `      state.isOpen = true;`, `    },`, `    close(state) {`, `      state.isOpen = false;`, `    },`, `    saved(state) {`, `      state.savedCount += 1;`, `      state.isOpen = false;`, `    },`];
   const st = `state: ${n.state}`;
-  const selectors = search ? [`    selectApplied: (${st}) => state.applied,`, `    selectSelectedKey: (${st}) => state.selectedKey,`] : [`    selectIsOpen: (${st}) => state.isOpen,`, `    selectSavedCount: (${st}) => state.savedCount,`];
+  const selectors = c.list ? [`    selectSelectedKey: (${st}) => state.selectedKey,`] : search ? [`    selectApplied: (${st}) => state.applied,`, `    selectSelectedKey: (${st}) => state.selectedKey,`] : [`    selectIsOpen: (${st}) => state.isOpen,`, `    selectSavedCount: (${st}) => state.savedCount,`];
   return file(c.files.slice, [
     "import { createSlice, type PayloadAction } from '@reduxjs/toolkit';",
     ...(search ? [typeImport(c)] : []),
@@ -110,13 +120,24 @@ function appStoreFile(c: Ctx): OutputFile {
 /** Redux 화면 훅 — slice 방식은 store 의 타입 훅, rtkQuery 방식은 react-redux 훅 + React Query 진행 상태 */
 function reduxScreenFile(c: Ctx): OutputFile {
   const n = c.n;
-  const search = c.kind === 'search';
+  const search = needsData(c);
   const typed = c.store === 'slice';
   const disp = typed ? 'useAppDispatch' : 'useDispatch';
   const sel = typed ? 'useAppSelector' : 'useSelector';
   const a = `${n.camel}Actions`;
   const rq = c.store === 'rtkQuery';
-  const body = search
+  const body = c.list
+    ? [
+        `  const selectedKey = ${sel}(${n.slice}.selectors.selectSelectedKey);`,
+        ...(rq ? [`  /** 서버 상태(React Query) — 지금 불러오는 조회가 있는지 */`, `  const isFetching = useIsFetching() > 0;`] : []),
+        `  return {`,
+        `    selectedKey,`,
+        ...(rq ? ['    isFetching,'] : []),
+        `    select: (key: string | null) => dispatch(${a}.select(key)),`,
+        `    reset: () => dispatch(${a}.reset()),`,
+        `  };`,
+      ]
+    : search
     ? [
         `  const applied = ${sel}(${n.slice}.selectors.selectApplied);`,
         `  const selectedKey = ${sel}(${n.slice}.selectors.selectSelectedKey);`,
@@ -144,7 +165,7 @@ function reduxScreenFile(c: Ctx): OutputFile {
         `  };`,
       ];
   return file(c.files.screen, [
-    ...(rq ? [`import { ${search ? 'useIsFetching' : 'useIsMutating'} } from '@tanstack/react-query';`] : []),
+    ...(rq ? [`import { ${search || c.list ? 'useIsFetching' : 'useIsMutating'} } from '@tanstack/react-query';`] : []),
     typed ? `import { useAppDispatch, useAppSelector } from '../${c.files.appStore.replace(/\.ts$/, '')}';` : "import { useDispatch, useSelector } from 'react-redux';",
     `import { ${a}, ${n.slice} } from '${local(c.files.slice)}';`,
     ...(search ? [typeImport(c)] : []),
@@ -160,8 +181,10 @@ function reduxScreenFile(c: Ctx): OutputFile {
 /* ───────── zustand create ───────── */
 function zustandFile(c: Ctx): OutputFile {
   const n = c.n;
-  const search = c.kind === 'search';
-  const impl = search
+  const search = needsData(c);
+  const impl = c.list
+    ? [`  selectedKey: null,`, `  select: (key) => set({ selectedKey: key }),`, `  reset: () => set({ selectedKey: null }),`]
+    : search
     ? [
         `  applied: null,`,
         `  selectedKey: null,`,
@@ -176,7 +199,7 @@ function zustandFile(c: Ctx): OutputFile {
     '',
     ...stateInterface(c, n.state, true),
     '',
-    `/** 화면 상태 store (zustand) — 필요한 값만 고를 때는 ${n.store}((s) => s.${search ? 'applied' : 'isOpen'}) */`,
+    `/** 화면 상태 store (zustand) — 필요한 값만 고를 때는 ${n.store}((s) => s.${c.list ? 'selectedKey' : search ? 'applied' : 'isOpen'}) */`,
     `export const ${n.store} = create<${n.state}>()((set) => ({`,
     ...impl,
     `}));`,
@@ -189,12 +212,16 @@ function zustandFile(c: Ctx): OutputFile {
 /* ───────── createContext + useContext ───────── */
 function contextFile(c: Ctx): OutputFile {
   const n = c.n;
-  const search = c.kind === 'search';
+  const search = needsData(c);
   const ctxName = `${n.base}Context`;
-  const states = search
+  const states = c.list
+    ? [`  const [selectedKey, setSelectedKey] = useState<string | null>(null);`]
+    : search
     ? [`  const [applied, setApplied] = useState<${n.data} | null>(null);`, `  const [selectedKey, setSelectedKey] = useState<string | null>(null);`]
     : [`  const [isOpen, setIsOpen] = useState(false);`, `  const [savedCount, setSavedCount] = useState(0);`];
-  const value = search
+  const value = c.list
+    ? [`      selectedKey,`, `      select: setSelectedKey,`, `      reset: () => setSelectedKey(null),`]
+    : search
     ? [
         `      applied,`,
         `      selectedKey,`,
@@ -226,7 +253,7 @@ function contextFile(c: Ctx): OutputFile {
     `    () => ({`,
     ...value,
     `    }),`,
-    `    [${search ? 'applied, selectedKey' : 'isOpen, savedCount'}],`,
+    `    [${c.list ? 'selectedKey' : search ? 'applied, selectedKey' : 'isOpen, savedCount'}],`,
     `  );`,
     `  return <${ctxName}.Provider value={value}>{children}</${ctxName}.Provider>;`,
     `}`,
@@ -243,7 +270,19 @@ function contextFile(c: Ctx): OutputFile {
 /* ───────── React Query 만 (화면 상태는 URL · useState) ───────── */
 function queryScreenFile(c: Ctx): OutputFile {
   const n = c.n;
-  const search = c.kind === 'search';
+  const search = needsData(c);
+  if (c.list)
+    return file(c.files.screen, [
+      `import { useIsFetching } from '@tanstack/react-query';`,
+      `import { useState } from 'react';`,
+      '',
+      `/** 화면 상태 훅 — 따로 store 없이 컴포넌트 상태(useState) + 서버 상태는 React Query */`,
+      `export function ${n.screen}() {`,
+      `  const [selectedKey, setSelectedKey] = useState<string | null>(null);`,
+      `  const isFetching = useIsFetching() > 0;`,
+      `  return { selectedKey, isFetching, select: setSelectedKey, reset: () => setSelectedKey(null) };`,
+      `}`,
+    ]);
   if (search && c.level >= 3) {
     const parse =
       c.flavor === 'rhf'

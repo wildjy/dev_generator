@@ -72,6 +72,16 @@ export function formBaseName(api: ApiInput, kind: FormKind): string {
   return `${rest || pascalCase(api.domain) || fn}Search`;
 }
 
+/** 입력칸이 없는 조회(목록) 이름 — getRegions → RegionList, getCategoryList → CategoryList */
+export function listBaseName(api: ApiInput): string {
+  const fn = pascalCase(api.fnName) || 'Api';
+  const rest = fn.replace(/^(Get|Fetch|Search|Find|List|Query)(?=[A-Z]|$)/, '') || pascalCase(api.domain) || fn;
+  if (/List$/.test(rest)) return rest;
+  // 단수형 — Categories → Category, Statuses · Boxes → Status · Box, Regions → Region (Address 는 그대로)
+  const one = /[a-z]ies$/.test(rest) ? rest.replace(/ies$/, 'y') : /(?:s|x|z|ch|sh)es$/.test(rest) ? rest.replace(/es$/, '') : /(?<![su])s$/.test(rest) ? rest.slice(0, -1) : rest;
+  return `${one}List`;
+}
+
 /** ApiInput → 폼 입력 (필드 · 고정 값 · 종류 · 이름) */
 export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'name' | 'description' | 'fields' | 'fixed'> {
   const kind: FormKind = api.purpose === 'query' ? 'search' : 'form';
@@ -124,5 +134,6 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
       }
     }
   }
-  return { api, kind, name: formBaseName(api, kind), description: api.description, fields, fixed };
+  const name = kind === 'search' && !fields.length ? listBaseName(api) : formBaseName(api, kind);
+  return { api, kind, name, description: api.description, fields, fixed };
 }

@@ -97,7 +97,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
           <ChipGroup options={KIND_OPTIONS} value={v.kind} onChange={(k) => onChange({ ...v, kind: k, name: v.api && (!v.name || v.name === formBaseName(v.api, v.kind)) ? formBaseName(v.api, k) : v.name })} />
           {kindMismatch && <Notice tone="warn" items={[v.kind === 'form' ? '이 API 는 조회용입니다 — "검색 조건" 을 고르세요.' : '이 API 는 변경용입니다 — "입력 폼" 을 고르세요.']} />}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label="이름 (영문 PascalCase)" hint={v.name ? <>→ use{v.name}Form · {v.name}FormValues · {v.name}View</> : undefined}>
+            <Field label="이름 (영문 PascalCase)" hint={v.name ? (v.kind === 'search' && !v.fields.length ? <>→ use{v.name}Screen · {v.name}View (목록)</> : <>→ use{v.name}Form · {v.name}FormValues · {v.name}View</>) : undefined}>
               <Input mono value={v.name} onChange={(e) => set('name', e.target.value.replace(/[^A-Za-z0-9]/g, ''))} placeholder="CreateProduct" />
             </Field>
             <Field label="설명 (주석에 들어감)">
@@ -125,7 +125,16 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         }
       >
         {v.fields.length === 0 ? (
-          <Notice items={['① 에서 API 를 가져오면 채워집니다.', '본문 중첩 값은 이름에 점 하나로 (address.city).']} />
+          v.api && v.kind === 'search' ? (
+            <Notice
+              items={[
+                '조건이 없는 조회입니다 — 목록 화면을 만듭니다: 들어오면 바로 불러와 목록을 보여 주고, 하나를 고르면 화면 상태(selectedKey)에 담습니다.',
+                '폼 모델 · 폼 훅은 만들지 않습니다 (폼 방식 선택은 쓰지 않음). 조건을 넣으려면 + 추가 로 입력칸을 만드세요.',
+              ]}
+            />
+          ) : (
+            <Notice items={['① 에서 API 를 가져오면 채워집니다.', '본문 중첩 값은 이름에 점 하나로 (address.city).']} />
+          )
         ) : (
           <div className="flex flex-col gap-2">
             {v.fields.map((f, i) => (

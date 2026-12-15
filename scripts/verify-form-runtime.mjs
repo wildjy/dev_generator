@@ -106,7 +106,12 @@ export async function runFormRuntime({ out, cases, fieldInfos }) {
     if (!cond) failures.push(msg);
   };
   // 모델은 화면 상태 방식과 거의 무관 — L2~5 × 폼 방식, URL 함수가 있는 'query' 방식으로 본다
-  const modelCases = cases.filter((c) => c.level >= 2 && c.store === 'query');
+  const modelCases = cases.filter((c) => c.level >= 2 && c.store === 'query' && c.files.some((f) => f.endsWith('.form.ts')));
+  // 입력칸 없는 검색 조건(목록) — 폼 모델 없이 화면 상태 + 목록 화면만
+  for (const c of cases.filter((x) => x.input.kind === 'search' && !fieldInfos(x.input).length)) {
+    ok(!c.files.some((f) => f.endsWith('.form.ts') || /use\w+Form\.ts$/.test(f)), `${c.name}: 목록 모드인데 폼 모델 · 폼 훅을 만듦`);
+    ok(c.files.some((f) => /^ui\/\w+View\.tsx$/.test(f)), `${c.name}: 목록 화면 파일이 없음`);
+  }
   let k = 0;
   for (const c of modelCases) {
     const modelPath = c.files.find((f) => f.endsWith('.form.ts'));
@@ -218,16 +223,23 @@ export async function runFormRuntime({ out, cases, fieldInfos }) {
   }
 
   // 8) 화면 상태 store — slice reducer · zustand (입력 폼 · 검색 각 1개 예시, L3)
-  for (const kind of ['form', 'search']) {
-    const c0 = cases.find((c) => c.input.kind === kind && c.level === 3 && c.store === 'slice' && c.flavor === 'state');
-    const z0 = cases.find((c) => c.input.kind === kind && c.level === 3 && c.store === 'zustand' && c.flavor === 'state');
+  const kindOf = (c) => (c.input.kind === 'search' && !fieldInfos(c.input).length ? 'list' : c.input.kind);
+  for (const kind of ['form', 'search', 'list']) {
+    const c0 = cases.find((c) => kindOf(c) === kind && c.level === 3 && c.store === 'slice' && c.flavor === 'state');
+    const z0 = cases.find((c) => kindOf(c) === kind && c.level === 3 && c.store === 'zustand' && c.flavor === 'state');
     if (!c0 || !z0) continue;
     const sm = await load(out, join(c0.dir, c0.files.find((f) => f.endsWith('.slice.ts'))), `s-${kind}`);
     const zm = await load(out, join(z0.dir, z0.files.find((f) => f.endsWith('.store.ts'))), `z-${kind}`);
     const slice = Object.entries(sm).find(([n]) => /Slice$/.test(n))[1];
     const zs = Object.entries(zm).find(([n]) => /Store$/.test(n))[1];
     const run = (dispatch, get, label) => {
-      if (kind === 'search') {
+      if (kind === 'list') {
+        ok(get().selectedKey === null, `${label}: 처음 selectedKey 가 null 아님`);
+        dispatch('select', '2');
+        ok(get().selectedKey === '2', `${label}: select 결과 다름`);
+        dispatch('reset');
+        ok(get().selectedKey === null, `${label}: reset 후 남은 값`);
+      } else if (kind === 'search') {
         ok(get().applied === null, `${label}: 처음 applied 가 null 아님`);
         dispatch('apply', { keyword: 'a' });
         dispatch('select', 'row-1');

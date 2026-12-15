@@ -6,6 +6,7 @@ import { hookBody, hookLibImports, hookModelNames } from './genHook';
 import { modelBody, modelImports } from './genModel';
 import { storeFiles } from './genStore';
 import { viewParts } from './genView';
+import { generateList, listInfo } from './genList';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });
 
@@ -86,6 +87,16 @@ function split(c: Ctx): OutputFile[] {
 export function generateForm(input: FormInput, settings: FormSettings, level: Level, variants: Variants = {}): GenerateResult {
   if (!input.api) return { files: [], warnings: ['가져올 API 가 없습니다.'] };
   const c = makeCtx(input, settings, level, variants);
+  if (c.list) {
+    const info = listInfo(c);
+    return {
+      files: generateList(c),
+      warnings: [
+        '조건이 없는 조회 — 목록 화면(불러와 하나 고르기)만 만듭니다. 폼 방식(useState / react-hook-form)은 쓰지 않습니다.',
+        ...(info ? [] : ['응답에서 목록(배열)을 찾지 못해 응답을 그대로 보여 줍니다. 1단계 "응답 예시" 를 넣으면 목록으로 그립니다.']),
+      ],
+    };
+  }
   const files = level === 1 ? level1(c) : split(c);
   return { files, warnings: warningsOf(c) };
 }

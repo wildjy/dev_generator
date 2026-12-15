@@ -64,7 +64,8 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
   const nav = rt?.nav;
   const url = useSyncExternalStore(nav?.subscribe ?? (() => () => {}), nav?.getUrl ?? (() => ''));
   const [urlDraft, setUrlDraft] = useState<string | null>(null);
-  const showUrl = input.kind === 'search' && level >= 3 && variants.store === 'query';
+  // 검색 조건이 URL 쿼리와 맞춰지는 경우만 (입력칸 없는 목록은 쿼리가 없다)
+  const showUrl = input.kind === 'search' && input.fields.length > 0 && level >= 3 && variants.store === 'query';
 
   if (!rt) return <Notice tone="error" items={[`미리 보기를 만들지 못했습니다: ${built.error}`]} />;
   const View = rt.View;

@@ -40,6 +40,8 @@ export interface Ctx {
   store: StoreKind;
   spec: Spec;
   kind: FormInput['kind'];
+  /** 입력칸이 없는 검색 조건 → 목록 화면 (화면 상태 = 고른 행) */
+  list: boolean;
   n: Names;
   fields: FieldInfo[];
   /** 훅 · 함수 import 경로 */
@@ -95,6 +97,7 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
     store,
     spec,
     kind: input.kind,
+    list: input.kind === 'search' && fieldInfos(input).length === 0,
     n,
     fields: fieldInfos(input),
     hookFrom: fill(input.kind === 'search' ? settings.queriesImportPath : settings.mutationsImportPath),

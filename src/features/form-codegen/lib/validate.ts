@@ -10,7 +10,8 @@ export function validateForm(input: FormInput): string[] {
   if (input.kind === 'search' && api.purpose !== 'query') errs.push('검색 조건 폼은 조회용(useQuery) API 로 만듭니다. 이 API 는 변경용이라 "입력 폼" 을 고르세요.');
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(input.name.trim())) errs.push('② 이름은 영문 · 숫자로 (예: CreateProduct).');
   const fields = input.fields.filter((f) => f.name.trim());
-  if (!fields.length) errs.push('③ 입력칸이 하나 이상 있어야 합니다.');
+  // 검색 조건은 입력칸 없이도 된다 — 조건 없는 조회는 목록 화면(고르기)만 만든다
+  if (!fields.length && input.kind === 'form') errs.push('③ 입력칸이 하나 이상 있어야 합니다.');
   const seen = new Set<string>();
   for (const f of fields) {
     const k = f.name.trim();

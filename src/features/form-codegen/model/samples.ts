@@ -84,6 +84,31 @@ const updateProduct = api({
   bodyExample: json({ name: '무선 마우스', price: 27000, onSale: true, address: { city: '서울', zipCode: '04524' } }),
 });
 
+const getCategories = api({
+  url: 'GET https://api.example.com/api/v1/categories',
+  method: 'GET',
+  purpose: 'query',
+  domain: 'product',
+  fnName: 'getCategories',
+  description: '카테고리 목록',
+  typeName: 'Category',
+  responseExample: json([
+    { categoryId: 1, name: '마우스' },
+    { categoryId: 2, name: '키보드' },
+  ]),
+});
+
+const getOrderStatuses = api({
+  url: 'GET https://api.example.com/api/v1/orders/statuses',
+  method: 'GET',
+  purpose: 'query',
+  domain: 'order',
+  fnName: 'getOrderStatuses',
+  description: '주문 상태 목록',
+  typeName: 'OrderStatusList',
+  responseExample: json({ items: [{ code: 'PAID', label: '결제 완료' }, { code: 'SHIPPED', label: '배송 중' }], totalCount: 2 }),
+});
+
 export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   {
     name: '입력 폼 │ 상품 등록 (본문 · 규칙 · 선택지 · 중첩 · 고정 값)',
@@ -102,6 +127,8 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   },
   { name: '검색 조건 │ 상품 검색 (쿼리 · 여러 개 체크 · 체크박스 · 범위)', input: () => from(getProducts) },
   { name: '입력 폼 │ 주문 생성 (body 행 · 정수 범위)', input: () => from(createOrder) },
+  { name: '목록 │ 카테고리 목록 (조건 없음 · 배열 응답 · 고르기)', input: () => from(getCategories) },
+  { name: '목록 │ 주문 상태 목록 (조건 없음 · 응답 안 items 배열)', input: () => from(getOrderStatuses) },
   {
     name: '입력 폼 │ 상품 수정 (경로 + 본문 · 체크박스 · 중첩)',
     input: () => tune(from(updateProduct), { name: { label: '상품명', rules: { maxLength: 50 } }, price: { label: '가격', rules: { integer: true, min: 0 } }, onSale: { label: '판매 중' } }),
