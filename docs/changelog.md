@@ -2,6 +2,17 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-15 · `39973b5` — 2단계 상태 · 폼 생성기
+
+- 왜: 메뉴 2단계 "상태 · 폼" 이 준비 중이었음. 1단계에서 만든 API 훅을 화면의 입력 · 검색 폼으로 바로 잇기 위해 (결정은 decisions.md 2단계 행).
+- `features/form-codegen`: 쌓인 API(`api-query:stack`)를 가져와(`formFromApi`) 입력칸 · 규칙(Swagger 값 제약) · 선택지를 채우고, 입력 폼(1단계 변경 훅) / 검색 조건 폼(결과 컴포넌트에서 1단계 조회 훅)을 L1~L5 로 만든다. 출력 방식 탭 — 폼 방식 2(직접 useState · react-hook-form + zod) × 화면 상태 5(createSlice · zustand · createContext · Redux Toolkit + React Query · React Query 만). 화면 상태는 방식이 달라도 같은 모양의 `use{Name}Screen()`.
+- 요청 값 타입은 1단계 훅 · 함수 타입에서 꺼낸다(`Parameters<…>`) — 레벨별 인자 모양(위치 인자 · Params 객체 · 본문 하나)을 따로 맞추지 않아도 됨. L3 URL 쿼리는 Next.js `next/navigation`.
+- 폼 모델(`FormInput` 등)은 이 생성기만 쓰므로 `entities` 가 아니라 슬라이스 안(`model/types.ts`)에 둠 — entities 끼리는 서로 가져올 수 없음.
+- 프레임: `Generator.variants`(출력 방식 탭, `{genId}:variants` 저장) · `emptyGuide`, 쌓인 목록에 "폼 만들기 ▶" 링크. devDependencies: zod · react-hook-form · @hookform/resolvers · @reduxjs/toolkit · react-redux · zustand(생성 코드 검사용).
+- 만들면서 실행 검사로 잡은 것: react-hook-form 쪽 배열 원소 오류가 `statuses.0` 경로에 붙어 화면의 `errors.statuses` 에 안 나옴 → 배열 칸 하나의 오류로. 뒤로 가기로 URL 조건이 바뀌어도 입력칸이 그대로 → L3+ 검색 폼이 `initial` 변화를 따라감.
+- 문서: form-generator.md(새로) · architecture · testing · roadmap · README · 스킬 · 사용 설명서 "상태 · 폼" 장(이미지 3장). 설명서 촬영 도우미가 링크(`<a>`)도 누르게 고침 (`fe91fef` 뒤로 "실행 테스트 ▶" 가 링크라 촬영이 멈췄음).
+- 검증: verify-form — 예시 7개 × L1~5 × 2 × 5 = 294 조합 tsc 통과, 실행 검사 2,300개 통과. verify 전체 통과(1단계 실행 검사 14,161개). FSD 160개 파일 통과. 브라우저 라이트 · 다크: 가져오기 → 입력칸 9개 · 출력 → 파일 · 출력 방식 칩 · react-hook-form 전환 · context 파일 · L1 안내, 설명서 새 장 · 열기 링크, 콘솔 오류 0. 설명서 이미지 21장 다시 촬영.
+
 ## 2026-12-15 · `1986674` — Swagger 변환: 값 제약과 파라미터 선택지 보관
 
 - 왜: 2단계 "상태 · 폼" 의 검증 규칙(필수 · 범위 · 길이 · 형식)을 Swagger 에서 가져오려면 검증 키워드가 필요한데, 변환이 버리고 있었음.

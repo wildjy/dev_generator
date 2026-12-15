@@ -26,7 +26,7 @@
 
 ## 화면 구성
 
-- **메뉴(우상단)**: 페이지 하나를 만드는 순서대로 단계별 생성기를 고릅니다. 지금은 1단계 **API 연동**이 준비되어 있고, 2~5단계(상태·폼 / UI 컴포넌트 / 페이지 조립 / 목 데이터·테스트)는 "준비 중"으로 자리만 잡아 두었습니다. 메뉴 구성은 `src/shared/config/menu.ts` 에서 바꿉니다.
+- **메뉴(우상단)**: 페이지 하나를 만드는 순서대로 단계별 생성기를 고릅니다. 지금은 1단계 **API 연동** · 2단계 **상태 · 폼**이 준비되어 있고, 3~5단계(UI 컴포넌트 / 페이지 조립 / 목 데이터·테스트)는 "준비 중"으로 자리만 잡아 두었습니다. 메뉴 구성은 `src/shared/config/menu.ts` 에서 바꿉니다.
 - **다크모드(우상단)**: 선택은 브라우저에 저장되고, 처음에는 OS 설정을 따릅니다. 색상은 `scripts/dark-mode.cjs`(PostCSS 플러그인)가 모든 색상 규칙의 `.dark` 버전을 자동으로 만들기 때문에 sharedUI 를 고치지 않아도 전체 화면에 적용됩니다. 아이콘은 `public/icons/dark` 의 밝은 버전으로 바뀝니다.
 
 ## API 쌓기
@@ -80,6 +80,16 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
   - 화면 코드 두 버전: **순수 tsx + Tailwind** / **sharedUI 컴포넌트** (import 경로 = 프로젝트 설정 "sharedUI 경로"). 복사해서 프로젝트 `ui/` 에 넣으면 됩니다.
   - 조회 = 테스트한 훅의 화면(`XxxView`) + 무한 스크롤이면 "더 보기" 목록(`XxxInfiniteList`). 목 서버는 페이지마다 id 를 바꿔 3페이지까지 돌려주고 끝냅니다.
   - 변경 = 입력 폼(`XxxForm`) + 무효화 · 캐시 갱신 대상 조회 화면. 응답 지연(1 · 3초)으로 로딩 · 낙관적 업데이트 · 되돌림을 천천히 봅니다.
+
+## 상태 · 폼 (메뉴 › 2단계)
+
+"API 연동" 에서 쌓은 API 로 **입력 폼**(변경 API → 1단계 변경 훅) 또는 **검색 조건 폼**(조회 API → 결과에서 1단계 조회 훅)과 **화면 상태**를 만듭니다. 쌓인 목록의 **폼 만들기 ▶** 로도 열 수 있습니다.
+
+1. ① 쌓인 API 를 골라 **가져오기** — 파라미터 · 본문 필드가 입력칸으로, Swagger 의 값 제약(필수 · 범위 · 길이 · 형식 · 개수) · 선택지가 규칙으로 채워집니다.
+2. ② 입력 폼 / 검색 조건, 이름 · 설명. ③ 입력칸마다 라벨 · 값 타입 · 입력칸 종류(글자 · 숫자 · 선택 상자 · 라디오 · 체크박스 · 여러 개 체크 · 쉼표 목록 · 날짜 · 여러 줄) · 필수 · 기본값 · 규칙 · 오류 문구를 다듬습니다.
+3. **출력** 후 레벨과 **출력 방식 탭**을 고릅니다 — 폼 방식(직접 useState / react-hook-form + zod) × 화면 상태(createSlice / create(zustand) / createContext + useContext / Redux Toolkit + React Query / useQuery(React Query 만)).
+
+레벨: L1 한 파일 · L2 모델 · 폼 훅 · 화면 상태 · 화면으로 분리 · L3 선택지 상수 · 검색 조건 URL 쿼리(Next.js) · L4 서버 검증 오류 → 입력칸 오류 · isDirty · L5 이탈 경고 · 작성 중 값 임시 저장. 요청 값 타입은 1단계 훅 타입에서 꺼내므로 같은 레벨의 1단계 코드와 함께 씁니다. 자세한 규칙은 [docs/form-generator.md](docs/form-generator.md).
 
 ## 사용 순서
 
@@ -144,6 +154,7 @@ npm run verify            # 예시 · 무한 스크롤 · 쌓기(캐시 갱신 �
 npm run verify -- --print # 생성된 코드도 함께 출력
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
                           # 그 Swagger 문서의 API 를 전부 쌓아 L1~L5 로 생성 · 검사 (예시 문서 scripts/fixtures/openapi-sample.json 은 항상 포함)
+npm run verify:form       # 상태 · 폼만: 예시 × L1~5 × 폼 방식 × 화면 상태 294 조합 tsc + 실행 검사 (npm run verify 마지막 단계)
 ```
 
 **실행 검사**는 생성된 코드를 실제로 실행해 로컬 목 서버(응답 예시를 그대로 돌려주는 서버)로 요청을 보냅니다. React 화면 없이 `useQuery` / `useMutation` 에 넘긴 옵션을 가로채 진짜 `QueryClient` 로 실행합니다.
@@ -161,6 +172,7 @@ scripts/
 ├─ check-fsd.mjs         # FSD 의존 규칙 검사 (verify 첫 단계)
 ├─ verify.mjs            # 생성 코드 검증 (타입 검사 → 실행 검사)
 ├─ verify-runtime.mjs    # 실행 검사: 생성 코드를 실제로 돌려 목 서버에 요청
+├─ verify-form.mjs       # 상태 · 폼 생성 코드 검증 (tsc → verify-form-runtime.mjs 실행 검사)
 ├─ gate.mjs              # 게이트: localhost 로 페이지 제공 + Swagger · API 호출 중계 + 쿠키 보관
 ├─ fixtures/openapi-sample.json  # Swagger 변환 검사용 예시 문서
 ├─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons (+ dark/)
@@ -176,6 +188,7 @@ src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 
 ├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기) · app-menu · icon-gallery
 ├─ features/
 │  ├─ api-codegen/       # 첫 번째 생성기: ui/ApiForm · ui/sections(입력 화면) · model/useApiForm · model/analyze(URL 분석) · lib/gen* · lib/api · lib/query(레벨별 코드 생성)
+│  ├─ form-codegen/      # 두 번째 생성기(상태 · 폼): ui/FormInputForm · model/types · lib/fromApi(API → 입력칸) · lib/gen*(모델 · 훅 · 화면 상태 · 화면)
 │  ├─ api-test/          # 생성 코드 브라우저 실행기 (model/runTest · env · usagePreview · lib/loader · mock · paged · classify · checkType · usage/)
 │  └─ swagger-import/    # OpenAPI → 입력값 변환 (lib/readDoc · schema · convert)
 ├─ entities/api/         # ApiInput 모델 · Spec(입력 정규화) · parseUrl · naming · inferType(JSON → 구조) · printType(구조 → interface)

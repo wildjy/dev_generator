@@ -100,7 +100,7 @@ const waitFor = async (expr, ms = 15000) => {
 const installHelpers = () => ev(`window.__g = {
   section: (title) => [...document.querySelectorAll('section')].find((s) => [...(s.firstElementChild?.querySelectorAll('*') ?? [])].some((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim().startsWith(title))),
   smallest: (must) => [...document.querySelectorAll('body *')].filter((e) => must.every((m) => e.innerText?.includes(m))).sort((a, b) => a.innerText.length - b.innerText.length)[0],
-  button: (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(text) && !b.disabled),
+  button: (text) => [...document.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(text) && !b.disabled),
   click: (text) => { const b = window.__g.button(text); if (!b) throw new Error('버튼 없음: ' + text); b.click(); return true; },
   setValue: (el, v) => { const p = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; },
   pickOption: (sel, includes) => { const o = [...sel.options].find((o) => o.textContent.includes(includes)); if (!o) throw new Error('옵션 없음: ' + includes); return window.__g.setValue(sel, o.value); },
@@ -192,6 +192,17 @@ try {
   await sleep(800);
   await shot('17-test-usage.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement.nextElementSibling], 0, 1300)`);
   await click('실행 결과');
+
+  /* ── 상태 · 폼: 예시(상품 등록) 출력 */
+  await navigate('state');
+  await sleep(300);
+  await ev(`window.__g.pickOption(document.querySelector('select'), '상품 등록')`);
+  await sleep(300);
+  await click('출력 ▶');
+  await sleep(600);
+  await shot('18-state-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('종류 · 이름')])`);
+  await shot('19-state-fields.webp', `window.__g.rect([window.__g.section('입력칸')], 0, 900)`);
+  await shot('20-state-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 900)`);
 
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');

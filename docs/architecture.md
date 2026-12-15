@@ -50,6 +50,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 │  └─ icon-gallery/          # IconGallery — 로컬 아이콘 목록 팝업
 ├─ features/                 # 사용자 기능
 │  ├─ api-codegen/           # API → 타입 · 함수 · 훅 생성 (ui/ApiForm · ui/sections · model/useApiForm · model/analyze · lib/gen* · lib/api · lib/query) → api-generator.md
+│  ├─ form-codegen/          # 상태 · 폼(2단계) — 입력 폼 · 검색 조건 폼 + 화면 상태 (ui/FormInputForm · model/types · lib/fromApi · lib/gen*) → form-generator.md
 │  ├─ api-test/              # 생성 코드 브라우저 실행기 (model/runTest · env · usagePreview · lib/loader · mock · classify · checkType · usage/ 실사용 화면 코드)
 │  └─ swagger-import/        # OpenAPI → ApiInput 변환 (lib/readDoc · schema · convert · uniqueNames)
 ├─ entities/
@@ -94,12 +95,12 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 | `generatorId` | `app/registry.ts` 의 생성기를 `GeneratorPage` 로 연다 | `api-query` |
 | `page` | 전용 페이지 | `'swagger'`, `'api-test'` |
 | `tool` | 헤더 도구 (팝업) | `'icons'` |
-| `status: 'planned'` | "준비 중" 페이지 | 상태 · 폼, UI 컴포넌트, 페이지 조립, 목 데이터 · 테스트 |
+| `status: 'planned'` | "준비 중" 페이지 | UI 컴포넌트, 페이지 조립, 목 데이터 · 테스트 |
 
-현재 그룹: **페이지 생성 단계**(1 API 연동 + 2~5 준비 중) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
+현재 그룹: **페이지 생성 단계**(1 API 연동 · 2 상태 · 폼(`state-form`) + 3~5 준비 중) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
 
 페이지 이동:
-- **이동만 하는 버튼은 링크** — `<a href={menuHref('<메뉴 id>')}>` (`#/<메뉴 id>`, `shared/config/storage.ts`). sharedUI `ButtonLink`(`tag="a"`)로 만들고, 보조 버튼 모양은 래퍼 `ToolLink`. `App` 이 `hashchange` 로 해시를 읽어 `goTo` 하고 해시는 바로 지운다(`history.replaceState` — 같은 링크를 다시 눌러도 동작, 새로 고침은 저장된 메뉴로). 시작할 때 해시가 있으면 그 메뉴로 열어 Ctrl+클릭 · 새 탭도 된다. 쓰는 곳: 헤더 제목(API 연동) · 설명서, 메뉴 서랍 항목(도구 팝업은 버튼), 문서 화면의 "… 열기 ▶", 쌓인 목록의 "실행 테스트 ▶"(누를 때 지금 API 를 테스트 선택으로 저장), API 테스트의 "← 이전 화면"(기본 주소는 API 연동, 그냥 누르면 아래 뒤로 이벤트).
+- **이동만 하는 버튼은 링크** — `<a href={menuHref('<메뉴 id>')}>` (`#/<메뉴 id>`, `shared/config/storage.ts`). sharedUI `ButtonLink`(`tag="a"`)로 만들고, 보조 버튼 모양은 래퍼 `ToolLink`. `App` 이 `hashchange` 로 해시를 읽어 `goTo` 하고 해시는 바로 지운다(`history.replaceState` — 같은 링크를 다시 눌러도 동작, 새로 고침은 저장된 메뉴로). 시작할 때 해시가 있으면 그 메뉴로 열어 Ctrl+클릭 · 새 탭도 된다. 쓰는 곳: 헤더 제목(API 연동) · 설명서, 메뉴 서랍 항목(도구 팝업은 버튼), 문서 화면의 "… 열기 ▶", 쌓인 목록의 "실행 테스트 ▶"(누를 때 지금 API 를 테스트 선택으로 저장) · "폼 만들기 ▶"(상태 · 폼), API 테스트의 "← 이전 화면"(기본 주소는 API 연동, 그냥 누르면 아래 뒤로 이벤트).
 - **다른 일을 하고 이동하는 버튼**은 버튼 + 이벤트 `window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: '<메뉴 id>' }))` (`NAVIGATE_EVENT` = `'dev-generator:navigate'`) — 예: Swagger 페이지의 "쌓고 API 연동으로 ▶".
 - 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
 뒤로: `NAVIGATE_BACK_EVENT`(`'dev-generator:navigate-back'`) — `App` 이 지나온 메뉴를 기억해(탭이 열려 있는 동안, 최대 20개) 직전 메뉴로, 기록이 없으면 "API 연동"으로. API 테스트 페이지의 "← 이전 화면" 링크가 쓴다.
@@ -113,14 +114,20 @@ interface Generator<Input, Settings> {
   Form;          // 입력 패널 (value, onChange, settings, onSettingsChange? — 입력 화면에서 설정을 바꿀 때)
   SettingsForm;  // ⚙ 프로젝트 설정 팝업
   levels: Record<Level, { title; summary }>;
-  generate(input, settings, level): { files: OutputFile[]; warnings: string[] };
+  generate(input, settings, level, variants): { files: OutputFile[]; warnings: string[] };
   validate(input): string[];
   samples: { name; input() }[];      // "예시 불러오기"
   // 선택: 쌓기
-  generateMany?(inputs, settings, level);
+  generateMany?(inputs, settings, level, variants);
   itemKey?(input); itemLabel?(input);
+  // 선택: 출력 방식 탭 · 빈 화면 안내
+  variants?: { key; label; options; levels?; hiddenNote? }[];
+  emptyGuide?: string[];
 }
 ```
+
+- **출력 방식 탭**(`variants`): 같은 입력 · 레벨을 다른 방식으로 만든다 (상태 · 폼의 폼 방식 · 화면 상태). 출력 패널 레벨 탭 아래에 묶음마다 칩 한 줄, `levels` 밖 레벨에서는 `hiddenNote` 안내. 고른 값은 `{genId}:variants` 에 저장되어 `generate(…, variants)` 로 넘어간다.
+- **빈 화면 안내**(`emptyGuide`): 출력 전 출력 패널에 보일 순서 (비우면 API 연동 안내).
 
 `GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다.
 
@@ -133,6 +140,7 @@ interface Generator<Input, Settings> {
 | `menu` | 마지막으로 연 메뉴 id |
 | `theme` | `light` / `dark` |
 | `api-query:input` / `:settings` / `:level` / `:presets` / `:stack` | API 연동 생성기 상태 (쌓기 목록 = `ApiInput[]`) |
+| `state-form:input` / `:settings` / `:level` / `:presets` / `:variants` | 상태 · 폼 생성기 상태 (`:variants` = 고른 폼 방식 · 화면 상태) |
 | `swagger:profiles` | Swagger 연결 프로필 목록 |
 | `swagger:current` | 선택된 프로필 id |
 | `swagger:source` | 마지막으로 API 연동에 쌓은 Swagger 문서의 출처 (`SwaggerSource`: 연결 id · 주소 · 제목 · 래퍼 키) — API 연동 화면 드롭다운이 읽음 |
@@ -141,11 +149,11 @@ interface Generator<Input, Settings> {
 | `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 (`:selected` 는 "실행 테스트 ▶" 가 현재 API 로 바꿔 둔다) |
 | `tester:values` | ② 요청 값 "저장" 한 값 — API 키(`apiItemKey`) → 입력칸 글자. "저장 해제" 로 지운다 |
 
-다른 페이지가 서로의 키를 읽고 쓴다: Swagger 페이지 → `api-query:stack`, `api-query:input`, `api-query:settings`(stripPrefix), `tester:baseUrl`. API 테스트 → `api-query:stack` 읽기 · 순서 바꾸기 저장, `:settings` · `:input` · `:level` 읽기.
+다른 페이지가 서로의 키를 읽고 쓴다: Swagger 페이지 → `api-query:stack`, `api-query:input`, `api-query:settings`(stripPrefix), `tester:baseUrl`. API 테스트 → `api-query:stack` 읽기 · 순서 바꾸기 저장, `:settings` · `:input` · `:level` 읽기. 상태 · 폼 → `api-query:stack` 읽기 (① API 가져오기).
 
 ## 빌드 · 배포
 
-- `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 958KB / gzip 269KB) + `dist/fonts` · `dist/icons`.
+- `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 1,219KB / gzip 354KB) + `dist/fonts` · `dist/icons`.
 - `npm run dev` · `npm run gate` 는 `predev` · `pregate` 로 빌드를 먼저 실행한다 (게이트는 `dist/index.html` 을 제공하므로 항상 최신 빌드로 열린다). 그래서 실행할 때마다 `dist/` 가 바뀐다.
 - 폐쇄망 PC 에는 `dist` 폴더만 복사해 `index.html` 을 더블클릭(`file://`)해도 동작한다. `dist/` 는 저장소에 커밋한다.
 - `@/` 별칭 = `src/`, `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체 (`vite.config.ts`, `tsconfig.json`).
@@ -163,11 +171,11 @@ interface Generator<Input, Settings> {
 
 ## 사용 설명서 (`src/pages/guide`)
 
-- 메뉴 › 안내 › 사용 설명서, 또는 헤더의 **설명서** 버튼. 장(chapter) 8개: 시작하기 · 5분 따라 하기 · API 연동 입력 · 출력/레벨/쌓기 · 툴바/설정 · Swagger 연결 · API 테스트 · 자주 묻는 질문.
+- 메뉴 › 안내 › 사용 설명서, 또는 헤더의 **설명서** 버튼. 장(chapter) 9개: 시작하기 · 5분 따라 하기 · API 연동 입력 · 출력/레벨/쌓기 · 툴바/설정 · Swagger 연결 · API 테스트 · 상태 · 폼 · 자주 묻는 질문.
 - 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`ToolLink` · `menuHref`).
 - 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix)` — ids 는 메모이즈해서 넘긴다), 이미지는 눌러 크게(Esc 닫기).
 - 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
-- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 18장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
+- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 21장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
 
 ## API 코드 패턴 가이드 (`src/pages/api-patterns`)
 
