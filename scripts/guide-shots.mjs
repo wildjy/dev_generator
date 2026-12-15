@@ -203,6 +203,16 @@ try {
   await shot('18-state-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('종류 · 이름')])`);
   await shot('19-state-fields.webp', `window.__g.rect([window.__g.section('입력칸')], 0, 900)`);
   await shot('20-state-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 900)`);
+  // 미리 보기 — 입력 열기 → 상품명만 넣고 등록 → 검증 오류 문구
+  await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => (b.getAttribute('title') || b.textContent).trim().startsWith('미리 보기')).click(); true`);
+  await sleep(600);
+  await ev(`(() => { const box = document.querySelector('.border-blue-600.border-2'); [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === '입력 열기').click(); return true; })()`);
+  await sleep(300);
+  await ev(`(() => { const box = document.querySelector('.border-blue-600.border-2'); window.__g.setValue(box.querySelector('input'), '무선 마우스'); return true; })()`);
+  await sleep(200);
+  await ev(`(() => { const box = document.querySelector('.border-blue-600.border-2'); [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === '등록').click(); return true; })()`);
+  await sleep(500);
+  await shot('21-state-preview.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1100)`);
 
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');

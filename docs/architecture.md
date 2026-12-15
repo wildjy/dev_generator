@@ -46,6 +46,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 │  ├─ output-panel/          # OutputPanel · StackBar(쌓기 목록) — 레벨 탭 · 파일 탭 · 복사/저장
 │  ├─ app-menu/              # MenuDrawer — 우측 메뉴
 │  ├─ doc-viewer/            # DocViewer · DocBlock/DocChapter 타입 · useActiveChapter — 목차 + 블록 문서 화면 (사용 설명서 · 패턴 가이드)
+│  ├─ form-preview/          # FormPreview · model/buildFormPreview · navigation — 상태 · 폼 미리 보기 (api-test 실행기 + 1단계 생성기 + form-codegen) → form-generator.md
 │  ├─ swagger-api-picker/    # SwaggerApiPicker — API 연동 ① 위 Swagger API 드롭다운 (swagger:source 의 문서)
 │  └─ icon-gallery/          # IconGallery — 로컬 아이콘 목록 팝업
 ├─ features/                 # 사용자 기능
@@ -123,11 +124,13 @@ interface Generator<Input, Settings> {
   // 선택: 출력 방식 탭 · 빈 화면 안내
   variants?: { key; label; options; levels?; hiddenNote? }[];
   emptyGuide?: string[];
+  Preview?: FC<{ input; settings; level; variants; result }>;   // 미리 보기
 }
 ```
 
 - **출력 방식 탭**(`variants`): 같은 입력 · 레벨을 다른 방식으로 만든다 (상태 · 폼의 폼 방식 · 화면 상태). 출력 패널 레벨 탭 아래에 묶음마다 칩 한 줄, `levels` 밖 레벨에서는 `hiddenNote` 안내. 고른 값은 `{genId}:variants` 에 저장되어 `generate(…, variants)` 로 넘어간다.
 - **빈 화면 안내**(`emptyGuide`): 출력 전 출력 패널에 보일 순서 (비우면 API 연동 안내).
+- **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. 상태 · 폼은 `app/registry.ts` 에서 `widgets/form-preview` 의 `FormPreview` 를 끼운다.
 
 `GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다.
 
@@ -153,11 +156,11 @@ interface Generator<Input, Settings> {
 
 ## 빌드 · 배포
 
-- `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 1,219KB / gzip 354KB) + `dist/fonts` · `dist/icons`.
+- `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 1,560KB / gzip 445KB) + `dist/fonts` · `dist/icons`.
 - `npm run dev` · `npm run gate` 는 `predev` · `pregate` 로 빌드를 먼저 실행한다 (게이트는 `dist/index.html` 을 제공하므로 항상 최신 빌드로 열린다). 그래서 실행할 때마다 `dist/` 가 바뀐다.
 - 폐쇄망 PC 에는 `dist` 폴더만 복사해 `index.html` 을 더블클릭(`file://`)해도 동작한다. `dist/` 는 저장소에 커밋한다.
 - `@/` 별칭 = `src/`, `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체 (`vite.config.ts`, `tsconfig.json`).
-- 번들 크기의 대부분은 API 테스트용 `sucrase`(TS → JS 변환) · `ky` · `query-core`.
+- 번들 크기의 대부분은 API 테스트용 `sucrase`(TS → JS 변환) · `ky` · `query-core`, 상태 · 폼 미리 보기용 zod · react-hook-form · Redux Toolkit · react-redux · zustand (약 330KB).
 
 ## 다크모드
 
@@ -175,7 +178,7 @@ interface Generator<Input, Settings> {
 - 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`ToolLink` · `menuHref`).
 - 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix)` — ids 는 메모이즈해서 넘긴다), 이미지는 눌러 크게(Esc 닫기).
 - 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
-- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 21장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
+- **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 22장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
 
 ## API 코드 패턴 가이드 (`src/pages/api-patterns`)
 

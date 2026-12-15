@@ -2,6 +2,14 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-15 · `dd809d1` — 상태 · 폼: 미리 보기 (생성된 화면을 실제로 그려 보기)
+
+- 왜: 2단계는 코드만 나와서 검증 규칙 · 오류 문구 · 제출 흐름을 눈으로 확인할 길이 없었음 (API 테스트의 "실사용 화면" 같은 것). 화면 모양(sharedUI)은 3단계 몫으로 두고, 2단계는 생성된 동작을 확인하는 데 집중.
+- 출력 패널 "보기 — 코드 / 미리 보기" (`Generator.Preview`, `GeneratorPage` 가 마지막 출력 입력 `generatedInput` 을 넘김). `widgets/form-preview`: 같은 레벨의 1단계 코드 + 상태 · 폼 코드를 API 테스트 로더(`makeLoader`)로 불러와 `…View` 를 렌더. Redux 방식은 store Provider, `next/navigation` 흉내(주소 막대 · 뒤로), 목 서버 시나리오(서버 검증 오류 400 은 `createEnv` 의 새 `override`), 요청 기록, L5 화면 다시 열기 · 처음부터, 오류 경계.
+- 번들 1,222KB → 1,560KB (gzip 445KB) — zod · react-hook-form · Redux Toolkit · react-redux · zustand 가 앱에 들어감.
+- 문서: form-generator.md 미리 보기 절 · architecture · roadmap · README, 사용 설명서 "상태 · 폼" 장에 미리 보기(이미지 1장 추가, 22장).
+- 검증: 브라우저 — 예시 4개 × 레벨 · 폼 방식 · 화면 상태 168 조합 모두 오류 없이 그려짐. 상품 등록 L4 (useState · react-hook-form 둘 다): 변경 없으면 등록 막힘 → 빈 칸 검증 문구 → 올바른 값 등록 → 저장 1번, 서버 검증 오류가 상품명 칸 아래에. L5 화면 다시 열기로 작성 중 값 복원. 상품 검색 L3 react-hook-form + React Query 만: 검색 → 주소 `?categoryId=3&keyword=…` · 결과, 초기화 → 주소 · 결과 비움, ← 뒤로 → 조건 · 입력칸 · 결과 복원. 라이트 · 다크, 콘솔 오류 0. verify 전체 통과(1단계 14,161 · 상태 · 폼 294 조합 / 2,300). FSD 164개 파일.
+
 ## 2026-12-15 · `39973b5` — 2단계 상태 · 폼 생성기
 
 - 왜: 메뉴 2단계 "상태 · 폼" 이 준비 중이었음. 1단계에서 만든 API 훅을 화면의 입력 · 검색 폼으로 바로 잇기 위해 (결정은 decisions.md 2단계 행).

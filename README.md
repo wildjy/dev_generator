@@ -88,6 +88,7 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 1. ① 쌓인 API 를 골라 **가져오기** — 파라미터 · 본문 필드가 입력칸으로, Swagger 의 값 제약(필수 · 범위 · 길이 · 형식 · 개수) · 선택지가 규칙으로 채워집니다.
 2. ② 입력 폼 / 검색 조건, 이름 · 설명. ③ 입력칸마다 라벨 · 값 타입 · 입력칸 종류(글자 · 숫자 · 선택 상자 · 라디오 · 체크박스 · 여러 개 체크 · 쉼표 목록 · 날짜 · 여러 줄) · 필수 · 기본값 · 규칙 · 오류 문구를 다듬습니다.
 3. **출력** 후 레벨과 **출력 방식 탭**을 고릅니다 — 폼 방식(직접 useState / react-hook-form + zod) × 화면 상태(createSlice / create(zustand) / createContext + useContext / Redux Toolkit + React Query / useQuery(React Query 만)).
+4. **보기 › 미리 보기** 로 생성된 화면을 그 자리에서 실행해 봅니다 — 입력 · 검증 오류 문구 · 제출 요청(목 서버) · 서버 검증 오류(400) · 검색 URL 쿼리 · 임시 저장 복원. 아래 요청 기록에 보낸 값이 남습니다.
 
 레벨: L1 한 파일 · L2 모델 · 폼 훅 · 화면 상태 · 화면으로 분리 · L3 선택지 상수 · 검색 조건 URL 쿼리(Next.js) · L4 서버 검증 오류 → 입력칸 오류 · isDirty · L5 이탈 경고 · 작성 중 값 임시 저장. 요청 값 타입은 1단계 훅 타입에서 꺼내므로 같은 레벨의 1단계 코드와 함께 씁니다. 자세한 규칙은 [docs/form-generator.md](docs/form-generator.md).
 
@@ -185,7 +186,7 @@ public/
 src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 계층을 가져옵니다
 ├─ app/                  # 진입(main.tsx) · App(헤더 · 페이지 전환) · registry(생성기 등록) · styles/
 ├─ pages/                # generator(생성기 작업 화면) · swagger · api-test · planned(준비 중)
-├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기) · app-menu · icon-gallery
+├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기 · 코드/미리 보기) · form-preview(상태 · 폼 미리 보기) · app-menu · icon-gallery
 ├─ features/
 │  ├─ api-codegen/       # 첫 번째 생성기: ui/ApiForm · ui/sections(입력 화면) · model/useApiForm · model/analyze(URL 분석) · lib/gen* · lib/api · lib/query(레벨별 코드 생성)
 │  ├─ form-codegen/      # 두 번째 생성기(상태 · 폼): ui/FormInputForm · model/types · lib/fromApi(API → 입력칸) · lib/gen*(모델 · 훅 · 화면 상태 · 화면)

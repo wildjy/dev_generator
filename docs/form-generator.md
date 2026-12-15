@@ -77,6 +77,16 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 - 필수가 아닌 입력칸은 비우면 요청에서 뺀다(`undefined`), nullable 이면 `null`. 체크박스(boolean)는 늘 true / false.
 - zod 는 입력칸 글자를 `transform` · `pipe` 로 숫자 · 배열로 바꾼다. 배열 원소 검사(숫자 아님 · 선택지 밖)는 배열 칸 하나의 오류로 낸다 — 원소 경로(`statuses.0`)에 붙으면 화면의 `errors.statuses` 에 안 나온다.
 
+## 미리 보기 (`widgets/form-preview`)
+
+출력 패널의 **보기 › 미리 보기** — 생성된 `ui/{Name}View.tsx` 를 브라우저에서 실제로 그린다. 생성기의 `Preview` 로 `app/registry.ts` 에서 끼운다(위젯이 `api-test` 실행기 · `api-codegen` 생성기 · `form-codegen` 을 함께 쓰므로).
+
+- `model/buildFormPreview.ts`: 같은 레벨의 1단계 코드(`generateApi`, "API 연동" 의 프로젝트 설정) + 상태 · 폼 코드를 `makeLoader`(sucrase)로 모듈처럼 불러온다. 외부 모듈 — react · @tanstack/react-query · ky · zod · react-hook-form · @hookform/resolvers/zod · @reduxjs/toolkit · react-redux · zustand 는 앱에 든 진짜, `next/navigation` 은 흉내(`model/navigation.ts`), apiClient 는 목 서버로 가는 ky (`createEnv`).
+- Redux 방식은 store 를 만들어 Provider 로 감싼다 — `slice` 는 생성된 `app/store.ts` 의 `makeStore()`, `rtkQuery` 는 슬라이스로 `configureStore`. context 방식은 화면이 스스로 Provider 를 감싼다.
+- 목 서버 시나리오: 정상 · 느린 응답(1.5초) · 서버 검증 오류(400, 입력 폼만 — `createEnv` 의 `override` 로 설정의 키 이름대로 `{ errors: [{ field: 첫 입력칸, message }] }`) · 500 · 네트워크 오류.
+- 화면 아래 요청 기록(메서드 · 주소 · 상태 · 본문). 검색 L3 + `query` 방식은 주소 막대(이동 · ← 뒤로)로 URL 쿼리 동기화를 본다. L5 는 "화면 다시 열기"(임시 저장 복원), "처음부터"(sessionStorage 의 `draft:` · `last-search:` 도 지움).
+- 그리다 난 오류는 화면 안에 표시(오류 경계). Tailwind 클래스는 `genView.ts` 의 문자열에 있어 앱 CSS 에 포함된다.
+
 ## 입력 화면 (`ui/FormInputForm.tsx`)
 
 ① API 가져오기(쌓기 목록 선택 · 목록 새로 읽기, 비었으면 API 연동 링크) ② 종류 · 이름 · 설명 · 저장 후 비우기 ③ 입력칸 표(요청 키 · 라벨 · 필수 / 값 타입 · 입력칸 종류 · 위치 · 선택지 / 기본값 · 규칙 · 오류 문구) ④ 입력칸이 없는 값. 규칙은 한 줄 글자(`min=0 max=100 int pattern=…`, `model/rulesText.ts`).
@@ -87,4 +97,5 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 - 예시(`FORM_SAMPLES` 4개 + 예시 Swagger 문서에서 3개) × L1~5 × 폼 방식 2 × 화면 상태 5 = 294 조합을 1단계 생성 코드와 같은 폴더에 쓰고 실제 라이브러리 타입으로 tsc. Next.js 는 설치하지 않고 `next/navigation` 타입만 stub.
 - 실행 검사(`scripts/verify-form-runtime.mjs`): 모델 파일을 묶어 node 에서 — 빈 필수 · 숫자 아님 · 범위 · 길이 · 형식 · 선택지 · 개수 위반은 그 칸에만 오류, 올바른 값은 통과 · 타입 변환, 비운 선택 칸은 undefined(null), 요청 값에 모든 값 · 고정 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice reducer · zustand store 동작.
+- 미리 보기는 브라우저 점검으로 — 예시 4개 × 레벨 · 폼 방식 · 화면 상태 168 조합이 오류 없이 그려지는지, 입력 → 검증 오류 → 등록 요청 → 저장 횟수, 서버 검증 오류가 입력칸 아래에, L5 복원, 검색 URL · 뒤로.
 - `.verify-out/form/index.txt` 에 케이스 폴더 목록, `node scripts/verify-form.mjs --print` 로 코드 보기.
