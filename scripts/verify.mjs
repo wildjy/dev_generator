@@ -72,6 +72,15 @@ variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...G
 variants.push({ name: 'text 응답', input: { ...GET(), url: 'GET /api/v1/health', fnName: 'getHealth', params: [], responseExample: 'OK', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'boolean 응답', input: { ...GET(), url: 'GET /api/v1/products/{productId}/in-stock', fnName: 'checkInStock', params: [{ id: 'x', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: 'true', typeName: '', unwrapKey: '', enabledBy: 'userId' } });
 variants.push({ name: 'enabled 조건이 파라미터 이름과 같음 (인자 중복 없이)', input: { ...GET(), url: 'GET /api/v1/orders/{orderId}/memo', fnName: 'getOrderMemo', params: [{ id: 'm', name: 'orderId', type: 'string', in: 'path', required: true, desc: '' }], enabledBy: 'orderId', infinite: '', responseExample: '{"memo":"문 앞"}', typeName: '', unwrapKey: '' } });
+// 실사용 화면이 응답 값을 빠짐없이 그리는지 (중첩 객체 · 객체 배열 안의 배열 · 원시 값 배열 · null 가능 · 목록 + 함께 온 값)
+const NESTED = {
+  summary: { productCount: 95, orderCount: 38277, topProducts: [{ productId: 1, productName: '모자', orderCount: 1820 }], memo: null },
+  groups: [{ initial: 'ㄱ', products: [{ productName: '가방', options: [{ optionName: '검정', stockText: '재고 134 / 예약 110', tags: ['신상', '할인'] }] }] }],
+  tags: ['인기', '추천'],
+  extra: { level1: { level2: { level3: { level4: { value: 1 } } } } },
+};
+variants.push({ name: '실사용 화면: 중첩 응답 전부 표시', input: { ...GET(), url: 'GET /api/v1/products/summary', fnName: 'getProductSummary', params: [], responseExample: JSON.stringify(NESTED), typeName: '', unwrapKey: '' } });
+variants.push({ name: '실사용 화면: 목록 + 함께 온 값 + 중첩 행', input: { ...GET(), url: 'GET /api/v1/orders', fnName: 'getOrders', params: [], responseExample: JSON.stringify({ items: [{ orderId: 1, lines: [{ productName: '모자', qty: 2 }], memo: null }], totalCount: 1, page: 1, notice: '안내' }), typeName: '', unwrapKey: '' } });
 variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POST /api/v1/carts/{cartId}/items', fnName: 'addCartItems', purpose: 'mutation', params: [{ id: 'z', name: 'cartId', type: 'string', in: 'path', required: true, desc: '' }], bodyExample: '[{"productId":1,"option":null},{"productId":2}]', responseExample: '{"added":2}' } });
 
 // 무한 스크롤: 응답 모양별 자동 판단식 · 직접 입력 · 문자열 페이지 · 페이지 파라미터뿐인 API

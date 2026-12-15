@@ -36,8 +36,8 @@ export interface Kit {
   textButton(label: string, onClick: string, disabled: string): string[];
   /** 개수 표시 */
   count(jsx: string): string;
-  /** 목록 표 — rowsExpr 의 각 item 을 한 행으로 */
-  table(cols: Field[], rowsExpr: string, keyExpr: string | undefined): string[];
+  /** 목록 표 — rowsExpr 의 각 값(v, 기본 item)을 한 행으로. keyExpr 가 없으면 순번 */
+  table(cols: Field[], rowsExpr: string, keyExpr: string | undefined, v?: string): string[];
   /** 무한 스크롤 표 — pages 별로 묶어 그린다 */
   pagedTable(cols: Field[], pageRows: string, keyExpr: string | undefined): string[];
   /** 상세 항목 · 값 */
@@ -54,6 +54,8 @@ export interface Kit {
 }
 
 const th = (f: Field) => jsxText(labelOf(f));
+/** 목록 변수 이름 item · item2 … 에 맞춘 순번 이름 index · index2 … */
+const indexOf = (v: string) => v.replace(/^item/, 'index');
 
 export function tailwindKit(): Kit {
   return {
@@ -75,41 +77,45 @@ export function tailwindKit(): Kit {
       '</button>',
     ],
     count: (jsx) => `<span className="text-xs text-gray-500">${jsx}</span>`,
-    table: (cols, rowsExpr, keyExpr) => [
-      '<table className="w-full text-left text-sm">',
-      '  <thead>',
-      '    <tr className="border-b border-gray-200 text-gray-500">',
-      ...cols.map((c) => `      <th className="px-2 py-2 font-medium">${th(c)}</th>`),
-      '    </tr>',
-      '  </thead>',
-      '  <tbody>',
-      `    {${rowsExpr}.map((item${keyExpr ? '' : ', index'}) => (`,
-      `      <tr key={${keyExpr ?? 'index'}} className="border-b border-gray-100">`,
-      ...cols.map((c) => `        <td className="px-2 py-2">{${cellExpr('item', c)}}</td>`),
+    table: (cols, rowsExpr, keyExpr, v = 'item') => [
+      '<div className="overflow-x-auto">',
+      '  <table className="w-full text-left text-sm">',
+      '    <thead>',
+      '      <tr className="border-b border-gray-200 text-gray-500">',
+      ...cols.map((c) => `        <th className="whitespace-nowrap px-2 py-2 font-medium">${th(c)}</th>`),
       '      </tr>',
-      '    ))}',
-      '  </tbody>',
-      '</table>',
+      '    </thead>',
+      '    <tbody>',
+      `      {${rowsExpr}.map((${v}${keyExpr ? '' : `, ${indexOf(v)}`}) => (`,
+      `        <tr key={${keyExpr ?? indexOf(v)}} className="border-b border-gray-100">`,
+      ...cols.map((c) => `          <td className="px-2 py-2">{${cellExpr(v, c)}}</td>`),
+      '        </tr>',
+      '      ))}',
+      '    </tbody>',
+      '  </table>',
+      '</div>',
     ],
     pagedTable: (cols, pageRows, keyExpr) => [
-      '<table className="w-full text-left text-sm">',
-      '  <thead>',
-      '    <tr className="border-b border-gray-200 text-gray-500">',
-      ...cols.map((c) => `      <th className="px-2 py-2 font-medium">${th(c)}</th>`),
-      '    </tr>',
-      '  </thead>',
-      '  <tbody>',
-      '    {data.pages.map((page, pageIndex) => (',
-      '      <Fragment key={pageIndex}>',
-      `        {${pageRows}.map((item${keyExpr ? '' : ', index'}) => (`,
-      `          <tr key={${keyExpr ?? 'index'}} className="border-b border-gray-100">`,
-      ...cols.map((c) => `            <td className="px-2 py-2">{${cellExpr('item', c)}}</td>`),
-      '          </tr>',
-      '        ))}',
-      '      </Fragment>',
-      '    ))}',
-      '  </tbody>',
-      '</table>',
+      '<div className="overflow-x-auto">',
+      '  <table className="w-full text-left text-sm">',
+      '    <thead>',
+      '      <tr className="border-b border-gray-200 text-gray-500">',
+      ...cols.map((c) => `        <th className="whitespace-nowrap px-2 py-2 font-medium">${th(c)}</th>`),
+      '      </tr>',
+      '    </thead>',
+      '    <tbody>',
+      '      {data.pages.map((page, pageIndex) => (',
+      '        <Fragment key={pageIndex}>',
+      `          {${pageRows}.map((item${keyExpr ? '' : ', index'}) => (`,
+      `            <tr key={${keyExpr ?? 'index'}} className="border-b border-gray-100">`,
+      ...cols.map((c) => `              <td className="px-2 py-2">{${cellExpr('item', c)}}</td>`),
+      '            </tr>',
+      '          ))}',
+      '        </Fragment>',
+      '      ))}',
+      '    </tbody>',
+      '  </table>',
+      '</div>',
     ],
     detail: (fields, obj) => [
       '<dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">',
@@ -191,9 +197,9 @@ export function sharedUiKit(): Kit {
       [`<Button size="xs" mode="quarter" disabled={${disabled}} onClick={${onClick}}>`, `  ${label}`, '</Button>']
     ),
     count: (jsx) => (use('StatusBadge'), `<StatusBadge tone="gray" addClass="self-start">${jsx}</StatusBadge>`),
-    table: (cols, rowsExpr) => (
+    table: (cols, rowsExpr, _keyExpr, v = 'item') => (
       use('TableBase'),
-      ['<TableBase', `  datas={${rowsExpr}.map((item) => ({`, '    children: [', ...ind(rows(cols, 'item'), 6), '    ],', '  }))}', '/>']
+      ['<TableBase', `  datas={${rowsExpr}.map((${v}) => ({`, '    children: [', ...ind(rows(cols, v), 6), '    ],', '  }))}', '/>']
     ),
     pagedTable: (cols, pageRows) => (
       use('TableBase'),

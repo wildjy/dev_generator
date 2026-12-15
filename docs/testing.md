@@ -33,7 +33,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
      - 캐시 직접 갱신: setData 는 응답이 대상 캐시에 들어가는지 (verify 는 수정 응답을 상세와 다른 값으로 둬 확인), 낙관적은 요청 값 병합 · 무효화 · 500 응답(`failStatus`) 시 되돌림
    - Swagger 문서 케이스는 문서마다 prefix 설정이 달라 `runRuntime` 을 따로 돌린다.
 
-결과 예 (문서 기준 커밋): 505 케이스(단일 74 + 쌓기 16, 실사용 화면 코드 1,688개 포함), 실행 검사 14,055개 통과. 예시는 필수 · 기본 16개가 모두 케이스가 되고, 위치로 고르는 변형 · 쌓기 케이스는 `BASIC_SAMPLES`, 필수 쌓기(로그인 → 내 정보 · 주문 목록 · 상세 · 품목 + 상태 변경 · 필수 전부 · 필수 + 기본 전부)는 함수명으로 찾는다. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
+결과 예 (문서 기준 커밋): 515 케이스(단일 76 + 쌓기 16, 실사용 화면 코드 1,704개 포함), 실행 검사 14,161개 통과. 예시는 필수 · 기본 16개가 모두 케이스가 되고, 위치로 고르는 변형 · 쌓기 케이스는 `BASIC_SAMPLES`, 필수 쌓기(로그인 → 내 정보 · 주문 목록 · 상세 · 품목 + 상태 변경 · 필수 전부 · 필수 + 기본 전부)는 함수명으로 찾는다. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 
@@ -64,7 +64,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 | 미리보기 실행 | `features/api-test/model/usagePreview.ts` | `buildPreview`: 생성 파일 + 화면 코드를 sucrase 로 불러 실제 `@tanstack/react-query` · sharedUI 모듈에 연결, props 는 실행기 규칙(`queryHookArgs` · `paramsObj` · `mutationVars`) |
 | 화면 | `pages/api-test/ui/UsagePanel.tsx` | 화면 버전 · 응답 지연(0 · 1 · 3초) · 처음부터 다시, 화면 오류 경계, 요청 기록, 코드 복사 |
 
-- 화면 코드: 조회 = 로딩 · 오류(다시 시도) · 데이터 없음 · 목록 표(`items` 등 목록 필드, 또는 배열 + 페이지 숫자뿐인 객체) / 상세 항목 · 새로 고침. 무한 스크롤 = 페이지별 표 + 더 보기 · 마지막 안내. 변경 = 원시 값 입력칸(enum 은 선택 상자, 목록 · 객체는 initial 값 그대로) → 처리 중 → 성공 · 실패. 변수 타입은 `Parameters<ReturnType<typeof useXxxMutation>['mutate']>[0]`.
+- 화면 코드: 조회 = 로딩 · 오류(다시 시도) · 데이터 없음 · 데이터 · 새로 고침. 무한 스크롤 = 페이지별 표(또는 카드) + 더 보기 · 마지막 안내.
+- **응답 값은 빠짐없이 그린다** (`views.ts` 의 `objectBlock` · `nestedBlock` · `listBlock`, 필드 수 상한 없음): 단순 값(원시 값 · null 가능 · 원시 값 배열은 쉼표로)은 항목 · 값 목록, 중첩 객체는 필드 이름 제목 + 테두리 묶음, 객체 배열은 값이 모두 단순하면 표 · 중첩이 있으면 항목마다 카드(겹친 목록 변수 `item` · `item2` …), null 가능한 중첩 값은 `-`. 목록 응답(`items` 등 목록 필드, 또는 배열 + 페이지 숫자뿐인 객체)은 함께 온 값(전체 개수 제외)도 위에 보여 준다. 깊이 `MAX_DEPTH`(4) 를 넘거나 모양을 모르면 `JSON.stringify`. 표는 가로 스크롤(`overflow-x-auto`). 변경 = 원시 값 입력칸(enum 은 선택 상자, 목록 · 객체는 initial 값 그대로) → 처리 중 → 성공 · 실패. 변수 타입은 `Parameters<ReturnType<typeof useXxxMutation>['mutate']>[0]`.
 - sharedUI 버전: `Button` · `Input/TextInput` · `Loading`(Spinner) · `NoData` · `Badge`(StatusBadge) · `Table/TableBase`. import 경로 = 프로젝트 설정 `sharedUiPath` + 부품 경로.
 - 변경 API 는 무효화 · 캐시 갱신 대상 조회(쌓여 있는 것)의 화면도 같은 QueryClient 로 함께 그린다 → 낙관적 업데이트 · 다시 불러오기 · 되돌림 확인.
 - **페이지 흉내** (`lib/paged.ts`, `pagedMock`): 무한 스크롤 API 는 응답 예시로 3페이지를 만든다 — 페이지 번호(파라미터 − 첫 페이지) · 커서(`mock-1` …)로 몇 번째인지 보고, 목록 항목의 `id` · `xxxId` 를 페이지마다 바꾸고(+1000), 마지막 페이지에서 커서 null · `hasNext` false · `last` true, `totalCount` = 예시 개수 × 3 · `totalPages` 3, 배열 응답은 그다음 요청에 빈 배열. 실행기(runTest)와 verify 는 예시 그대로.

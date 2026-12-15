@@ -1,14 +1,15 @@
 /**
  * 실사용 화면 코드 생성 — 생성된 훅을 실제 화면에서 쓰는 컴포넌트 (L2 이상).
- *   조회: 로딩 · 오류(다시 시도) · 조회 전 · 빈 화면 · 데이터(목록 표 / 상세 항목) · 새로 고침
+ *   조회: 로딩 · 오류(다시 시도) · 조회 전 · 빈 화면 · 데이터 · 새로 고침
+ *     데이터는 응답 값을 빠짐없이 그린다 — 단순 값은 항목 · 값, 중첩 객체는 묶음, 객체 배열은 표(값이 단순하면) 또는 카드, 원시 값 배열은 쉼표로
  *   무한 스크롤: 페이지별 목록 + 더 보기 / 마지막 안내
  *   변경: 입력 폼 → 저장(처리 중) → 성공 · 실패
  * API 테스트 › 실사용 화면이 이 코드를 그대로 실행해 보여 주고, verify 가 tsc 로 검사한다.
  */
-import { type Arg, positionalArgs, type Shape, type Spec } from '@/entities/api';
+import { type Arg, type Field, positionalArgs, type Shape, type Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
-import { displayFields, idOf, listOf, MAX_COLS, MAX_ITEMS, primOf, type Prim, prop, totalOf } from './fields';
-import { ind, type Kit, kitOf, sharedUiImports, type UsageFlavor } from './kit';
+import { idOf, isSimple, labelOf, listOf, MAX_DEPTH, MAX_ITEMS, primOf, type Prim, prop, totalOf, unwrap } from './fields';
+import { ind, jsxText, type Kit, kitOf, sharedUiImports, type UsageFlavor } from './kit';
 
 export interface UsageView {
   /** 화면 종류 */
@@ -53,6 +54,69 @@ const propsSig = (args: Arg[]) => (args.length ? `{ ${args.map((a) => a.name).jo
 const doc = (s: Spec, what: string, usage: string) => ['/**', ` * ${s.desc ? `${s.desc} — ` : ''}${what}`, ` * 사용: ${usage}`, ' */'];
 const usageOf = (name: string, args: Arg[]) => `<${name}${args.map((a) => ` ${a.name}={…}`).join('')} />`;
 
+/* ───────────────────────── 응답 값 전부 그리기 ───────────────────────── */
+
+/** 목록 변수 이름 — 겹친 목록마다 item · item2 · item3 … (순번은 index · index2 …) */
+const itemVar = (depth: number) => (depth === 0 ? 'item' : `item${depth + 1}`);
+const indexVar = (v: string) => v.replace(/^item/, 'index');
+
+/** 객체의 필드 전부 — 단순 값은 항목 · 값 목록으로 한데, 중첩 객체 · 객체 배열은 필드 이름 제목 아래에 */
+function objectBlock(fields: Field[], obj: string, depth: number, k: Kit): string[] {
+  const simple = fields.filter((f) => isSimple(f.shape));
+  const out = simple.length ? k.detail(simple, obj) : [];
+  for (const f of fields.filter((x) => !isSimple(x.shape))) {
+    const v = prop(obj, f.key);
+    const u = unwrap(f.shape);
+    const body = nestedBlock(u.shape, v, depth, k);
+    out.push(
+      '<div className="flex flex-col gap-2">',
+      `  <h4 className="text-xs font-semibold text-gray-500">${jsxText(labelOf(f))}</h4>`,
+      ...ind(f.optional || u.nullable ? [`{${v} == null ? (`, '  <p className="text-sm text-gray-400">-</p>', ') : (', ...ind(body, 2), ')}'] : body, 2),
+      '</div>',
+    );
+  }
+  return out;
+}
+
+/** 중첩 값 하나 (요소 하나로) — 너무 깊거나 모양을 모르면 JSON */
+function nestedBlock(sh: Shape, expr: string, depth: number, k: Kit): string[] {
+  if (depth >= MAX_DEPTH) return [jsonPre(expr)];
+  if (sh.kind === 'object' && sh.fields.length)
+    return ['<div className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3">', ...ind(objectBlock(sh.fields, expr, depth + 1, k), 2), '</div>'];
+  if (sh.kind === 'array') return listBlock(sh.item, expr, depth, k);
+  return [jsonPre(expr)];
+}
+
+/**
+ * 목록 (요소 하나로): 객체이고 값이 모두 단순하면 표, 중첩이 있으면 카드(항목마다 objectBlock), 원시 값이면 줄 목록.
+ * key = 행 key 로 쓸 필드 (없으면 순번)
+ */
+function listBlock(item: Shape, rows: string, depth: number, k: Kit, key?: Field): string[] {
+  const v = itemVar(depth);
+  const keyExpr = key ? prop(v, key.key) : undefined;
+  if (item.kind === 'object' && item.fields.length && depth < MAX_DEPTH) {
+    if (item.fields.every((f) => isSimple(f.shape))) return k.table(item.fields, rows, keyExpr, v);
+    return [
+      '<div className="flex flex-col gap-2">',
+      `  {${rows}.map((${v}${keyExpr ? '' : `, ${indexVar(v)}`}) => (`,
+      `    <div key={${keyExpr ?? indexVar(v)}} className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3">`,
+      ...ind(objectBlock(item.fields, v, depth + 1, k), 6),
+      '    </div>',
+      '  ))}',
+      '</div>',
+    ];
+  }
+  if (isSimple(item))
+    return [
+      '<ul className="flex flex-col gap-1 text-sm">',
+      `  {${rows}.map((${v}, ${indexVar(v)}) => (`,
+      `    <li key={${indexVar(v)}}>{${v} == null ? '-' : String(${v})}</li>`,
+      '  ))}',
+      '</ul>',
+    ];
+  return [jsonPre(rows)];
+}
+
 /* ───────────────────────── 조회 ───────────────────────── */
 
 /** 데이터가 있을 때의 화면 (return 문까지) */
@@ -76,29 +140,25 @@ function queryBody(s: Spec, k: Kit): string[] {
   if (list) {
     const rowsExpr = list.field ? prop('data', list.field.key) : 'data';
     const total = totalOf(root);
-    const cols = displayFields(list.item, MAX_COLS);
-    const id = idOf(list.item);
-    const inner = cols.length ? k.table(cols, 'rows', id ? prop('item', id.key) : undefined) : listPrims(list.item, 'rows');
+    // 목록 말고 함께 온 값 (페이지 정보 등) — 전체 개수는 위 개수 표시에 쓴다
+    const others = root?.kind === 'object' ? root.fields.filter((f) => f !== list.field && f !== total) : [];
+    const inner = listBlock(list.item, 'rows', 0, k, idOf(list.item));
     return [
       `const rows = ${rowsExpr};`,
       ...wrap(
         [k.count(total ? `전체 {${prop('data', total.key)}}건` : '{rows.length}건')],
-        ['{rows.length === 0 ? (', ...ind([k.message('데이터가 없습니다.')], 2), ') : (', ...ind(inner, 2), ')}'],
+        [...objectBlock(others, 'data', 0, k), '{rows.length === 0 ? (', ...ind([k.message('데이터가 없습니다.')], 2), ') : (', ...ind(inner, 2), ')}'],
       ),
     ];
   }
-  const fields = root ? displayFields(root, MAX_ITEMS) : [];
-  if (fields.length) return wrap([k.count('상세')], k.detail(fields, 'data'));
+  if (root?.kind === 'object' && root.fields.length) return wrap([k.count('상세')], objectBlock(root.fields, 'data', 0, k));
   if (root && primOf(root)) return wrap([k.count('값')], ['<p className="text-sm text-gray-900">{String(data)}</p>']);
   return wrap([k.count('응답')], [jsonPre('data')]);
 }
 
-const jsonPre = (expr: string) => `<pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-xs">{JSON.stringify(${expr}, null, 2)}</pre>`;
-/** 객체가 아닌 목록 (string[] 등) */
-const listPrims = (item: Shape, rows: string) =>
-  primOf(item)
-    ? ['<ul className="flex flex-col gap-1 text-sm">', `  {${rows}.map((item, index) => (`, '    <li key={index}>{String(item)}</li>', '  ))}', '</ul>']
-    : [jsonPre(rows)];
+function jsonPre(expr: string) {
+  return `<pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-xs">{JSON.stringify(${expr}, null, 2)}</pre>`;
+}
 
 function queryView(s: Spec, k: Kit, files: OutputFile[], queriesFrom: string, settings: { sharedUiPath?: string }): string {
   const name = `${baseName(s)}View`;
@@ -135,13 +195,14 @@ function infiniteView(s: Spec, k: Kit, files: OutputFile[], queriesFrom: string,
   const root = s.respModel?.root;
   const list = listOf(root);
   const pageRows = list ? (list.field ? prop('page', list.field.key) : 'page') : '';
-  const cols = list ? displayFields(list.item, MAX_COLS) : [];
+  // 행 값이 모두 단순하면 페이지별 표, 중첩이 있으면 카드 · 줄 목록 (응답 값을 빠짐없이)
+  const cols = list && list.item.kind === 'object' && list.item.fields.every((f) => isSimple(f.shape)) ? list.item.fields : [];
   const id = list && idOf(list.item);
   const usesFragment = k.flavor === 'tailwind' && cols.length > 0;
   const content = list
     ? cols.length
       ? k.pagedTable(cols, pageRows, id ? prop('item', id.key) : undefined)
-      : listPrims(list.item, `data.pages.flatMap((page) => ${pageRows})`)
+      : listBlock(list.item, `data.pages.flatMap((page) => ${pageRows})`, 0, k, id)
     : [jsonPre('data.pages')];
   const fn = [
     ...doc(s, `무한 스크롤 화면 예시 (${inf.how})`, usageOf(name, args)).slice(0, -1),

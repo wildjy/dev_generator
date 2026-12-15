@@ -6,9 +6,10 @@ import type { Field, Shape } from '@/entities/api';
 
 const LIST_KEYS = ['items', 'content', 'list', 'data', 'rows', 'results', 'records'];
 const TOTAL_KEYS = ['totalCount', 'total', 'totalElements', 'totalItems', 'count'];
-/** 표 · 항목에 보여 줄 최대 필드 수 */
-export const MAX_COLS = 6;
+/** 변경 폼의 입력칸 최대 수 (조회 화면은 응답 값을 전부 보여 준다) */
 export const MAX_ITEMS = 10;
+/** 조회 화면에서 중첩을 펼쳐 그리는 깊이 — 더 깊으면 JSON 으로 */
+export const MAX_DEPTH = 4;
 
 export type Prim = 'string' | 'number' | 'boolean';
 
@@ -26,29 +27,45 @@ export function primOf(sh: Shape): { t: Prim; nullable: boolean } | undefined {
   return undefined;
 }
 
+/** prim | null 같은 nullable 을 벗긴 모양 */
+export function unwrap(sh: Shape): { shape: Shape; nullable: boolean } {
+  if (sh.kind === 'union') {
+    const rest = sh.options.filter((o) => o.kind !== 'null');
+    if (rest.length === 1) return { shape: rest[0], nullable: rest.length < sh.options.length };
+  }
+  return { shape: sh, nullable: false };
+}
+
+/** 원시 값 · 원시 값 묶음(union) · 모름 */
+const scalar = (sh: Shape) => sh.kind === 'prim' || sh.kind === 'null' || sh.kind === 'unknown' || (sh.kind === 'union' && sh.options.every((o) => o.kind === 'prim' || o.kind === 'null'));
+
+/** 한 칸에 글자로 보여 줄 수 있는 값: 원시 값 또는 원시 값 배열 (쉼표로 이어 붙임) */
+export function isSimple(sh: Shape): boolean {
+  const u = unwrap(sh).shape;
+  return scalar(u) || (u.kind === 'array' && scalar(unwrap(u.item).shape));
+}
+
 /** 화면 글자로 쓸 이름: 짧은 설명이 있으면 설명, 없으면 필드 이름 */
 export const labelOf = (f: Field) => {
   const d = f.desc?.split(/[\n(.·,]/)[0].trim();
   return d && d.length <= 14 && !/[{}<>]/.test(d) ? d : f.key;
 };
 
-/** JSX 안에 넣을 값 식 — 비어 있을 수 있으면 '-', boolean 은 Y / N */
+/** JSX 안에 넣을 값 식 — 비어 있을 수 있으면 '-', boolean 은 Y / N, 원시 값 배열은 쉼표로 이어서 */
 export function cellExpr(obj: string, f: Field): string {
   const p = primOf(f.shape);
   const v = prop(obj, f.key);
-  const maybe = f.optional || !!p?.nullable;
-  if (!p) return f.shape.kind === 'array' ? `${maybe ? `${v}?.length ?? 0` : `${v}.length`}` : `JSON.stringify(${v})`;
+  const u = unwrap(f.shape);
+  const maybe = f.optional || u.nullable;
+  if (!p) {
+    if (u.shape.kind === 'array') return scalar(unwrap(u.shape.item).shape) ? (maybe ? `${v}?.join(', ') ?? '-'` : `${v}.join(', ')`) : maybe ? `${v}?.length ?? 0` : `${v}.length`;
+    if (u.shape.kind === 'union' || u.shape.kind === 'null') return `${v} == null ? '-' : String(${v})`;
+    return `JSON.stringify(${v})`;
+  }
   if (p.t === 'boolean') return maybe ? `${v} == null ? '-' : ${v} ? 'Y' : 'N'` : `${v} ? 'Y' : 'N'`;
   return maybe ? `${v} ?? '-'` : v;
 }
 
-/** 표 열 · 상세 항목으로 쓸 필드: 원시 값 먼저, 그다음 배열(개수로 표시). 객체는 뺀다 */
-export function displayFields(sh: Shape, max: number): Field[] {
-  if (sh.kind !== 'object') return [];
-  const prims = sh.fields.filter((f) => primOf(f.shape));
-  const arrays = sh.fields.filter((f) => f.shape.kind === 'array');
-  return [...prims, ...arrays].slice(0, max);
-}
 
 /** 목록 응답: 응답 자체가 배열이거나, items · content 같은 배열 필드를 가진 객체 */
 export function listOf(root: Shape | undefined): { field?: Field; item: Shape } | undefined {
