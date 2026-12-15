@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { API_QUERY_ID, NAVIGATE_BACK_EVENT, NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
+import { API_QUERY_ID, menuHref, NAVIGATE_BACK_EVENT, NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
 import { ApiPatternsPage } from '@/pages/api-patterns';
 import { ApiTestPage } from '@/pages/api-test';
 import { GeneratorPage } from '@/pages/generator';
@@ -9,6 +9,7 @@ import { SwaggerPage } from '@/pages/swagger';
 import { MENU_ITEMS, type MenuItem } from '@/shared/config/menu';
 import { loadRaw, save } from '@/shared/lib/io';
 import { cn } from '@/shared/ui';
+import { ButtonLink } from '@/shared/ui/sharedUI/Button';
 import { MenuDrawer } from '@/widgets/app-menu';
 import { IconGallery } from '@/widgets/icon-gallery';
 import { GENERATORS } from './registry';
@@ -23,10 +24,24 @@ const ICON_SUN = 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1
 const ICON_BOOK = 'M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2Zm0 0v14';
 const ICON_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z';
 
+/** 주소의 해시 `#/메뉴id` (menuHref 링크) → 메뉴 id, 없거나 모르는 id 면 null */
+const menuFromHash = () => {
+  const id = decodeURIComponent(window.location.hash.replace(/^#\/?/, ''));
+  return MENU_ITEMS.some((m) => m.id === id && !m.tool) ? id : null;
+};
+/** 해시를 지운다 — 같은 링크를 다시 눌러도 hashchange 가 나도록, 새로 고침은 저장된 메뉴로 */
+const clearHash = () => {
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+};
+
 const headerBtn = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
+/** 헤더 링크(ButtonLink) — 버튼 변형의 크기 · 밑줄을 걷어 내고 헤더 버튼과 같은 모양 */
+const headerReset = 'w-auto h-auto min-w-0 grow-0 sm:h-auto md:w-auto md:h-auto md:min-w-0 no-underline';
+const headerLink = cn(headerReset, headerBtn, 'flex-none sm:text-sm md:text-sm leading-none');
+const headerLogo = cn(headerReset, 'group flex flex-col items-start justify-start gap-0 p-0 border-0 rounded-none text-left leading-[inherit]');
 
 export default function App() {
-  const [active, setActive] = useState(() => loadRaw(STORAGE_KEY.menu, MENU_ITEMS[0].id));
+  const [active, setActive] = useState(() => menuFromHash() ?? loadRaw(STORAGE_KEY.menu, MENU_ITEMS[0].id));
   const [menuOpen, setMenuOpen] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -77,9 +92,18 @@ export default function App() {
   useEffect(() => {
     const go = (e: Event) => navRef.current.goTo((e as CustomEvent<string>).detail);
     const back = () => navRef.current.goBack();
+    // 메뉴 링크(<a href="#/메뉴id">) — 읽고 바로 지운다
+    const onHash = () => {
+      const id = menuFromHash();
+      clearHash();
+      if (id) navRef.current.goTo(id);
+    };
+    clearHash();
     window.addEventListener(NAVIGATE_EVENT, go);
     window.addEventListener(NAVIGATE_BACK_EVENT, back);
+    window.addEventListener('hashchange', onHash);
     return () => {
+      window.removeEventListener('hashchange', onHash);
       window.removeEventListener(NAVIGATE_EVENT, go);
       window.removeEventListener(NAVIGATE_BACK_EVENT, back);
     };
@@ -96,20 +120,20 @@ export default function App() {
   return (
     <div className="app min-h-screen flex flex-col">
       <header ref={headerRef} className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
-        <button type="button" className="group flex flex-col items-start text-left" onClick={() => goTo(API_QUERY_ID)} title="API 연동으로 이동">
+        <ButtonLink tag="a" href={menuHref(API_QUERY_ID)} mode="text" title="API 연동으로 이동" addClass={headerLogo}>
           <b className="text-md text-white group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
           <span className="text-3xs md:text-2xs text-[#9aa3b5]">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
-        </button>
+        </ButtonLink>
         <span className="hidden md:flex items-center gap-2 pl-4 border-l border-[#2c3447] text-sm text-[#c9d1e3]">
           {item.step && <span className="px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
           <span>{item.title}</span>
           <span className="text-2xs text-[#7d879b]">{item.desc}</span>
         </span>
         <span className="flex-1" />
-        <button type="button" className={cn(headerBtn, item.id === 'guide' && 'border-[#4a5570] text-white')} onClick={() => goTo('guide')} aria-label="사용 설명서">
+        <ButtonLink tag="a" href={menuHref('guide')} mode="text" aria-label="사용 설명서" addClass={cn(headerLink, item.id === 'guide' && 'border-[#4a5570] text-white')}>
           <IconSvg d={ICON_BOOK} className="w-4 h-4" />
           <span className="hidden sm:inline">설명서</span>
-        </button>
+        </ButtonLink>
         <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
           <IconSvg d={dark ? ICON_SUN : ICON_MOON} className="w-4 h-4" />
           <span className="hidden sm:inline">{dark ? '라이트' : '다크'}</span>

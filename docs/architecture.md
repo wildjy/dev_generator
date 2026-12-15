@@ -26,7 +26,7 @@ scripts/
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
 - **생성 코드의 대상**: `ky` 1.14.3 · `@tanstack/react-query` 5.90.20 (실행 검사도 이 버전으로 돌린다).
-- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
+- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `ToolLink`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
 
 ## 폴더 (FSD · Feature-Sliced Design)
 
@@ -98,8 +98,11 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 
 현재 그룹: **페이지 생성 단계**(1 API 연동 + 2~5 준비 중) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
 
-페이지 이동: `window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: '<메뉴 id>' }))` (`NAVIGATE_EVENT` = `'dev-generator:navigate'`, `shared/config/storage.ts`). 출력 패널의 "실행 테스트 ▶", Swagger 페이지의 "쌓고 API 연동으로 ▶" 가 이 이벤트를 쓴다. 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
-뒤로: `NAVIGATE_BACK_EVENT`(`'dev-generator:navigate-back'`) — `App` 이 지나온 메뉴를 기억해(탭이 열려 있는 동안, 최대 20개) 직전 메뉴로, 기록이 없으면 "API 연동"으로. API 테스트 페이지의 "← 이전 화면" 버튼이 쓴다.
+페이지 이동:
+- **이동만 하는 버튼은 링크** — `<a href={menuHref('<메뉴 id>')}>` (`#/<메뉴 id>`, `shared/config/storage.ts`). sharedUI `ButtonLink`(`tag="a"`)로 만들고, 보조 버튼 모양은 래퍼 `ToolLink`. `App` 이 `hashchange` 로 해시를 읽어 `goTo` 하고 해시는 바로 지운다(`history.replaceState` — 같은 링크를 다시 눌러도 동작, 새로 고침은 저장된 메뉴로). 시작할 때 해시가 있으면 그 메뉴로 열어 Ctrl+클릭 · 새 탭도 된다. 쓰는 곳: 헤더 제목(API 연동) · 설명서, 메뉴 서랍 항목(도구 팝업은 버튼), 문서 화면의 "… 열기 ▶", 쌓인 목록의 "실행 테스트 ▶"(누를 때 지금 API 를 테스트 선택으로 저장), API 테스트의 "← 이전 화면"(기본 주소는 API 연동, 그냥 누르면 아래 뒤로 이벤트).
+- **다른 일을 하고 이동하는 버튼**은 버튼 + 이벤트 `window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: '<메뉴 id>' }))` (`NAVIGATE_EVENT` = `'dev-generator:navigate'`) — 예: Swagger 페이지의 "쌓고 API 연동으로 ▶".
+- 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
+뒤로: `NAVIGATE_BACK_EVENT`(`'dev-generator:navigate-back'`) — `App` 이 지나온 메뉴를 기억해(탭이 열려 있는 동안, 최대 20개) 직전 메뉴로, 기록이 없으면 "API 연동"으로. API 테스트 페이지의 "← 이전 화면" 링크가 쓴다.
 
 ## Generator 플러그인 규격 (`shared/lib/generator.ts`)
 
@@ -161,7 +164,7 @@ interface Generator<Input, Settings> {
 ## 사용 설명서 (`src/pages/guide`)
 
 - 메뉴 › 안내 › 사용 설명서, 또는 헤더의 **설명서** 버튼. 장(chapter) 8개: 시작하기 · 5분 따라 하기 · API 연동 입력 · 출력/레벨/쌓기 · 툴바/설정 · Swagger 연결 · API 테스트 · 자주 묻는 질문.
-- 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`NAVIGATE_EVENT`).
+- 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`ToolLink` · `menuHref`).
 - 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix)` — ids 는 메모이즈해서 넘긴다), 이미지는 눌러 크게(Esc 닫기).
 - 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
 - **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 18장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.

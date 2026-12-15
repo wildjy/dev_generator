@@ -58,6 +58,12 @@ export interface SwaggerSource {
 /** 메뉴 이동 이벤트 — detail 에 메뉴 id (예: window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: 'api-test' }))) */
 export const NAVIGATE_EVENT = 'dev-generator:navigate';
 
+/**
+ * 메뉴 링크 주소 — `<a href={menuHref('api-test')}>` (sharedUI ButtonLink tag="a").
+ * 앱(App)이 해시 `#/메뉴id` 를 읽어 그 화면으로 옮기고 해시는 바로 지운다 (Ctrl+클릭 · 새 탭으로 열어도 그 화면).
+ */
+export const menuHref = (id: string) => `#/${id}`;
+
 /** 이전 화면으로 돌아가기 이벤트 — 앱이 기억한 직전 메뉴로 (기록이 없으면 "API 연동") */
 export const NAVIGATE_BACK_EVENT = 'dev-generator:navigate-back';
 

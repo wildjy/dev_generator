@@ -3,8 +3,8 @@
  * "API 연동" 에서 쌓은 API 의 생성 코드를 그대로 실행해 결과 · 오류 · 타입을 눈으로 확인한다.
  */
 import { useState } from 'react';
-import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
-import { DEFAULT_TEST_SERVER, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
+import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
+import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
 import { hasGate } from '@/shared/api/gate';
@@ -27,7 +27,17 @@ export function ApiTestPage() {
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
       <PageToolbar>
-        <ToolButton onClick={() => window.dispatchEvent(new CustomEvent(NAVIGATE_BACK_EVENT))}>← 이전 화면</ToolButton>
+        {/* 이동 링크 — 기본 주소는 API 연동, 그냥 누르면 지나온 기록의 직전 화면으로 */}
+        <ToolLink
+          href={menuHref(API_QUERY_ID)}
+          onClick={(e) => {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            window.dispatchEvent(new CustomEvent(NAVIGATE_BACK_EVENT));
+          }}
+        >
+          ← 이전 화면
+        </ToolLink>
         <span className="text-2xs text-gray-500">메뉴나 "실행 테스트 ▶" 로 오기 전 화면으로 돌아갑니다</span>
       </PageToolbar>
       <div className="split">

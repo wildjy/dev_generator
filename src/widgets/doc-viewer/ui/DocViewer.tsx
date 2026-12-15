@@ -3,13 +3,11 @@
  * 사용 설명서 · API 코드 패턴 가이드가 내용(DocChapter[])만 바꿔 쓴다.
  */
 import { useMemo, type ReactNode } from 'react';
-import { NAVIGATE_EVENT } from '@/shared/config/storage';
-import { cn, ToolButton } from '@/shared/ui';
+import { menuHref } from '@/shared/config/storage';
+import { cn, ToolLink } from '@/shared/ui';
 import type { DocChapter } from '../model/types';
 import { useActiveChapter } from '../model/useActiveChapter';
 import { Block } from './parts';
-
-const open = (menu: string) => window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: menu }));
 
 export function DocViewer({
   chapters,
@@ -67,9 +65,9 @@ export function DocViewer({
                 </div>
               </div>
               {c.open && (
-                <ToolButton addClass="shrink-0" onClick={() => open(c.open!.menu)}>
+                <ToolLink addClass="shrink-0" href={menuHref(c.open.menu)}>
                   {c.open.label} ▶
-                </ToolButton>
+                </ToolLink>
               )}
             </div>
             <div className="flex flex-col gap-4 px-5 py-5">

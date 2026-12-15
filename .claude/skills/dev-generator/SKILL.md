@@ -37,7 +37,7 @@ npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (�
 
 1. **공개 저장소** — 사내 주소 · 회사명 · 업무 전용 코드 · 사내 도메인 예시를 코드 · 주석 · 문서 · 테스트 픽스처에 넣지 않는다. 예시는 상품 · 주문, 주소는 `example.com`. 커밋 전에 diff 와 `dist/index.html` 을 검색해 확인한다.
 2. **push 는 사용자 승인 후에만**, `main` 만. 로컬 백업 브랜치는 절대 push 하지 않는다.
-3. **UI 는 sharedUI 래퍼**(`@/shared/ui`, 파일 `src/shared/ui/kit/`, 색 규칙 `kit/tone.ts`)로 만든다. 표는 `plain-table` 클래스. 스크롤 영역(`overflow-auto` · `overflow-y-auto` 등)에는 `scrollbar-thin` 을 함께 붙인다.
+3. **UI 는 sharedUI 래퍼**(`@/shared/ui`, 파일 `src/shared/ui/kit/`, 색 규칙 `kit/tone.ts`)로 만든다. 표는 `plain-table` 클래스. 화면 이동만 하는 버튼은 `Button onClick` 대신 sharedUI `ButtonLink` `tag="a"`(보조 버튼 모양은 `ToolLink`) + `menuHref`. 스크롤 영역(`overflow-auto` · `overflow-y-auto` 등)에는 `scrollbar-thin` 을 함께 붙인다.
 4. **FSD 구조**: app › pages › widgets › features › entities › shared. 아래 계층만 import, 같은 계층 다른 슬라이스 금지, 다른 슬라이스는 공개 API(`@/entities/api`)로만, 자기 슬라이스 안은 상대경로. 새 파일은 알맞은 슬라이스의 `ui/` · `model/` · `lib/` 에 두고 필요한 것만 `index.ts` 로 내보낸다.
 5. **다크모드**: 새 색은 Tailwind 클래스(임의 색 `text-[#…]` 포함)로 쓰면 PostCSS 가 `.dark` 버전을 만든다. 인라인 style 색은 자동 변환되지 않는다. 화면을 바꾸면 라이트 · 다크 둘 다 확인하고, **사용 설명서**(`src/pages/guide/model/content.ts`) 설명과 이미지(`npm run guide:shots`)도 맞춘다.
 6. **생성 규칙을 바꾸면 `npm run verify`**. 새 경우는 예시(`API_SAMPLES`)나 `scripts/verify.mjs` 케이스로 추가하고, 고치기 전 코드에서 새 검사가 실패하는지도 확인한다.
@@ -51,7 +51,7 @@ npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (�
 - **입력 화면 변경**: `src/features/api-codegen/ui/sections/` (단계 ①~⑦), 상태 · 동작은 `model/useApiForm.ts`, "URL 분석" 규칙은 `model/analyze.ts`.
 - **Swagger 변환 규칙**: `src/features/swagger-import/lib/` (`readDoc` · `schema` · `convert`) → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.
 - **API 테스트 실행기**: `src/features/api-test/` (`model/runTest` · `model/env` · `lib/loader` · `lib/classify` · `lib/checkType`), 실사용 화면 코드 `lib/usage/` · 미리보기 `model/usagePreview`, 화면 `src/pages/api-test/` (`model/useApiTester` · `ui/ApiTestPage`).
-- **새 메뉴 페이지**: `src/pages/<이름>/` (ui + index.ts) → `src/shared/config/menu.ts` (`page`) + `src/app/App.tsx` 분기. 페이지 간 이동은 `dev-generator:navigate` 이벤트.
+- **새 메뉴 페이지**: `src/pages/<이름>/` (ui + index.ts) → `src/shared/config/menu.ts` (`page`) + `src/app/App.tsx` 분기. 페이지 간 이동만 하는 버튼은 **링크**: sharedUI `ButtonLink` `tag="a"` (보조 버튼 모양은 `ToolLink`) + `href={menuHref('<메뉴 id>')}` — `Button onClick` 으로 이동하지 않는다. 저장 · 변환 등 다른 일을 하고 이동할 때만 버튼 + `dev-generator:navigate` 이벤트.
 - **새 생성 단계**: `add-generator` 스킬.
 
 ## 브라우저로 확인
