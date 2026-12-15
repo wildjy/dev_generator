@@ -4,7 +4,7 @@
 
 ```
 브라우저 (dist/index.html 한 파일, file:// 또는 게이트 http://127.0.0.1:5180)
- ├─ app/App ── 헤더(메뉴 · 다크모드) · 페이지 전환
+ ├─ app/App ── 헤더(제목 = API 연동으로 · 메뉴 · 다크모드) · 페이지 전환
  │   ├─ pages/generator ── 생성기 하나의 작업 화면 (입력 폼 | 출력 패널)
  │   │    └─ app/registry (GENERATORS) ── features/api-codegen 생성기 (지금은 하나)
  │   │         └─ app/ApiFormWithSwagger ── 입력 폼 ① 위에 widgets/swagger-api-picker 를 끼워 조립 (feature 끼리 import 금지라 app 에서)
@@ -34,7 +34,7 @@ scripts/
 src/                         # FSD — 위 계층만 아래 계층을 가져온다 (app › pages › widgets › features › entities › shared)
 ├─ app/                      # 진입 · 전역 설정
 │  ├─ main.tsx               # React 시작, 전역 CSS
-│  ├─ App.tsx                # 헤더(메뉴 · 다크모드) · 메뉴 상태 · 페이지 전환
+│  ├─ App.tsx                # 헤더(제목 클릭 = API 연동 · 메뉴 · 다크모드) · 메뉴 상태 · 페이지 전환
 │  ├─ registry.ts            # GENERATORS — 생성기 플러그인 등록
 │  └─ styles/                # globals.css(폰트 · 기본), index.css(전역 · 다크 보정 · .plain-table · .param-grid)
 ├─ pages/                    # 메뉴 하나 = 페이지 하나

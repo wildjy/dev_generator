@@ -96,10 +96,10 @@ export default function App() {
   return (
     <div className="app min-h-screen flex flex-col">
       <header ref={headerRef} className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
-        <div className="flex flex-col">
-          <b className="text-md">개발 자동화 프레임</b>
+        <button type="button" className="group flex flex-col items-start text-left" onClick={() => goTo(API_QUERY_ID)} title="API 연동으로 이동">
+          <b className="text-md text-white group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
           <span className="text-3xs md:text-2xs text-[#9aa3b5]">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
-        </div>
+        </button>
         <span className="hidden md:flex items-center gap-2 pl-4 border-l border-[#2c3447] text-sm text-[#c9d1e3]">
           {item.step && <span className="px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
           <span>{item.title}</span>
