@@ -11,6 +11,7 @@ import { initialTexts, toValues } from '../lib/values';
 /**
  * API 테스트 화면의 상태와 동작.
  * - 쌓인 API · 설정 읽기, 선택 · 레벨 · 모드 · 서버 주소 · 헤더 저장
+ * - 쌓인 API 순서 바꾸기 (moveApi) — "API 연동" 의 쌓기 목록에 그대로 저장
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
  */
 export function useApiTester() {
@@ -21,9 +22,18 @@ export function useApiTester() {
     setSettings(next);
     save(STORAGE_KEY.apiQuery.settings, next);
   };
-  const stack = useMemo(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []), []);
+  const [stack, setStack] = useState<ApiInput[]>(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []));
   const fallback = useMemo(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }), []);
-  const inputs = stack.length ? stack : [fallback];
+  const inputs = useMemo(() => (stack.length ? stack : [fallback]), [stack, fallback]);
+  /** 쌓인 API 를 from 자리에서 to 자리로 (위 · 아래 버튼, 끌어 놓기) */
+  const moveApi = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= stack.length || to >= stack.length) return;
+    const next = [...stack];
+    const [it] = next.splice(from, 1);
+    next.splice(to, 0, it);
+    setStack(next);
+    save(STORAGE_KEY.apiQuery.stack, next);
+  };
 
   const [level, setLevel] = useState<Level>(() => loadRaw(STORAGE_KEY.tester.level, loadRaw<Level>(STORAGE_KEY.apiQuery.level, 3)));
   const [selKey, setSelKey] = useState(() => loadRaw(STORAGE_KEY.tester.selected, apiItemKey(inputs[0])));
@@ -111,5 +121,5 @@ export function useApiTester() {
 
   const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
 
-  return { resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+  return { moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
 }

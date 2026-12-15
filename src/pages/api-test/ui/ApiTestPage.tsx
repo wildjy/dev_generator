@@ -2,6 +2,7 @@
  * API 테스트 페이지.
  * "API 연동" 에서 쌓은 API 의 생성 코드를 그대로 실행해 결과 · 오류 · 타입을 눈으로 확인한다.
  */
+import { useState } from 'react';
 import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
 import { DEFAULT_TEST_SERVER, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import type { Level } from '@/shared/lib/generator';
@@ -17,7 +18,10 @@ import { UsagePanel } from './UsagePanel';
 import { useApiTester } from '../model/useApiTester';
 
 export function ApiTestPage() {
-  const { resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
+  const { moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
+  /** 쌓인 API 끌어 놓기 — 잡은 자리 · 놓을 자리 */
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -30,16 +34,47 @@ export function ApiTestPage() {
         {/* 왼쪽: 설정 */}
         <div className="flex flex-col gap-3 min-w-0">
           <Section step={1} tone="blue" title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
+            {stack.length > 1 && <p className="text-2xs text-gray-500">끌어 놓거나 ▲ ▼ 로 순서를 바꿉니다 ("API 연동" 의 쌓인 목록 · 출력 순서도 같이 바뀝니다).</p>}
             <ul className="flex flex-col gap-1.5">
-              {all.map(({ input, spec }) => {
+              {all.map(({ input, spec }, i) => {
                 const k = apiItemKey(input);
                 const on = k === apiItemKey(cur.input);
+                const movable = stack.length > 1;
                 return (
-                  <li key={k}>
+                  <li
+                    key={k}
+                    draggable={movable}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(i));
+                      setDragFrom(i);
+                    }}
+                    onDragOver={(e) => {
+                      if (dragFrom === null) return;
+                      e.preventDefault();
+                      setDragOver(i);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragFrom !== null) moveApi(dragFrom, i);
+                      setDragFrom(null);
+                      setDragOver(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragFrom(null);
+                      setDragOver(null);
+                    }}
+                    className={cn('flex items-center gap-1 rounded-lg', dragFrom === i && 'opacity-50', dragOver === i && dragFrom !== null && dragFrom !== i && 'ring-2 ring-blue-800')}
+                  >
+                    {movable && (
+                      <span className="cursor-grab select-none px-0.5 text-gray-400" title="끌어서 순서 바꾸기" aria-hidden>
+                        ⠿
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelKey(k)}
-                      className={cn('w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
+                      className={cn('flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
                     >
                       <MethodPill method={spec.method} />
                       <span className={cn('font-mono text-xs', on ? 'text-blue-800 font-semi' : 'text-gray-900')}>{spec.fnName}</span>
@@ -49,6 +84,16 @@ export function ApiTestPage() {
                         {spec.isMutation ? 'useMutation' : 'useQuery'}
                       </StatusBadge>
                     </button>
+                    {movable && (
+                      <span className="flex flex-col">
+                        <button type="button" aria-label={`${spec.fnName} 위로`} title="위로" disabled={i === 0} onClick={() => moveApi(i, i - 1)} className="px-1.5 text-2xs leading-4 text-gray-500 hover:text-blue-800 disabled:opacity-30">
+                          ▲
+                        </button>
+                        <button type="button" aria-label={`${spec.fnName} 아래로`} title="아래로" disabled={i === all.length - 1} onClick={() => moveApi(i, i + 1)} className="px-1.5 text-2xs leading-4 text-gray-500 hover:text-blue-800 disabled:opacity-30">
+                          ▼
+                        </button>
+                      </span>
+                    )}
                   </li>
                 );
               })}
@@ -167,7 +212,7 @@ export function ApiTestPage() {
               <PrimaryButton onClick={run} disabled={!!running}>
                 {running === 'run' ? '실행 중…' : '테스트 실행 ▶'}
               </PrimaryButton>
-              <ToolButton onClick={runAll} disabled={!!running} addClass="shrink-0 h-auto">
+              <ToolButton onClick={runAll} disabled={!!running} addClass="shrink-0">
                 {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
               </ToolButton>
             </div>

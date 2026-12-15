@@ -46,6 +46,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - 요청 기록 fetch (`tracedFetch`): 모든 요청 · 응답(헤더 · 본문 · 시간)을 기록. ky 는 `timeout 3000`, `retry 0`. 전체 실행 제한 6초(`RunnerTimeout`, L1 fetch 는 시간 제한이 없음을 알려 줌).
 - **목 서버 경로**: 생성 코드가 실제로 요청하는 경로(`stripPrefix` + `/` + 상대경로)와 입력 주소 그대로(`rawPath`) 둘 다 받는다 (`lib/mock.ts` 의 `routeRegExp`). 주소에 prefix 가 없는데 prefix 설정이 있으면 요청 경로가 입력 주소와 달라지기 때문.
 - **prefix 경고**: 프로젝트 설정의 prefix 가 이 API 주소에 없으면(`prefixMissing`) ③ 서버 칸에 경고 + "prefix 비우기" (비우면 "API 연동" 설정에도 저장).
+- **순서 바꾸기**: ① 테스트할 API 에 2개 이상 쌓여 있으면 끌어 놓기(⠿, HTML 드래그) 또는 ▲ ▼ 버튼으로 순서를 바꾼다 (`useApiTester.moveApi`). "API 연동" 의 쌓기 목록(`api-query:stack`)에 그대로 저장 → 출력 · 생성 순서도 같이 바뀐다. 선택 · 입력 값은 API 키 기준이라 유지.
+- **반환값 복사**: 실행 결과의 "반환값 — 훅의 data" 카드 오른쪽 위 **복사** → `JSON.stringify(data, null, 2)` (복사됨 ✓ 1.5초).
 - **열 때 선택**: 출력 패널의 "실행 테스트 ▶" 는 지금 입력 중인 API 를 `tester:selected` 에 넣고 이동한다. 위의 "← 이전 화면" 은 직전 메뉴로 돌아간다.
 - **목 서버 시나리오 11개**: 정상 · 느린 응답(1.5초) · 구조 다름(첫 키 제거 + 숫자 → 문자열) · 빈 응답(204) · HTML · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과. "시나리오 전체" = 비교표.
 - **실제 서버**: 서버 주소 + 헤더. 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).

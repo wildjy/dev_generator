@@ -1,4 +1,6 @@
-import { cn, CodeBlock, Notice, StatusBadge } from '@/shared/ui';
+import { useEffect, useState } from 'react';
+import { copyText } from '@/shared/lib/io';
+import { cn, CodeBlock, Notice, StatusBadge, ToolButton } from '@/shared/ui';
 import type { Spec } from '@/entities/api';
 import { type RunResult, SCENARIOS } from '@/features/api-test';
 import { CATEGORY_LABEL } from '../model/constants';
@@ -15,6 +17,14 @@ export function ResultView({ r, spec }: { r: RunResult; spec?: Spec }) {
   };
   const typeBad = typeSummary && typeSummary.missing + typeSummary.type > 0;
   const last = r.exchanges[r.exchanges.length - 1];
+  /** 반환값 복사 — 'ok' 복사됨 · 'fail' 실패 (잠깐 보이고 돌아감) */
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(null), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copyData = async () => setCopied((await copyText(show(r.data))) ? 'ok' : 'fail');
   return (
     <div className="flex flex-col gap-3">
       {/* 요약 */}
@@ -49,7 +59,15 @@ export function ResultView({ r, spec }: { r: RunResult; spec?: Spec }) {
 
       {/* 반환값 / 오류 */}
       {r.ok ? (
-        <Card title={r.kind === 'query' ? '반환값 — 훅의 data' : '반환값 — mutate 결과'} tone="ok" aside={spec && <span className="text-2xs font-mono text-gray-500">타입: {spec.respExpr}</span>}>
+        <Card title={r.kind === 'query' ? '반환값 — 훅의 data' : '반환값 — mutate 결과'} tone="ok" aside={
+            <>
+              {spec && <span className="text-2xs font-mono text-gray-500">타입: {spec.respExpr}</span>}
+              <ToolButton addClass="h-7 text-2xs" onClick={copyData}>
+                {copied === 'ok' ? '복사됨 ✓' : copied === 'fail' ? '복사 실패' : '복사'}
+              </ToolButton>
+            </>
+          }
+        >
           <CodeBlock code={show(r.data)} />
           {spec?.wrapper && <p className="text-2xs text-gray-500">공통 래퍼에서 "{spec.wrapper.key}" 를 꺼낸 값입니다.</p>}
         </Card>
