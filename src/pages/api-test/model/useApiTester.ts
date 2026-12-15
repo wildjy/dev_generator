@@ -4,7 +4,7 @@ import { loadRaw, save } from '@/shared/lib/io';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey, generateApiStack } from '@/features/api-codegen';
 import { type ApiInput, type ApiSettings, buildSpec, defaultApiInput, defaultApiSettings, prefixMissing } from '@/entities/api';
-import { type PreviewOptions, type RunResult, runTest, type Scenario, SCENARIOS, type UsageFlavor } from '@/features/api-test';
+import { checkType, type PreviewOptions, type RunResult, runTest, type Scenario, SCENARIOS, type UsageFlavor } from '@/features/api-test';
 import type { Texts } from './types';
 import { initialTexts, toValues } from '../lib/values';
 import { asArrayFix, fromBody } from '../lib/fixResponse';
@@ -16,7 +16,8 @@ import { asArrayFix, fromBody } from '../lib/fixResponse';
  * - 요청 값 저장 · 저장 해제 (saveTexts · unsaveTexts) — 저장한 값은 다른 화면에 다녀와도 그 값으로 채운다
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
  * - 실제 서버 응답을 응답 예시로 반영 (applyRealResponse) — 타입 · 훅 · 실사용 화면을 실제 응답 모양으로 다시 만든다
- *   조회 응답이 객체여야 하는데 객체 배열로 왔으면 실행할 때 자동으로 배열로 고치고 다시 실행한다 (Swagger 문서가 목록을 객체로 적은 경우)
+ *   조회를 실제 서버로 실행했는데 응답이 타입과 다르면(누락 · 타입 다름 · 타입에 없는 필드) 실행할 때 자동으로 고치고 다시 실행한다 —
+ *   객체 → 객체 배열이면 Swagger 구조를 배열로, 그 밖은 받은 응답으로 (같은 이름 필드의 Swagger 설명 유지)
  */
 export function useApiTester() {
   const [settings, setSettings] = useState<ApiSettings>(() => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}) }));
@@ -130,15 +131,20 @@ export function useApiTester() {
     setMatrix(null);
     let r = await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode, scenario, baseUrl, headers });
     let ran = { files, specs: stackRes.specs, spec: cur.spec, all };
-    // 실제 서버: 객체라던 조회 응답이 객체 배열로 왔으면 배열로 고쳐 다시 만들고 한 번 더 실행
-    const fixed = mode === 'real' && r.ok && !cur.spec.isMutation && cur.spec.respModel?.root.kind === 'object' ? asArrayFix(cur.input, r.data) : null;
-    if (fixed) {
-      const nextInputs = replaceInput(idx, fixed);
-      const nAll = nextInputs.map((input) => ({ input, spec: buildSpec(input, settings, level) }));
-      const nRes = generateApiStack(nextInputs, settings, level);
-      ran = { files: nRes.files, specs: nRes.specs, spec: nAll[idx].spec, all: nAll };
-      r = await runTest({ ...ran, settings, level, input: fixed, values, mode, scenario, baseUrl, headers });
-      r.autoFixed = `응답 타입이 객체(${cur.spec.respExpr})로 되어 있었는데 실제 서버는 목록(배열)을 보냈습니다. 응답 예시를 배열로 바꿔(Swagger 필드 설명은 그대로) 다시 만들고 다시 실행했습니다 — "API 연동" 의 쌓기 목록에도 저장됨.`;
+    // 실제 서버 · 조회: 응답이 타입과 다르면 응답 예시를 고쳐 다시 만들고 한 번 더 실행
+    // 타입에 없는 필드도 고친다 — 그대로 두면 실사용 화면에 그 값이 나오지 않는다
+    const bad = r.typeRows?.filter((x) => x.status !== 'ok') ?? [];
+    if (mode === 'real' && r.ok && !cur.spec.isMutation && bad.length) {
+      const fix = fixFor(cur.input, r);
+      if (fix) {
+        replaceInput(idx, fix.input);
+        ran = fix.gen;
+        r = await runTest({ ...ran, settings, level, input: fix.input, values, mode, scenario, baseUrl, headers });
+        r.autoFixed =
+          fix.how === 'array'
+            ? `응답 타입이 객체(${cur.spec.respExpr})로 되어 있었는데 실제 서버는 목록(배열)을 보냈습니다. 응답 예시를 배열로 바꿔(Swagger 필드 설명은 그대로) 다시 만들고 다시 실행했습니다 — "API 연동" 의 쌓기 목록에도 저장됨.`
+            : `실제 서버 응답이 응답 타입(${cur.spec.respExpr} · 응답 예시 / Swagger 문서)과 달랐습니다 (${bad.slice(0, 3).map((x) => x.path).join(', ')}${bad.length > 3 ? ` 외 ${bad.length - 3}건` : ''}). 받은 응답으로 응답 예시를 바꿔(이름이 같은 필드는 Swagger 설명 유지) 다시 만들고 다시 실행했습니다 — "API 연동" 의 쌓기 목록에도 저장됨.`;
+      }
     }
     setLastRun({ at: r.at, ...ran, settings, level, values, mode, scenario, baseUrl, headers });
     setHistory((h) => [r, ...h].slice(0, 20));
@@ -169,14 +175,32 @@ export function useApiTester() {
    */
   const applyRealResponse = (r: RunResult): boolean => {
     const i = all.findIndex((x) => `${x.spec.method} ${x.spec.fnName}` === r.api);
-    if (i < 0) return false;
-    const input = all[i].input;
-    const body = [...r.exchanges].reverse().find((ex) => ex.status !== undefined && ex.status >= 200 && ex.status < 300 && ex.resBody)?.resBody;
-    // 객체 → 객체 배열 차이는 Swagger 구조(필드 설명)를 살려 배열로, 그 밖은 받은 본문 그대로
-    const next = asArrayFix(input, r.data) ?? (body ? fromBody(input, body) : null);
-    if (!next) return false;
-    replaceInput(i, next);
+    const fix = i < 0 ? null : fixFor(all[i].input, r);
+    if (!fix) return false;
+    replaceInput(i, fix.input);
     return true;
+  };
+  /**
+   * 실제 응답에 맞춘 입력과 그 입력으로 다시 만든 코드 — 객체 → 객체 배열이고 배열로 감싸면 맞으면 'array'(Swagger 구조 유지),
+   * 아니면 받은 본문으로 'body'. 못 고치면 null
+   */
+  const fixFor = (input: ApiInput, r: RunResult) => {
+    const i = inputs.indexOf(input);
+    const gen = (next: ApiInput) => {
+      const list = inputs.map((x, j) => (j === i ? next : x));
+      const nAll = list.map((x) => ({ input: x, spec: buildSpec(x, settings, level) }));
+      const nRes = generateApiStack(list, settings, level);
+      return { files: nRes.files, specs: nRes.specs, spec: nAll[i].spec, all: nAll };
+    };
+    const fits = (g: ReturnType<typeof gen>) => !g.spec.respModel || checkType(g.spec.respModel.root, r.data).every((x) => x.status === 'ok');
+    const arr = asArrayFix(input, r.data);
+    if (arr) {
+      const g = gen(arr);
+      if (fits(g)) return { input: arr, gen: g, how: 'array' as const };
+    }
+    const body = [...r.exchanges].reverse().find((ex) => ex.status !== undefined && ex.status >= 200 && ex.status < 300 && ex.resBody)?.resBody;
+    const fromRes = body ? fromBody(input, body) : null;
+    return fromRes ? { input: fromRes, gen: gen(fromRes), how: 'body' as const } : null;
   };
 
   const current = shown >= 0 ? history[shown] : undefined;

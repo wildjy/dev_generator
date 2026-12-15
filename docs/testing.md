@@ -54,7 +54,10 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **실제 서버**: 서버 주소 + 헤더. 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
 - **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
 - **응답 타입 검사** (`checkType`): 받은 값을 생성 타입 구조와 필드별로 비교 — 일치 · 누락 · 타입 다름 · 추가 필드.
-  - **자동 배열 보정** (실제 서버 · 조회): 생성 타입은 객체인데 데이터(래퍼 해제 후)가 객체 배열이면 `lib/fixResponse.ts` 의 `asArrayFix` 로 응답 예시를 배열로 감싸고(래퍼가 있으면 그 안쪽만), Swagger 구조(`schema.response.shape`)도 배열로 바꿔 필드 설명 · null 가능 · 유니언을 살린다. 그 입력으로 다시 생성해 한 번 더 실행하고, 결과 위에 안내(`RunResult.autoFixed`). Swagger 문서가 목록 응답을 객체 하나로 적은 경우 — 실사용 화면이 `data.필드` 로 읽어 값이 비던 문제.
+  - **자동 보정** (실제 서버 · 조회): 응답이 타입과 다르면(누락 · 타입 다름 · 타입에 없는 필드) 실행할 때 고쳐 다시 실행한다 (`useApiTester.fixFor`).
+    - 받은 응답으로 추론한 구조에 Swagger 구조를 겹친다 (`fromBody` · `keepDocs`): 같은 이름 필드의 설명 · 타입 이름 · null 가능을 옮기고, null · 빈 배열이라 모르는 값은 Swagger 타입, Swagger 에만 있는 필드는 선택(?)으로 남긴다 — 단 이름이 하나도 겹치지 않는 객체는 Swagger 쪽을 버린다 (예: 문서는 `{ userId, userName }`, 실제는 `{ user: {…}, token }`).
+    - 객체 → 객체 배열이고 배열로 감싸기만 하면 맞을 때는 아래 배열 보정이 우선 (Swagger 구조 그대로).
+  - **자동 배열 보정**: 생성 타입은 객체인데 데이터(래퍼 해제 후)가 객체 배열이면 `lib/fixResponse.ts` 의 `asArrayFix` 로 응답 예시를 배열로 감싸고(래퍼가 있으면 그 안쪽만), Swagger 구조(`schema.response.shape`)도 배열로 바꿔 필드 설명 · null 가능 · 유니언을 살린다. 그 입력으로 다시 생성해 한 번 더 실행하고, 결과 위에 안내(`RunResult.autoFixed`). Swagger 문서가 목록 응답을 객체 하나로 적은 경우 — 실사용 화면이 `data.필드` 로 읽어 값이 비던 문제.
   - 그 밖의 차이는 **받은 응답을 응답 예시로 반영** (`useApiTester.applyRealResponse`, 객체 → 배열이면 같은 `asArrayFix`, 아니면 `fromBody`): 마지막 2xx 응답 본문(공통 래퍼 포함 그대로, 배열은 앞 20개)을 그 API 의 `responseExample` 로 — `api-query:stack`(쌓인 API 가 없으면 `api-query:input`)에 저장. 다시 실행하면 새 타입으로 검사 · 실사용 화면을 그린다. 응답 전체 모양부터 다르면(객체 ↔ 배열) 그 사실을 따로 알린다. 목 서버 결과에는 나오지 않는다.
   - 실사용 화면 탭도 그 실행의 실제 응답이 타입과 달랐으면 "값이 비어 보일 수 있다" 안내를 띄운다.
 - React Query: queryKey · 상태 · 실패 횟수 · 무효화된 조회 · L5 구조 경고. 입력 값: path · query · body, 배열은 쉼표 구분, 선택 값은 비우면 안 보냄.
