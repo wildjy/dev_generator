@@ -53,6 +53,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **목 서버 시나리오 11개**: 정상 · 느린 응답(1.5초) · 구조 다름(첫 키 제거 + 숫자 → 문자열) · 빈 응답(204) · HTML · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과. "시나리오 전체" = 비교표.
 - **실제 서버**: 서버 주소 + 헤더. 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
 - **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
+  - 파싱 오류는 실제로 받은 본문으로 구체화 (`runTest.ts` `refineParse`): 빈 본문(예: NestJS 핸들러가 null · undefined 를 돌려 201 + 빈 본문) · HTML(로그인 · 프록시 오류 페이지) · 그 밖의 글자(앞부분 표시). 빈 본문이면 빈 본문을 null 로 읽는 처리 예시.
 - **응답 타입 검사** (`checkType`): 받은 값을 생성 타입 구조와 필드별로 비교 — 일치 · 누락 · 타입 다름 · 추가 필드.
   - **자동 보정** (실제 서버 · 조회): 응답이 타입과 다르면(누락 · 타입 다름 · 타입에 없는 필드) 실행할 때 고쳐 다시 실행한다 (`useApiTester.fixFor`).
     - 받은 응답으로 추론한 구조에 Swagger 구조를 겹친다 (`fromBody` · `keepDocs`): 같은 이름 필드의 설명 · 타입 이름 · null 가능을 옮기고, null · 빈 배열이라 모르는 값은 Swagger 타입, Swagger 에만 있는 필드는 선택(?)으로 남긴다 — 단 이름이 하나도 겹치지 않는 객체는 Swagger 쪽을 버린다 (예: 문서는 `{ userId, userName }`, 실제는 `{ user: {…}, token }`).

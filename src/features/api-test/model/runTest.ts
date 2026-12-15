@@ -17,7 +17,7 @@ import { defaultValue, entryName, mutationVars, queryHookArgs } from '../lib/arg
 import { makeLoader, moduleOf } from '../lib/loader';
 import { timeoutsFor } from './constants';
 import { createEnv } from './env';
-import type { Exchange, RunOptions, RunResult } from './types';
+import type { ErrorInfo, Exchange, RunOptions, RunResult } from './types';
 
 /* ───────────────────────────── 실행 ───────────────────────────── */
 
@@ -68,6 +68,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
     result.ms = Math.round(performance.now() - started);
     if (e !== undefined) {
       result.error = await classify(e, level, o.mode);
+      if (result.error.category === 'parse') refineParse(result.error, result.exchanges[result.exchanges.length - 1]);
       steps.push(`오류 ✕ ${result.error.name}: ${result.error.message}`);
     }
     return result;
@@ -177,4 +178,26 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
     result.typeRows = checkType(s.respModel.root, result.data);
   }
   return finish();
+}
+
+/** JSON 파싱 오류를 실제로 받은 본문으로 구체화 — 빈 본문 · HTML · 그 밖의 글자 */
+function refineParse(err: ErrorInfo, ex: Exchange | undefined) {
+  if (!ex || ex.resBody === undefined) return;
+  const body = ex.resBody.trim();
+  const st = `상태 ${ex.status ?? '?'}`;
+  if (!body) {
+    err.title = `서버가 빈 본문을 보냈습니다 (${st}) — JSON 으로 읽지 못함`;
+    err.causes = [
+      `서버가 ${st} 로 응답하면서 본문을 비워 보냈습니다. response.json() 은 빈 본문에서 "Unexpected end of JSON input" 을 던집니다.`,
+      '서버 핸들러가 null · undefined 를 돌려준 경우가 많습니다 (예: 조건에 맞는 데이터 없음 · 로그인 사용자 정보 · 성적 등 선행 데이터 없음). 같은 요청을 Swagger 에서 보내 봐도 본문이 비는지 확인하세요.',
+      '정상적으로 "없음" 을 뜻한다면 서버가 null · [] 를 JSON 으로 보내거나 204 를 쓰는 것이 좋습니다. 화면 쪽에서 막으려면 아래처럼 빈 본문을 null 로 읽습니다.',
+    ];
+    err.handling = `const text = await response.text();\nreturn (text ? JSON.parse(text) : null) as 응답타입 | null;`;
+  } else if (/^</.test(body)) {
+    err.title = `서버가 JSON 대신 HTML 을 보냈습니다 (${st})`;
+    err.causes = ['로그인 페이지 · 프록시 · 게이트웨이 오류 페이지인 경우가 많습니다. 아래 응답 본문을 확인하세요.', '상태코드가 2xx 라 HTTPError 가 아니라 JSON 파싱 단계에서 실패합니다.'];
+  } else {
+    err.title = `응답 본문이 올바른 JSON 이 아닙니다 (${st})`;
+    err.causes = [`받은 본문 앞부분: ${body.slice(0, 80)}${body.length > 80 ? '…' : ''}`, '상태코드가 2xx 라 HTTPError 가 아니라 JSON 파싱 단계에서 실패합니다.'];
+  }
 }
