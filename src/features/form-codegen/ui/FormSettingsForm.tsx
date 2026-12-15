@@ -1,0 +1,27 @@
+import { Field, Input } from '@/shared/ui';
+import type { FormSettings } from '../model/form';
+
+/** ⚙ 프로젝트 설정 팝업 — 1단계 파일 import 경로 · 서버 검증 오류 응답 모양 */
+export function FormSettingsForm({ value: s, onChange }: { value: FormSettings; onChange: (n: FormSettings) => void }) {
+  const set = <K extends keyof FormSettings>(k: K, val: FormSettings[K]) => onChange({ ...s, [k]: val });
+  return (
+    <div className="flex flex-col gap-4">
+      <Field label="변경 훅 import 경로 (입력 폼, model/ 기준)" hint="{domain} 은 도메인명으로 치환 — 1단계 queries/{domain}.mutations">
+        <Input mono value={s.mutationsImportPath} onChange={(e) => set('mutationsImportPath', e.target.value)} />
+      </Field>
+      <Field label="조회 훅 import 경로 (검색 조건, model/ 기준)" hint="{domain} 은 도메인명으로 치환 — 1단계 queries/{domain}.queries">
+        <Input mono value={s.queriesImportPath} onChange={(e) => set('queriesImportPath', e.target.value)} />
+      </Field>
+      <Field label="API 함수 import 경로 (L1, ui/ 기준)">
+        <Input mono value={s.apiImportPath} onChange={(e) => set('apiImportPath', e.target.value)} />
+      </Field>
+      <Field label="서버 검증 오류 응답 (L4 이상)" hint="응답 본문 { 목록: [{ 필드, 메시지 }] } 의 키 이름 — 입력칸 오류로 옮긴다">
+        <div className="grid grid-cols-3 gap-2">
+          <Input mono value={s.serverErrorsKey} onChange={(e) => set('serverErrorsKey', e.target.value)} placeholder="errors" aria-label="목록 키" />
+          <Input mono value={s.serverFieldKey} onChange={(e) => set('serverFieldKey', e.target.value)} placeholder="field" aria-label="필드 키" />
+          <Input mono value={s.serverMessageKey} onChange={(e) => set('serverMessageKey', e.target.value)} placeholder="message" aria-label="메시지 키" />
+        </div>
+      </Field>
+    </div>
+  );
+}

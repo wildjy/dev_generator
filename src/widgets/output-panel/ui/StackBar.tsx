@@ -28,6 +28,14 @@ export function StackBar({ stack }: { stack: StackProps }) {
             >
               실행 테스트 ▶
             </ButtonLink>
+            <ButtonLink
+              tag="a"
+              href={menuHref('state')}
+              mode="text"
+              addClass="w-auto h-auto min-w-0 grow-0 sm:h-auto sm:text-2xs md:w-auto md:h-auto md:min-w-0 p-0 border-0 rounded-none leading-normal text-2xs md:text-2xs lg:text-2xs font-semi text-blue-800"
+            >
+              폼 만들기 ▶
+            </ButtonLink>
             <button type="button" onClick={stack.onClear} className="text-2xs text-gray-500 underline hover:text-red-700">
               모두 비우기
             </button>

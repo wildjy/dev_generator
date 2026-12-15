@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "verify": "node scripts/check-fsd.mjs && node scripts/verify.mjs",
+    "verify": "node scripts/check-fsd.mjs && node scripts/verify.mjs && node scripts/verify-form.mjs",
+    "verify:form": "node scripts/verify-form.mjs",
     "check:fsd": "node scripts/check-fsd.mjs",
     "pregate": "npm run build",
     "gate": "node scripts/gate.mjs --open",
@@ -31,6 +32,8 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@hookform/resolvers": "5.2.2",
+    "@reduxjs/toolkit": "2.10.1",
     "@types/lodash": "^4.17.28",
     "@types/node": "^22.10.0",
     "@types/react": "^19.2.0",
@@ -38,9 +41,13 @@
     "@vitejs/plugin-react": "^5.0.0",
     "esbuild": "^0.25.0",
     "postcss": "^8.5.35",
+    "react-hook-form": "7.66.0",
+    "react-redux": "9.2.0",
     "tailwindcss": "^3.4.19",
     "typescript": "~5.9.3",
     "vite": "^7.1.0",
-    "vite-plugin-singlefile": "^2.3.0"
+    "vite-plugin-singlefile": "^2.3.0",
+    "zod": "4.1.12",
+    "zustand": "5.0.8"
   }
 }

@@ -2,14 +2,16 @@ import Tab from '@/shared/ui/sharedUI/Tab/Tab';
 import { useState } from 'react';
 import { InfoBox } from '@/shared/ui/sharedUI/Info/InfoBox';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
-import { CodeBlock, InfoText, Notice, StatusBadge, ToolButton } from '@/shared/ui';
+import { ChipGroup, CodeBlock, InfoText, Notice, StatusBadge, ToolButton } from '@/shared/ui';
 import { copyText, downloadText } from '@/shared/lib/io';
 import { type Level, LEVELS } from '@/shared/lib/generator';
 import type { OutputPanelProps } from '../model/types';
 import { StackBar } from './StackBar';
 
 /** 생성 결과 패널 — 레벨 탭 · 파일 탭 · 코드 · 복사 / 내려받기 · 쌓인 목록 */
-export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate, stack }: OutputPanelProps) {
+const API_GUIDE = ['① API 주소를 붙여넣고 "URL 분석"', '② 메서드 · 용도(조회/변경) 선택', '③ 파라미터 확인, queryKey 방식 선택', '④ 응답 Example Value 붙여넣기', '⑤ 출력 ▶ 후 L1~L5 를 바꿔 보며 복사'];
+
+export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack }: OutputPanelProps) {
   /** 0 = 전체 합본, 1.. = files[i-1] */
   const [tabIdx, setTabIdx] = useState(0);
   const [toast, setToast] = useState('');
@@ -51,6 +53,20 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate,
         <b>Level {level} · {levels[level].title}</b> — {levels[level].summary}
       </Notice>
 
+      {/* 출력 방식 탭 — 레벨과 따로 고른다 */}
+      {variantGroups.map((g) =>
+        !g.levels || g.levels.includes(level) ? (
+          <div key={g.key} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="w-16 shrink-0 text-2xs text-gray-500">{g.label}</span>
+            <ChipGroup options={g.options} value={variants[g.key] ?? g.options[0].value} onChange={(v) => onVariant?.(g.key, v)} />
+          </div>
+        ) : g.hiddenNote ? (
+          <p key={g.key} className="text-2xs text-gray-500">
+            {g.label}: {g.hiddenNote}
+          </p>
+        ) : null,
+      )}
+
       {stack && <StackBar stack={stack} />}
 
       {!result ? (
@@ -59,13 +75,7 @@ export function OutputPanel({ result, level, onLevel, levels, stale, onGenerate,
           <InfoText
             icon="number"
             addClass="max-w-[440px] mx-auto"
-            texts={[
-              { text: '① API 주소를 붙여넣고 "URL 분석"' },
-              { text: '② 메서드 · 용도(조회/변경) 선택' },
-              { text: '③ 파라미터 확인, queryKey 방식 선택' },
-              { text: '④ 응답 Example Value 붙여넣기' },
-              { text: '⑤ 출력 ▶ 후 L1~L5 를 바꿔 보며 복사' },
-            ]}
+            texts={emptyGuide.map((text) => ({ text }))}
           />
           <p className="mt-4 text-center text-2xs text-gray-400">상단 "예시 불러오기"로 메서드 · 용도별 샘플 입력을 채워볼 수 있습니다.</p>
         </InfoBox>

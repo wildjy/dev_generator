@@ -1,0 +1,348 @@
+/**
+ * 화면 상태 — 검색 조건(applied) · 선택한 행 / 입력 폼 열림 · 저장 횟수.
+ * 다섯 방식 모두 같은 모양의 훅 use{이름}Screen() 을 내보내 화면 코드는 같은 방식으로 쓴다.
+ */
+import type { OutputFile } from '@/shared/lib/generator';
+import { type Ctx, local } from './ctx';
+
+export interface StoreOut {
+  files: OutputFile[];
+  /** 화면 훅을 가져올 파일 (model/ 기준 경로) */
+  screenPath: string;
+  /** 화면을 감쌀 Provider 이름 (context 방식) */
+  provider?: string;
+}
+
+const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n') + '\n' });
+
+/** 상태 모양 · 동작 (방식 공통) */
+function shape(c: Ctx) {
+  const d = c.n.data;
+  return c.kind === 'search'
+    ? {
+        fields: [`  /** 마지막으로 검색한 조건 (아직 없으면 null) */`, `  applied: ${d} | null;`, `  /** 결과에서 고른 행 */`, `  selectedKey: string | null;`],
+        init: '{ applied: null, selectedKey: null }',
+        actions: [`  apply: (data: ${d}) => void;`, `  reset: () => void;`, `  select: (key: string | null) => void;`],
+      }
+    : {
+        fields: [`  /** 입력 폼이 열려 있는지 */`, `  isOpen: boolean;`, `  /** 저장에 성공한 횟수 */`, `  savedCount: number;`],
+        init: '{ isOpen: false, savedCount: 0 }',
+        actions: [`  open: () => void;`, `  close: () => void;`, `  saved: () => void;`],
+      };
+}
+
+const typeImport = (c: Ctx) => `import type { ${c.n.data} } from '${local(c.files.model)}';`;
+
+function stateInterface(c: Ctx, name: string, withActions: boolean): string[] {
+  const s = shape(c);
+  return [`/** 화면 상태${withActions ? ' · 동작' : ''} */`, `export interface ${name} {`, ...s.fields, ...(withActions ? s.actions : []), '}'];
+}
+
+/* ───────── Redux Toolkit createSlice ───────── */
+function sliceFile(c: Ctx): OutputFile {
+  const n = c.n;
+  const search = c.kind === 'search';
+  const reducers = search
+    ? [
+        `    apply(state: ${n.state}, action: PayloadAction<${n.data}>) {`,
+        `      state.applied = action.payload;`,
+        `      state.selectedKey = null;`,
+        `    },`,
+        `    reset() {`,
+        `      return initialState;`,
+        `    },`,
+        `    select(state: ${n.state}, action: PayloadAction<string | null>) {`,
+        `      state.selectedKey = action.payload;`,
+        `    },`,
+      ]
+    : [`    open(state) {`, `      state.isOpen = true;`, `    },`, `    close(state) {`, `      state.isOpen = false;`, `    },`, `    saved(state) {`, `      state.savedCount += 1;`, `      state.isOpen = false;`, `    },`];
+  const st = `state: ${n.state}`;
+  const selectors = search ? [`    selectApplied: (${st}) => state.applied,`, `    selectSelectedKey: (${st}) => state.selectedKey,`] : [`    selectIsOpen: (${st}) => state.isOpen,`, `    selectSavedCount: (${st}) => state.savedCount,`];
+  return file(c.files.slice, [
+    "import { createSlice, type PayloadAction } from '@reduxjs/toolkit';",
+    ...(search ? [typeImport(c)] : []),
+    '',
+    ...stateInterface(c, n.state, false),
+    '',
+    `const initialState: ${n.state} = ${shape(c).init};`,
+    '',
+    `/** 화면 상태 슬라이스 — store 의 reducer 에 [${n.slice}.reducerPath]: ${n.slice}.reducer 로 등록 */`,
+    `export const ${n.slice} = createSlice({`,
+    `  name: '${n.camel}',`,
+    `  initialState,`,
+    `  reducers: {`,
+    ...reducers,
+    `  },`,
+    `  selectors: {`,
+    ...selectors,
+    `  },`,
+    `});`,
+    '',
+    `export const ${n.camel}Actions = ${n.slice}.actions;`,
+    `export default ${n.slice}.reducer;`,
+  ]);
+}
+
+/** createSlice 방식의 store 구성 (Next.js App Router 는 요청마다 makeStore — StoreProvider 에서 한 번 만들어 Provider 로 감싼다) */
+function appStoreFile(c: Ctx): OutputFile {
+  const n = c.n;
+  return file(c.files.appStore, [
+    "import { configureStore } from '@reduxjs/toolkit';",
+    "import { useDispatch, useSelector } from 'react-redux';",
+    `import { ${n.slice} } from '../${c.files.slice.replace(/\.ts$/, '')}';`,
+    '',
+    `/** store 만들기 — 앱의 다른 reducer 와 함께 등록하세요 */`,
+    `export const makeStore = () =>`,
+    `  configureStore({`,
+    `    reducer: { [${n.slice}.reducerPath]: ${n.slice}.reducer },`,
+    `  });`,
+    '',
+    `export type AppStore = ReturnType<typeof makeStore>;`,
+    `export type RootState = ReturnType<AppStore['getState']>;`,
+    `export type AppDispatch = AppStore['dispatch'];`,
+    '',
+    `/** 타입이 붙은 훅 — 컴포넌트에서는 이것을 쓴다 */`,
+    `export const useAppDispatch = useDispatch.withTypes<AppDispatch>();`,
+    `export const useAppSelector = useSelector.withTypes<RootState>();`,
+  ]);
+}
+
+/** Redux 화면 훅 — slice 방식은 store 의 타입 훅, rtkQuery 방식은 react-redux 훅 + React Query 진행 상태 */
+function reduxScreenFile(c: Ctx): OutputFile {
+  const n = c.n;
+  const search = c.kind === 'search';
+  const typed = c.store === 'slice';
+  const disp = typed ? 'useAppDispatch' : 'useDispatch';
+  const sel = typed ? 'useAppSelector' : 'useSelector';
+  const a = `${n.camel}Actions`;
+  const rq = c.store === 'rtkQuery';
+  const body = search
+    ? [
+        `  const applied = ${sel}(${n.slice}.selectors.selectApplied);`,
+        `  const selectedKey = ${sel}(${n.slice}.selectors.selectSelectedKey);`,
+        ...(rq ? [`  /** 서버 상태(React Query) — 지금 불러오는 조회가 있는지 */`, `  const isFetching = useIsFetching() > 0;`] : []),
+        `  return {`,
+        `    applied,`,
+        `    selectedKey,`,
+        ...(rq ? ['    isFetching,'] : []),
+        `    apply: (data: ${n.data}) => dispatch(${a}.apply(data)),`,
+        `    reset: () => dispatch(${a}.reset()),`,
+        `    select: (key: string | null) => dispatch(${a}.select(key)),`,
+        `  };`,
+      ]
+    : [
+        `  const isOpen = ${sel}(${n.slice}.selectors.selectIsOpen);`,
+        `  const savedCount = ${sel}(${n.slice}.selectors.selectSavedCount);`,
+        ...(rq ? [`  /** 서버 상태(React Query) — 저장 요청이 진행 중인지 */`, `  const isSaving = useIsMutating() > 0;`] : []),
+        `  return {`,
+        `    isOpen,`,
+        `    savedCount,`,
+        ...(rq ? ['    isSaving,'] : []),
+        `    open: () => dispatch(${a}.open()),`,
+        `    close: () => dispatch(${a}.close()),`,
+        `    saved: () => dispatch(${a}.saved()),`,
+        `  };`,
+      ];
+  return file(c.files.screen, [
+    ...(rq ? [`import { ${search ? 'useIsFetching' : 'useIsMutating'} } from '@tanstack/react-query';`] : []),
+    typed ? `import { useAppDispatch, useAppSelector } from '../${c.files.appStore.replace(/\.ts$/, '')}';` : "import { useDispatch, useSelector } from 'react-redux';",
+    `import { ${a}, ${n.slice} } from '${local(c.files.slice)}';`,
+    ...(search ? [typeImport(c)] : []),
+    '',
+    `/** 화면 상태 훅 — ${rq ? '화면 상태는 Redux Toolkit, 서버 상태는 React Query' : 'Redux Toolkit createSlice'} */`,
+    `export function ${n.screen}() {`,
+    `  const dispatch = ${disp}();`,
+    ...body,
+    `}`,
+  ]);
+}
+
+/* ───────── zustand create ───────── */
+function zustandFile(c: Ctx): OutputFile {
+  const n = c.n;
+  const search = c.kind === 'search';
+  const impl = search
+    ? [
+        `  applied: null,`,
+        `  selectedKey: null,`,
+        `  apply: (data) => set({ applied: data, selectedKey: null }),`,
+        `  reset: () => set({ applied: null, selectedKey: null }),`,
+        `  select: (key) => set({ selectedKey: key }),`,
+      ]
+    : [`  isOpen: false,`, `  savedCount: 0,`, `  open: () => set({ isOpen: true }),`, `  close: () => set({ isOpen: false }),`, `  saved: () => set((s) => ({ savedCount: s.savedCount + 1, isOpen: false })),`];
+  return file(c.files.store, [
+    "import { create } from 'zustand';",
+    ...(search ? [typeImport(c)] : []),
+    '',
+    ...stateInterface(c, n.state, true),
+    '',
+    `/** 화면 상태 store (zustand) — 필요한 값만 고를 때는 ${n.store}((s) => s.${search ? 'applied' : 'isOpen'}) */`,
+    `export const ${n.store} = create<${n.state}>()((set) => ({`,
+    ...impl,
+    `}));`,
+    '',
+    `/** 화면 상태 훅 (다른 방식과 같은 이름) */`,
+    `export const ${n.screen} = () => ${n.store}();`,
+  ]);
+}
+
+/* ───────── createContext + useContext ───────── */
+function contextFile(c: Ctx): OutputFile {
+  const n = c.n;
+  const search = c.kind === 'search';
+  const ctxName = `${n.base}Context`;
+  const states = search
+    ? [`  const [applied, setApplied] = useState<${n.data} | null>(null);`, `  const [selectedKey, setSelectedKey] = useState<string | null>(null);`]
+    : [`  const [isOpen, setIsOpen] = useState(false);`, `  const [savedCount, setSavedCount] = useState(0);`];
+  const value = search
+    ? [
+        `      applied,`,
+        `      selectedKey,`,
+        `      apply: (data) => {`,
+        `        setApplied(data);`,
+        `        setSelectedKey(null);`,
+        `      },`,
+        `      reset: () => {`,
+        `        setApplied(null);`,
+        `        setSelectedKey(null);`,
+        `      },`,
+        `      select: setSelectedKey,`,
+      ]
+    : [`      isOpen,`, `      savedCount,`, `      open: () => setIsOpen(true),`, `      close: () => setIsOpen(false),`, `      saved: () => {`, `        setSavedCount((k) => k + 1);`, `        setIsOpen(false);`, `      },`];
+  return file(c.files.context, [
+    `'use client';`,
+    '',
+    `import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';`,
+    ...(search ? [typeImport(c)] : []),
+    '',
+    ...stateInterface(c, n.state, true),
+    '',
+    `const ${ctxName} = createContext<${n.state} | null>(null);`,
+    '',
+    `/** 화면 상태 Provider — 이 화면을 감싼다 */`,
+    `export function ${n.provider}({ children }: { children: ReactNode }) {`,
+    ...states,
+    `  const value = useMemo<${n.state}>(`,
+    `    () => ({`,
+    ...value,
+    `    }),`,
+    `    [${search ? 'applied, selectedKey' : 'isOpen, savedCount'}],`,
+    `  );`,
+    `  return <${ctxName}.Provider value={value}>{children}</${ctxName}.Provider>;`,
+    `}`,
+    '',
+    `/** 화면 상태 훅 — ${n.provider} 안에서만 */`,
+    `export function ${n.screen}() {`,
+    `  const value = useContext(${ctxName});`,
+    `  if (!value) throw new Error('${n.screen} 는 ${n.provider} 안에서 써야 합니다.');`,
+    `  return value;`,
+    `}`,
+  ]);
+}
+
+/* ───────── React Query 만 (화면 상태는 URL · useState) ───────── */
+function queryScreenFile(c: Ctx): OutputFile {
+  const n = c.n;
+  const search = c.kind === 'search';
+  if (search && c.level >= 3) {
+    const parse =
+      c.flavor === 'rhf'
+        ? [`    const result = ${n.schema}.safeParse(values);`, `    return result.success ? result.data : null;`]
+        : [`    const result = ${n.parse}(values);`, `    return result.ok ? result.data : null;`];
+    return file(c.files.screen, [
+      `import { useIsFetching } from '@tanstack/react-query';`,
+      `import { usePathname, useRouter, useSearchParams } from 'next/navigation';`,
+      `import { useMemo, useState } from 'react';`,
+      `import { from${n.base}Query, ${c.flavor === 'rhf' ? n.schema : n.parse}, to${n.base}Query, type ${n.data} } from '${local(c.files.model)}';`,
+      '',
+      `/**`,
+      ` * 화면 상태 훅 — 검색 조건은 URL 쿼리(Next.js)에 두고, 결과는 React Query 가 들고 있다.`,
+      ` * 새로 고침 · 뒤로 가기 · 주소 공유에도 같은 조건으로 열린다. (클라이언트 컴포넌트에서, useSearchParams 는 Suspense 경계 안에서)`,
+      ` */`,
+      `export function ${n.screen}() {`,
+      `  const router = useRouter();`,
+      `  const pathname = usePathname();`,
+      `  const searchParams = useSearchParams();`,
+      `  const [selectedKey, setSelectedKey] = useState<string | null>(null);`,
+      `  const isFetching = useIsFetching() > 0;`,
+      `  /** URL 의 조건 (검증을 통과한 것만) */`,
+      `  const applied = useMemo(() => {`,
+      `    const values = from${n.base}Query(searchParams);`,
+      `    if (!values) return null;`,
+      ...parse,
+      `  }, [searchParams]);`,
+      `  const apply = (data: ${n.data}) => {`,
+      `    const query = to${n.base}Query(data);`,
+      `    router.replace(query ? \`\${pathname}?\${query}\` : pathname);`,
+      `    setSelectedKey(null);`,
+      `  };`,
+      `  const reset = () => {`,
+      `    router.replace(pathname);`,
+      `    setSelectedKey(null);`,
+      `  };`,
+      `  return { applied, selectedKey, isFetching, apply, reset, select: setSelectedKey };`,
+      `}`,
+    ]);
+  }
+  const lines = search
+    ? [
+        `  const [applied, setApplied] = useState<${n.data} | null>(null);`,
+        `  const [selectedKey, setSelectedKey] = useState<string | null>(null);`,
+        `  const isFetching = useIsFetching() > 0;`,
+        `  return {`,
+        `    applied,`,
+        `    selectedKey,`,
+        `    isFetching,`,
+        `    apply: (data: ${n.data}) => {`,
+        `      setApplied(data);`,
+        `      setSelectedKey(null);`,
+        `    },`,
+        `    reset: () => {`,
+        `      setApplied(null);`,
+        `      setSelectedKey(null);`,
+        `    },`,
+        `    select: setSelectedKey,`,
+        `  };`,
+      ]
+    : [
+        `  const [isOpen, setIsOpen] = useState(false);`,
+        `  const [savedCount, setSavedCount] = useState(0);`,
+        `  const isSaving = useIsMutating() > 0;`,
+        `  return {`,
+        `    isOpen,`,
+        `    savedCount,`,
+        `    isSaving,`,
+        `    open: () => setIsOpen(true),`,
+        `    close: () => setIsOpen(false),`,
+        `    saved: () => {`,
+        `      setSavedCount((k) => k + 1);`,
+        `      setIsOpen(false);`,
+        `    },`,
+        `  };`,
+      ];
+  return file(c.files.screen, [
+    `import { ${search ? 'useIsFetching' : 'useIsMutating'} } from '@tanstack/react-query';`,
+    `import { useState } from 'react';`,
+    ...(search ? [typeImport(c)] : []),
+    '',
+    `/** 화면 상태 훅 — 따로 store 없이 컴포넌트 상태(useState) + 서버 상태는 React Query${search ? ' (L3 부터 검색 조건을 URL 에 둔다)' : ''} */`,
+    `export function ${n.screen}() {`,
+    ...lines,
+    `}`,
+  ]);
+}
+
+export function storeFiles(c: Ctx): StoreOut {
+  switch (c.store) {
+    case 'slice':
+      return { files: [sliceFile(c), reduxScreenFile(c), appStoreFile(c)], screenPath: c.files.screen };
+    case 'rtkQuery':
+      return { files: [sliceFile(c), reduxScreenFile(c)], screenPath: c.files.screen };
+    case 'zustand':
+      return { files: [zustandFile(c)], screenPath: c.files.store };
+    case 'context':
+      return { files: [contextFile(c)], screenPath: c.files.context, provider: c.n.provider };
+    default:
+      return { files: [queryScreenFile(c)], screenPath: c.files.screen };
+  }
+}

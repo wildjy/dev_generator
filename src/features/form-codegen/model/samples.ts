@@ -1,0 +1,109 @@
+/** 예시 입력 — 1단계 API(상품 · 주문)를 폼으로 가져온 모양 (Swagger 에서 가져오면 규칙 · 선택지도 같이 채워진다) */
+import { type ApiInput, defaultApiInput, emptyParam, type ValueRules } from '@/entities/api';
+import { type FormField, type FormInput, defaultFormInput, formFromApi } from './form';
+
+const api = (p: Partial<ApiInput>): ApiInput => ({ ...defaultApiInput(), ...p });
+const json = (v: unknown) => JSON.stringify(v, null, 2);
+
+/** 가져온 필드에 규칙 · 라벨 · 선택지를 덧붙인다 (Swagger 라면 자동으로 채워지는 부분) */
+const tune = (input: FormInput, patch: Record<string, Partial<FormField> & { rules?: ValueRules }>): FormInput => ({
+  ...input,
+  fields: input.fields.map((f) => (patch[f.name] ? { ...f, ...patch[f.name], rules: { ...f.rules, ...(patch[f.name].rules ?? {}) } } : f)),
+});
+
+const from = (a: ApiInput): FormInput => ({ ...defaultFormInput(), ...formFromApi(a) });
+
+const createProduct = api({
+  url: 'POST https://api.example.com/api/v1/products',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'product',
+  fnName: 'createProduct',
+  description: '상품 등록',
+  typeName: 'Product',
+  responseExample: json({ id: 1, name: '무선 마우스' }),
+  bodyExample: json({
+    name: '무선 마우스',
+    price: 25000,
+    description: '저소음 버튼',
+    status: 'ON_SALE',
+    sku: 'MS-100',
+    contactEmail: 'seller@example.com',
+    tags: ['신상품'],
+    address: { city: '서울', zipCode: '04524' },
+    options: [{ code: 'BLACK', extraPrice: 0 }],
+  }),
+});
+
+const getProducts = api({
+  url: 'GET https://api.example.com/api/v1/products?categoryId={categoryId}&keyword={keyword}&statuses={statuses}&inStock={inStock}&sort={sort}&page={page}&size={size}',
+  method: 'GET',
+  purpose: 'query',
+  domain: 'product',
+  fnName: 'getProducts',
+  description: '상품 검색',
+  typeName: 'ProductList',
+  responseExample: json({ items: [{ id: 1, name: '무선 키보드', price: 39000 }], totalCount: 1 }),
+  params: [
+    emptyParam({ name: 'categoryId', type: 'number', in: 'query', required: true, desc: '카테고리 ID' }),
+    emptyParam({ name: 'keyword', type: 'string', in: 'query', required: false, desc: '검색어', rules: { maxLength: 100 } }),
+    emptyParam({ name: 'statuses', type: 'string[]', in: 'query', required: false, desc: '판매 상태', enum: ['ON_SALE', 'SOLD_OUT'] }),
+    emptyParam({ name: 'inStock', type: 'boolean', in: 'query', required: false, desc: '재고 있음만' }),
+    emptyParam({ name: 'sort', type: 'string', in: 'query', required: false, desc: '정렬', enum: ['latest', 'price'] }),
+    emptyParam({ name: 'page', type: 'number', in: 'query', required: false, desc: '페이지', rules: { integer: true, min: 1 } }),
+    emptyParam({ name: 'size', type: 'number', in: 'query', required: false, desc: '페이지 크기', rules: { integer: true, min: 1, max: 100 } }),
+  ],
+});
+
+const createOrder = api({
+  url: 'POST https://api.example.com/api/v1/orders',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'order',
+  fnName: 'createOrder',
+  description: '주문 생성',
+  typeName: 'Order',
+  responseExample: json({ orderId: 'A-1', amount: 25000 }),
+  params: [
+    emptyParam({ name: 'productId', type: 'number', in: 'body', required: true, desc: '상품 ID' }),
+    emptyParam({ name: 'quantity', type: 'number', in: 'body', required: true, desc: '수량', rules: { integer: true, min: 1, max: 99 } }),
+    emptyParam({ name: 'couponCode', type: 'string', in: 'body', required: false, desc: '쿠폰 코드' }),
+  ],
+});
+
+const updateProduct = api({
+  url: 'PUT https://api.example.com/api/v1/products/{productId}',
+  method: 'PUT',
+  purpose: 'mutation',
+  domain: 'product',
+  fnName: 'updateProduct',
+  description: '상품 수정',
+  typeName: 'ProductDetail',
+  responseExample: json({ id: 1, name: '무선 마우스', price: 27000 }),
+  params: [emptyParam({ name: 'productId', type: 'number', in: 'path', required: true, desc: '상품 ID' })],
+  bodyExample: json({ name: '무선 마우스', price: 27000, onSale: true, address: { city: '서울', zipCode: '04524' } }),
+});
+
+export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
+  {
+    name: '입력 폼 │ 상품 등록 (본문 · 규칙 · 선택지 · 중첩 · 고정 값)',
+    input: () =>
+      tune(from(createProduct), {
+        name: { label: '상품명', required: true, rules: { minLength: 1, maxLength: 50 } },
+        price: { label: '가격', required: true, rules: { integer: true, min: 0, max: 10000000 } },
+        description: { label: '설명', control: 'textarea', rules: { maxLength: 500 } },
+        status: { label: '판매 상태', control: 'select', options: 'ON_SALE, SOLD_OUT' },
+        sku: { label: '상품 코드', rules: { pattern: '^[A-Z0-9-]+$' } },
+        contactEmail: { label: '문의 이메일', rules: { format: 'email' } },
+        tags: { label: '태그', rules: { maxItems: 5 } },
+        'address.city': { label: '도시' },
+        'address.zipCode': { label: '우편번호', rules: { pattern: '^\\d{5}$' } },
+      }),
+  },
+  { name: '검색 조건 │ 상품 검색 (쿼리 · 여러 개 체크 · 체크박스 · 범위)', input: () => from(getProducts) },
+  { name: '입력 폼 │ 주문 생성 (body 행 · 정수 범위)', input: () => from(createOrder) },
+  {
+    name: '입력 폼 │ 상품 수정 (경로 + 본문 · 체크박스 · 중첩)',
+    input: () => tune(from(updateProduct), { name: { label: '상품명', rules: { maxLength: 50 } }, price: { label: '가격', rules: { integer: true, min: 0 } }, onSale: { label: '판매 중' } }),
+  },
+];

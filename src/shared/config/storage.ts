@@ -11,6 +11,7 @@ export const workspaceKeys = (genId: string) => ({
   level: `${genId}:level`,
   presets: `${genId}:presets`,
   stack: `${genId}:stack`,
+  variants: `${genId}:variants`,
 });
 
 /** "API 연동" 생성기 id (features/api-codegen 의 apiQueryGenerator.id 와 같아야 한다) */

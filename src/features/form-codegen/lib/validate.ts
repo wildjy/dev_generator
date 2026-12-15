@@ -1,0 +1,27 @@
+import { buildSpec, defaultApiSettings } from '@/entities/api';
+import type { FormInput } from '../model/form';
+
+/** 입력 검증 — 오류 메시지 (비면 통과) */
+export function validateForm(input: FormInput): string[] {
+  const errs: string[] = [];
+  const api = input.api;
+  if (!api) return ['① 가져올 API 를 고르고 "가져오기" 를 누르세요.'];
+  if (input.kind === 'form' && api.purpose !== 'mutation') errs.push('입력 폼은 변경용(useMutation) API 로 만듭니다. 이 API 는 조회용이라 "검색 조건" 을 고르세요.');
+  if (input.kind === 'search' && api.purpose !== 'query') errs.push('검색 조건 폼은 조회용(useQuery) API 로 만듭니다. 이 API 는 변경용이라 "입력 폼" 을 고르세요.');
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(input.name.trim())) errs.push('② 이름은 영문 · 숫자로 (예: CreateProduct).');
+  const fields = input.fields.filter((f) => f.name.trim());
+  if (!fields.length) errs.push('③ 입력칸이 하나 이상 있어야 합니다.');
+  const seen = new Set<string>();
+  for (const f of fields) {
+    const k = f.name.trim();
+    if (seen.has(k)) errs.push(`③ 입력칸 이름 "${k}" 이(가) 두 번 있습니다.`);
+    seen.add(k);
+    if (k.split('.').length > 2) errs.push(`③ "${k}" — 중첩은 한 단계(부모.자식)까지입니다.`);
+    if (!k.split('.').every((p) => /^[A-Za-z_$][\w$]*$/.test(p))) errs.push(`③ "${k}" — 이름은 영문 · 숫자 · _ 로 (점은 중첩).`);
+  }
+  if (api.enabledBy.trim() && input.kind === 'search') errs.push('enabled 조건 인자(enabledBy)가 있는 조회 API 는 아직 검색 폼을 만들 수 없습니다. 1단계에서 비우고 다시 쌓아 주세요.');
+  const spec = buildSpec(api, defaultApiSettings(), 2);
+  if (spec.bodyMode === 'exampleWhole') errs.push('요청 본문이 배열인 API 는 폼으로 만들 수 없습니다.');
+  if (input.kind === 'form' && !spec.posArgs.length && spec.bodyMode === 'none' && !spec.bodyRows.length) errs.push('보낼 값(파라미터 · 본문)이 없는 API 는 입력 폼이 필요 없습니다.');
+  return errs;
+}

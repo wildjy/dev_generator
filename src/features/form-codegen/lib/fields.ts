@@ -1,0 +1,166 @@
+/** 필드 정보 — 입력칸 값 타입 · 검증 후 값 타입 · 기본값 · 오류 문구 (생성 코드 조각의 재료) */
+import { access, camelCase, isIdent, propKey } from '@/entities/api';
+import type { FormField, FormInput } from '../model/form';
+
+export interface FieldInfo {
+  f: FormField;
+  /** ['address', 'city'] */
+  path: string[];
+  /** 'address.city' */
+  key: string;
+  /** 지역 변수 바탕 (addressCity) */
+  local: string;
+  label: string;
+  /** 선택지 (number 계열이면 숫자) */
+  opts: (string | number)[];
+  isNum: boolean;
+  isArr: boolean;
+  /** 비었을 때 보낼 값이 없는(선택) 필드 */
+  optional: boolean;
+  /** 입력칸 값 타입 (폼 안) */
+  valueTs: string;
+  /** 검증 후 값 타입 (요청에 넣는 값) */
+  dataTs: string;
+  /** 기본값 리터럴 */
+  defaultLit: string;
+  msg: Messages;
+}
+
+export interface Messages {
+  required: string;
+  number: string;
+  integer: string;
+  min: string;
+  max: string;
+  minLength: string;
+  maxLength: string;
+  pattern: string;
+  format: string;
+  option: string;
+  minItems: string;
+  maxItems: string;
+}
+
+/** 받침 있으면 첫째, 없으면 둘째 (은/는 · 을/를) */
+const josa = (word: string, a: string, b: string) => {
+  const c = word.trim().charCodeAt(word.trim().length - 1);
+  if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 ? a : b;
+  return `${a.length === 1 ? `${a}(${b})` : a}`;
+};
+const eun = (w: string) => `${w}${josa(w, '은', '는')}`;
+const eul = (w: string) => `${w}${josa(w, '을', '를')}`;
+
+const FORMAT_LABEL: Record<string, string> = { email: '이메일', uri: 'URL', url: 'URL', uuid: 'UUID', date: '날짜(YYYY-MM-DD)', 'date-time': '날짜 · 시간' };
+
+function messages(f: FormField, label: string): Messages {
+  const r = f.rules;
+  const custom = f.message.trim();
+  const m = (s: string) => custom || s;
+  const choose = f.control === 'select' || f.control === 'radio' || f.control === 'checks';
+  return {
+    required: m(f.type.endsWith('[]') ? `${eul(label)} 하나 이상 ${choose ? '고르' : '입력하'}세요.` : `${eul(label)} ${choose ? '선택하' : '입력하'}세요.`),
+    number: m(`${eun(label)} 숫자로 입력하세요.`),
+    integer: m(`${eun(label)} 정수로 입력하세요.`),
+    min: m(`${eun(label)} ${r.min} ${r.exclusiveMin ? '보다 커야' : '이상이어야'} 합니다.`),
+    max: m(`${eun(label)} ${r.max} ${r.exclusiveMax ? '보다 작아야' : '이하여야'} 합니다.`),
+    minLength: m(`${eun(label)} ${r.minLength}자 이상 입력하세요.`),
+    maxLength: m(`${eun(label)} ${r.maxLength}자 이하로 입력하세요.`),
+    pattern: m(`${label} 형식이 올바르지 않습니다.`),
+    format: m(`${FORMAT_LABEL[r.format ?? ''] ?? label} 형식이 올바르지 않습니다.`),
+    option: m(`${label}: 목록에 있는 값을 고르세요.`),
+    minItems: m(`${eun(label)} ${r.minItems}개 이상이어야 합니다.`),
+    maxItems: m(`${eun(label)} ${r.maxItems}개 이하여야 합니다.`),
+  };
+}
+
+/** 검사하는 형식 — 정규식 (생성 코드에 그대로 들어간다) */
+export const FORMAT_RE: Record<string, string> = {
+  email: '/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/',
+  uri: '/^[a-z][a-z\\d+.-]*:\\/\\/\\S+$/i',
+  url: '/^[a-z][a-z\\d+.-]*:\\/\\/\\S+$/i',
+  uuid: '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i',
+  date: '/^\\d{4}-\\d{2}-\\d{2}$/',
+};
+export const formatRe = (f: FormField) => FORMAT_RE[f.rules.format ?? ''];
+/** pattern 을 정규식 리터럴로 (슬래시는 이스케이프) */
+export const patternRe = (p: string) => `/${p.replace(/\\?\//g, '\\/')}/`;
+
+const lit = (v: string | number) => (typeof v === 'number' ? String(v) : `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`);
+export const unionOf = (opts: (string | number)[]) => opts.map(lit).join(' | ');
+export const litOf = lit;
+
+export function fieldInfos(input: FormInput): FieldInfo[] {
+  return input.fields
+    .filter((f) => f.name.trim())
+    .map((field) => {
+      // 선택지가 없으면 선택형 입력칸을 쓸 수 없다 — 글자 입력(배열은 쉼표 목록)으로
+      const noOpts = !field.options.split(',').some((s) => s.trim());
+      const f: FormField = noOpts && ['select', 'radio', 'checks'].includes(field.control) ? { ...field, control: field.type.endsWith('[]') ? 'list' : field.type === 'number' ? 'number' : 'text' } : field;
+      const path = f.name.trim().split('.').slice(0, 2);
+      const isNum = f.type === 'number' || f.type === 'number[]';
+      const isArr = f.type.endsWith('[]');
+      const rawOpts = f.options
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const opts = isNum ? rawOpts.map(Number).filter((n) => Number.isFinite(n)) : rawOpts;
+      const usesOpts = opts.length > 0 && (f.control === 'select' || f.control === 'radio' || f.control === 'checks');
+      const base = f.type === 'boolean' ? 'boolean' : usesOpts ? unionOf(opts) : isNum ? 'number' : 'string';
+      const dataTs = isArr ? (usesOpts && opts.length > 1 ? `(${base})[]` : `${base}[]`) : base;
+      const valueTs = f.type === 'boolean' ? 'boolean' : f.control === 'checks' ? 'string[]' : 'string';
+      const defaults = f.defaultValue
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const defaultLit = f.type === 'boolean' ? String(f.defaultValue.trim() === 'true') : f.control === 'checks' ? `[${defaults.map((d) => lit(d)).join(', ')}]` : lit(f.defaultValue);
+      const label = f.label.trim() || f.name.trim();
+      return {
+        f,
+        path,
+        key: path.join('.'),
+        local: camelCase(path.join(' ')) || 'value',
+        label,
+        opts: usesOpts ? opts : [],
+        isNum,
+        isArr,
+        optional: !f.required && f.type !== 'boolean',
+        valueTs,
+        dataTs,
+        defaultLit,
+        msg: messages(f, label),
+      };
+    });
+}
+
+/** 객체 접근식 (d.address.city, d['a-b']) */
+export const at = (obj: string, path: string[]) => path.reduce((o, k) => access(o, k), obj);
+export { isIdent, propKey };
+
+/** 필드 목록을 중첩 객체 모양으로 (address.city → address: { city }) — 순서 유지 */
+export type Node = { key: string; info?: FieldInfo; children?: Node[] };
+export function tree(infos: FieldInfo[]): Node[] {
+  const out: Node[] = [];
+  for (const i of infos) {
+    if (i.path.length === 1) out.push({ key: i.path[0], info: i });
+    else {
+      let parent = out.find((n) => n.key === i.path[0] && n.children);
+      if (!parent) out.push((parent = { key: i.path[0], children: [] }));
+      parent.children!.push({ key: i.path[1], info: i });
+    }
+  }
+  return out;
+}
+
+/** 중첩 객체 타입 · 리터럴 출력 — leaf(info) → 한 줄 */
+export function printObject(nodes: Node[], leaf: (i: FieldInfo) => string, indent = '  ', sep = ','): string[] {
+  const lines: string[] = [];
+  for (const n of nodes) {
+    if (n.info) lines.push(`${indent}${leaf(n.info)}${sep}`);
+    else {
+      lines.push(`${indent}${propKey(n.key)}: {`);
+      lines.push(...printObject(n.children!, leaf, `${indent}  `, sep));
+      lines.push(`${indent}}${sep}`);
+    }
+  }
+  return lines;
+}

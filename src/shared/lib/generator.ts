@@ -24,6 +24,22 @@ export interface LevelInfo {
 }
 
 /**
+ * 출력 방식 탭 한 묶음 — 같은 입력 · 레벨을 다른 방식으로 만든다 (예: 폼 방식 useState / react-hook-form + zod).
+ * 출력 패널 레벨 탭 아래에 칩으로 보이고, 고른 값은 generate 의 variants[key] 로 넘어간다.
+ */
+export interface VariantGroup {
+  key: string;
+  label: string;
+  options: { value: string; label: string }[];
+  /** 이 레벨에서만 보인다 (비우면 모든 레벨) */
+  levels?: Level[];
+  /** 이 묶음이 쓰이지 않는 레벨에서 보일 안내 */
+  hiddenNote?: string;
+}
+/** 고른 출력 방식 — VariantGroup.key → option.value */
+export type Variants = Record<string, string>;
+
+/**
  * 프레임에 꽂히는 생성기 플러그인.
  * 새 생성기(폼, 테이블 등)는 이 인터페이스만 구현해서 registry 에 추가하면 된다.
  */
@@ -38,7 +54,7 @@ export interface Generator<Input, Settings> {
   /** 설정 패널 (프로젝트 관례: import 경로 등) */
   SettingsForm: FC<{ value: Settings; onChange: (next: Settings) => void }>;
   levels: Record<Level, LevelInfo>;
-  generate: (input: Input, settings: Settings, level: Level) => GenerateResult;
+  generate: (input: Input, settings: Settings, level: Level, variants: Variants) => GenerateResult;
   /** 입력 검증. 오류 메시지 배열 (비면 통과) */
   validate: (input: Input) => string[];
   /** 예시 입력들 */
@@ -47,11 +63,15 @@ export interface Generator<Input, Settings> {
    * (선택) 쌓기 — 여러 입력을 한 번에 생성해 같은 파일로 합친다.
    * 구현하면 "출력" 때마다 입력이 목록에 쌓이고 결과가 누적된다.
    */
-  generateMany?: (inputs: Input[], settings: Settings, level: Level) => GenerateResult;
+  generateMany?: (inputs: Input[], settings: Settings, level: Level, variants: Variants) => GenerateResult;
   /** 쌓기 목록에서 같은 항목으로 볼 기준 (같으면 새로 쌓지 않고 갱신) */
   itemKey?: (input: Input) => string;
   /** 쌓기 목록에 보일 이름 */
   itemLabel?: (input: Input) => string;
+  /** (선택) 출력 방식 탭 — 레벨과 따로 고른다 */
+  variants?: VariantGroup[];
+  /** (선택) 출력 전 빈 화면의 안내 순서 (비우면 API 연동 안내) */
+  emptyGuide?: string[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

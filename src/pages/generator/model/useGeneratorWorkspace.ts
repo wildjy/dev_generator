@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { workspaceKeys } from '@/shared/config/storage';
 import { downloadText, load, loadRaw, pickTextFile, save } from '@/shared/lib/io';
-import type { AnyGenerator, GenerateResult, Level } from '@/shared/lib/generator';
+import type { AnyGenerator, GenerateResult, Level, Variants } from '@/shared/lib/generator';
 import type { Dialog, Preset } from './types';
 
 /**
@@ -14,6 +14,12 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const [input, setInput] = useState(() => load(keys.input, gen.defaultInput()));
   const [settings, setSettings] = useState(() => load(keys.settings, gen.defaultSettings()));
   const [level, setLevel] = useState<Level>(() => loadRaw<Level>(keys.level, 3));
+  /** 출력 방식 탭 — 저장값이 없거나 없는 선택지면 각 묶음의 첫 선택지 */
+  const [variants, setVariants] = useState<Variants>(() => {
+    const saved = loadRaw<Variants>(keys.variants, {});
+    return Object.fromEntries((gen.variants ?? []).map((g) => [g.key, g.options.some((o) => o.value === saved[g.key]) ? saved[g.key] : g.options[0].value]));
+  });
+  const setVariant = (key: string, value: string) => setVariants((v) => ({ ...v, [key]: value }));
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [presets, setPresets] = useState<Preset[]>(() => loadRaw(keys.presets, []));
@@ -28,6 +34,7 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   useEffect(() => save(keys.input, input), [keys, input]);
   useEffect(() => save(keys.settings, settings), [keys, settings]);
   useEffect(() => save(keys.level, level), [keys, level]);
+  useEffect(() => save(keys.variants, variants), [keys, variants]);
   useEffect(() => save(keys.presets, presets), [keys, presets]);
   useEffect(() => save(keys.stack, stack), [keys, stack]);
 
@@ -40,13 +47,13 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   //   쌓기 지원 생성기는 쌓인 목록 전체로 생성 (출력할 때마다 목록에 추가/갱신)
   const result: GenerateResult | null = useMemo(() => {
     try {
-      if (canStack) return stack.length ? gen.generateMany!(stack, settings, level) : null;
+      if (canStack) return stack.length ? gen.generateMany!(stack, settings, level, variants) : null;
       if (!snapshot) return null;
-      return gen.generate(JSON.parse(snapshot), settings, level);
+      return gen.generate(JSON.parse(snapshot), settings, level, variants);
     } catch (e) {
       return { files: [], warnings: [`생성 중 오류: ${(e as Error).message}`] };
     }
-  }, [gen, canStack, stack, snapshot, settings, level]);
+  }, [gen, canStack, stack, snapshot, settings, level, variants]);
 
   const keyOf = (v: unknown) => (gen.itemKey ? gen.itemKey(v) : '');
   const labelOf = (v: unknown) => (gen.itemLabel ? gen.itemLabel(v) : keyOf(v));
@@ -161,5 +168,5 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const Form = gen.Form;
   const SettingsForm = gen.SettingsForm;
 
-  return { stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
+  return { stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
 }

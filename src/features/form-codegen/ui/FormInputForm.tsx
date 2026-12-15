@@ -1,0 +1,191 @@
+import { useState } from 'react';
+import { type ApiInput, defaultApiInput } from '@/entities/api';
+import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
+import { loadRaw } from '@/shared/lib/io';
+import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
+import { ChipGroup, cn, Field, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
+import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
+import { rulesToText, textToRules } from '../model/rulesText';
+
+const IN_OPTIONS = [
+  { value: 'path' as const, label: 'path' },
+  { value: 'query' as const, label: 'query' },
+  { value: 'body' as const, label: 'body' },
+];
+
+const apiLabel = (a: ApiInput) => `${a.method} ${a.url.replace(/^[A-Z]+\s+/, '').replace(/^https?:\/\/[^/]+/, '')}${a.description ? ` — ${a.description}` : ''}`;
+
+/** 규칙 입력칸 — 고치는 동안은 글자 그대로, 벗어나면 규칙으로 */
+function RulesInput({ field, onChange }: { field: FormField; onChange: (p: Partial<FormField>) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Input
+      mono
+      value={draft ?? rulesToText(field.rules)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null) onChange({ rules: textToRules(draft) });
+        setDraft(null);
+      }}
+      placeholder="규칙 — min=0 max=100 int maxLength=50"
+      aria-label={`${field.name || '입력칸'} 규칙`}
+    />
+  );
+}
+
+/** 상태 · 폼 입력 — ① API 가져오기 ② 종류 · 이름 ③ 입력칸 ④ 입력칸 없는 값 */
+export function FormInputForm({ value: v, onChange }: { value: FormInput; onChange: (next: FormInput) => void; settings: FormSettings }) {
+  const [stack, setStack] = useState<ApiInput[]>(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })));
+  const [picked, setPicked] = useState('');
+  const set = <K extends keyof FormInput>(k: K, val: FormInput[K]) => onChange({ ...v, [k]: val });
+  const setField = (id: string, p: Partial<FormField>) => set('fields', v.fields.map((f) => (f.id === id ? { ...f, ...p } : f)));
+  const move = (id: string, d: -1 | 1) => {
+    const i = v.fields.findIndex((f) => f.id === id);
+    const j = i + d;
+    if (j < 0 || j >= v.fields.length) return;
+    const next = [...v.fields];
+    [next[i], next[j]] = [next[j], next[i]];
+    set('fields', next);
+  };
+  const importApi = () => {
+    const api = stack[Number(picked)];
+    if (api) onChange({ ...v, ...formFromApi(api) });
+  };
+  const kindMismatch = v.api && ((v.kind === 'form') !== (v.api.purpose === 'mutation'));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Section
+        step={1}
+        tone="blue"
+        title="API 가져오기"
+        sub="1단계 API 연동에 쌓은 API 를 고릅니다"
+        aside={
+          <ToolButton mode="tertiary" onClick={() => setStack(loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })))}>
+            목록 새로 읽기
+          </ToolButton>
+        }
+      >
+        {stack.length === 0 ? (
+          <div className="flex flex-col gap-2">
+            <Notice tone="warn" items={['쌓인 API 가 없습니다. 1단계 "API 연동" 에서 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 상품 등록 · 상품 검색 예시를 불러와 볼 수도 있습니다.']} />
+            <ToolLink href={menuHref(API_QUERY_ID)} addClass="self-start">
+              API 연동으로 ▶
+            </ToolLink>
+          </div>
+        ) : (
+          <div className="flex flex-col md:flex-row gap-2">
+            <SelectBox name="form-api" value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), label: apiLabel(a) }))} onChange={setPicked} addClass="md:flex-1" />
+            <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" disabled={picked === ''} onClick={importApi}>
+              가져오기
+            </ToolButton>
+          </div>
+        )}
+        {v.api && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-gray-500">가져온 API</span>
+            <MethodPill method={v.api.method} />
+            <span className="font-mono break-all">{apiLabel(v.api).replace(/^[A-Z]+ /, '')}</span>
+            <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
+          </div>
+        )}
+        <span className="text-2xs text-gray-400">가져오면 파라미터 · 본문 필드가 입력칸으로, Swagger 의 값 제약 · 선택지가 규칙으로 채워집니다. 다시 가져오면 ③ 이 바뀝니다.</span>
+      </Section>
+
+      <Section step={2} tone="gray" title="종류 · 이름">
+        <div className="flex flex-col gap-3">
+          <ChipGroup options={KIND_OPTIONS} value={v.kind} onChange={(k) => onChange({ ...v, kind: k, name: v.api && (!v.name || v.name === formBaseName(v.api, v.kind)) ? formBaseName(v.api, k) : v.name })} />
+          {kindMismatch && <Notice tone="warn" items={[v.kind === 'form' ? '이 API 는 조회용입니다 — "검색 조건" 을 고르세요.' : '이 API 는 변경용입니다 — "입력 폼" 을 고르세요.']} />}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <Field label="이름 (영문 PascalCase)" hint={v.name ? <>→ use{v.name}Form · {v.name}FormValues · {v.name}View</> : undefined}>
+              <Input mono value={v.name} onChange={(e) => set('name', e.target.value.replace(/[^A-Za-z0-9]/g, ''))} placeholder="CreateProduct" />
+            </Field>
+            <Field label="설명 (주석에 들어감)">
+              <Input value={v.description} onChange={(e) => set('description', e.target.value)} placeholder="상품 등록" />
+            </Field>
+          </div>
+          {v.kind === 'form' && (
+            <label className="flex items-center gap-2 text-sm">
+              <Toggle size="sm" checked={v.resetAfterSubmit} onChange={(e) => set('resetAfterSubmit', e.target.checked)} aria-label="저장 후 입력 비우기" />
+              저장에 성공하면 입력을 기본값으로 비웁니다
+            </label>
+          )}
+        </div>
+      </Section>
+
+      <Section
+        step={3}
+        tone="violet"
+        title="입력칸"
+        sub={`${v.fields.length}개`}
+        aside={
+          <ToolButton mode="tertiary" onClick={() => set('fields', [...v.fields, emptyField({ in: v.kind === 'search' ? 'query' : 'body' })])}>
+            + 추가
+          </ToolButton>
+        }
+      >
+        {v.fields.length === 0 ? (
+          <Notice items={['① 에서 API 를 가져오면 채워집니다.', '본문 중첩 값은 이름에 점 하나로 (address.city).']} />
+        ) : (
+          <div className="flex flex-col gap-2">
+            {v.fields.map((f, i) => (
+              <div key={f.id} className={cn('flex flex-col gap-2 p-2.5 rounded-lg border border-grayBlue-100 bg-grayBlue-50/40')}>
+                <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-2 items-center">
+                  <Input mono value={f.name} onChange={(e) => setField(f.id, { name: e.target.value })} placeholder="name" aria-label="요청 키" />
+                  <Input value={f.label} onChange={(e) => setField(f.id, { label: e.target.value })} placeholder="라벨 (화면 · 오류 문구)" aria-label="라벨" />
+                  <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+                    <Toggle size="sm" checked={f.required} disabled={f.type === 'boolean'} onChange={(e) => setField(f.id, { required: e.target.checked })} aria-label={`${f.name || '입력칸'} 필수`} />
+                    필수
+                  </label>
+                  <div className="flex items-center gap-0.5 text-gray-400 justify-end">
+                    <button type="button" className="row-icon" title="위로" disabled={i === 0} onClick={() => move(f.id, -1)}>
+                      ↑
+                    </button>
+                    <button type="button" className="row-icon" title="아래로" disabled={i === v.fields.length - 1} onClick={() => move(f.id, 1)}>
+                      ↓
+                    </button>
+                    <button type="button" className="row-icon hover:text-red-700" title="삭제" onClick={() => set('fields', v.fields.filter((x) => x.id !== f.id))}>
+                      ✕
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-[0.9fr_1fr_0.8fr_1.3fr] gap-2">
+                  <SelectBox name={`ftype-${f.id}`} value={f.type} options={TYPE_OPTIONS} onChange={(t) => setField(f.id, { type: t })} />
+                  <SelectBox name={`fctl-${f.id}`} value={f.control} options={CONTROL_OPTIONS} onChange={(c) => setField(f.id, { control: c })} />
+                  <SelectBox name={`fin-${f.id}`} value={f.in} options={IN_OPTIONS} onChange={(w) => setField(f.id, { in: w })} />
+                  <Input value={f.options} onChange={(e) => setField(f.id, { options: e.target.value })} placeholder="선택지 (쉼표 구분)" aria-label="선택지" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-[0.8fr_1.8fr_1.2fr] gap-2">
+                  <Input value={f.defaultValue} onChange={(e) => setField(f.id, { defaultValue: e.target.value })} placeholder="기본값" aria-label="기본값" />
+                  <RulesInput field={f} onChange={(p) => setField(f.id, p)} />
+                  <Input value={f.message} onChange={(e) => setField(f.id, { message: e.target.value })} placeholder="오류 문구 (비우면 자동)" aria-label="오류 문구" />
+                </div>
+              </div>
+            ))}
+            <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
+              <li>※ 규칙: min · max · int · minLength · maxLength · minItems · maxItems · format=email|url|uuid|date · pattern=정규식 (공백으로 구분)</li>
+              <li>※ 필수가 꺼진 입력칸은 비우면 요청에서 뺍니다. 체크박스(boolean)는 늘 true / false 를 보냅니다.</li>
+            </ul>
+          </div>
+        )}
+      </Section>
+
+      {v.fixed.length > 0 && (
+        <Section step={4} tone="amber" title="입력칸이 없는 값" sub={`${v.fixed.length}개 — 예시 값 그대로 보냄`}>
+          <div className="flex flex-col gap-2">
+            {v.fixed.map((x) => (
+              <div key={x.name} className="flex items-start gap-2 text-sm">
+                <span className="font-mono font-semi shrink-0">{x.name}</span>
+                <code className="text-2xs text-gray-600 break-all">{x.json.length > 160 ? `${x.json.slice(0, 160)}…` : x.json}</code>
+                <button type="button" className="row-icon hover:text-red-700 ml-auto" title="빼기" onClick={() => set('fixed', v.fixed.filter((y) => y.name !== x.name))}>
+                  ✕
+                </button>
+              </div>
+            ))}
+            <span className="text-2xs text-gray-400">객체 배열 · 깊은 중첩 값은 입력칸으로 만들지 않습니다. 생성 코드의 요청 값 변환(toXxxArgs)에 예시 값으로 들어가니 화면에 맞게 바꾸세요.</span>
+          </div>
+        </Section>
+      )}
+    </div>
+  );
+}

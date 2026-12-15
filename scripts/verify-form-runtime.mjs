@@ -1,0 +1,254 @@
+// 상태 · 폼 생성 코드 실행 검사 — 생성된 모델 · store 파일을 묶어 node 에서 실제로 돌린다 (verify-form.mjs 가 부른다)
+//   검증: 빈 필수 · 숫자 아님 · 범위 · 길이 · 형식 · 선택지 · 개수 → 그 입력칸에 오류 문구
+//   통과: 올바른 값 → 요청 값 타입(숫자 · 배열 · 선택지) · 비운 선택 필드는 undefined(null)
+//   변환: toArgs 에 모든 값이 들어가는지 · toValues · URL 쿼리 왕복 · 서버 오류 → 입력칸 오류 · store 동작
+import { build } from 'esbuild';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** 규칙을 지키는 입력칸 값 */
+function goodText(i) {
+  const r = i.f.rules ?? {};
+  if (i.opts.length) return String(i.opts[0]);
+  if (i.isNum) {
+    let n = r.min ?? r.exclusiveMin ?? 1;
+    if (r.exclusiveMin !== undefined && n <= r.exclusiveMin) n = r.exclusiveMin + 1;
+    if (r.max !== undefined && n > r.max) n = r.max;
+    return String(n);
+  }
+  if (r.format === 'email') return 'seller@example.com';
+  if (r.format === 'date') return '2026-01-02';
+  if (r.format === 'uri' || r.format === 'url') return 'https://example.com/a';
+  if (r.format === 'uuid') return '123e4567-e89b-12d3-a456-426614174000';
+  if (r.pattern) {
+    const re = new RegExp(r.pattern);
+    const hit = ['AB-1', '04524', 'abc', 'A1', '1'].find((s) => re.test(s));
+    if (hit) return hit;
+  }
+  const len = Math.max(r.minLength ?? 1, 3);
+  return 'abcdefghij'.repeat(10).slice(0, r.maxLength !== undefined ? Math.min(len, r.maxLength) : len);
+}
+
+function goodValue(i) {
+  if (i.f.type === 'boolean') return true;
+  if (i.valueTs === 'string[]') return i.opts.slice(0, 1).map(String);
+  if (i.isArr) return i.isNum ? '1, 2' : 'a, b';
+  return goodText(i);
+}
+
+/** 그 값이 검증 뒤 되어야 할 값 */
+function expectData(i, v) {
+  if (i.f.type === 'boolean') return v;
+  if (i.valueTs === 'string[]') return i.isNum ? v.map(Number) : v;
+  if (i.isArr) return v.split(',').map((s) => s.trim()).filter(Boolean).map((s) => (i.isNum ? Number(s) : s));
+  return i.isNum ? Number(v) : v;
+}
+
+/** 규칙을 어기는 값들 [이름, 입력칸 값] */
+function badValues(i) {
+  const r = i.f.rules ?? {};
+  const out = [];
+  if (i.f.type === 'boolean') return out;
+  if (i.f.required) out.push(['빈 필수', i.valueTs === 'string[]' ? [] : '']);
+  if (i.valueTs === 'string[]') {
+    out.push(['선택지 밖', ['ZZZ_NOPE']]);
+    return out;
+  }
+  if (i.isArr) {
+    if (r.maxItems !== undefined) out.push(['개수 초과', Array.from({ length: r.maxItems + 1 }, (_, k) => (i.isNum ? String(k + 1) : `t${k}`)).join(', ')]);
+    if (i.isNum) out.push(['숫자 아님(배열)', '1, x']);
+    return out;
+  }
+  if (i.opts.length) {
+    out.push(['선택지 밖', 'ZZZ_NOPE']);
+    return out;
+  }
+  if (i.isNum) {
+    out.push(['숫자 아님', 'abc']);
+    if (r.integer) out.push(['정수 아님', String((r.min ?? 1) + 0.5)]);
+    if (r.min !== undefined) out.push(['최솟값 미만', String(r.min - 1)]);
+    if (r.max !== undefined) out.push(['최댓값 초과', String(r.max + 1)]);
+    return out;
+  }
+  if (r.maxLength !== undefined) out.push(['길이 초과', 'x'.repeat(r.maxLength + 1)]);
+  if (r.minLength !== undefined && r.minLength > 1) out.push(['길이 미달', 'x'.repeat(r.minLength - 1)]);
+  if (r.pattern) out.push(['형식(pattern)', '!!']);
+  if (r.format === 'email') out.push(['이메일 형식', 'nope']);
+  return out;
+}
+
+const setAt = (obj, path, v) => {
+  if (path.length === 1) obj[path[0]] = v;
+  else obj[path[0]] = { ...(obj[path[0]] ?? {}), [path[1]]: v };
+};
+const getAt = (obj, path) => path.reduce((o, k) => (o == null ? o : o[k]), obj);
+/** 값 안의 모든 잎 값 (요청 인자에 값이 다 들어갔는지 보려고) */
+const leaves = (v, out = []) => {
+  if (Array.isArray(v)) out.push(JSON.stringify(v));
+  if (v && typeof v === 'object') for (const x of Object.values(v)) leaves(x, out);
+  else out.push(JSON.stringify(v));
+  return out;
+};
+
+async function load(out, entry, tag) {
+  const file = join(out, 'rt', `${tag}.mjs`);
+  await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: file, packages: 'external', logLevel: 'error', jsx: 'automatic' });
+  return import(pathToFileURL(file).href);
+}
+
+export async function runFormRuntime({ out, cases, fieldInfos }) {
+  const failures = [];
+  let checks = 0;
+  const ok = (cond, msg) => {
+    checks++;
+    if (!cond) failures.push(msg);
+  };
+  // 모델은 화면 상태 방식과 거의 무관 — L2~5 × 폼 방식, URL 함수가 있는 'query' 방식으로 본다
+  const modelCases = cases.filter((c) => c.level >= 2 && c.store === 'query');
+  let k = 0;
+  for (const c of modelCases) {
+    const modelPath = c.files.find((f) => f.endsWith('.form.ts'));
+    const m = await load(out, join(c.dir, modelPath), `m${k++}`);
+    const pick = (re) => Object.entries(m).find(([name]) => re.test(name))?.[1];
+    const defaults = pick(/FormDefaults$/);
+    const toArgs = pick(/^to\w+Args$/);
+    const toValues = pick(/^to\w+FormValues$/);
+    const toQuery = pick(/^to\w+Query$/);
+    const fromQuery = pick(/^from\w+Query$/);
+    const readServer = pick(/^read\w+ServerErrors$/);
+    const infos = fieldInfos(c.input);
+    const tag = c.name;
+    /** 검증 → { ok, data } | { ok:false, errors: {키: 문구} } (두 방식 공통 모양) */
+    const parse =
+      c.flavor === 'rhf'
+        ? (v) => {
+            const r = pick(/FormSchema$/).safeParse(v);
+            if (r.success) return { ok: true, data: r.data };
+            const errors = {};
+            for (const is of r.error.issues) errors[is.path.join('.')] ??= is.message;
+            return { ok: false, errors };
+          }
+        : pick(/^parse\w+Form$/);
+    ok(defaults && parse && toArgs, `${tag}: 기본값 · 검증 · 요청 값 변환을 내보내지 않음`);
+    if (!defaults || !parse || !toArgs) continue;
+
+    // 1) 기본값 — 필수 입력칸은 비어 있어 오류
+    const d0 = parse(structuredClone(defaults));
+    const reqKeys = infos.filter((i) => i.f.required && i.f.type !== 'boolean').map((i) => i.key);
+    if (reqKeys.length) ok(!d0.ok && reqKeys.every((key) => d0.errors[key]), `${tag}: 빈 기본값에서 필수 입력칸 오류가 나지 않음 (${JSON.stringify(d0.errors ?? d0)})`);
+
+    // 2) 올바른 값 → 통과 · 요청 값 타입
+    const good = structuredClone(defaults);
+    for (const i of infos) setAt(good, i.path, goodValue(i));
+    const r1 = parse(structuredClone(good));
+    ok(r1.ok, `${tag}: 올바른 값이 검증에 걸림 ${JSON.stringify(r1.errors)}`);
+    if (!r1.ok) continue;
+    for (const i of infos) {
+      const want = expectData(i, getAt(good, i.path));
+      ok(eq(getAt(r1.data, i.path), want), `${tag}: ${i.key} 검증 뒤 값 ${JSON.stringify(getAt(r1.data, i.path))} ≠ ${JSON.stringify(want)}`);
+    }
+
+    // 3) 규칙 위반 → 그 입력칸에만 오류 문구
+    for (const i of infos) {
+      for (const [what, bad] of badValues(i)) {
+        const v = structuredClone(good);
+        setAt(v, i.path, bad);
+        const r = parse(v);
+        const msg = r.ok ? undefined : r.errors[i.key];
+        ok(!r.ok && typeof msg === 'string' && msg.length > 0, `${tag}: ${i.key} ${what}(${JSON.stringify(bad)}) 인데 오류 문구 없음 ${JSON.stringify(r.ok ? r.data : r.errors)}`);
+        if (!r.ok) ok(Object.keys(r.errors).every((key) => key === i.key), `${tag}: ${i.key} ${what} 인데 다른 칸에도 오류 ${JSON.stringify(r.errors)}`);
+      }
+    }
+
+    // 4) 비운 선택 입력칸 → undefined (nullable 이면 null)
+    for (const i of infos.filter((x) => x.optional)) {
+      const v = structuredClone(good);
+      setAt(v, i.path, i.valueTs === 'string[]' ? [] : '');
+      const r = parse(v);
+      const want = i.f.nullable ? null : undefined;
+      ok(r.ok && getAt(r.data, i.path) === want, `${tag}: 선택 입력칸 ${i.key} 를 비웠는데 ${r.ok ? JSON.stringify(getAt(r.data, i.path)) : JSON.stringify(r.errors)} (기대 ${want})`);
+    }
+
+    // 5) 요청 값 — 검증한 값이 모두 들어간다
+    const args = toArgs(r1.data);
+    const all = new Set(leaves(args));
+    for (const i of infos) {
+      const val = getAt(r1.data, i.path);
+      ok(all.has(JSON.stringify(val)), `${tag}: 요청 값에 ${i.key}(${JSON.stringify(val)}) 가 없음 — ${JSON.stringify(args)}`);
+    }
+    for (const fx of c.input.fixed) ok(JSON.stringify(args).includes(JSON.stringify(JSON.parse(fx.json))), `${tag}: 고정 값 ${fx.name} 이 요청 값에 없음`);
+
+    // 6) L3 검색: 값 → 입력칸 → 다시 검증 · URL 쿼리 왕복
+    if (c.input.kind === 'search' && c.level >= 3) {
+      ok(typeof toValues === 'function', `${tag}: toValues 없음`);
+      if (toValues) {
+        const back = parse(toValues(r1.data));
+        ok(back.ok && eq(back.data, r1.data), `${tag}: toValues → 검증 왕복이 다름 ${JSON.stringify(back)}`);
+      }
+      ok(typeof toQuery === 'function' && typeof fromQuery === 'function', `${tag}: URL 쿼리 함수 없음`);
+      if (toQuery && fromQuery) {
+        const qs = toQuery(r1.data);
+        const back = parse(fromQuery(new URLSearchParams(qs)));
+        ok(back.ok && eq(back.data, r1.data), `${tag}: URL 쿼리 왕복이 다름 "${qs}" → ${JSON.stringify(back)}`);
+        ok(fromQuery(new URLSearchParams('')) === null, `${tag}: 빈 URL 인데 조건을 만듦`);
+        // 선택 입력칸을 비운 조건 → 쿼리에서 빠진다
+        const opt = infos.find((i) => i.optional && !i.isArr);
+        if (opt) {
+          const v = structuredClone(good);
+          setAt(v, opt.path, '');
+          const r = parse(v);
+          ok(r.ok && !new URLSearchParams(toQuery(r.data)).has(opt.key), `${tag}: 비운 ${opt.key} 가 URL 쿼리에 남음`);
+        }
+      }
+    }
+
+    // 7) L4 입력 폼: 서버 검증 오류 → 입력칸 오류
+    if (c.input.kind === 'form' && c.level >= 4) {
+      ok(typeof readServer === 'function', `${tag}: 서버 오류 읽기 함수 없음`);
+      if (readServer) {
+        const key = infos[0].key;
+        const res = new Response(JSON.stringify({ errors: [{ field: key, message: '서버: 이미 있는 값' }, { field: 'notAField', message: 'x' }] }), { status: 400 });
+        ok(eq(await readServer({ response: res }), { [key]: '서버: 이미 있는 값' }), `${tag}: 서버 오류를 입력칸 오류로 못 바꿈`);
+        ok((await readServer(new Error('network'))) === null, `${tag}: 응답 없는 오류인데 null 이 아님`);
+        ok((await readServer({ response: new Response('<html>', { status: 500 }) })) === null, `${tag}: JSON 아닌 응답인데 null 이 아님`);
+      }
+    }
+  }
+
+  // 8) 화면 상태 store — slice reducer · zustand (입력 폼 · 검색 각 1개 예시, L3)
+  for (const kind of ['form', 'search']) {
+    const c0 = cases.find((c) => c.input.kind === kind && c.level === 3 && c.store === 'slice' && c.flavor === 'state');
+    const z0 = cases.find((c) => c.input.kind === kind && c.level === 3 && c.store === 'zustand' && c.flavor === 'state');
+    if (!c0 || !z0) continue;
+    const sm = await load(out, join(c0.dir, c0.files.find((f) => f.endsWith('.slice.ts'))), `s-${kind}`);
+    const zm = await load(out, join(z0.dir, z0.files.find((f) => f.endsWith('.store.ts'))), `z-${kind}`);
+    const slice = Object.entries(sm).find(([n]) => /Slice$/.test(n))[1];
+    const zs = Object.entries(zm).find(([n]) => /Store$/.test(n))[1];
+    const run = (dispatch, get, label) => {
+      if (kind === 'search') {
+        ok(get().applied === null, `${label}: 처음 applied 가 null 아님`);
+        dispatch('apply', { keyword: 'a' });
+        dispatch('select', 'row-1');
+        ok(eq(get().applied, { keyword: 'a' }) && get().selectedKey === 'row-1', `${label}: apply · select 결과 다름`);
+        dispatch('apply', { keyword: 'b' });
+        ok(get().selectedKey === null, `${label}: 새 검색인데 고른 행이 남음`);
+        dispatch('reset');
+        ok(get().applied === null && get().selectedKey === null, `${label}: reset 후 남은 값`);
+      } else {
+        dispatch('open');
+        ok(get().isOpen === true, `${label}: open 이 안 됨`);
+        dispatch('saved');
+        ok(get().savedCount === 1 && get().isOpen === false, `${label}: saved 후 저장 횟수 · 닫힘이 다름`);
+        dispatch('open');
+        dispatch('close');
+        ok(get().isOpen === false, `${label}: close 가 안 됨`);
+      }
+    };
+    let st = slice.reducer(undefined, { type: '@@init' });
+    run((a, p) => (st = slice.reducer(st, slice.actions[a](p))), () => st, `createSlice(${kind})`);
+    run((a, p) => zs.getState()[a](p), () => zs.getState(), `zustand(${kind})`);
+  }
+  return { checks, failures };
+}

@@ -1,0 +1,93 @@
+/** 상태 · 폼 생성 — 레벨 · 출력 방식(폼 방식 · 화면 상태)별 파일 묶음 */
+import type { FormInput, FormSettings } from '../model/form';
+import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
+import { argShape, type Ctx, fromUi, local, makeCtx } from './ctx';
+import { hookBody, hookLibImports, hookModelNames } from './genHook';
+import { modelBody, modelImports } from './genModel';
+import { storeFiles } from './genStore';
+import { viewParts } from './genView';
+
+const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });
+
+const reactImport = (values: string[], types: string[]) => {
+  const all = [...new Set(values)].sort().concat([...new Set(types)].sort().map((t) => `type ${t}`));
+  return all.length ? [`import { ${all.join(', ')} } from 'react';`] : [];
+};
+const named = (values: string[], types: string[], from: string) => {
+  const v = [...new Set(values)];
+  const t = [...new Set(types)].filter((x) => !v.includes(x));
+  const all = [...v, ...t.map((x) => `type ${x}`)];
+  return all.length ? [`import { ${all.join(', ')} } from '${from}';`] : [];
+};
+
+/** 경고 — 입력칸 없이 예시 값으로 보내는 값, 입력칸이 없는 필수 인자 */
+function warningsOf(c: Ctx): string[] {
+  const w: string[] = [];
+  if (c.input.fixed.length) w.push(`입력칸이 없는 본문 값 ${c.input.fixed.map((f) => f.name).join(', ')} 은(는) 예시 값 그대로 보냅니다 (객체 배열 · 깊은 중첩). 화면에 맞게 바꾸세요.`);
+  const names = new Set(c.fields.map((i) => i.key));
+  const missing = argShape(c).items.filter((it) => it.from === 'param' && !names.has(it.name));
+  if (missing.length) w.push(`요청 인자 ${missing.map((m) => m.name).join(', ')} 에 맞는 입력칸이 없습니다 (undefined 로 보냄).`);
+  return w;
+}
+
+function level1(c: Ctx): OutputFile[] {
+  const hookLib = hookLibImports(c);
+  const view = viewParts(c);
+  const rq = c.kind === 'search' ? ["import { useQuery } from '@tanstack/react-query';"] : [];
+  return [
+    file(c.files.view, [
+      `'use client';`,
+      '',
+      ...reactImport([...hookLib.react, ...view.react], hookLib.reactTypes),
+      ...hookLib.lines,
+      ...rq,
+      ...modelImports(c),
+      `import { ${c.spec.fnName} } from '${c.apiFrom}';`,
+      '',
+      ...modelBody(c),
+      '',
+      ...hookBody(c),
+      '',
+      ...view.body,
+    ]),
+  ];
+}
+
+function split(c: Ctx): OutputFile[] {
+  const n = c.n;
+  const model = file(c.files.model, [`/** ${c.input.description || n.form} — 폼 모델 (입력칸 값 · 기본값 · 검증 · 요청 값 변환) */`, ...modelImports(c), '', ...modelBody(c)]);
+  const hookLib = hookLibImports(c);
+  const hm = hookModelNames(c);
+  const hook = file(c.files.hook, [
+    ...reactImport(hookLib.react, hookLib.reactTypes),
+    ...hookLib.lines,
+    ...(c.kind === 'form' ? [`import { ${c.spec.hookName} } from '${c.hookFrom}';`] : []),
+    ...named(hm.values, hm.types, local(c.files.model)),
+    '',
+    ...hookBody(c),
+  ]);
+  const st = storeFiles(c);
+  const view = viewParts(c, st.provider);
+  const viewModel = c.kind === 'search' ? named([n.toArgs, ...(c.level >= 3 ? [n.toValues] : [])], [n.data], fromUi(c.files.model)) : [];
+  const viewFile = file(c.files.view, [
+    `'use client';`,
+    '',
+    ...reactImport(view.react, []),
+    ...(c.kind === 'search' ? [`import { ${c.spec.hookName} } from '${c.hookFrom}';`] : []),
+    `import { ${n.hook} } from '${fromUi(c.files.hook)}';`,
+    ...viewModel,
+    `import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${fromUi(st.screenPath)}';`,
+    '',
+    ...view.body,
+  ]);
+  return [model, hook, ...st.files, viewFile];
+}
+
+export function generateForm(input: FormInput, settings: FormSettings, level: Level, variants: Variants = {}): GenerateResult {
+  if (!input.api) return { files: [], warnings: ['가져올 API 가 없습니다.'] };
+  const c = makeCtx(input, settings, level, variants);
+  const files = level === 1 ? level1(c) : split(c);
+  return { files, warnings: warningsOf(c) };
+}
+
+export { makeCtx };
