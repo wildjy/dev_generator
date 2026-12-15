@@ -226,7 +226,7 @@ export function ApiTestPage() {
 
           <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
             {formErrors.length > 0 && <Notice tone="error" items={formErrors} />}
-            <div className="flex gap-2">
+            <div className="flex gap-2 items-stretch">
               <PrimaryButton onClick={run} disabled={!!running}>
                 {running === 'run' ? '실행 중…' : '테스트 실행 ▶'}
               </PrimaryButton>

@@ -10,7 +10,7 @@ export function ToolButton({ addClass, mode = 'quarter', ...props }: BtnProps) {
   return <Button size="auto" mode={mode} addClass={cn('w-auto grow-0 bg-white', mode === 'primary' && 'bg-blue-800', addClass)} {...props} />;
 }
 
-/** 주요 실행 버튼 (sharedUI Button · size lg) */
+/** 주요 실행 버튼 (sharedUI Button · size auto) */
 export function PrimaryButton({ addClass, ...props }: BtnProps) {
-  return <Button size="lg" mode="primary" addClass={cn('w-full md:w-full font-bold', addClass)} {...props} />;
+  return <Button size="auto" mode="primary" addClass={cn('w-full md:w-full', addClass)} {...props} />;
 }
