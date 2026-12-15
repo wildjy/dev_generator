@@ -136,8 +136,9 @@ interface Generator<Input, Settings> {
 | `swagger:doc:<프로필 id>:<Swagger 주소>` | 불러온 OpenAPI 문서 원본 — 주소별 (새로고침해도 유지). 주소 없는 `swagger:doc:<프로필 id>` 는 예전 저장 · 파일로 불러온 문서 |
 | `swagger:base` | (선택) 변환 시 기본으로 깔 입력값 |
 | `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 (`:selected` 는 "실행 테스트 ▶" 가 현재 API 로 바꿔 둔다) |
+| `tester:values` | ② 요청 값 "저장" 한 값 — API 키(`apiItemKey`) → 입력칸 글자. "저장 해제" 로 지운다 |
 
-다른 페이지가 서로의 키를 읽고 쓴다: Swagger 페이지 → `api-query:stack`, `api-query:input`, `api-query:settings`(stripPrefix), `tester:baseUrl`. API 테스트 → `api-query:stack` · `:settings` · `:input` · `:level` 읽기.
+다른 페이지가 서로의 키를 읽고 쓴다: Swagger 페이지 → `api-query:stack`, `api-query:input`, `api-query:settings`(stripPrefix), `tester:baseUrl`. API 테스트 → `api-query:stack` 읽기 · 순서 바꾸기 저장, `:settings` · `:input` · `:level` 읽기.
 
 ## 빌드 · 배포
 

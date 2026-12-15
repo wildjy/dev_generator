@@ -12,6 +12,7 @@ import { initialTexts, toValues } from '../lib/values';
  * API 테스트 화면의 상태와 동작.
  * - 쌓인 API · 설정 읽기, 선택 · 레벨 · 모드 · 서버 주소 · 헤더 저장
  * - 쌓인 API 순서 바꾸기 (moveApi) — "API 연동" 의 쌓기 목록에 그대로 저장
+ * - 요청 값 저장 · 저장 해제 (saveTexts · unsaveTexts) — 저장한 값은 다른 화면에 다녀와도 그 값으로 채운다
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
  */
 export function useApiTester() {
@@ -42,6 +43,8 @@ export function useApiTester() {
   const [baseUrl, setBaseUrl] = useState(() => loadRaw(STORAGE_KEY.tester.baseUrl, DEFAULT_TEST_SERVER));
   const [headersText, setHeadersText] = useState(() => loadRaw(STORAGE_KEY.tester.headers, 'Authorization: Bearer '));
   const [textsByApi, setTextsByApi] = useState<Record<string, Texts>>({});
+  /** "저장" 한 요청 값 (API 키별) */
+  const [savedTexts, setSavedTexts] = useState<Record<string, Texts>>(() => loadRaw(STORAGE_KEY.tester.values, {}));
   const [history, setHistory] = useState<RunResult[]>([]);
   const [shown, setShown] = useState(0);
   const [matrix, setMatrix] = useState<RunResult[] | null>(null);
@@ -68,7 +71,24 @@ export function useApiTester() {
   const files = stackRes.files;
   const idx = Math.max(0, all.findIndex((x) => apiItemKey(x.input) === selKey));
   const cur = all[idx];
-  const texts = textsByApi[apiItemKey(cur.input)] ?? initialTexts(cur.input, cur.spec);
+  const curKey = apiItemKey(cur.input);
+  // 입력 중 값 → 저장한 값(지금 입력칸에 있는 것만 덮어씀) → 기본값
+  const texts = textsByApi[curKey] ?? { ...initialTexts(cur.input, cur.spec), ...savedTexts[curKey] };
+  const saved = savedTexts[curKey];
+  /** 저장 상태: none 저장 안 함 · saved 저장한 값 그대로 · changed 저장 후 바뀜 */
+  const saveState: 'none' | 'saved' | 'changed' = !saved ? 'none' : JSON.stringify(saved) === JSON.stringify(texts) ? 'saved' : 'changed';
+  const persistSaved = (next: Record<string, Texts>) => {
+    setSavedTexts(next);
+    save(STORAGE_KEY.tester.values, next);
+  };
+  const saveTexts = () => persistSaved({ ...savedTexts, [curKey]: texts });
+  /** 저장 해제 — 저장값만 지우고 지금 입력칸은 그대로 (화면을 떠나면 기본값으로) */
+  const unsaveTexts = () => {
+    const next = { ...savedTexts };
+    delete next[curKey];
+    persistSaved(next);
+    setTextsByApi({ ...textsByApi, [curKey]: texts });
+  };
   const setText = (k: string, v: string) => setTextsByApi({ ...textsByApi, [apiItemKey(cur.input)]: { ...texts, [k]: v } });
 
   const headers = useMemo(() => {
@@ -121,5 +141,5 @@ export function useApiTester() {
 
   const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
 
-  return { moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+  return { saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
 }

@@ -18,7 +18,7 @@ import { UsagePanel } from './UsagePanel';
 import { useApiTester } from '../model/useApiTester';
 
 export function ApiTestPage() {
-  const { moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
+  const { saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
   /** 쌓인 API 끌어 놓기 — 잡은 자리 · 놓을 자리 */
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -155,9 +155,27 @@ export function ApiTestPage() {
                 <TextArea mono rows={8} value={texts.__body ?? ''} onChange={(e) => setText('__body', e.target.value)} />
               </Field>
             )}
-            <button type="button" className="self-start text-2xs text-gray-500 underline" onClick={() => setTextsByApi({ ...textsByApi, [apiItemKey(cur.input)]: initialTexts(cur.input, cur.spec) })}>
-              기본값으로
-            </button>
+            {Object.keys(texts).length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <ToolButton addClass="h-8 text-xs" onClick={saveTexts} disabled={saveState === 'saved'}>
+                  {saveState === 'saved' ? '저장됨 ✓' : '저장'}
+                </ToolButton>
+                <ToolButton addClass="h-8 text-xs" onClick={unsaveTexts} disabled={saveState === 'none'}>
+                  저장 해제
+                </ToolButton>
+                <span className={cn('text-2xs', saveState === 'changed' ? 'text-[#8a5a00]' : 'text-gray-500')}>
+                  {saveState === 'none'
+                    ? '저장하면 다른 화면에 다녀와도 이 값으로 채워집니다 (userId 처럼 계속 쓰는 값).'
+                    : saveState === 'saved'
+                      ? '저장한 값입니다 — 다른 화면에 다녀와도 · 새로 고침해도 유지됩니다.'
+                      : '저장한 뒤 바뀐 값이 있습니다 — "저장" 을 눌러야 유지됩니다.'}
+                </span>
+                <span className="flex-1" />
+                <button type="button" className="text-2xs text-gray-500 underline" onClick={() => setTextsByApi({ ...textsByApi, [apiItemKey(cur.input)]: initialTexts(cur.input, cur.spec) })}>
+                  기본값으로
+                </button>
+              </div>
+            )}
           </Section>
 
           <Section step={3} tone="teal" title="서버">

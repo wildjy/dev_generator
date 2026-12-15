@@ -30,6 +30,8 @@ export const STORAGE_KEY = {
     headers: 'tester:headers',
     usageFlavor: 'tester:usageFlavor',
     usageDelay: 'tester:usageDelay',
+    /** ② 요청 값 "저장" 한 값 — API 키(apiItemKey) → 입력칸 글자 (userId 처럼 계속 쓰는 값) */
+    values: 'tester:values',
   },
   swagger: {
     profiles: 'swagger:profiles',
