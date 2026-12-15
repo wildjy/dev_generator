@@ -54,6 +54,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **실제 서버**: 서버 주소 + 헤더. 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
 - **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
 - **응답 타입 검사** (`checkType`): 받은 값을 생성 타입 구조와 필드별로 비교 — 일치 · 누락 · 타입 다름 · 추가 필드.
+  - 실제 서버 응답이 다르면 **받은 응답을 응답 예시로 반영** (`useApiTester.applyRealResponse`): 마지막 2xx 응답 본문(공통 래퍼 포함 그대로, 배열은 앞 20개)을 그 API 의 `responseExample` 로 — `api-query:stack`(쌓인 API 가 없으면 `api-query:input`)에 저장. 다시 실행하면 새 타입으로 검사 · 실사용 화면을 그린다. 응답 전체 모양부터 다르면(객체 ↔ 배열) 그 사실을 따로 알린다. 목 서버 결과에는 나오지 않는다.
+  - 실사용 화면 탭도 그 실행의 실제 응답이 타입과 달랐으면 "값이 비어 보일 수 있다" 안내를 띄운다.
 - React Query: queryKey · 상태 · 실패 횟수 · 무효화된 조회 · L5 구조 경고. 입력 값: path · query · body, 배열은 쉼표 구분, 선택 값은 비우면 안 보냄.
 - 요청 환경(`model/env.ts` 의 `createEnv`): 요청 기록 fetch · ky 인스턴스(지연만큼 시간 제한을 늘림) · apiClient 모듈. 실행기와 실사용 화면이 함께 쓴다.
 

@@ -42,12 +42,15 @@ export function UsagePanel({
   setFlavor,
   delayMs,
   setDelayMs,
+  typeBad,
 }: {
   run: Omit<PreviewOptions, 'flavor' | 'delayMs' | 'onChange'> & { at: number };
   flavor: UsageFlavor;
   setFlavor: (f: UsageFlavor) => void;
   delayMs: number;
   setDelayMs: (n: number) => void;
+  /** 이 실행의 실제 서버 응답이 타입과 달랐는지 — 값이 비어 보이는 이유를 알려 준다 */
+  typeBad?: boolean;
 }) {
   const [, setTick] = useState(0);
   const [mount, setMount] = useState(0);
@@ -106,6 +109,11 @@ export function UsagePanel({
             <ChipGroup options={DELAYS} value={delayMs} onChange={setDelayMs} />
             <span className="text-2xs text-gray-400">로딩 · 처리 중 · 낙관적 업데이트 · 실패 되돌림을 천천히 보려면</span>
           </div>
+        )}
+        {typeBad && (
+          <Notice tone="warn">
+            실제 서버 응답이 생성된 타입(응답 예시 · Swagger 문서)과 달라 화면에 값이 비어 보일 수 있습니다. <b>실행 결과 › 응답 타입 검사</b>에서 "받은 응답을 응답 예시로 반영" 을 누른 뒤 다시 실행하세요.
+          </Notice>
         )}
         <p className="text-2xs text-gray-400">미리보기 QueryClient 는 재시도하지 않습니다 (실제 기본값은 3번 재시도) · 앱 전역 CSS(sharedUI globals.css)가 함께 적용된 모습입니다.</p>
       </Card>

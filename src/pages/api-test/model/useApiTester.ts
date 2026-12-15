@@ -14,6 +14,7 @@ import { initialTexts, toValues } from '../lib/values';
  * - 쌓인 API 순서 바꾸기 (moveApi) — "API 연동" 의 쌓기 목록에 그대로 저장
  * - 요청 값 저장 · 저장 해제 (saveTexts · unsaveTexts) — 저장한 값은 다른 화면에 다녀와도 그 값으로 채운다
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
+ * - 실제 서버 응답을 응답 예시로 반영 (applyRealResponse) — 타입 · 훅 · 실사용 화면을 실제 응답 모양으로 다시 만든다
  */
 export function useApiTester() {
   const [settings, setSettings] = useState<ApiSettings>(() => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}) }));
@@ -24,7 +25,7 @@ export function useApiTester() {
     save(STORAGE_KEY.apiQuery.settings, next);
   };
   const [stack, setStack] = useState<ApiInput[]>(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []));
-  const fallback = useMemo(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }), []);
+  const [fallback, setFallback] = useState<ApiInput>(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }));
   const inputs = useMemo(() => (stack.length ? stack : [fallback]), [stack, fallback]);
   /** 쌓인 API 를 from 자리에서 to 자리로 (위 · 아래 버튼, 끌어 놓기) */
   const moveApi = (from: number, to: number) => {
@@ -136,10 +137,44 @@ export function useApiTester() {
     setRunning(null);
   };
 
+  /**
+   * 실제 서버가 보낸 응답 본문(공통 래퍼 포함 그대로)을 그 API 의 응답 예시로 — "API 연동" 의 쌓기 목록(없으면 입력값)에 저장.
+   * 응답이 Swagger 문서와 다를 때(객체라던 응답이 실제로는 배열 등) 타입과 실사용 화면을 실제 모양에 맞춘다.
+   * 반환: 반영했으면 true
+   */
+  const applyRealResponse = (r: RunResult): boolean => {
+    const i = all.findIndex((x) => `${x.spec.method} ${x.spec.fnName}` === r.api);
+    const body = [...r.exchanges].reverse().find((ex) => ex.status !== undefined && ex.status >= 200 && ex.status < 300 && ex.resBody)?.resBody;
+    if (i < 0 || !body) return false;
+    let example: string;
+    try {
+      example = JSON.stringify(trimArrays(JSON.parse(body)), null, 2);
+    } catch {
+      return false;
+    }
+    if (stack.length) {
+      const next = stack.map((it, j) => (j === i ? { ...it, responseExample: example } : it));
+      setStack(next);
+      save(STORAGE_KEY.apiQuery.stack, next);
+    } else {
+      const next = { ...fallback, responseExample: example };
+      setFallback(next);
+      save(STORAGE_KEY.apiQuery.input, next);
+    }
+    return true;
+  };
+
   const current = shown >= 0 ? history[shown] : undefined;
   const apiFile = files.find((f) => f.path === 'api/index.ts');
 
   const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
 
-  return { saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+  return { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+}
+
+/** 응답 예시로 쓰기 전에 배열을 앞 20개로 줄인다 (타입은 앞의 요소들로 충분 · 저장 크기 줄이기) */
+function trimArrays(v: unknown): unknown {
+  if (Array.isArray(v)) return v.slice(0, 20).map(trimArrays);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trimArrays(x)]));
+  return v;
 }

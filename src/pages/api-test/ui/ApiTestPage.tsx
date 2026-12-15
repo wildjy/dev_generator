@@ -18,7 +18,7 @@ import { UsagePanel } from './UsagePanel';
 import { useApiTester } from '../model/useApiTester';
 
 export function ApiTestPage() {
-  const { saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
+  const { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
   /** 쌓인 API 끌어 놓기 — 잡은 자리 · 놓을 자리 */
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -262,7 +262,17 @@ export function ApiTestPage() {
 
           {resultTab === 'usage' &&
             (lastRun ? (
-              <UsagePanel run={lastRun} flavor={usageFlavor} setFlavor={setUsageFlavor} delayMs={usageDelay} setDelayMs={setUsageDelay} />
+              <UsagePanel
+                run={lastRun}
+                flavor={usageFlavor}
+                setFlavor={setUsageFlavor}
+                delayMs={usageDelay}
+                setDelayMs={setUsageDelay}
+                typeBad={(() => {
+                  const r = history.find((x) => x.at === lastRun.at);
+                  return !!r && r.scenario === 'real' && !!r.typeRows?.some((x) => x.status === 'missing' || x.status === 'type');
+                })()}
+              />
             ) : (
               <div className="bg-white border border-dashed border-grayBlue-300 rounded-xl px-6 py-10 text-center">
                 <p className="text-md font-semi text-gray-800">왼쪽에서 "테스트 실행 ▶" 을 누르면 실사용 화면을 그립니다</p>
@@ -336,7 +346,7 @@ export function ApiTestPage() {
                       </p>
                     </div>
                   );
-                return <ResultView r={r} spec={cur.spec} />;
+                return <ResultView r={r} spec={cur.spec} onApply={applyRealResponse} />;
               })()}
 
               {history.length > 0 && (

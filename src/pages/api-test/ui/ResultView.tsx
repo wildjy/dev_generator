@@ -8,7 +8,11 @@ import { pretty, show, statusTone } from '../lib/format';
 import { Card, Mini } from './parts/Display';
 import { ExchangeView } from './ExchangeView';
 
-export function ResultView({ r, spec }: { r: RunResult; spec?: Spec }) {
+/**
+ * 실행 결과 한 건.
+ * onApply — 실제 서버 응답이 타입과 다를 때 "받은 응답을 응답 예시로 반영" (반영했으면 true)
+ */
+export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; onApply?: (r: RunResult) => boolean }) {
   const typeSummary = r.typeRows && {
     ok: r.typeRows.filter((x) => x.status === 'ok').length,
     missing: r.typeRows.filter((x) => x.status === 'missing').length,
@@ -25,6 +29,12 @@ export function ResultView({ r, spec }: { r: RunResult; spec?: Spec }) {
     return () => clearTimeout(t);
   }, [copied]);
   const copyData = async () => setCopied((await copyText(show(r.data))) ? 'ok' : 'fail');
+  /** 응답 예시 반영 결과 (결과가 바뀌면 처음 상태로) */
+  const [applied, setApplied] = useState<'ok' | 'fail' | null>(null);
+  useEffect(() => setApplied(null), [r]);
+  /** 응답 전체 모양부터 다른 경우 (객체라던 응답이 배열 등) — 실사용 화면이 값을 하나도 못 그린다 */
+  const rootBad = r.typeRows?.find((x) => x.path === '(응답 전체)' && x.status === 'type');
+  const canApply = !!onApply && r.ok && r.scenario === 'real' && typeBad;
   return (
     <div className="flex flex-col gap-3">
       {/* 요약 */}
@@ -118,6 +128,29 @@ export function ResultView({ r, spec }: { r: RunResult; spec?: Spec }) {
           <p className="text-2xs text-gray-500">
             받은 값을 생성된 타입 <b className="font-mono">{r.expectedType}</b> (응답 예시 기준)과 비교했습니다. TypeScript 타입은 실행 중에 검사되지 않으므로, 다르면 화면에서 undefined 를 읽는 오류로 이어질 수 있습니다.
           </p>
+          {canApply && (
+            <Notice tone="warn">
+              <div className="flex flex-col gap-2">
+                <span>
+                  {rootBad ? (
+                    <>
+                      응답 전체 모양부터 다릅니다 — 기대 <b className="font-mono">{rootBad.expected}</b>, 받은 값 <b className="font-mono">{rootBad.actual}</b>. Swagger 문서의 응답 스키마가 실제와 달라 실사용 화면이 값을 그리지 못합니다.
+                    </>
+                  ) : (
+                    '실제 서버 응답이 응답 예시(Swagger 문서)와 다릅니다.'
+                  )}{' '}
+                  받은 응답을 이 API 의 응답 예시로 바꾸면 타입 · 훅 · 실사용 화면을 실제 모양으로 다시 만듭니다 ("API 연동" 의 쌓기 목록에도 저장).
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <ToolButton addClass="h-8 text-xs" disabled={applied === 'ok'} onClick={() => setApplied(onApply(r) ? 'ok' : 'fail')}>
+                    받은 응답을 응답 예시로 반영
+                  </ToolButton>
+                  {applied === 'ok' && <span className="text-xs text-[#1d7a46]">반영했습니다 ✓ 테스트 실행 ▶ 을 다시 누르면 새 타입으로 검사하고 실사용 화면을 그립니다.</span>}
+                  {applied === 'fail' && <span className="text-xs text-red-700">반영하지 못했습니다 (응답 본문이 JSON 이 아니거나 API 를 찾지 못함).</span>}
+                </span>
+              </div>
+            </Notice>
+          )}
           <div className="max-h-[320px] overflow-auto scrollbar-thin rounded-lg border border-grayBlue-100">
             <table className="plain-table w-full text-2xs">
               <thead className="sticky top-0 bg-grayBlue-50 text-gray-600">
