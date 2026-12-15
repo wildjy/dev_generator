@@ -99,6 +99,8 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 
 스키마 `example` 로 구조 채우기(`fillFromExample`, `schemaToShape` 안에서): 배열 · 객체 스키마에 붙은 `example` 도 쓴다 — 원시 값 배열은 첫 요소를 예시로(`["서울", …]` → `["서울"]`, 예전엔 `["regions"]`), 속성이 정의되지 않은 객체 · 항목 타입이 없는 배열은 example 에서 구조를 추론(예전엔 `{}`), 타입은 object 인데 example 이 원시 값이면 그 타입. 항목 속성을 배열 쪽에 적은 스키마(`items: { type: object }` + 배열에 `properties`)는 그 속성을 항목 속성으로 읽는다. 요청 본문 예시가 `[{}]` 처럼 비어 서버가 500 을 내던 문제.
 
+값 제약(`rulesOf` → `Shape` 원시 값 · 배열의 `rules`, 파라미터는 `ParamRow.rules` · `enum`): `minimum` · `maximum`(3.0 의 boolean `exclusiveMinimum` 과 3.1 의 숫자 둘 다) · `type: integer` · `minLength` · `maxLength` · `pattern` · `format` · `minItems` · `maxItems`. 타입 출력에는 쓰지 않고(`signature` 에도 없음 — 같은 모양이면 제약이 달라도 같은 타입), 상태 · 폼 단계의 검증 규칙이 쓴다. 파라미터 `enum` 은 `ParamRow.enum` 으로 보관(선택 상자용, API 함수 타입은 아직 `string` / `number`).
+
 함수명 충돌 (`uniqueFnNames(inputs, taken)`): L1/L2 는 api 파일에 함수가 나란히 export 되고 훅 이름도 겹치므로 **도메인이 달라도 전체에서 유일**해야 한다. 겹치면 도메인 이름을 붙이고(`getGrade` → `getGradeRegularTest`), 그래도 겹치면 번호.
 
 ## 알려진 한계
@@ -111,5 +113,5 @@ GATE_PORT=5190 npm run gate        # 포트 변경
 
 ## 검증
 
-- 예시 문서 `scripts/fixtures/openapi-sample.json` (allOf · oneOf · nullable · enum · 배열 쿼리 · 순환 · 래퍼 · text · 204 · 예약어 · 헤더 파라미터 · 스키마 example 로 구조 채우기)이 `npm run verify` 에 항상 포함된다.
+- 예시 문서 `scripts/fixtures/openapi-sample.json` (allOf · oneOf · nullable · enum · 배열 쿼리 · 순환 · 래퍼 · text · 204 · 예약어 · 헤더 파라미터 · 스키마 example 로 구조 채우기 · 값 제약)이 `npm run verify` 에 항상 포함된다.
 - 실제 문서 전체 검사: `npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]` — 모든 API 를 쌓아 L1~L5 생성 → 타입 검사 → 목 서버 실행 검사. 사내 문서는 저장소 밖(임시 폴더)에 두고 이 옵션으로만 쓴다.

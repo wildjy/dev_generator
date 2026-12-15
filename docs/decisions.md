@@ -28,6 +28,7 @@
 | push | 사용자 승인 후에만. 로컬 백업 브랜치는 올리지 않는다 |
 | 언어 | 화면 · 문서 · 커밋 메시지 한국어 |
 | 문서 | 작업마다 `docs/` 갱신 (docs/README.md 갱신 규칙) |
+| 상태 · 폼 (2단계, 2026-12-15) | 1단계에서 쌓은 API 의 요청 값으로 **입력 폼(변경) · 검색 조건 폼(조회) 둘 다**. 폼 방식은 **직접 useState · react-hook-form + zod** 두 가지를 탭으로 고른다. 화면 상태 관리는 **createSlice · create(zustand) · createContext + useContext · Redux Toolkit + React Query · useQuery(React Query 만)** 다섯 가지를 모두 만들어 탭으로 고른다. URL 쿼리 동기화는 **Next.js**(`next/navigation`). 서버 검증 오류는 일반 예시 `{ errors: [{ field, message }] }` 모양, 키 이름은 설정에서 바꾼다. 값 제약은 Swagger 검증 키워드에서 가져온다 |
 
 ## 하지 않기로 한 것
 

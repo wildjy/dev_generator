@@ -1,5 +1,5 @@
 /** 스키마 → 구조(Shape) · 예시 값 ($ref · allOf · oneOf/anyOf · nullable · enum · 배열) */
-import { type Field, infer, pascalCase, type Shape } from '@/entities/api';
+import { type Field, infer, pascalCase, type Shape, type ValueRules } from '@/entities/api';
 import type { Json } from '../model/types';
 import { MAX_DEPTH } from '../model/constants';
 
@@ -62,7 +62,7 @@ export function fillFromExample(s: Shape, ex: unknown): Shape {
     case 'prim':
       return s.example === undefined && typeof ex === s.t ? { ...s, example: ex } : s;
     case 'array':
-      return Array.isArray(ex) && ex.length ? { kind: 'array', item: fillFromExample(s.item, ex[0]) } : s;
+      return Array.isArray(ex) && ex.length ? { ...s, item: fillFromExample(s.item, ex[0]) } : s;
     case 'object':
       return isObj(ex) ? { ...s, fields: s.fields.map((f) => ({ ...f, shape: fillFromExample(f.shape, ex[f.key]) })) } : s;
     case 'union':
@@ -110,7 +110,8 @@ export function shapeOf(doc: Json, s: Json, seen: string[], depth: number, name?
   if (t === 'array') {
     // 항목 속성을 배열 쪽에 잘못 적은 스키마 (items: { type: object } + 배열에 properties) → 항목 속성으로
     const items = s.properties && (!s.items || (!s.items.$ref && !s.items.properties)) ? { ...s.items, type: 'object', properties: s.properties, required: s.required } : s.items;
-    return { kind: 'array', item: items ? schemaToShape(doc, items, seen, depth + 1) : { kind: 'unknown' } };
+    const rules = rulesOf(s, 'array');
+    return { kind: 'array', item: items ? schemaToShape(doc, items, seen, depth + 1) : { kind: 'unknown' }, ...(rules ? { rules } : {}) };
   }
   if (t === 'object') {
     // 속성이 정의되지 않은 객체 (additionalProperties · 데코레이터 누락 DTO 등) → 구조를 알 수 없음
@@ -129,10 +130,43 @@ export function shapeOf(doc: Json, s: Json, seen: string[], depth: number, name?
 export const nameIt = (s: Shape, name?: string): Shape => (s.kind === 'object' && name && !s.name ? { ...s, name: typeNameOf(name) } : s);
 
 export function prim(t: string, s: Json): Shape {
-  if (t === 'integer' || t === 'number') return { kind: 'prim', t: 'number', example: exampleValue(s) };
+  const rules = rulesOf(s, t);
+  const r = rules ? { rules } : {};
+  if (t === 'integer' || t === 'number') return { kind: 'prim', t: 'number', example: exampleValue(s), ...r };
   if (t === 'boolean') return { kind: 'prim', t: 'boolean', example: exampleValue(s) };
-  if (t === 'string') return { kind: 'prim', t: 'string', example: exampleValue(s) };
+  if (t === 'string') return { kind: 'prim', t: 'string', example: exampleValue(s), ...r };
   return { kind: 'unknown' };
+}
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+/**
+ * 스키마의 검증 키워드 → ValueRules (없으면 undefined).
+ * exclusiveMinimum 은 3.0(boolean + minimum) · 3.1(숫자) 둘 다 읽는다.
+ */
+export function rulesOf(s: Json, t = s?.type): ValueRules | undefined {
+  if (!s || typeof s !== 'object') return undefined;
+  const r: ValueRules = {};
+  if (t === 'integer') r.integer = true;
+  if (t === 'integer' || t === 'number') {
+    const exMin = num(s.exclusiveMinimum);
+    const exMax = num(s.exclusiveMaximum);
+    if (exMin !== undefined) [r.min, r.exclusiveMin] = [exMin, true];
+    else if (num(s.minimum) !== undefined) [r.min, r.exclusiveMin] = [s.minimum, s.exclusiveMinimum === true || undefined];
+    if (exMax !== undefined) [r.max, r.exclusiveMax] = [exMax, true];
+    else if (num(s.maximum) !== undefined) [r.max, r.exclusiveMax] = [s.maximum, s.exclusiveMaximum === true || undefined];
+  }
+  if (t === 'string') {
+    if (num(s.minLength) !== undefined) r.minLength = s.minLength;
+    if (num(s.maxLength) !== undefined) r.maxLength = s.maxLength;
+    if (typeof s.pattern === 'string' && s.pattern) r.pattern = s.pattern;
+    if (typeof s.format === 'string' && s.format) r.format = s.format;
+  }
+  if (t === 'array') {
+    if (num(s.minItems) !== undefined) r.minItems = s.minItems;
+    if (num(s.maxItems) !== undefined) r.maxItems = s.maxItems;
+  }
+  for (const k of Object.keys(r) as (keyof ValueRules)[]) if (r[k] === undefined) delete r[k];
+  return Object.keys(r).length ? r : undefined;
 }
 
 export const exampleValue = (s: Json) => (s?.example !== undefined ? s.example : s?.default !== undefined ? s.default : Array.isArray(s?.enum) ? s.enum[0] : undefined);

@@ -10,8 +10,8 @@
         "tags": ["상품"],
         "parameters": [
           { "name": "categoryIds", "in": "query", "required": true, "description": "카테고리 ID 목록", "schema": { "type": "array", "items": { "type": "integer" } } },
-          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer", "default": 1 } },
-          { "name": "size", "in": "query", "required": false, "schema": { "type": "integer", "default": 20 } },
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer", "default": 1, "minimum": 1 } },
+          { "name": "size", "in": "query", "required": false, "schema": { "type": "integer", "default": 20, "minimum": 1, "maximum": 100 } },
           { "name": "sort", "in": "query", "required": false, "schema": { "type": "string", "enum": ["latest", "price"] } },
           { "name": "sellerId", "in": "query", "required": false, "description": "판매자 ID", "schema": { "oneOf": [{ "type": "string" }, { "type": "number" }], "type": "number" } }
         ],
@@ -167,18 +167,20 @@
       "CreateProductDTO": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "example": "무선 마우스" },
-          "price": { "type": "integer", "example": 25000 },
-          "description": { "type": "string", "nullable": true },
-          "status": { "type": "string", "enum": ["ON_SALE", "SOLD_OUT"] }
+          "name": { "type": "string", "example": "무선 마우스", "description": "상품명", "minLength": 1, "maxLength": 50 },
+          "price": { "type": "integer", "example": 25000, "description": "가격", "minimum": 0, "maximum": 10000000 },
+          "description": { "type": "string", "nullable": true, "maxLength": 500 },
+          "status": { "type": "string", "enum": ["ON_SALE", "SOLD_OUT"] },
+          "sku": { "type": "string", "description": "상품 코드", "pattern": "^[A-Z0-9-]+$", "example": "MS-100" },
+          "contactEmail": { "type": "string", "format": "email", "description": "문의 이메일", "example": "seller@example.com" }
         },
         "required": ["name", "price"]
       },
       "SearchDTO": {
         "type": "object",
         "properties": {
-          "keyword": { "type": "string", "example": "키보드" },
-          "priceRange": { "type": "array", "items": { "type": "integer" }, "example": [10000, 50000] },
+          "keyword": { "type": "string", "example": "키보드", "maxLength": 100 },
+          "priceRange": { "type": "array", "items": { "type": "integer" }, "example": [10000, 50000], "maxItems": 2 },
           "brands": {
             "type": "array",
             "description": "브랜드 (항목 속성을 배열 쪽에 적은 스키마)",

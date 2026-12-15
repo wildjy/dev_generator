@@ -1,5 +1,5 @@
 /** API 한 개의 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts, 상수는 constants.ts) */
-import type { Shape } from './shape';
+import type { Shape, ValueRules } from './shape';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** query = 조회용(useQuery), mutation = 변경용(useMutation) */
@@ -15,6 +15,10 @@ export interface ParamRow {
   in: ParamIn;
   required: boolean;
   desc: string;
+  /** 값 제약 (Swagger 에서 가져온 경우) — 상태 · 폼 단계의 검증 규칙 */
+  rules?: ValueRules;
+  /** 선택지 (Swagger enum) — 상태 · 폼 단계의 선택 상자. API 함수 타입에는 아직 쓰지 않는다 */
+  enum?: (string | number)[];
 }
 
 /**

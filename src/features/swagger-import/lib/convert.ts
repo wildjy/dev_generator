@@ -1,8 +1,8 @@
 /** API(Operation) 하나 → 입력값(ApiInput) — 파라미터 · 요청 본문 · 응답 스키마 · 이름 */
-import { type ApiInput, camelCase, defaultApiInput, emptyParam, isIdent, type ParamType, pascalCase, type SchemaSource, suggestFnName } from '@/entities/api';
+import { type ApiInput, camelCase, defaultApiInput, emptyParam, isIdent, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName } from '@/entities/api';
 import type { ConvertOptions, ConvertResult, Json, OpenApiDoc, Operation } from '../model/types';
 import { JS_RESERVED } from '../model/constants';
-import { deref, exampleFromShape, refName, schemaToShape, typeNameOf, typeOfSchema } from './schema';
+import { deref, exampleFromShape, refName, rulesOf, schemaToShape, typeNameOf, typeOfSchema } from './schema';
 
 /** 파라미터 스키마 → 입력 폼 타입 */
 function paramType(doc: Json, p: Json): ParamType {
@@ -18,6 +18,16 @@ function paramType(doc: Json, p: Json): ParamType {
   if (t === 'integer' || t === 'number') return 'number';
   if (t === 'boolean') return 'boolean';
   return 'string';
+}
+
+/** 파라미터의 값 제약 · 선택지 (Swagger 2.0 은 파라미터에 직접, 3.x 는 schema 안에) */
+function paramExtras(doc: Json, p: Json): Pick<ParamRow, 'rules' | 'enum'> {
+  const schema = deref(doc, p.schema ?? p).schema ?? {};
+  const t = typeOfSchema(schema);
+  const rules = rulesOf(schema, t);
+  const item = t === 'array' ? (deref(doc, schema.items ?? p.items ?? {}).schema ?? {}) : schema;
+  const en = Array.isArray(item.enum) ? item.enum.filter((v: unknown) => typeof v === 'string' || typeof v === 'number') : [];
+  return { ...(rules ? { rules } : {}), ...(en.length ? { enum: en } : {}) };
 }
 
 /** operationId (예: ProductController_getList) → { domain, fn } */
@@ -90,6 +100,7 @@ export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defa
         type: paramType(raw, p),
         required: p.in === 'path' ? true : !!p.required,
         desc: String(p.description ?? '').replace(/\s+/g, ' ').trim(),
+        ...paramExtras(raw, p),
       }),
     );
   }

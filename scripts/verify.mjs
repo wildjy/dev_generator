@@ -229,6 +229,31 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
   for (const [name, got, exp] of exFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
   if (exFails.length) process.exitCode = 1;
 }
+// 값 제약(검증 키워드) → Shape.rules · ParamRow.rules · enum — 상태 · 폼 단계의 검증 규칙이 쓴다
+{
+  const conv = openapiSets[0].conv.map((c) => c.input);
+  const create = conv.find((i) => i.method === 'POST' && /\/products$/.test(i.url.split('?')[0]));
+  const list = conv.find((i) => i.method === 'GET' && /\/products\?/.test(i.url));
+  const search = conv.find((i) => i.fnName === 'search');
+  const fieldOf = (input, key) => input?.schema?.body?.shape?.fields?.find((f) => f.key === key)?.shape;
+  const paramOf = (input, name) => input?.params.find((p) => p.name === name);
+  const j = (v) => JSON.stringify(v ?? null);
+  const ruleCases = [
+    ['문자열 길이', j(fieldOf(create, 'name')?.rules), '{"minLength":1,"maxLength":50}'],
+    ['정수 범위', j(fieldOf(create, 'price')?.rules), '{"integer":true,"min":0,"max":10000000}'],
+    ['null 가능 문자열 길이', j(fieldOf(create, 'description')?.options?.find((o) => o.kind === 'prim')?.rules ?? fieldOf(create, 'description')?.rules), '{"maxLength":500}'],
+    ['패턴', j(fieldOf(create, 'sku')?.rules), '{"pattern":"^[A-Z0-9-]+$"}'],
+    ['형식 email', j(fieldOf(create, 'contactEmail')?.rules), '{"format":"email"}'],
+    ['배열 개수', j(fieldOf(search, 'priceRange')?.rules), '{"maxItems":2}'],
+    ['파라미터 최소', j(paramOf(list, 'page')?.rules), '{"integer":true,"min":1}'],
+    ['파라미터 범위', j(paramOf(list, 'size')?.rules), '{"integer":true,"min":1,"max":100}'],
+    ['파라미터 선택지', j(paramOf(list, 'sort')?.enum), '["latest","price"]'],
+  ];
+  const ruleFails = ruleCases.filter(([, got, exp]) => got !== exp);
+  console.log(ruleFails.length ? `   ✘ Swagger 값 제약 ${ruleCases.length}개 중 ${ruleFails.length}개 실패` : `   ✔ Swagger 값 제약 ${ruleCases.length}개 모두 통과 (길이 · 범위 · 패턴 · 형식 · 배열 개수 · 파라미터 제약 · 선택지)`);
+  for (const [name, got, exp] of ruleFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
+  if (ruleFails.length) process.exitCode = 1;
+}
 if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argOf('--openapi')), argOf('--unwrap'), process.argv.includes('--singles'));
 
 const print = process.argv.includes('--print');
