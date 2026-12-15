@@ -7,6 +7,7 @@ import { type ApiInput, type ApiSettings, buildSpec, defaultApiInput, defaultApi
 import { type PreviewOptions, type RunResult, runTest, type Scenario, SCENARIOS, type UsageFlavor } from '@/features/api-test';
 import type { Texts } from './types';
 import { initialTexts, toValues } from '../lib/values';
+import { asArrayFix, fromBody } from '../lib/fixResponse';
 
 /**
  * API 테스트 화면의 상태와 동작.
@@ -15,6 +16,7 @@ import { initialTexts, toValues } from '../lib/values';
  * - 요청 값 저장 · 저장 해제 (saveTexts · unsaveTexts) — 저장한 값은 다른 화면에 다녀와도 그 값으로 채운다
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
  * - 실제 서버 응답을 응답 예시로 반영 (applyRealResponse) — 타입 · 훅 · 실사용 화면을 실제 응답 모양으로 다시 만든다
+ *   조회 응답이 객체여야 하는데 객체 배열로 왔으면 실행할 때 자동으로 배열로 고치고 다시 실행한다 (Swagger 문서가 목록을 객체로 적은 경우)
  */
 export function useApiTester() {
   const [settings, setSettings] = useState<ApiSettings>(() => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}) }));
@@ -28,6 +30,18 @@ export function useApiTester() {
   const [fallback, setFallback] = useState<ApiInput>(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }));
   const inputs = useMemo(() => (stack.length ? stack : [fallback]), [stack, fallback]);
   /** 쌓인 API 를 from 자리에서 to 자리로 (위 · 아래 버튼, 끌어 놓기) */
+  /** i 번째 API 입력을 바꿔 저장 — 쌓인 API 가 있으면 api-query:stack, 없으면 api-query:input. 바뀐 입력 목록을 돌려준다 */
+  const replaceInput = (i: number, next: ApiInput): ApiInput[] => {
+    if (stack.length) {
+      const list = stack.map((it, j) => (j === i ? next : it));
+      setStack(list);
+      save(STORAGE_KEY.apiQuery.stack, list);
+      return list;
+    }
+    setFallback(next);
+    save(STORAGE_KEY.apiQuery.input, next);
+    return [next];
+  };
   const moveApi = (from: number, to: number) => {
     if (from === to || from < 0 || to < 0 || from >= stack.length || to >= stack.length) return;
     const next = [...stack];
@@ -114,8 +128,19 @@ export function useApiTester() {
     if (!values) return;
     setRunning('run');
     setMatrix(null);
-    const r = await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode, scenario, baseUrl, headers });
-    setLastRun({ at: r.at, files, specs: stackRes.specs, settings, level, spec: cur.spec, all, values, mode, scenario, baseUrl, headers });
+    let r = await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode, scenario, baseUrl, headers });
+    let ran = { files, specs: stackRes.specs, spec: cur.spec, all };
+    // 실제 서버: 객체라던 조회 응답이 객체 배열로 왔으면 배열로 고쳐 다시 만들고 한 번 더 실행
+    const fixed = mode === 'real' && r.ok && !cur.spec.isMutation && cur.spec.respModel?.root.kind === 'object' ? asArrayFix(cur.input, r.data) : null;
+    if (fixed) {
+      const nextInputs = replaceInput(idx, fixed);
+      const nAll = nextInputs.map((input) => ({ input, spec: buildSpec(input, settings, level) }));
+      const nRes = generateApiStack(nextInputs, settings, level);
+      ran = { files: nRes.files, specs: nRes.specs, spec: nAll[idx].spec, all: nAll };
+      r = await runTest({ ...ran, settings, level, input: fixed, values, mode, scenario, baseUrl, headers });
+      r.autoFixed = `응답 타입이 객체(${cur.spec.respExpr})로 되어 있었는데 실제 서버는 목록(배열)을 보냈습니다. 응답 예시를 배열로 바꿔(Swagger 필드 설명은 그대로) 다시 만들고 다시 실행했습니다 — "API 연동" 의 쌓기 목록에도 저장됨.`;
+    }
+    setLastRun({ at: r.at, ...ran, settings, level, values, mode, scenario, baseUrl, headers });
     setHistory((h) => [r, ...h].slice(0, 20));
     setShown(0);
     setRunning(null);
@@ -144,23 +169,13 @@ export function useApiTester() {
    */
   const applyRealResponse = (r: RunResult): boolean => {
     const i = all.findIndex((x) => `${x.spec.method} ${x.spec.fnName}` === r.api);
+    if (i < 0) return false;
+    const input = all[i].input;
     const body = [...r.exchanges].reverse().find((ex) => ex.status !== undefined && ex.status >= 200 && ex.status < 300 && ex.resBody)?.resBody;
-    if (i < 0 || !body) return false;
-    let example: string;
-    try {
-      example = JSON.stringify(trimArrays(JSON.parse(body)), null, 2);
-    } catch {
-      return false;
-    }
-    if (stack.length) {
-      const next = stack.map((it, j) => (j === i ? { ...it, responseExample: example } : it));
-      setStack(next);
-      save(STORAGE_KEY.apiQuery.stack, next);
-    } else {
-      const next = { ...fallback, responseExample: example };
-      setFallback(next);
-      save(STORAGE_KEY.apiQuery.input, next);
-    }
+    // 객체 → 객체 배열 차이는 Swagger 구조(필드 설명)를 살려 배열로, 그 밖은 받은 본문 그대로
+    const next = asArrayFix(input, r.data) ?? (body ? fromBody(input, body) : null);
+    if (!next) return false;
+    replaceInput(i, next);
     return true;
   };
 
@@ -172,9 +187,3 @@ export function useApiTester() {
   return { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
 }
 
-/** 응답 예시로 쓰기 전에 배열을 앞 20개로 줄인다 (타입은 앞의 요소들로 충분 · 저장 크기 줄이기) */
-function trimArrays(v: unknown): unknown {
-  if (Array.isArray(v)) return v.slice(0, 20).map(trimArrays);
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trimArrays(x)]));
-  return v;
-}

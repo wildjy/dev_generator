@@ -72,6 +72,8 @@ export interface RunResult {
   typeRows?: TypeRow[];
   /** 실행 순서 기록 */
   steps: string[];
+  /** 실제 응답에 맞춰 응답 예시를 자동으로 고치고 다시 실행했을 때의 안내 (API 테스트 화면이 채움) */
+  autoFixed?: string;
 }
 
 export interface RunOptions {

@@ -62,6 +62,8 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
         </span>
       </div>
 
+      {r.autoFixed && <Notice tone="info">{r.autoFixed}</Notice>}
+
       {r.exchanges.map((ex, i) => (
         <ExchangeView key={i} ex={ex} index={i} total={r.exchanges.length} />
       ))}
