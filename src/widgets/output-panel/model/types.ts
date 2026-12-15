@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { GenerateResult, Level, LevelInfo, VariantGroup, Variants } from '@/shared/lib/generator';
 
 /** 쌓기 목록 (쌓기를 지원하는 생성기일 때) */
@@ -27,4 +28,6 @@ export interface OutputPanelProps {
   onGenerate: () => void;
   /** 쌓기 지원 생성기일 때 */
   stack?: StackProps;
+  /** 미리 보기 패널 (생성기가 Preview 를 줄 때) — "코드 / 미리 보기" 전환 */
+  preview?: ReactNode;
 }

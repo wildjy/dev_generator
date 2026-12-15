@@ -168,5 +168,7 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const Form = gen.Form;
   const SettingsForm = gen.SettingsForm;
 
-  return { stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
+  /** 마지막으로 출력한 입력 (미리 보기용 — 쌓기 생성기는 지금 입력) */
+  const generatedInput = useMemo(() => (canStack ? input : snapshot ? JSON.parse(snapshot) : null), [canStack, input, snapshot]);
+  return { generatedInput, stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
 }

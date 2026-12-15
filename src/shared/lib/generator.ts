@@ -39,6 +39,15 @@ export interface VariantGroup {
 /** 고른 출력 방식 — VariantGroup.key → option.value */
 export type Variants = Record<string, string>;
 
+/** 미리 보기 패널 속성 — 출력한 입력 · 설정 · 레벨 · 출력 방식과 그 결과 */
+export interface PreviewProps<Input = unknown, Settings = unknown> {
+  input: Input;
+  settings: Settings;
+  level: Level;
+  variants: Variants;
+  result: GenerateResult;
+}
+
 /**
  * 프레임에 꽂히는 생성기 플러그인.
  * 새 생성기(폼, 테이블 등)는 이 인터페이스만 구현해서 registry 에 추가하면 된다.
@@ -72,6 +81,8 @@ export interface Generator<Input, Settings> {
   variants?: VariantGroup[];
   /** (선택) 출력 전 빈 화면의 안내 순서 (비우면 API 연동 안내) */
   emptyGuide?: string[];
+  /** (선택) 미리 보기 — 생성 코드를 실제로 그려 보는 패널. 있으면 출력 패널에 "코드 / 미리 보기" 전환이 생긴다 */
+  Preview?: FC<PreviewProps<Input, Settings>>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

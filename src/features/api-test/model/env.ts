@@ -25,6 +25,8 @@ export interface EnvOptions {
   pagedMock?: boolean;
   /** 요청 기록이 바뀔 때마다 (화면 실시간 표시) */
   onChange?: () => void;
+  /** 목 서버 응답을 바꿔치기 (null 이면 평소 응답) — 예: 상태 · 폼 미리 보기의 서버 검증 오류 */
+  override?: (req: Request) => Response | null;
   steps?: string[];
 }
 
@@ -66,7 +68,7 @@ export function createEnv(o: EnvOptions) {
       let res: Response;
       if (o.mode === 'mock') {
         if (o.delayMs) await delay(o.delayMs, req.signal);
-        res = await mockRespond(req, scenarioFor(req), routes);
+        res = o.override?.(req) ?? (await mockRespond(req, scenarioFor(req), routes));
       } else res = hasGate() ? await gateFetch(req) : await fetch(req);
       ex.ms = Math.round(performance.now() - t0);
       ex.status = res.status;

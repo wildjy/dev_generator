@@ -6,3 +6,4 @@ export { stateFormGenerator, STATE_FORM_ID } from './model/generator';
 export { generateForm } from './lib/generate';
 export { validateForm } from './lib/validate';
 export { FORM_SAMPLES } from './model/samples';
+export type { FormInput, FormSettings, FormKind } from './model/types';

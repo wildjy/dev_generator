@@ -1,5 +1,6 @@
 import { apiQueryGenerator } from '@/features/api-codegen';
 import { stateFormGenerator } from '@/features/form-codegen';
+import { FormPreview } from '@/widgets/form-preview';
 import type { AnyGenerator } from '@/shared/lib/generator';
 import { ApiFormWithSwagger } from './ApiFormWithSwagger';
 
@@ -10,5 +11,6 @@ import { ApiFormWithSwagger } from './ApiFormWithSwagger';
 export const GENERATORS: AnyGenerator[] = [
   // API 연동 입력 폼에 Swagger API 드롭다운(위젯)을 끼운다 — feature 끼리는 서로 import 할 수 없어 app 에서 조립
   { ...apiQueryGenerator, Form: ApiFormWithSwagger },
-  stateFormGenerator,
+  // 상태 · 폼에 미리 보기(위젯 — API 테스트 실행기 · 1단계 생성기를 함께 씀)를 끼운다
+  { ...stateFormGenerator, Preview: FormPreview },
 ];

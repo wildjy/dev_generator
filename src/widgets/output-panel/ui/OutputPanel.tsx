@@ -11,7 +11,9 @@ import { StackBar } from './StackBar';
 /** 생성 결과 패널 — 레벨 탭 · 파일 탭 · 코드 · 복사 / 내려받기 · 쌓인 목록 */
 const API_GUIDE = ['① API 주소를 붙여넣고 "URL 분석"', '② 메서드 · 용도(조회/변경) 선택', '③ 파라미터 확인, queryKey 방식 선택', '④ 응답 Example Value 붙여넣기', '⑤ 출력 ▶ 후 L1~L5 를 바꿔 보며 복사'];
 
-export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack }: OutputPanelProps) {
+export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack, preview }: OutputPanelProps) {
+  const [view, setView] = useState<'code' | 'preview'>('code');
+  const showPreview = !!preview && view === 'preview';
   /** 0 = 전체 합본, 1.. = files[i-1] */
   const [tabIdx, setTabIdx] = useState(0);
   const [toast, setToast] = useState('');
@@ -91,6 +93,24 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
           )}
           {result.warnings.length > 0 && <Notice tone="warn" items={result.warnings} />}
 
+          {preview && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="w-16 shrink-0 text-2xs text-gray-500">보기</span>
+              <ChipGroup
+                options={[
+                  { value: 'code' as const, label: '코드' },
+                  { value: 'preview' as const, label: '미리 보기 (실제로 그려 보기)' },
+                ]}
+                value={view}
+                onChange={setView}
+              />
+            </div>
+          )}
+
+          {showPreview ? (
+            preview
+          ) : (
+          <>
           {/* 파일 탭 — sharedUI Tab (type4 밑줄) */}
           <div className="flex flex-wrap items-end justify-between gap-2">
             <Tab initTab={idx} modeType="type4" addClass="min-w-0 max-w-full overflow-x-auto scrollbar-thin">
@@ -137,6 +157,8 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
             </span>
           </div>
           <CodeBlock code={code} />
+          </>
+          )}
         </>
       )}
       <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass="fixed bottom-6 z-[120] text-sm md:text-sm lg:text-sm">
