@@ -2,6 +2,13 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-15 · `1986674` — Swagger 변환: 값 제약과 파라미터 선택지 보관
+
+- 왜: 2단계 "상태 · 폼" 의 검증 규칙(필수 · 범위 · 길이 · 형식)을 Swagger 에서 가져오려면 검증 키워드가 필요한데, 변환이 버리고 있었음.
+- `entities/api` `ValueRules` · `Shape` 원시 값 / 배열 `rules` · `ParamRow.rules` · `ParamRow.enum`. `swagger-import` `rulesOf`(3.0 · 3.1 exclusive 둘 다, 2.0 파라미터). 타입 출력 · `signature` 는 그대로.
+- 예시 문서: 상품 등록 본문에 길이 · 범위 · 패턴 · email 형식, 목록 page · size 범위, 검색 keyword 길이 · priceRange 개수. decisions.md 에 2단계 결정(입력 · 검색 폼, useState · react-hook-form + zod, 상태 관리 5가지 탭, Next.js, 서버 오류 모양). swagger-gate.md.
+- 검증: verify "Swagger 값 제약" 9개 — 고치기 전 9개 모두 실패, 고친 뒤 통과. verify 전체 통과(실행 검사 14,161개).
+
 ## 2026-12-15 · `fe91fef` — 화면 이동 버튼을 sharedUI ButtonLink(tag a) 링크로
 
 - 왜: 화면 이동만 하는 것도 `Button onClick` 으로 만들어져 있었음 → 링크(`<a>`)로 써야 의미가 맞고, Ctrl+클릭 · 새 탭 · 주소 복사가 됨.
