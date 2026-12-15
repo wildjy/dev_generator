@@ -1,5 +1,5 @@
 /** 스키마 → 구조(Shape) · 예시 값 ($ref · allOf · oneOf/anyOf · nullable · enum · 배열) */
-import { type Field, pascalCase, type Shape } from '@/entities/api';
+import { type Field, infer, pascalCase, type Shape } from '@/entities/api';
 import type { Json } from '../model/types';
 import { MAX_DEPTH } from '../model/constants';
 
@@ -43,8 +43,33 @@ export function schemaToShape(doc: Json, schema: Json, seen: string[] = [], dept
   const r = deref(doc, schema, seen);
   const s = r.schema;
   if (!s) return { kind: 'unknown' };
-  const base = shapeOf(doc, s, r.seen, depth, r.name);
+  const base = fillFromExample(shapeOf(doc, s, r.seen, depth, r.name), s.example ?? schema.example);
   return isNullable(s) || isNullable(schema) ? withNull(base) : base;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * 스키마의 example 로 구조를 채운다 — 속성이 정의되지 않은 객체 · 항목 타입이 없는 배열은 example 에서 추론하고,
+ * 원시 값 · 배열 항목에는 example 값을 넣는다 (요청 본문 · 응답 예시가 "필드이름" 같은 자리표시 대신 문서의 예시 값이 되도록).
+ * 예: universities: { type: array, items: { type: object }, example: [{ keyword, initial }] } → [{ keyword, initial }]
+ */
+export function fillFromExample(s: Shape, ex: unknown): Shape {
+  if (ex === undefined || ex === null) return s;
+  switch (s.kind) {
+    case 'unknown':
+      return infer(ex);
+    case 'prim':
+      return s.example === undefined && typeof ex === s.t ? { ...s, example: ex } : s;
+    case 'array':
+      return Array.isArray(ex) && ex.length ? { kind: 'array', item: fillFromExample(s.item, ex[0]) } : s;
+    case 'object':
+      return isObj(ex) ? { ...s, fields: s.fields.map((f) => ({ ...f, shape: fillFromExample(f.shape, ex[f.key]) })) } : s;
+    case 'union':
+      return { kind: 'union', options: s.options.map((o) => (o.kind === 'null' || o.kind === 'unknown' ? o : fillFromExample(o, ex))) };
+    default:
+      return s;
+  }
 }
 
 export const withNull = (s: Shape): Shape =>
@@ -82,7 +107,11 @@ export function shapeOf(doc: Json, s: Json, seen: string[], depth: number, name?
     return s.enum.includes(null) ? withNull(shape) : shape;
   }
   const t = typeOfSchema(s) ?? (s.properties ? 'object' : s.items ? 'array' : undefined);
-  if (t === 'array') return { kind: 'array', item: s.items ? schemaToShape(doc, s.items, seen, depth + 1) : { kind: 'unknown' } };
+  if (t === 'array') {
+    // 항목 속성을 배열 쪽에 잘못 적은 스키마 (items: { type: object } + 배열에 properties) → 항목 속성으로
+    const items = s.properties && (!s.items || (!s.items.$ref && !s.items.properties)) ? { ...s.items, type: 'object', properties: s.properties, required: s.required } : s.items;
+    return { kind: 'array', item: items ? schemaToShape(doc, items, seen, depth + 1) : { kind: 'unknown' } };
+  }
   if (t === 'object') {
     // 속성이 정의되지 않은 객체 (additionalProperties · 데코레이터 누락 DTO 등) → 구조를 알 수 없음
     if (!s.properties || !Object.keys(s.properties).length) return { kind: 'unknown' };

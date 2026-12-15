@@ -178,9 +178,17 @@
         "type": "object",
         "properties": {
           "keyword": { "type": "string", "example": "키보드" },
-          "priceRange": { "type": "array", "items": { "type": "integer" }, "example": [10000, 50000] }
+          "priceRange": { "type": "array", "items": { "type": "integer" }, "example": [10000, 50000] },
+          "brands": {
+            "type": "array",
+            "description": "브랜드 (항목 속성을 배열 쪽에 적은 스키마)",
+            "properties": { "name": { "type": "string", "description": "브랜드명" }, "code": { "type": "string", "description": "브랜드 코드" } },
+            "items": { "type": "object" },
+            "example": [{ "name": "예시브랜드", "code": "B1" }]
+          },
+          "filter": { "type": "object", "description": "속성 없이 example 만 있는 객체", "example": { "inStock": true, "minRating": 4 } }
         },
-        "required": ["keyword"]
+        "required": ["keyword", "brands"]
       },
       "CategoryDTO": {
         "type": "object",

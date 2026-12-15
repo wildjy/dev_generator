@@ -215,6 +215,20 @@ const addOpenApi = (label, file, unwrapKey, singles) => {
   console.log(`   · ${label}: API ${doc.ops.length}개 → 입력값 변환 (공통 prefix "${doc.commonPrefix}")`);
 };
 addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'), 'data', true);
+// 스키마 example 로 구조 채우기 — 속성 없는 객체 · 항목 속성을 배열 쪽에 적은 배열 · 원시 값 배열 예시
+{
+  const search = openapiSets[0].conv.find((c) => c.input.fnName === 'search')?.input;
+  const body = search ? JSON.parse(search.bodyExample) : {};
+  const exCases = [
+    ['example: 배열 항목 속성(배열 쪽에 적힘) + 예시', JSON.stringify(body.brands), '[{"name":"예시브랜드","code":"B1"}]'],
+    ['example: 속성 없는 객체는 예시로', JSON.stringify(body.filter), '{"inStock":true,"minRating":4}'],
+    ['example: 원시 값 배열 예시', JSON.stringify(body.priceRange), '[10000]'],
+  ];
+  const exFails = exCases.filter(([, got, exp]) => got !== exp);
+  console.log(exFails.length ? `   ✘ Swagger 예시 값 ${exCases.length}개 중 ${exFails.length}개 실패` : `   ✔ Swagger 예시 값 ${exCases.length}개 모두 통과 (속성 없는 객체 · 배열 항목 · 원시 값 배열)`);
+  for (const [name, got, exp] of exFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
+  if (exFails.length) process.exitCode = 1;
+}
 if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argOf('--openapi')), argOf('--unwrap'), process.argv.includes('--singles'));
 
 const print = process.argv.includes('--print');
