@@ -60,6 +60,16 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 `to{Name}Args` 의 모양은 `lib/ctx.ts` `argShape` — L4+ 는 Params 객체에 본문 필드를 펼치고, L2~3 변경 훅의 인자가 하나면 그 값 그대로(`single`).
 
+## 목록 모드 (입력칸 없는 조회 — `lib/genList.ts`)
+
+파라미터 · 본문이 없는 GET 조회(지역 목록 · 카테고리 목록 같은 고르기용)는 가져오면 입력칸이 0개다. 검색 조건 + 입력칸 0개면 `Ctx.list` 가 켜져 **폼 모델 · 폼 훅 없이** 화면 상태 + 목록 화면만 만든다 (입력 폼은 여전히 "③ 입력칸이 하나 이상" 이 필요).
+
+- 화면 상태: `selectedKey: string | null` · `select(key)` · `reset()` — 5가지 방식 그대로(`genStore.ts` 의 `c.list` 분기). 폼 방식(useState / react-hook-form)은 쓰지 않는다(출력 경고로 알림).
+- 화면(`{Name}View`): 들어오면 1단계 조회 훅을 바로 부르고, 불러오는 중 · 오류 · 빈 목록 · 목록(행마다 버튼, `aria-pressed`), "고른 항목". L1 은 한 파일(`useQuery` + `useState`), L5 는 고른 키를 sessionStorage(`selected:{camel}`)에 보관 · 복원.
+- 응답 읽기(`listInfo`): 1단계 `respModel` 의 루트 배열, 아니면 객체 안 첫 배열 필드(`items` …). 행이 원시 값이면 그 값, 객체면 키 = `id` · `code` · `key` · `value` → `…Id` · `…Code` · `…Key` · `…Cd` → 첫 원시 필드, 라벨 = `name` · `title` · `label` · `text` → `…Name` · `…Title` · `…Label` · `…Nm` → 키. 배열을 못 찾으면 응답 JSON 을 그대로 보여 주고 경고(1단계 응답 예시를 넣으라고).
+- 이름(`listBaseName`): 동사를 떼고 단수형 + `List` — getCategories → CategoryList, getOrderStatuses → OrderStatusList, getRegions → RegionList (이미 `…List` 면 그대로).
+- 입력 화면 ③ 은 목록 모드 안내, ② 이름 힌트는 `use{Name}Screen · {Name}View (목록)`. 미리 보기는 주소 막대를 숨긴다(쿼리가 없음).
+
 ## 레벨
 
 | 레벨 | 더해지는 것 |
@@ -95,7 +105,8 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 ## 검증 (`npm run verify` 마지막 단계 — `scripts/verify-form.mjs`)
 
-- 예시(`FORM_SAMPLES` 4개 + 예시 Swagger 문서에서 3개) × L1~5 × 폼 방식 2 × 화면 상태 5 = 294 조합을 1단계 생성 코드와 같은 폴더에 쓰고 실제 라이브러리 타입으로 tsc. Next.js 는 설치하지 않고 `next/navigation` 타입만 stub.
+- 예시(`FORM_SAMPLES` 6개 — 목록 2개 포함 + 예시 Swagger 문서에서 3개) × L1~5 × 폼 방식 2 × 화면 상태 5 = 378 조합을 1단계 생성 코드와 같은 폴더에 쓰고 실제 라이브러리 타입으로 tsc. Next.js 는 설치하지 않고 `next/navigation` 타입만 stub.
 - 실행 검사(`scripts/verify-form-runtime.mjs`): 모델 파일을 묶어 node 에서 — 빈 필수 · 숫자 아님 · 범위 · 길이 · 형식 · 선택지 · 개수 위반은 그 칸에만 오류, 올바른 값은 통과 · 타입 변환, 비운 선택 칸은 undefined(null), 요청 값에 모든 값 · 고정 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice reducer · zustand store 동작.
-- 미리 보기는 브라우저 점검으로 — 예시 4개 × 레벨 · 폼 방식 · 화면 상태 168 조합이 오류 없이 그려지는지, 입력 → 검증 오류 → 등록 요청 → 저장 횟수, 서버 검증 오류가 입력칸 아래에, L5 복원, 검색 URL · 뒤로.
+- 목록 모드는 폼 모델 · 폼 훅 파일이 없는지, 화면 파일이 있는지, createSlice · zustand 의 select · reset 을 실행 검사.
+- 미리 보기는 브라우저 점검으로 — 예시 6개 × 레벨 · 폼 방식 · 화면 상태 252 조합이 오류 없이 그려지는지, 입력 → 검증 오류 → 등록 요청 → 저장 횟수, 서버 검증 오류가 입력칸 아래에, L5 복원, 검색 URL · 뒤로, 목록 행 고르기 · L5 고른 항목 복원.
 - `.verify-out/form/index.txt` 에 케이스 폴더 목록, `node scripts/verify-form.mjs --print` 로 코드 보기.

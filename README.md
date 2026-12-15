@@ -90,6 +90,8 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 3. **출력** 후 레벨과 **출력 방식 탭**을 고릅니다 — 폼 방식(직접 useState / react-hook-form + zod) × 화면 상태(createSlice / create(zustand) / createContext + useContext / Redux Toolkit + React Query / useQuery(React Query 만)).
 4. **보기 › 미리 보기** 로 생성된 화면을 그 자리에서 실행해 봅니다 — 입력 · 검증 오류 문구 · 제출 요청(목 서버) · 서버 검증 오류(400) · 검색 URL 쿼리 · 임시 저장 복원. 아래 요청 기록에 보낸 값이 남습니다.
 
+조건이 없는 조회 API(카테고리 목록처럼 파라미터가 없는 GET)는 입력칸이 0개라 **목록 화면**을 만듭니다 — 들어오면 바로 불러와 목록을 보여 주고, 고른 항목을 화면 상태에 담습니다(폼 파일 없음).
+
 레벨: L1 한 파일 · L2 모델 · 폼 훅 · 화면 상태 · 화면으로 분리 · L3 선택지 상수 · 검색 조건 URL 쿼리(Next.js) · L4 서버 검증 오류 → 입력칸 오류 · isDirty · L5 이탈 경고 · 작성 중 값 임시 저장. 요청 값 타입은 1단계 훅 타입에서 꺼내므로 같은 레벨의 1단계 코드와 함께 씁니다. 자세한 규칙은 [docs/form-generator.md](docs/form-generator.md).
 
 ## 사용 순서
@@ -155,7 +157,7 @@ npm run verify            # 예시 · 무한 스크롤 · 쌓기(캐시 갱신 �
 npm run verify -- --print # 생성된 코드도 함께 출력
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
                           # 그 Swagger 문서의 API 를 전부 쌓아 L1~L5 로 생성 · 검사 (예시 문서 scripts/fixtures/openapi-sample.json 은 항상 포함)
-npm run verify:form       # 상태 · 폼만: 예시 × L1~5 × 폼 방식 × 화면 상태 294 조합 tsc + 실행 검사 (npm run verify 마지막 단계)
+npm run verify:form       # 상태 · 폼만: 예시 × L1~5 × 폼 방식 × 화면 상태 378 조합 tsc + 실행 검사 (npm run verify 마지막 단계)
 ```
 
 **실행 검사**는 생성된 코드를 실제로 실행해 로컬 목 서버(응답 예시를 그대로 돌려주는 서버)로 요청을 보냅니다. React 화면 없이 `useQuery` / `useMutation` 에 넘긴 옵션을 가로채 진짜 `QueryClient` 로 실행합니다.
