@@ -15,7 +15,7 @@ import { checkType } from '../lib/checkType';
 import { classify } from '../lib/classify';
 import { defaultValue, entryName, mutationVars, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
-import { RUNNER_TIMEOUT } from './constants';
+import { timeoutsFor } from './constants';
 import { createEnv } from './env';
 import type { Exchange, RunOptions, RunResult } from './types';
 
@@ -67,7 +67,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
   const finish = async (e?: unknown) => {
     result.ms = Math.round(performance.now() - started);
     if (e !== undefined) {
-      result.error = await classify(e, level);
+      result.error = await classify(e, level, o.mode);
       steps.push(`오류 ✕ ${result.error.name}: ${result.error.message}`);
     }
     return result;
@@ -102,7 +102,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
     Promise.race([
       p,
       new Promise<T>((_, rej) =>
-        setTimeout(() => rej(Object.assign(new Error(`${RUNNER_TIMEOUT / 1000}초 안에 끝나지 않음`), { name: 'RunnerTimeout' })), RUNNER_TIMEOUT),
+        setTimeout(() => rej(Object.assign(new Error(`${timeoutsFor(o.mode).runner / 1000}초 안에 끝나지 않음`), { name: 'RunnerTimeout' })), timeoutsFor(o.mode).runner),
       ),
     ]);
 

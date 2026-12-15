@@ -1,8 +1,13 @@
 import type { Scenario } from './types';
 
-/** 테스트용 ky 시간 제한 · 실행기 전체 제한 (ms) */
+/** 테스트용 ky 시간 제한 · 실행기 전체 제한 (ms) — 목 서버 ("시간 초과" 시나리오를 빨리 보려고 짧게) */
 export const KY_TIMEOUT = 3000;
 export const RUNNER_TIMEOUT = 6000;
+/** 실제 서버는 느린 조회 · 검색도 있으므로 길게 — 게이트 중계 제한(30초)보다 조금 짧게 해서 ky 의 TimeoutError 로 보이게 */
+export const REAL_KY_TIMEOUT = 25_000;
+export const REAL_RUNNER_TIMEOUT = 30_000;
+/** 서버 종류별 시간 제한 */
+export const timeoutsFor = (mode: 'mock' | 'real') => (mode === 'real' ? { ky: REAL_KY_TIMEOUT, runner: REAL_RUNNER_TIMEOUT } : { ky: KY_TIMEOUT, runner: RUNNER_TIMEOUT });
 
 export const SCENARIOS: { id: Scenario; label: string; desc: string }[] = [
   { id: 'ok', label: '정상', desc: '응답 예시를 그대로 돌려줍니다' },

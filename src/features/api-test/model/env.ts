@@ -7,7 +7,7 @@ import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import { gateFetch, hasGate } from '@/shared/api/gate';
 import { delay, mockBody, mockRespond, routeRegExp } from '../lib/mock';
 import { pagedBody } from '../lib/paged';
-import { KY_TIMEOUT, MOCK_ORIGIN } from './constants';
+import { MOCK_ORIGIN, timeoutsFor } from './constants';
 import type { Exchange, Scenario } from './types';
 
 export interface EnvOptions {
@@ -85,7 +85,7 @@ export function createEnv(o: EnvOptions) {
     }
   };
 
-  const kyInstance = ky.create({ prefixUrl: `${origin}${o.settings.stripPrefix}`, fetch: tracedFetch, timeout: KY_TIMEOUT + (o.delayMs ?? 0), retry: 0 });
+  const kyInstance = ky.create({ prefixUrl: `${origin}${o.settings.stripPrefix}`, fetch: tracedFetch, timeout: timeoutsFor(o.mode).ky + (o.delayMs ?? 0), retry: 0 });
   const clientFn = Object.assign(
     (...a: unknown[]) => (a.length && (typeof a[0] === 'string' || a[0] instanceof URL || a[0] instanceof Request) ? (kyInstance as (...x: unknown[]) => unknown)(...a) : kyInstance),
     kyInstance,

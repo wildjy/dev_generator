@@ -1,8 +1,9 @@
 /** 오류 → 분류 · 원인 · 처리 방법 */
-import { KY_TIMEOUT, RUNNER_TIMEOUT, STATUS_CAUSE } from '../model/constants';
+import { STATUS_CAUSE, timeoutsFor } from '../model/constants';
 import type { ErrorInfo } from '../model/types';
 
-export async function classify(e: unknown, level: number): Promise<ErrorInfo> {
+export async function classify(e: unknown, level: number, mode: 'mock' | 'real' = 'mock'): Promise<ErrorInfo> {
+  const limit = timeoutsFor(mode);
   const err = e as Error & { response?: Response };
   const name = err?.name ?? typeof e;
   const message = err?.message ?? String(e);
@@ -54,7 +55,10 @@ if (isError) console.log(error.message); // "요청 실패: ${status}"`,
       message,
       category: 'timeout',
       title: '시간 초과 — ky 가 TimeoutError 를 던졌습니다',
-      causes: [`정해진 시간(테스트에서는 ${KY_TIMEOUT / 1000}초, ky 기본 10초) 안에 응답이 오지 않았습니다.`, '서버가 느리거나 멈춘 경우입니다. apiClient 의 timeout 설정을 확인하세요.'],
+      causes: [
+        `정해진 시간(이 테스트는 ${mode === 'real' ? '실제 서버' : '목 서버'} ${limit.ky / 1000}초, ky 기본 10초) 안에 응답이 오지 않았습니다.`,
+        mode === 'real' ? '서버가 느리거나 멈춘 경우입니다. 게이트 창의 요청 로그에서 응답 시간을 확인하고, apiClient 의 timeout 설정을 확인하세요.' : '서버가 느리거나 멈춘 경우입니다. apiClient 의 timeout 설정을 확인하세요.',
+      ],
       handling: `import { TimeoutError } from 'ky';
 
 if (error instanceof TimeoutError) {
@@ -66,7 +70,7 @@ if (error instanceof TimeoutError) {
       name: '시간 제한 없음',
       message,
       category: 'runner',
-      title: `응답이 ${RUNNER_TIMEOUT / 1000}초 넘게 오지 않아 테스트를 중단했습니다`,
+      title: `응답이 ${limit.runner / 1000}초 넘게 오지 않아 테스트를 중단했습니다`,
       causes: [level === 1 ? 'L1 은 fetch 를 직접 써서 시간 제한이 없습니다. 실제 화면에서는 로딩 상태가 계속 유지됩니다.' : '요청이 끝나지 않았습니다.', '시간 제한이 필요하면 AbortSignal.timeout(ms) 를 fetch 에 넘기거나 ky(L2 이상)를 쓰세요.'],
       handling: `fetch(url, { signal: AbortSignal.timeout(10_000) });`,
     };
