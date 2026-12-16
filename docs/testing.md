@@ -34,7 +34,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
      - 캐시 직접 갱신: setData 는 응답이 대상 캐시에 들어가는지 (verify 는 수정 응답을 상세와 다른 값으로 둬 확인), 낙관적은 요청 값 병합 · 무효화 · 500 응답(`failStatus`) 시 되돌림
    - Swagger 문서 케이스는 문서마다 prefix 설정이 달라 `runRuntime` 을 따로 돌린다.
 
-결과 예 (문서 기준 커밋): 515 케이스(단일 76 + 쌓기 16, 실사용 화면 코드 1,704개 포함), 실행 검사 14,161개 통과. 예시는 필수 · 기본 16개가 모두 케이스가 되고, 위치로 고르는 변형 · 쌓기 케이스는 `BASIC_SAMPLES`, 필수 쌓기(로그인 → 내 정보 · 주문 목록 · 상세 · 품목 + 상태 변경 · 필수 전부 · 필수 + 기본 전부)는 함수명으로 찾는다. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
+결과 예 (문서 기준 커밋): 515 케이스(단일 76 + 쌓기 16, 실사용 화면 코드 1,704개 포함), 실행 검사 14,161개 통과. 예시는 필수 · 기본 17개가 모두 케이스가 되고, 위치로 고르는 변형 · 쌓기 케이스는 `BASIC_SAMPLES`, 필수 쌓기(로그인 → 내 정보 · 주문 목록 · 상세 · 품목 + 상태 변경 · 필수 전부 · 필수 + 기본 전부)는 함수명으로 찾는다. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
 
 5. **상태 · 폼** (`scripts/verify-form.mjs` · `verify-form-runtime.mjs`, `npm run verify:form` 로 따로도) — 예시 11개(`FORM_SAMPLES` 8 — 입력칸 없는 목록 3 · enabled 조건(화면 props) 2 포함 + 예시 Swagger 문서 3) × L1~5 × 폼 방식 2 × 화면 상태 5 = **462 조합**을 1단계 생성 코드와 같은 폴더(`.verify-out/form/cases/fNNN/`)에 써서 tsc (react-hook-form · zod · @hookform/resolvers · @reduxjs/toolkit · react-redux · zustand 실제 타입, `next/navigation` 은 stub). 이어서 모델 · store 파일을 묶어 **실행 검사 2,810개** — 규칙 위반은 그 칸에만 오류 문구, 올바른 값 통과 · 타입 변환, 비운 선택 칸, 요청 값에 모든 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice · zustand, 목록 모드(폼 파일 없음 · select · reset). 자세한 내용 form-generator.md.
 
