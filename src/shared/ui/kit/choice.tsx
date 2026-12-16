@@ -81,13 +81,13 @@ export interface DropSelectOption<T extends string> {
 
 function DropSelectLabel({ lead, label, desc }: Omit<DropSelectOption<string>, 'value'>) {
   return (
-    <span className="flex flex-col min-w-0 gap-0.5 text-left whitespace-normal">
+    <span className="ds-item flex flex-col min-w-0 gap-0.5 text-left whitespace-normal">
       {/* 좁으면 label 이 글자 단위로 쪼개지지 않고 다음 줄로 통째로 내려간다 (최소 14글자 폭, 그보다 길 때만 줄바꿈) */}
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-        {lead && <span className="max-w-full">{lead}</span>}
-        <span className="min-w-[min(100%,14ch)] font-mono text-sm text-gray-900 break-all">{label}</span>
+      <span className="ds-row flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+        {lead && <span className="ds-lead max-w-full">{lead}</span>}
+        <span className="ds-label min-w-[min(100%,14ch)] font-mono text-sm text-gray-900 break-all">{label}</span>
       </span>
-      {desc && <span className="text-2xs text-gray-500 font-normal break-words">{desc}</span>}
+      {desc && <span className="ds-desc text-2xs text-gray-500 font-normal break-words">{desc}</span>}
     </span>
   );
 }
@@ -106,6 +106,7 @@ export function DropSelect<T extends string>({
   placeholder,
   addClass,
   float,
+  singleLine,
 }: {
   value: T | '';
   options: DropSelectOption<T>[];
@@ -113,6 +114,8 @@ export function DropSelect<T extends string>({
   placeholder?: string;
   addClass?: string;
   float?: boolean;
+  /** 닫힌 상자는 설명 없이 한 줄 (넘치면 label 끝을 … 로) — 툴바처럼 버튼과 높이를 맞출 곳. 펼친 목록은 그대로 */
+  singleLine?: boolean;
 }) {
   return (
     <div
@@ -121,6 +124,8 @@ export function DropSelect<T extends string>({
         float
           ? '[&_.inner-box]:max-h-[28rem] [&_[role=combobox]>div]:absolute [&_[role=combobox]>div]:z-30 [&_[role=combobox]>div]:top-full [&_[role=combobox]>div]:left-0 [&_[role=combobox]>div]:mt-1 [&_[role=combobox]>div]:shadow-lg [&_[role=combobox]>div]:w-full sm:[&_[role=combobox]>div]:w-[min(40rem,92vw)]'
           : '[&_.inner-box]:max-h-[18rem] [&_[role=combobox]>div]:relative [&_[role=combobox]>div]:mt-1',
+        singleLine &&
+          '[&_[role=combobox]>button_.ds-desc]:hidden [&_[role=combobox]>button_.ds-row]:flex-nowrap [&_[role=combobox]>button_.ds-row]:overflow-hidden [&_[role=combobox]>button_.ds-lead_*]:flex-nowrap [&_[role=combobox]>button_.ds-lead]:shrink-0 [&_[role=combobox]>button_.ds-label]:min-w-0 [&_[role=combobox]>button_.ds-label]:truncate [&_[role=combobox]>button_.ds-label]:break-normal',
         addClass,
       )}
     >

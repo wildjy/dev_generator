@@ -46,7 +46,7 @@ function matchSample(samples: AnyGenerator['samples'], current: unknown): number
  * 툴바 "예시 불러오기" — 펼치면 예시마다 [필수] (빨강) · 메서드 · 이름 · 함수명(login · getOrder …) · 설명.
  * 쌓인 API 가 필요로 하는 예시는 ⚠ 필요 / ⚠ 권장 으로 맨 위에.
  * 넓이: 모바일은 한 줄 전체, sm 이상은 고른 API 에 맞춰 (최소 200px · 최대 36rem).
- * 닫힌 상자는 지금 입력창의 API 를 보여 준다 — 예시를 고르거나 쌓인 API 칩을 누르면 그 API 로 (예시에 없는 API 면 "예시 불러오기…").
+ * 닫힌 상자는 설명 없이 한 줄(툴바 버튼과 같은 높이), 지금 입력창의 API 를 보여 준다 — 예시를 고르거나 쌓인 API 칩을 누르면 그 API 로 (예시에 없는 API 면 "예시 불러오기…").
  */
 export function SamplePicker({ samples, needs, current, onPick }: { samples: AnyGenerator['samples']; needs: StackNeed[]; current: unknown; onPick: (i: number) => void }) {
   const selected = useMemo(() => matchSample(samples, current), [samples, current]);
@@ -59,20 +59,26 @@ export function SamplePicker({ samples, needs, current, onPick }: { samples: Any
   rows.sort((a, b) => a.rank - b.rank || a.i - b.i);
   const group = (g: string) =>
     g === '필수' ? (
-      <span className="rounded bg-red-30 px-1.5 py-0.5 text-2xs font-bold text-white">필수</span>
+      <span className="sp-group rounded bg-red-30 px-1.5 py-0.5 text-2xs font-bold text-white">필수</span>
     ) : g ? (
-      <span className="rounded bg-grayBlue-100 px-1.5 py-0.5 text-2xs font-semi text-gray-700">{g.replace(/^(GET|POST|PUT|PATCH|DELETE) · /, '')}</span>
+      <span className="sp-group rounded bg-grayBlue-100 px-1.5 py-0.5 text-2xs font-semi text-gray-700">{g.replace(/^(GET|POST|PUT|PATCH|DELETE) · /, '')}</span>
     ) : null;
   return (
     <DropSelect
       float
+      singleLine
       value={selected >= 0 ? String(selected) : ''}
       placeholder="예시 불러오기…"
-      addClass="w-full sm:w-auto sm:min-w-[200px] sm:max-w-[min(36rem,60vw)] shrink-0"
+      addClass={cn(
+        'w-full sm:w-auto sm:min-w-[200px] sm:max-w-[min(36rem,60vw)] shrink-0',
+        // 모바일 닫힌 상자 — 글자를 한 단계 줄이고 간격 · 화살표 자리를 좁히고 묶음 배지(필수 · 조회 · 변경)는 숨겨 말줄임(…)을 덜 생기게 (펼친 목록은 그대로)
+        '[&_[role=combobox]>button_.sp-title]:text-xs [&_[role=combobox]>button_.ds-label]:text-xs [&_[role=combobox]>button_.sp-lead]:gap-1 [&_[role=combobox]>button_.ds-row]:gap-x-1.5 [&_[role=combobox]>button]:!pl-2.5 [&_[role=combobox]>button]:!pr-7 [&_[role=combobox]>button_.sp-group]:hidden',
+        'sm:[&_[role=combobox]>button_.sp-title]:text-sm sm:[&_[role=combobox]>button_.ds-label]:text-sm sm:[&_[role=combobox]>button_.sp-lead]:gap-1.5 sm:[&_[role=combobox]>button_.ds-row]:gap-x-2 sm:[&_[role=combobox]>button]:!pl-3 sm:[&_[role=combobox]>button]:!pr-9 sm:[&_[role=combobox]>button_.sp-group]:inline',
+      )}
       options={rows.map(({ i, p, c, need }) => ({
         value: String(i),
         lead: (
-          <span className="flex flex-wrap items-center gap-1.5">
+          <span className="sp-lead flex flex-wrap items-center gap-1.5">
             {need && (
               <span className={cn('rounded px-1.5 py-0.5 text-2xs font-bold', need.required ? 'bg-red-90 text-red-20 ring-1 ring-red-30' : 'bg-[#fff7e6] text-[#8a5a00] ring-1 ring-[#f5c46b]')}>
                 ⚠ {need.required ? '필요' : '권장'}
@@ -80,7 +86,7 @@ export function SamplePicker({ samples, needs, current, onPick }: { samples: Any
             )}
             {group(p.group)}
             {c.method && <MethodPill method={c.method} />}
-            <span className="text-sm font-semi text-gray-900">{p.title}</span>
+            <span className="sp-title text-sm font-semi text-gray-900">{p.title}</span>
             {i === selected && <span className="[button_&]:hidden rounded bg-blue-800 px-1.5 py-0.5 text-2xs font-bold text-white">✓ 입력 중</span>}
           </span>
         ),

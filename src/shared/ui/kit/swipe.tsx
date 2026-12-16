@@ -160,8 +160,8 @@ export function SplitPanes({
   return (
     <>
       {/* 입력 | 결과 전환 줄 — 툴바 바로 아래에 붙어 있다 */}
-      <div className="sticky top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px))] z-20 bg-[#f4f5f7] px-4 pt-2 sm:px-5">
-        <div role="tablist" aria-label="입력 · 결과 전환" className="flex gap-1 rounded-lg bg-grayBlue-100 p-1">
+      <div className="sticky top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px))] z-20 bg-[#f4f5f7] px-2 sm:px-3">
+        <div role="tablist" aria-label="입력 · 결과 전환" className="flex gap-1 rounded-b-lg bg-grayBlue-100 p-1">
           {tab('left', leftLabel)}
           {tab('right', rightLabel)}
         </div>
