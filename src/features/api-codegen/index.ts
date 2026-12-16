@@ -11,3 +11,4 @@ export { analyzeApiUrl, suggestDomain, type AnalyzeReport } from './model/analyz
 export { generateApi, generateApiStack } from './lib/generate';
 export { apiItemKey, apiItemLabel } from './lib/item';
 export { validateApi } from './lib/validate';
+export { stackNeeds } from './lib/related';

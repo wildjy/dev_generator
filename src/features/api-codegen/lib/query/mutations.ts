@@ -1,5 +1,5 @@
 /** useMutation 쪽 코드 (레벨별 변경 훅 · mutationOptions · 캐시 무효화 · 캐시 직접 갱신) */
-import { namesOf, positionalArgs, type Spec } from '@/entities/api';
+import { access, namesOf, positionalArgs, type Shape, type Spec } from '@/entities/api';
 import { jsdoc } from '../codeUtil';
 import { apiCall, componentName, prefixKeyLit } from './helpers';
 
@@ -61,7 +61,25 @@ export interface CachePlan {
   target: Spec;
   /** 대상 조회의 queryKey 식 (변수 이름 params 기준) */
   keyExpr: string;
+  /** setData: 응답 전체가 아니라 이 필드로 캐시를 채운다 (예: 로그인 응답의 member → 내 정보) */
+  field?: string;
 }
+
+/** 값 모양만 (이름 · 예시 · 설명 · 제약 제외) — 두 응답이 같은 모양인지 비교 */
+const shapeKey = (s: Shape): string => {
+  switch (s.kind) {
+    case 'prim':
+      return s.t;
+    case 'array':
+      return `${shapeKey(s.item)}[]`;
+    case 'object':
+      return `{${[...s.fields].sort((a, b) => a.key.localeCompare(b.key)).map((f) => `${f.key}${f.optional ? '?' : ''}:${shapeKey(f.shape)}`).join(',')}}`;
+    case 'union':
+      return s.options.map(shapeKey).sort().join('|');
+    default:
+      return s.kind;
+  }
+};
 
 /**
  * 캐시 직접 갱신을 만들 수 있는지. 만들 수 없으면 이유(문자열).
@@ -69,7 +87,7 @@ export interface CachePlan {
  */
 export function cachePlan(s: Spec, queries: Spec[]): CachePlan | string {
   const t = queries.find((q) => q.fnName === s.cacheTarget);
-  if (!t) return `캐시 직접 갱신 대상 ${s.cacheTarget} 이(가) 함께 쌓여 있지 않습니다 — 그 조회 API 를 먼저 쌓으세요.`;
+  if (!t) return `캐시 직접 갱신 대상 ${s.cacheTarget} 이(가) 함께 쌓여 있지 않습니다 — 그 조회 API 도 쌓으세요 (순서는 상관없음, 쌓인 API 목록 아래 "불러오기").`;
   if (t.infinite && !t.paramsArgType) return `${t.fnName} 은(는) 파라미터가 없어 키를 만들 수 없습니다.`;
   if (t.bodyMode !== 'none') return `${t.fnName} 은(는) body 로 조회하는 API 라 키를 맞출 수 없습니다.`;
   let keyExpr = `${t.keysObj}.${t.fnName}()`;
@@ -80,12 +98,20 @@ export function cachePlan(s: Spec, queries: Spec[]): CachePlan | string {
     if (missing.length) return `${t.fnName} 의 키에 필요한 ${missing.join(', ')} 이(가) ${s.fnName} 의 요청 값에 없습니다.`;
     keyExpr = `${t.keysObj}.${t.fnName}({ ${need.filter((r) => have.has(r.name)).map((r) => `${r.name}: params.${r.name}`).join(', ')} })`;
   }
-  if (s.cacheMode === 'setData' && s.respExpr !== t.respExpr)
-    return `응답 타입(${s.respExpr})이 ${t.fnName} 의 응답 타입(${t.respExpr})과 달라 응답으로 덮어쓸 수 없습니다 — 낙관적 업데이트나 무효화를 쓰세요.`;
+  let field: string | undefined;
+  if (s.cacheMode === 'setData' && s.respExpr !== t.respExpr) {
+    // 응답 전체가 아니면 — 응답 안의 (꼭 있는) 필드 중 대상 응답과 같은 모양 (예: 로그인 응답 { accessToken, member } 의 member = 내 정보)
+    const want = t.respModel ? shapeKey(t.respModel.root) : '';
+    const root = s.respModel?.root;
+    const hit = want && want.startsWith('{') && root?.kind === 'object' ? root.fields.filter((f) => !f.optional && shapeKey(f.shape) === want) : [];
+    if (hit.length !== 1)
+      return `응답 타입(${s.respExpr})이 ${t.fnName} 의 응답 타입(${t.respExpr})과 모양이 달라 응답으로 ${t.fnName} 캐시를 덮어쓸 수 없습니다${hit.length > 1 ? ` (같은 모양 필드가 여럿: ${hit.map((x) => x.key).join(', ')})` : ` (응답 안에도 ${t.respExpr} 와 같은 모양의 필드가 없음)`}. "응답으로 캐시 채우기"는 이 API 가 ${t.fnName} 과 같은 데이터를 돌려줄 때 씁니다 — 다르면 (6) 옵션의 캐시 직접 갱신을 "낙관적 업데이트"(보낸 값을 합침)로 바꾸거나 끄고, 무효화 대상에 ${t.fnName} 을 넣어 다시 요청하게 하세요.`;
+    field = hit[0].key;
+  }
   if (s.cacheMode === 'optimistic' && t.respModel?.root.kind !== 'object')
     return `${t.fnName} 의 응답이 객체가 아니라 요청 값을 합칠 수 없습니다 (낙관적 업데이트는 상세 · 단건 조회에 씁니다).`;
   if (!t.paramsArgType && s.cacheMode === 'optimistic' && !s.paramsArgType) return `${s.fnName} 은(는) 요청 값이 없어 낙관적으로 바꿀 내용이 없습니다.`;
-  return { target: t, keyExpr };
+  return { target: t, keyExpr, field };
 }
 
 // ── 레벨별 훅 ─────────────────────────────────────────────────────────
@@ -232,8 +258,10 @@ export function mutation45(s: Spec): string {
     body.push(
       '    onSuccess: async (...args) => {',
       `      const [data${ok.keyExpr.includes('params.') ? ', params' : ''}] = args;`,
-      `      // 응답으로 ${ok.target.fnName} 캐시를 바로 바꾼다 — 다시 요청하지 않아도 화면이 바뀐다`,
-      `      queryClient.setQueryData(${ok.keyExpr}, data);`,
+      ok.field
+        ? `      // 응답의 ${ok.field} 로 ${ok.target.fnName} 캐시를 바로 채운다 — 다시 요청하지 않아도 화면이 바뀐다`
+        : `      // 응답으로 ${ok.target.fnName} 캐시를 바로 바꾼다 — 다시 요청하지 않아도 화면이 바뀐다`,
+      `      queryClient.setQueryData(${ok.keyExpr}, ${ok.field ? access('data', ok.field) : 'data'});`,
       ...(!settle && keys.length
         ? ['      await Promise.all([', ...keys.map((k) => `        queryClient.invalidateQueries({ queryKey: ${k} }),`), '      ]);']
         : []),
@@ -257,7 +285,7 @@ export function mutation45(s: Spec): string {
     jsdoc([
       s.desc || null,
       optimistic ? `낙관적 업데이트: 요청과 동시에 ${ok.target.fnName} 캐시를 바꾸고, 실패하면 되돌린다` : null,
-      setData ? `성공하면 응답으로 ${ok.target.fnName} 캐시를 바로 바꾼다 (setQueryData)` : null,
+      setData ? `성공하면 응답${ok.field ? `의 ${ok.field}` : ''}으로 ${ok.target.fnName} 캐시를 바로 바꾼다 (setQueryData)` : null,
       L5 ? `@example const { mutate, isPending } = ${s.hookName}({ onSuccess: () => toast('저장됨') });` : null,
     ]).trimEnd(),
     `export const ${s.hookName} = (`,

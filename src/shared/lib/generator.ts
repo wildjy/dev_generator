@@ -54,6 +54,16 @@ export interface PreviewProps<Input = unknown, Settings = unknown> {
  * 프레임에 꽂히는 생성기 플러그인.
  * 새 생성기(폼, 테이블 등)는 이 인터페이스만 구현해서 registry 에 추가하면 된다.
  */
+/** (쌓기 생성기) 쌓인 항목이 필요로 하는데 목록에 없는 항목 — 함수명 등 이름으로 찾는다 */
+export interface StackNeed {
+  name: string;
+  /** 필수(없으면 코드 일부를 못 만듦) / 권장 */
+  required: boolean;
+  /** 이 항목을 필요로 하는 쌓인 항목 이름 */
+  by: string[];
+  why: string;
+}
+
 export interface Generator<Input, Settings> {
   id: string;
   name: string;
@@ -85,6 +95,10 @@ export interface Generator<Input, Settings> {
   emptyGuide?: string[];
   /** (선택) 미리 보기 — 생성 코드를 실제로 그려 보는 패널. 있으면 출력 패널에 "코드 / 미리 보기" 전환이 생긴다 */
   Preview?: FC<PreviewProps<Input, Settings>>;
+  /** (쌓기) 함께 쌓아야 할 항목 — 쌓인 목록 아래 안내 · 예시 목록 표시 */
+  stackNeeds?: (inputs: Input[]) => StackNeed[];
+  /** (쌓기) 이름으로 불러올 항목 찾기 — 안내의 "불러오기". from = 어디서 찾았는지 (예: 'Swagger 문서', '예시') */
+  findItem?: (name: string, stack: Input[]) => { input: Input; from: string } | null;
   /** 출력 패널 "생성 파일" 머리에 붙는 설정 고르기 (예: 폴더 구조) — 바꾸면 결과가 바로 다시 만들어진다 */
   FilesAside?: FC<{ settings: Settings; onSettingsChange: (next: Settings) => void }>;
 }

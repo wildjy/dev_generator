@@ -6,6 +6,7 @@ import { StructurePickerCompact } from '../ui/StructurePicker';
 import { generateApi, generateApiStack } from '../lib/generate';
 import { apiItemKey, apiItemLabel } from '../lib/item';
 import { validateApi } from '../lib/validate';
+import { stackNeeds } from '../lib/related';
 import { API_LEVELS } from './levels';
 import { API_SAMPLES } from './samples';
 import { type ApiInput, type ApiSettings, defaultApiInput, defaultApiSettings } from '@/entities/api';
@@ -26,4 +27,9 @@ export const apiQueryGenerator: Generator<ApiInput, ApiSettings> = {
   itemKey: apiItemKey,
   itemLabel: apiItemLabel,
   FilesAside: StructurePickerCompact,
+  stackNeeds,
+  findItem: (name) => {
+    const s = API_SAMPLES.find((x) => x.input().fnName === name);
+    return s ? { input: s.input(), from: '예시' } : null;
+  },
 };

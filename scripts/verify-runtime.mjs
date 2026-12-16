@@ -407,7 +407,8 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
         const targetSpec = specs.find((x) => x.s.fnName === s.cacheTarget);
         const before = expectReturn(targetSpec.input, targetSpec.s);
         const t2 = `${tag} (${s.cacheMode} → ${s.cacheTarget})`;
-        if (s.cacheMode === 'setData') check(t2, isDeepStrictEqual(client.getQueryData(key), got), `대상 캐시가 응답으로 바뀌지 않음 ${show(client.getQueryData(key))}`);
+        // 응답의 필드로 채우는 경우(plan.field — 예: 로그인 응답의 member → 내 정보)는 그 필드 값
+        if (s.cacheMode === 'setData') check(t2, isDeepStrictEqual(client.getQueryData(key), plan.field ? got[plan.field] : got), `대상 캐시가 응답${plan.field ? `의 ${plan.field}` : ''}으로 바뀌지 않음 ${show(client.getQueryData(key))}`);
         else {
           const merged = { ...before, ...vars };
           check(t2, isDeepStrictEqual(client.getQueryData(key), merged), `요청 값이 대상 캐시에 합쳐지지 않음 ${show(client.getQueryData(key))}`);

@@ -93,8 +93,29 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
     }
   };
 
+  /** 쌓인 항목이 필요로 하는데 목록에 없는 항목 + 불러올 곳 */
+  const needs = useMemo(
+    () => (canStack && gen.stackNeeds ? gen.stackNeeds(stack).map((n) => ({ ...n, from: gen.findItem?.(n.name, stack)?.from ?? null })) : []),
+    [gen, canStack, stack],
+  );
+
   const stackProps = canStack
     ? {
+        needs,
+        onLoadNeed: (name: string) => {
+          const hit = gen.findItem?.(name, stack);
+          if (!hit) return notify(`"${name}" 을(를) 예시 · Swagger 문서에서 찾지 못했습니다 — 직접 입력해 출력 ▶ 으로 쌓으세요.`);
+          setInput(JSON.parse(JSON.stringify(hit.input)));
+          notify(`"${name}" 을(를) ${hit.from}에서 입력창에 불러왔습니다 — 출력 ▶ 을 누르면 쌓입니다.`);
+        },
+        onMove: (from: number, to: number) => {
+          if (from === to || to < 0 || to >= stack.length) return;
+          const next = [...stack];
+          const [it] = next.splice(from, 1);
+          next.splice(to, 0, it);
+          setStack(next);
+          notify(`"${labelOf(it)}" 을(를) ${to + 1}번째로 옮겨 다시 만들었습니다 (타입 이름이 겹치면 앞의 API 가 원래 이름, 파일 안 순서도 이 순서).`);
+        },
         items: stack.map((it) => ({ key: keyOf(it), label: labelOf(it) })),
         currentIndex,
         currentLabel: labelOf(input),

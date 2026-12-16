@@ -72,12 +72,24 @@ export function loadRaw<T>(key: string, fallback: T): T {
   }
 }
 
+const SAVED_EVENT = `${NS}:saved`;
+
 export function save(key: string, value: unknown) {
   try {
     localStorage.setItem(`${NS}:${key}`, JSON.stringify(value));
   } catch {
     /* 저장 공간 부족 등은 무시 */
   }
+  window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: key }));
+}
+
+/** 이 키가 save 될 때마다 fn — 저장소를 읽어 그리는 화면이 저장 뒤에 다시 그리게 (돌려준 함수로 해제) */
+export function onSaved(key: string, fn: () => void): () => void {
+  const h = (e: Event) => {
+    if ((e as CustomEvent<string>).detail === key) fn();
+  };
+  window.addEventListener(SAVED_EVENT, h);
+  return () => window.removeEventListener(SAVED_EVENT, h);
 }
 
 export function remove(key: string) {

@@ -8,6 +8,16 @@ import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
  * 생성기 작업 화면 — 툴바(예시 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화) + 입력 폼 + 출력 패널.
  * 어떤 생성기(Generator 플러그인)든 같은 화면으로 돌린다.
  */
+/** 예시 목록 — 쌓인 API 가 필요로 하는 예시는 ⚠ 표시로 맨 위에 (함수명이 같으면) */
+function sampleOptions(samples: AnyGenerator['samples'], needs: { name: string; required: boolean }[]) {
+  const opts = samples.map((s, i) => {
+    const input = s.input() as { fnName?: string };
+    const need = needs.find((n) => n.name === input.fnName);
+    return { value: String(i), label: need ? `${need.required ? '⚠ 필요' : '⚠ 권장'} · ${s.name}` : s.name, rank: need ? (need.required ? 0 : 1) : 2 };
+  });
+  return opts.sort((a, b) => a.rank - b.rank).map(({ value, label }) => ({ value, label }));
+}
+
 export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
   const { focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
 
@@ -19,7 +29,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
           value=""
           placeholder="예시 불러오기…"
           addClass="w-[260px] md:w-[260px]"
-          options={gen.samples.map((s, i) => ({ value: String(i), label: s.name }))}
+          options={sampleOptions(gen.samples, stackProps?.needs ?? [])}
           onChange={(i) => {
             const s = gen.samples[Number(i)];
             if (!s) return;

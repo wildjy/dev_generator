@@ -9,7 +9,7 @@ import { useSwaggerSource } from '../model/useSwaggerSource';
  * 출처(STORAGE_KEY.swagger.source)나 받아 둔 문서가 없으면 그리지 않는다.
  */
 export function SwaggerApiPicker({ value, onChange }: { value: ApiInput; onChange: (next: ApiInput) => void }) {
-  const { source, doc, q, setQ, filtered, stackedFrom, currentKey, select, notes } = useSwaggerSource(value, onChange);
+  const { needOf, source, doc, q, setQ, filtered, stackedFrom, currentKey, select, notes } = useSwaggerSource(value, onChange);
   /** 드롭다운에서 고른 API — "연동" 을 눌러야 입력창에 반영된다 (비면 지금 입력의 API) */
   const [picked, setPicked] = useState('');
   if (!source || !doc) return null;
@@ -23,9 +23,11 @@ export function SwaggerApiPicker({ value, onChange }: { value: ApiInput; onChang
 
   // 검색으로 걸러져도 고른 API 는 드롭다운에 남긴다
   const shown = shownKey && !filtered.some((o) => o.key === shownKey) ? [...doc.ops.filter((o) => o.key === shownKey), ...filtered] : filtered;
-  const options = shown.map((o) => ({
+  // 쌓인 API 가 필요로 하는 API 는 ⚠ 표시로 맨 위에 (필수 먼저)
+  const rank = (k: string) => (needOf.get(k) === true ? 0 : needOf.has(k) ? 1 : 2);
+  const options = [...shown].sort((a, b) => rank(a.key) - rank(b.key)).map((o) => ({
     value: o.key,
-    label: `${stackedFrom.has(o.key) ? '✓ ' : ''}${o.method} ${o.path}${o.summary ? ` — ${o.summary}` : ''}${o.deprecated ? ' (deprecated)' : ''}`,
+    label: `${needOf.has(o.key) ? (needOf.get(o.key) ? '⚠ 필요 · ' : '⚠ 권장 · ') : ''}${stackedFrom.has(o.key) ? '✓ ' : ''}${o.method} ${o.path}${o.summary ? ` — ${o.summary}` : ''}${o.deprecated ? ' (deprecated)' : ''}`,
   }));
 
   return (
@@ -33,7 +35,7 @@ export function SwaggerApiPicker({ value, onChange }: { value: ApiInput; onChang
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="text-2xs font-semi text-gray-700">Swagger API 에서 고르기</span>
         <span className="text-2xs text-gray-500 truncate">
-          {doc.title || source.specUrl || '파일로 불러온 문서'} · API {doc.ops.length}개 · ✓ 표시는 쌓인 API
+          {doc.title || source.specUrl || '파일로 불러온 문서'} · API {doc.ops.length}개 · ✓ 표시는 쌓인 API{needOf.size > 0 && ` · ⚠ 는 쌓인 API 가 필요로 하는 API ${needOf.size}개 (맨 위)`}
         </span>
       </div>
       <div className="grid grid-cols-[180px_minmax(0,1fr)_auto] gap-2">

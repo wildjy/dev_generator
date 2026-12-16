@@ -27,6 +27,7 @@ await build({
       "export { usageViews } from './features/api-test/lib/usage';",
       "export { buildApiGuide, checkGuideValue, descOptions, ruleTexts } from './entities/api/lib/guide';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
+      "export { stackNeeds } from './features/api-codegen/lib/related';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -37,7 +38,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, stackNeeds } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -338,6 +339,34 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
   if (fails.length) process.exitCode = 1;
 }
 if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argOf('--openapi')), argOf('--unwrap'), process.argv.includes('--singles'));
+
+// 함께 쌓을 API — 찾기 · 쌓는 순서와 상관없이 같은 코드
+{
+  const fails = [];
+  const login = ess('login');
+  const me = ess('getMe');
+  const n1 = stackNeeds([login]);
+  if (!(n1.length === 1 && n1[0].name === me.fnName && n1[0].required)) fails.push(`login 만 쌓으면 필수 ${me.fnName} 이(가) 나와야 함: ${JSON.stringify(n1)}`);
+  if (stackNeeds([login, me]).length) fails.push('login + getMe 를 쌓으면 함께 쌓을 API 가 없어야 함');
+  const upd = { ...all[4], invalidateKeys: 'getProducts, getProduct' };
+  const n2 = stackNeeds([upd, all[0]]);
+  if (!(n2.length === 1 && n2[0].name === 'getProduct' && !n2[0].required)) fails.push(`무효화 대상 getProduct 가 권장으로 나와야 함: ${JSON.stringify(n2)}`);
+  for (const level of [4, 5])
+    for (const structure of ['fsd', 'flat']) {
+      const st = { ...settings, structure };
+      const a = generateApiStack([login, me], st, level);
+      const b = generateApiStack([me, login], st, level);
+      const mut = (r) => r.files.find((x) => x.path.includes('mutations'))?.code;
+      if (mut(a) !== mut(b)) fails.push(`L${level} ${structure}: login → getMe / getMe → login 의 변경 훅이 다름`);
+      for (const r of [a, b]) if (r.warnings.some((w) => w.includes('함께 쌓여 있지 않습니다'))) fails.push(`L${level} ${structure}: 둘 다 쌓았는데 대상 없음 경고`);
+      if (!/setQueryData\([^\n]*data\.member\)/.test(mut(a) ?? '')) fails.push(`L${level} ${structure}: 로그인 응답의 member 로 내 정보 캐시를 채우지 않음`);
+      if (a.warnings.some((w) => w.includes('덮어쓸 수 없습니다'))) fails.push(`L${level} ${structure}: 응답 모양 경고가 남음 — ${a.warnings.join(' | ')}`);
+      if (!generateApiStack([login], st, level).warnings.some((w) => w.includes('함께 쌓여 있지 않습니다'))) fails.push(`L${level}: login 만 쌓았는데 경고 없음`);
+    }
+  console.log(fails.length ? `   ✘ 함께 쌓을 API ${fails.length}개 실패` : '   ✔ 함께 쌓을 API 통과 (필수 · 권장 찾기, 쌓는 순서와 상관없이 같은 변경 훅, 응답 안 같은 모양 필드로 캐시 채우기 · L4 · L5 · FSD · 평면)');
+  for (const m of fails) console.log(`     - ${m}`);
+  if (fails.length) process.exitCode = 1;
+}
 
 const print = process.argv.includes('--print');
 /** 실사용 화면 코드 (API 테스트 › 실사용 화면) — L2 이상, Tailwind · sharedUI 둘 다 같은 케이스 폴더의 ui/ 에 써서 tsc 로 검사 */
