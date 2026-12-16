@@ -49,6 +49,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **목 서버 경로**: 생성 코드가 실제로 요청하는 경로(`stripPrefix` + `/` + 상대경로)와 입력 주소 그대로(`rawPath`) 둘 다 받는다 (`lib/mock.ts` 의 `routeRegExp`). 주소에 prefix 가 없는데 prefix 설정이 있으면 요청 경로가 입력 주소와 달라지기 때문.
 - **prefix 경고**: 프로젝트 설정의 prefix 가 이 API 주소에 없으면(`prefixMissing`) ③ 서버 칸에 경고 + "prefix 비우기" (비우면 "API 연동" 설정에도 저장).
 - **순서 바꾸기**: ① 테스트할 API 에 2개 이상 쌓여 있으면 끌어 놓기(⠿, HTML 드래그) 또는 ▲ ▼ 버튼으로 순서를 바꾼다 (`useApiTester.moveApi`). "API 연동" 의 쌓기 목록(`api-query:stack`)에 그대로 저장 → 출력 · 생성 순서도 같이 바뀐다. 선택 · 입력 값은 API 키 기준이라 유지.
+- **빼기**: 쌓인 API 가 있으면 각 행 오른쪽 **✕** 로 목록에서 뺀다 (`useApiTester.removeApi`, "API 연동" 쌓인 목록 칩의 ✕ 와 같음 — 확인 창 없음). `api-query:stack` 에 저장, 다 빼면 "API 연동" 의 현재 입력(`api-query:input`)으로 돌아간다. 고른 API 를 빼면 첫 API 가 선택된다.
 - **요청 값 저장**: ② 요청 값의 **저장** → `tester:values` 에 API 키별로 저장, 다른 화면에 다녀오거나 새로 고침해도 그 값으로 채운다 (저장 안 한 값은 화면을 떠나면 기본값). 입력칸 = 입력 중 값 → 저장값 → 기본값 순. 상태 안내: 저장 안 함 · 저장한 값 · 저장 후 바뀜. **저장 해제** 는 저장값만 지우고 지금 입력칸은 그대로. "기본값으로" 는 입력칸만 기본값으로.
 - **반환값 복사**: 실행 결과의 "반환값 — 훅의 data" 카드 오른쪽 위 **복사** → `JSON.stringify(data, null, 2)` (복사됨 ✓ 1.5초).
 - **열 때 선택**: 출력 패널의 "실행 테스트 ▶" 는 지금 입력 중인 API 를 `tester:selected` 에 넣고 이동한다. 위의 "← 이전 화면" 은 직전 메뉴로 돌아간다.
