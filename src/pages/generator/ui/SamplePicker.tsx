@@ -67,7 +67,7 @@ export function SamplePicker({ samples, needs, current, onPick }: { samples: Any
       float
       value={selected >= 0 ? String(selected) : ''}
       placeholder="예시 불러오기…"
-      addClass="w-[280px] shrink-0"
+      addClass="w-auto min-w-[200px] max-w-[min(36rem,60vw)] shrink-0"
       options={rows.map(({ i, p, c, need }) => ({
         value: String(i),
         lead: (
