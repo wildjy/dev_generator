@@ -3,6 +3,8 @@ import { cn } from '@/shared/ui/sharedUI/common/cn';
 import { menuHref, STORAGE_KEY } from '@/shared/config/storage';
 import { ButtonLink } from '@/shared/ui/sharedUI/Button';
 import { save } from '@/shared/lib/io';
+import { MOBILE_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
+import { ChipSwiper } from '@/shared/ui';
 import type { StackProps } from '../model/types';
 
 /** 쌓인 목록 — 출력할 때마다 추가/갱신, 같은 도메인은 한 파일로 합쳐진다 */
@@ -10,6 +12,8 @@ export function StackBar({ stack }: { stack: StackProps }) {
   const { items, currentIndex, focusKey, needs } = stack;
   /** 끌고 있는 칩 · 놓을 자리 */
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  /** 모바일은 터치로 좌우 넘기기 — 끌어 놓기는 끈다 */
+  const mobile = useMediaQuery(MOBILE_QUERY);
   /** API 테스트 링크를 누를 때 — 지금 입력 중인 API 를 선택해 둔다 (전에 고른 API 가 남아 엉뚱한 API 가 실행되지 않게). 이동은 링크(#/api-test)가 한다 */
   const pickCurrent = () => {
     if (currentIndex >= 0) save(STORAGE_KEY.tester.selected, items[currentIndex].key);
@@ -48,8 +52,9 @@ export function StackBar({ stack }: { stack: StackProps }) {
         )}
       </div>
       {items.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          <li>
+        /* 칩 줄 — 모바일은 좌우로 넘긴다 (끌어 놓기 대신 고른 칩의 ◀ ▶) */
+        <ChipSwiper role="list" aria-label="쌓인 API" gap={6} active={focusKey === null ? 0 : items.findIndex((it) => it.key === focusKey) + 1}>
+          <div role="listitem">
             <button
               type="button"
               aria-pressed={focusKey === null}
@@ -59,13 +64,14 @@ export function StackBar({ stack }: { stack: StackProps }) {
             >
               전체
             </button>
-          </li>
+          </div>
           {items.map((it, i) => {
             const on = it.key === focusKey;
             return (
-            <li
+            <div
+              role="listitem"
               key={it.key}
-              draggable={items.length > 1}
+              draggable={!mobile && items.length > 1}
               onDragStart={(e) => {
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', it.key);
@@ -84,7 +90,7 @@ export function StackBar({ stack }: { stack: StackProps }) {
               onDragEnd={() => setDrag(null)}
               className={cn(
                 'flex items-center rounded-md border text-2xs font-mono',
-                items.length > 1 && 'cursor-grab active:cursor-grabbing',
+                !mobile && items.length > 1 && 'cursor-grab active:cursor-grabbing',
                 drag?.from === i && 'opacity-40',
                 drag && drag.over === i && drag.from !== i && 'ring-2 ring-blue-800 ring-offset-1',
                 on ? 'border-blue-800 bg-blue-800 text-white' : i === currentIndex ? 'border-blue-800 bg-white text-blue-800' : 'border-grayBlue-200 bg-white text-gray-700',
@@ -106,10 +112,10 @@ export function StackBar({ stack }: { stack: StackProps }) {
               <button type="button" title="목록에서 빼기" aria-label={`${it.label} 빼기`} onClick={() => stack.onRemove(i)} className={cn('px-1.5 py-1 hover:text-red-700', on ? 'text-blue-100' : 'text-gray-400')}>
                 ✕
               </button>
-            </li>
+            </div>
             );
           })}
-        </ul>
+        </ChipSwiper>
       )}
       {needs.length > 0 && (
         <div role="status" className="flex flex-col gap-1 rounded-md border border-[#f5c46b] bg-[#fff7e6] px-2.5 py-2">

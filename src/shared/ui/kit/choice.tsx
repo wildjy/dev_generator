@@ -4,8 +4,9 @@ import type { ChangeEvent, ReactNode } from 'react';
 import { DropDown } from '../sharedUI/DropDown/DropDown';
 import { Chip } from '../sharedUI/Chip/Chip';
 import { cn } from '../sharedUI/common/cn';
+import { ChipSwiper } from './swipe';
 
-/** 단일 선택 칩 그룹 (sharedUI Chip · filter) */
+/** 단일 선택 칩 그룹 (sharedUI Chip · filter) — 모바일은 아래로 쌓지 않고 좌우로 넘긴다 (ChipSwiper) */
 export function ChipGroup<T extends string | number>({
   options,
   value,
@@ -16,7 +17,7 @@ export function ChipGroup<T extends string | number>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="radiogroup">
+    <ChipSwiper role="radiogroup">
       {options.map((o) => (
         <Chip
           key={String(o.value)}
@@ -30,7 +31,7 @@ export function ChipGroup<T extends string | number>({
           title={o.label}
         />
       ))}
-    </div>
+    </ChipSwiper>
   );
 }
 

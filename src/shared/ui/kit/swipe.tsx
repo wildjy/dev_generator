@@ -1,0 +1,175 @@
+/** 모바일 좌우 넘기기 — 칩 줄 (swiper) · 좌우 분할 화면 전환 */
+import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { FreeMode } from 'swiper/modules';
+import type { Swiper as SwiperClass } from 'swiper';
+import 'swiper/css';
+import 'swiper/css/free-mode';
+import { cn } from '../sharedUI/common/cn';
+import { MOBILE_QUERY, STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
+
+/**
+ * 칩 줄 — 넓은 화면은 줄바꿈(flex-wrap), 모바일(sm 미만)은 아래로 쌓지 않고 좌우로 넘긴다 (swiper freeMode).
+ * role · aria 는 바깥 상자에 (예: radiogroup).
+ */
+export function ChipSwiper({
+  children,
+  addClass,
+  gap = 8,
+  active,
+  ...aria
+}: {
+  children: ReactNode;
+  addClass?: string;
+  gap?: number;
+  /** 이 순번의 칩이 보이게 넘긴다 (고른 칩이 화면 밖일 때) */
+  active?: number;
+  role?: string;
+  'aria-label'?: string;
+}) {
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const items = Children.toArray(children);
+  const swiper = useRef<SwiperClass | null>(null);
+  /** 넘길 칩이 남은 쪽 — 그 가장자리를 흐리게 (더 있다는 표시) */
+  const [edge, setEdge] = useState({ start: false, end: false });
+  const syncEdge = (sw: SwiperClass) => setEdge({ start: !sw.isBeginning, end: !sw.isEnd && !sw.isLocked });
+  useEffect(() => {
+    if (mobile && active !== undefined && active >= 0) swiper.current?.slideTo(Math.max(0, active - 1));
+  }, [mobile, active]);
+  if (!mobile) {
+    return (
+      <div className={cn('flex flex-wrap items-center', addClass)} style={{ gap }} {...aria}>
+        {items}
+      </div>
+    );
+  }
+  return (
+    <div
+      className={cn('min-w-0 w-full', addClass)}
+      style={
+        edge.start || edge.end
+          ? { maskImage: `linear-gradient(to right, ${edge.start ? 'transparent, black 20px' : 'black'}, ${edge.end ? 'black calc(100% - 28px), transparent' : 'black'})` }
+          : undefined
+      }
+      {...aria}
+    >
+      <Swiper
+        modules={[FreeMode]}
+        freeMode
+        slidesPerView="auto"
+        spaceBetween={gap}
+        onSwiper={(sw) => {
+          swiper.current = sw;
+          syncEdge(sw);
+        }}
+        onProgress={syncEdge}
+        onResize={syncEdge}
+        onUpdate={syncEdge}
+        className="!mx-0 !overflow-hidden"
+        data-chip-swiper
+      >
+        {items.map((c, i) => (
+          <SwiperSlide key={i} className="!w-auto !flex items-center">
+            {c}
+          </SwiperSlide>
+        ))}
+      </Swiper>
+    </div>
+  );
+}
+
+/**
+ * 좌우 분할 화면 (입력 | 결과).
+ * 넓은 화면은 그대로 두 칸(.split). 한 줄로 쌓이는 넓이(1100px 이하)에서는 한 번에 한 쪽만 보이고,
+ * 위에 붙은 "입력 | 결과" 전환 줄로 바꾼다. showRightKey 가 바뀌면(출력 ▶ · 테스트 실행 ▶) 결과 쪽이 오른쪽에서 밀려 들어오며 맨 위로.
+ * 입력으로 돌아가면 보던 위치로 되돌린다.
+ */
+export function SplitPanes({
+  left,
+  right,
+  leftLabel,
+  rightLabel,
+  showRightKey,
+  showLeftKey = 0,
+  rightClass,
+}: {
+  left: ReactNode;
+  right: ReactNode;
+  leftLabel: ReactNode;
+  rightLabel: ReactNode;
+  /** 바뀔 때마다 결과 쪽으로 (0 = 처음) */
+  showRightKey: number;
+  /** 바뀔 때마다 입력 쪽으로 (예: 결과 화면의 "예시에서 불러오기" — 출력 ▶ 은 입력 쪽에 있으므로) */
+  showLeftKey?: number;
+  rightClass?: string;
+}) {
+  const stacked = useMediaQuery(STACKED_QUERY);
+  const [pane, setPane] = useState<'left' | 'right'>('left');
+  const [anim, setAnim] = useState('');
+  const leftScroll = useRef(0);
+  const go = (to: 'left' | 'right') => {
+    if (to === pane) return;
+    if (to === 'right') leftScroll.current = window.scrollY;
+    setAnim(to === 'right' ? 'pane-in-right' : 'pane-in-left');
+    setPane(to);
+  };
+  // 출력 · 실행 → 결과 쪽으로
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (stacked) go('right');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showRightKey]);
+  const firstLeft = useRef(true);
+  useEffect(() => {
+    if (firstLeft.current) {
+      firstLeft.current = false;
+      return;
+    }
+    if (stacked) go('left');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showLeftKey]);
+  // 바뀐 쪽의 맨 위(결과) · 보던 위치(입력)로
+  useLayoutEffect(() => {
+    if (!stacked) return;
+    window.scrollTo({ top: pane === 'right' ? 0 : leftScroll.current });
+  }, [pane, stacked]);
+
+  if (!stacked) {
+    return (
+      <div className="split">
+        {left}
+        <div className={cn('min-w-0', rightClass)}>{right}</div>
+      </div>
+    );
+  }
+  const tab = (id: 'left' | 'right', label: ReactNode) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={pane === id}
+      onClick={() => go(id)}
+      className={cn('flex-1 rounded-md px-3 py-1.5 text-sm', pane === id ? 'bg-white font-semi text-blue-800 shadow-sm' : 'text-gray-600')}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <>
+      {/* 입력 | 결과 전환 줄 — 툴바 바로 아래에 붙어 있다 */}
+      <div className="sticky top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px))] z-20 bg-[#f4f5f7] px-4 pt-2 sm:px-5">
+        <div role="tablist" aria-label="입력 · 결과 전환" className="flex gap-1 rounded-lg bg-grayBlue-100 p-1">
+          {tab('left', leftLabel)}
+          {tab('right', rightLabel)}
+        </div>
+      </div>
+      <div className="split overflow-x-clip">
+        <div className={cn('min-w-0', pane === 'left' ? anim : 'hidden')}>{left}</div>
+        <div className={cn('min-w-0', rightClass, pane === 'right' ? anim : 'hidden')}>{right}</div>
+      </div>
+    </>
+  );
+}

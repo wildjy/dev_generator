@@ -1,5 +1,5 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
-import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, ToolButton } from '@/shared/ui';
+import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, SplitPanes, ToolButton } from '@/shared/ui';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { OutputPanel } from '@/widgets/output-panel';
 import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
@@ -10,7 +10,7 @@ import { SamplePicker } from './SamplePicker';
  * 어떤 생성기(Generator 플러그인)든 같은 화면으로 돌린다.
  */
 export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
-  const { focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
+  const { loadSeq, outputSeq, focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -39,24 +39,32 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
         <ToolButton onClick={() => setDialog('reset')}>초기화</ToolButton>
       </PageToolbar>
 
-      <div className="split">
-        <div className="flex flex-col gap-3 min-w-0">
-          <Form value={input} onChange={setInput} settings={settings} onSettingsChange={setSettings} />
-          <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
-            {errors.length > 0 && <Notice tone="error" items={errors} />}
-            <PrimaryButton onClick={generate}>
-              출력 ▶{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
-              <span className="ml-2 text-2xs font-normal opacity-70">Ctrl + Enter</span>
-            </PrimaryButton>
+      {/* 입력 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 출력 ▶ 하면 결과가 밀려 들어오며 맨 위로 */}
+      <SplitPanes
+        showRightKey={outputSeq}
+        showLeftKey={loadSeq}
+        leftLabel="입력"
+        rightLabel={<>결과{stackCount > 0 && <span className="ml-1.5 rounded-full bg-blue-800 px-1.5 text-2xs font-semi text-white">{stackCount}</span>}</>}
+        rightClass="lg:sticky lg:top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)]"
+        left={
+          <div className="flex flex-col gap-3 min-w-0">
+            <Form value={input} onChange={setInput} settings={settings} onSettingsChange={setSettings} />
+            <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
+              {errors.length > 0 && <Notice tone="error" items={errors} />}
+              <PrimaryButton onClick={generate}>
+                출력 ▶{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
+                <span className="ml-2 text-2xs font-normal opacity-70">Ctrl + Enter</span>
+              </PrimaryButton>
+            </div>
           </div>
-        </div>
-        <div className="lg:sticky lg:top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)] min-w-0">
+        }
+        right={
           <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} variantGroups={gen.variants} variants={variants} onVariant={setVariant} emptyGuide={gen.emptyGuide} stale={stale} onGenerate={generate} stack={stackProps} focusResult={focusResult}
             filesAside={gen.FilesAside ? <gen.FilesAside settings={settings} onSettingsChange={setSettings} /> : undefined}
             preview={gen.Preview && result && generatedInput ? <gen.Preview input={generatedInput} settings={settings} level={level} variants={variants} result={result} /> : undefined}
           />
-        </div>
-      </div>
+        }
+      />
 
       {/* 프로젝트 설정 */}
       <Modal

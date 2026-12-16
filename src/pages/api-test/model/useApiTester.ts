@@ -131,9 +131,12 @@ export function useApiTester() {
     return errors.length ? null : values;
   };
 
+  /** 실행을 시작할 때마다 1 씩 — 좁은 화면에서 결과 쪽으로 넘기는 신호 (SplitPanes showRightKey) */
+  const [runSeq, setRunSeq] = useState(0);
   const run = async () => {
     const values = prepare();
     if (!values) return;
+    setRunSeq((n) => n + 1);
     setRunning('run');
     setMatrix(null);
     let r = await runTest({ files, settings, level, spec: cur.spec, input: cur.input, all, values, mode, scenario, baseUrl, headers });
@@ -162,6 +165,7 @@ export function useApiTester() {
   const runAll = async () => {
     const values = prepare();
     if (!values) return;
+    setRunSeq((n) => n + 1);
     setRunning('all');
     const out: RunResult[] = [];
     for (const sc of SCENARIOS) {
@@ -215,6 +219,6 @@ export function useApiTester() {
 
   const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
 
-  return { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, removeApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+  return { runSeq, applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, removeApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
 }
 

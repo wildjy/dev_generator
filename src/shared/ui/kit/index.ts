@@ -16,3 +16,4 @@ export * from './tone';
 export * from './badges';
 export * from './layout';
 export * from './Modal';
+export * from './swipe';

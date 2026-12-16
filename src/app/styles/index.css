@@ -130,3 +130,10 @@ input.ptext-body { color: #b45309; font-weight: 600; }
 }
 .plain-table th { background-color: #f6f7f9; }
 .plain-table tbody tr { border-top: 1px solid #e8ebf0; }
+
+/* ── 좌우 분할(SplitPanes) 화면 전환 — 결과는 오른쪽에서, 입력은 왼쪽에서 밀려 들어온다 */
+@keyframes pane-in-right { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pane-in-left { from { transform: translateX(-32px); opacity: 0; } to { transform: none; opacity: 1; } }
+.pane-in-right { animation: pane-in-right 0.26s ease-out; }
+.pane-in-left { animation: pane-in-left 0.26s ease-out; }
+@media (prefers-reduced-motion: reduce) { .pane-in-right, .pane-in-left { animation: none; } }

@@ -73,10 +73,15 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const currentChanged = currentIndex >= 0 && JSON.stringify(stack[currentIndex]) !== JSON.stringify(input);
   const stale = canStack ? currentChanged : snapshot !== null && snapshot !== JSON.stringify(input);
 
+  /** 출력에 성공할 때마다 1 씩 — 좁은 화면에서 결과 쪽으로 넘기는 신호 (SplitPanes showRightKey) */
+  const [outputSeq, setOutputSeq] = useState(0);
+  /** 결과 화면에서 입력창에 불러올 때마다 1 씩 — 좁은 화면에서 입력 쪽으로 (SplitPanes showLeftKey) */
+  const [loadSeq, setLoadSeq] = useState(0);
   const generate = () => {
     const errs = gen.validate(input);
     setErrors(errs);
     if (errs.length) return;
+    setOutputSeq((n) => n + 1);
     if (!canStack) {
       setSnapshot(JSON.stringify(input));
       return;
@@ -106,6 +111,7 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
           const hit = gen.findItem?.(name, stack);
           if (!hit) return notify(`"${name}" 을(를) 예시 · Swagger 문서에서 찾지 못했습니다 — 직접 입력해 출력 ▶ 으로 쌓으세요.`);
           setInput(JSON.parse(JSON.stringify(hit.input)));
+          setLoadSeq((n) => n + 1);
           notify(`"${name}" 을(를) ${hit.from}에서 입력창에 불러왔습니다 — 출력 ▶ 을 누르면 쌓입니다.`);
         },
         onMove: (from: number, to: number) => {
@@ -209,5 +215,5 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
 
   /** 마지막으로 출력한 입력 (미리 보기용 — 쌓기 생성기는 지금 입력) */
   const generatedInput = useMemo(() => (canStack ? input : snapshot ? JSON.parse(snapshot) : null), [canStack, input, snapshot]);
-  return { focusResult, generatedInput, stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
+  return { loadSeq, outputSeq, focusResult, generatedInput, stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
 }
