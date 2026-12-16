@@ -2,7 +2,8 @@
  * API 테스트 페이지.
  * "API 연동" 에서 쌓은 API 의 생성 코드를 그대로 실행해 결과 · 오류 · 타입을 눈으로 확인한다.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
 import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
 import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import type { Level } from '@/shared/lib/generator';
@@ -22,6 +23,13 @@ export function ApiTestPage() {
   /** 쌓인 API 끌어 놓기 — 잡은 자리 · 놓을 자리 */
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  /** 사용 가이드 팝업 */
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guide = useMemo(() => buildApiGuide(cur.input, cur.spec), [cur.input, cur.spec]);
+  // 본문 필드는 JSON 칸 안이라 여기서는 입력칸(경로 · 쿼리 · 본문 행 · 조건)만 점검한다
+  const badInputs = [...guide.required, ...guide.optional]
+    .filter((it) => it.where !== 'body' || cur.spec.bodyMode === 'rows')
+    .filter((it) => checkGuideValue(it, texts[it.name]) !== null);
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -108,6 +116,18 @@ export function ApiTestPage() {
                         </button>
                       </span>
                     )}
+                    <button
+                      type="button"
+                      title="이 API 의 사용 가이드"
+                      aria-label={`${spec.fnName} 사용 가이드`}
+                      onClick={() => {
+                        setSelKey(k);
+                        setGuideOpen(true);
+                      }}
+                      className="shrink-0 rounded-md border border-grayBlue-200 px-1.5 py-1 text-2xs text-gray-600 hover:border-blue-800 hover:text-blue-800"
+                    >
+                      가이드
+                    </button>
                     {stack.length > 0 && (
                       <button type="button" title="목록에서 빼기" aria-label={`${spec.fnName} 빼기`} onClick={() => removeApi(i)} className="px-1.5 py-1 text-gray-400 hover:text-red-700">
                         ✕
@@ -126,6 +146,11 @@ export function ApiTestPage() {
             step={2}
             tone="violet"
             title="요청 값"
+            aside={
+              <ToolButton mode="tertiary" addClass="h-8 text-xs" onClick={() => setGuideOpen(true)}>
+                사용 가이드
+              </ToolButton>
+            }
             desc={
               <>
                 <span className="font-mono">{cur.spec.method} {cur.spec.rawPath}</span> — 선택 파라미터는 비워 두면 넘기지 않습니다.
@@ -145,6 +170,7 @@ export function ApiTestPage() {
                       <InBadge where={r.in} /> <span className="font-mono">{r.type}</span>
                       {r.type.endsWith('[]') ? ' · 쉼표로 구분' : ''}
                       {r.desc ? ` · ${r.desc}` : ''}
+                      {[...ruleTexts(r.rules, r.type.endsWith('[]')), ...(r.enum?.length ? [`고르기: ${r.enum.join(' · ')}`] : [])].map((t) => ` · ${t}`).join('')}
                     </>
                   }
                 >
@@ -169,6 +195,14 @@ export function ApiTestPage() {
                 </Field>
               )}
             </div>
+            {badInputs.length > 0 && (
+              <p className="text-2xs text-red-700">
+                규칙에 맞지 않는 값: {badInputs.map((it) => `${it.name} — ${checkGuideValue(it, texts[it.name])}`).join(' / ')}{' '}
+                <button type="button" className="underline" onClick={() => setGuideOpen(true)}>
+                  사용 가이드에서 보기
+                </button>
+              </p>
+            )}
             {(cur.spec.bodyMode === 'exampleFields' || cur.spec.bodyMode === 'exampleWhole') && (
               <Field label="요청 본문 (JSON)" hint={`타입 ${cur.spec.bodyTypeName}`}>
                 <TextArea mono rows={8} value={texts.__body ?? ''} onChange={(e) => setText('__body', e.target.value)} />
@@ -408,6 +442,15 @@ export function ApiTestPage() {
           )}
         </div>
       </div>
+      <ApiGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        input={cur.input}
+        spec={cur.spec}
+        context="api-test"
+        current={texts}
+        onFill={(fill) => setTextsByApi({ ...textsByApi, [apiItemKey(cur.input)]: { ...texts, ...fill } })}
+      />
     </div>
   );
 }

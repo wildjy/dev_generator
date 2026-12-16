@@ -183,6 +183,12 @@ try {
   await sleep(400);
   await shot('14-test-form.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement])`);
   await shot('15-test-result.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement.nextElementSibling], 0, 1000)`);
+  // 사용 가이드 팝업 (요청 값 머리의 버튼)
+  await click('사용 가이드');
+  await sleep(700);
+  await shot('14b-test-guide.webp', `window.__g.rect([[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('사용 가이드')).closest('[class*="w-[92vw]"]')], 8)`);
+  await click('닫기');
+  await sleep(400);
   await click('시나리오 전체');
   await waitFor(`!document.body.innerText.includes('실행 중…') && document.body.innerText.includes('시나리오 전체 —')`, 60000);
   await sleep(400);

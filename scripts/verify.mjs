@@ -25,6 +25,7 @@ await build({
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
       "export { usageViews } from './features/api-test/lib/usage';",
+      "export { buildApiGuide, checkGuideValue, descOptions, ruleTexts } from './entities/api/lib/guide';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -35,7 +36,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -253,6 +254,70 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
   console.log(ruleFails.length ? `   ✘ Swagger 값 제약 ${ruleCases.length}개 중 ${ruleFails.length}개 실패` : `   ✔ Swagger 값 제약 ${ruleCases.length}개 모두 통과 (길이 · 범위 · 패턴 · 형식 · 배열 개수 · 파라미터 제약 · 선택지)`);
   for (const [name, got, exp] of ruleFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
   if (ruleFails.length) process.exitCode = 1;
+}
+// 사용 가이드 (API 테스트 · 상태 · 폼의 팝업) — 필수 · 선택 나누기, 예시 값이 자기 규칙을 지키는지, 요청 주소 · 채우기 값
+{
+  const fails = [];
+  const unit = [
+    ['규칙 문장 범위 · 정수', JSON.stringify(ruleTexts({ integer: true, min: 1, max: 100 }, false)), '["정수","1 ~ 100"]'],
+    ['규칙 문장 길이 · 형식', JSON.stringify(ruleTexts({ maxLength: 50, format: 'email' }, false)), '["50자 이하","이메일 형식"]'],
+    ['규칙 문장 배열 개수', JSON.stringify(ruleTexts({ minItems: 1, maxItems: 5 }, true)), '["1 ~ 5개"]'],
+    ['설명에 적힌 값', JSON.stringify(descOptions("정렬 ('latest' | 'price')")), '["latest","price"]'],
+    ['설명에 값 하나뿐', JSON.stringify(descOptions("기본값 'latest'")), '[]'],
+  ];
+  for (const [name, got, exp] of unit) if (got !== exp) fails.push(`${name}: ${got} (기대 ${exp})`);
+  const item = (p) => ({ name: 'x', where: 'query', type: 'number', required: false, desc: '', rules: [], options: [], example: '', ifEmpty: '', raw: { prim: 'number', array: false }, ...p });
+  const checks = [
+    ['필수 빈 값', checkGuideValue(item({ required: true }), ''), true],
+    ['선택 빈 값', checkGuideValue(item({}), ' '), false],
+    ['범위 밖', checkGuideValue(item({ raw: { prim: 'number', array: false, rules: { min: 1, max: 10 } } }), '11'), true],
+    ['정수 아님', checkGuideValue(item({ raw: { prim: 'number', array: false, rules: { integer: true } } }), '1.5'), true],
+    ['선택지 밖', checkGuideValue(item({ options: ['A', 'B'], raw: { prim: 'string', array: true } }), 'A, C'), true],
+    ['배열 개수', checkGuideValue(item({ raw: { prim: 'string', array: true, rules: { maxItems: 1 } } }), 'a, b'), true],
+    ['이메일', checkGuideValue(item({ raw: { prim: 'string', array: false, rules: { format: 'email' } } }), 'abc'), true],
+    ['패턴 맞음', checkGuideValue(item({ raw: { prim: 'string', array: false, rules: { pattern: '^[A-Z]+$' } } }), 'AB'), false],
+  ];
+  for (const [name, got, bad] of checks) if ((got !== null) !== bad) fails.push(`점검 ${name}: ${got}`);
+  // 덮어쓰기 (상태 · 폼 ③ 입력칸) — 필수 바꾸기 · 규칙에 맞게 예시 다시 고르기 · 라벨
+  {
+    const sample = API_SAMPLES.map((x) => x.input()).find((i) => i.params.some((p) => p.in === 'query' && !p.required && p.type === 'number'));
+    if (sample) {
+      const spec = buildSpec(sample, settings, 2);
+      const q = sample.params.find((p) => p.in === 'query' && !p.required && p.type === 'number');
+      const g = buildApiGuide(sample, spec, { [q.name]: { required: true, rules: { integer: true, min: 5, max: 9 }, label: '라벨' } });
+      const it = g.required.find((x) => x.name === q.name);
+      if (!it) fails.push(`덮어쓰기: ${q.name} 이(가) 꼭 넣을 값으로 옮겨지지 않음`);
+      else {
+        if (checkGuideValue(it, it.example) || !it.rules.includes('5 ~ 9')) fails.push(`덮어쓰기: 예시가 규칙(5~9)에 맞게 바뀌지 않음 (${it.example})`);
+        if (!it.desc.startsWith('라벨')) fails.push(`덮어쓰기: 라벨이 설명에 없음 (${it.desc})`);
+      }
+    } else fails.push('덮어쓰기: 검사할 예시(선택 숫자 쿼리)가 없음');
+  }
+  const inputs = [...API_SAMPLES.map((x) => x.input()), ...openapiSets.flatMap((o) => o.conv.map((c) => c.input))];
+  let items = 0;
+  for (const input of inputs) {
+    const spec = buildSpec(input, settings, 2);
+    const g = buildApiGuide(input, spec);
+    const tag = `${input.method} ${input.fnName}`;
+    const rows = [...spec.pathParams, ...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])];
+    for (const r of rows) {
+      const req = r.in === 'path' || r.required;
+      if (!(req ? g.required : g.optional).some((it) => it.name === r.name)) fails.push(`${tag}: ${r.name} 이(가) ${req ? '꼭 넣을 값' : '선택 값'}에 없음`);
+      if (!(r.name in g.fill)) fails.push(`${tag}: 채우기 값에 ${r.name} 없음`);
+    }
+    for (const it of [...g.required, ...g.optional, ...(g.gate ? [g.gate] : [])]) {
+      if (it.raw.prim === 'other') continue;
+      items++;
+      const err = checkGuideValue(it, it.example);
+      if (err) fails.push(`${tag}: ${it.name} 예시 "${it.example}" — ${err}`);
+    }
+    if (/[{}]/.test(g.requestLine)) fails.push(`${tag}: 요청 주소에 채우지 못한 자리 ${g.requestLine}`);
+    if ((spec.bodyMode === 'exampleFields' || spec.bodyMode === 'exampleWhole') && !g.fill.__body) fails.push(`${tag}: 본문 채우기 값 없음`);
+    if (spec.enabledBy && g.fill[spec.enabledBy] === undefined) fails.push(`${tag}: enabled 조건 채우기 값 없음`);
+  }
+  console.log(fails.length ? `   ✘ 사용 가이드 ${fails.length}개 실패` : `   ✔ 사용 가이드 통과 — API ${inputs.length}개 · 예시 값 ${items}개가 자기 규칙에 맞음 (필수 · 선택 나누기 · 요청 주소 · 채우기 값 · 점검 ${unit.length + checks.length}개)`);
+  for (const m of fails.slice(0, 30)) console.log(`     - ${m}`);
+  if (fails.length) process.exitCode = 1;
 }
 if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argOf('--openapi')), argOf('--unwrap'), process.argv.includes('--singles'));
 

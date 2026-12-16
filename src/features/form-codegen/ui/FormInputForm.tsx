@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { type ApiInput, defaultApiInput } from '@/entities/api';
+import { useMemo, useState } from 'react';
+import { type ApiInput, ApiGuideModal, type GuideOverride, buildSpec, defaultApiInput, defaultApiSettings } from '@/entities/api';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
 import { loadRaw } from '@/shared/lib/io';
 import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
@@ -38,6 +38,21 @@ function RulesInput({ field, onChange }: { field: FormField; onChange: (p: Parti
 export function FormInputForm({ value: v, onChange }: { value: FormInput; onChange: (next: FormInput) => void; settings: FormSettings }) {
   const [stack, setStack] = useState<ApiInput[]>(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })));
   const [picked, setPicked] = useState('');
+  /** 사용 가이드 팝업 — 가져온 API 의 필수 · 선택 값 · 규칙 · 응답 */
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideSpec = useMemo(() => (v.api ? buildSpec(v.api, defaultApiSettings(), 2) : null), [v.api]);
+  // ③ 입력칸 설정을 가이드에 덮어쓴다 — 이 값들이 실제 입력칸 · 검증 규칙이 된다
+  const guideOverrides = useMemo(
+    () =>
+      Object.fromEntries(
+        v.fields
+          .filter((f) => f.name.trim())
+          .map((f) => [f.name.trim(), { required: f.required, rules: f.rules, label: f.label, ...(f.options.trim() ? { options: f.options.split(',').map((o) => o.trim()).filter(Boolean) } : {}) }] as [string, GuideOverride])
+          // ④ 입력칸이 없는 값 — 예시 값 그대로 보낸다
+          .concat(v.fixed.map((x) => [x.name, { label: '입력칸 없음 — ④ 의 예시 값 그대로 보냄' }] as [string, GuideOverride])),
+      ),
+    [v.fields, v.fixed],
+  );
   const set = <K extends keyof FormInput>(k: K, val: FormInput[K]) => onChange({ ...v, [k]: val });
   const setField = (id: string, p: Partial<FormField>) => set('fields', v.fields.map((f) => (f.id === id ? { ...f, ...p } : f)));
   const move = (id: string, d: -1 | 1) => {
@@ -87,6 +102,9 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               <MethodPill method={v.api.method} />
               <span className="font-mono break-all">{apiPath(v.api)}</span>
               <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
+              <ToolButton mode="tertiary" addClass="h-8 text-xs" onClick={() => setGuideOpen(true)}>
+                사용 가이드
+              </ToolButton>
             </div>
             {v.api.description && <span className="text-2xs text-gray-500 break-words">{v.api.description}</span>}
             {v.api.purpose === 'query' && v.api.enabledBy.trim() && (
@@ -96,6 +114,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
             )}
           </div>
         )}
+        {v.api && guideSpec && <ApiGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} input={v.api} spec={guideSpec} context="state-form" overrides={guideOverrides} />}
         <span className="text-2xs text-gray-400">가져오면 파라미터 · 본문 필드가 입력칸으로, Swagger 의 값 제약 · 선택지가 규칙으로 채워집니다. 다시 가져오면 ③ 이 바뀝니다.</span>
       </Section>
 
