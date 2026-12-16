@@ -76,7 +76,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
           </div>
         ) : (
           <div className="flex flex-col md:flex-row md:items-start gap-2">
-            <DropSelect value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), lead: <MethodPill method={a.method} />, label: apiPath(a), desc: a.description }))} onChange={setPicked} addClass="md:flex-1" />
+            <DropSelect value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), lead: <MethodPill method={a.method} />, label: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
             <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" disabled={picked === ''} onClick={importApi}>
               가져오기
             </ToolButton>
