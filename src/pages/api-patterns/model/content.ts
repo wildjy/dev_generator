@@ -354,6 +354,14 @@ export const PATTERNS: DocChapter[] = [
           ['낙관적 업데이트 (`optimistic`)', '요청과 **동시에** 보낸 값을 캐시에 합치고, 실패하면 되돌린다. 끝나면 서버 값으로 다시 맞춘다', '좋아요 · 토글 · 수량 변경처럼 **즉시 반응**해야 하는 작은 변경', '실패 시 화면이 되돌아가는 것을 사용자에게 알려야 함'],
         ],
       },
+      {
+        type: 'tip',
+        tone: 'info',
+        items: [
+          '**요청 본문 ≠ 응답**: 요청 본문은 "무엇을 바꿀지"(일부), 응답은 서버가 처리한 "뒤의 결과"입니다. 예) 주문 상태 변경은 `{ status, reason }` 만 보내고, 응답은 바뀐 주문 상세 전체(`orderId` · `status` · `ordererName` · `totalPrice` · `updatedAt`)를 받습니다 — `reason` 은 응답에 없고, `updatedAt` 은 서버가 찍습니다.',
+          '**응답으로 덮어쓰기** 는 그 **응답**을 상세 캐시에 넣고, **낙관적 업데이트** 는 응답을 기다리지 않고 **보낸 요청 값**을 상세 캐시에 먼저 합칩니다.',
+        ],
+      },
       { type: 'h', text: 'mutationOptions + 무효화 (L4)' },
       { type: 'code', title: '생성 결과 (L4 · 상품 삭제)', code: gen([sample('상품 목록', { infinite: '' }), sample('상품 삭제')], 4, 'mutations', { pick: ['export const productMutations', 'export const useDeleteProductMutation'] }) },
       { type: 'h', text: '응답으로 덮어쓰기 (setData)' },

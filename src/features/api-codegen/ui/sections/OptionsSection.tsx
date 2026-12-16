@@ -115,7 +115,7 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
             {v.cacheMode && (
               <Field
                 label="갱신할 조회 함수명"
-                hint={v.cacheMode === 'setData' ? '응답 타입이 그 조회와 같아야 합니다 (예: 수정 → 상세 조회). 조회 API 를 먼저 쌓아 두세요.' : '요청 값을 그 조회 캐시에 먼저 합치고, 실패하면 되돌립니다. 조회 API 를 먼저 쌓아 두세요.'}
+                hint={v.cacheMode === 'setData' ? '서버가 돌려준 변경 후 결과(응답)를 그 조회 캐시에 그대로 넣습니다 — 응답 타입이 그 조회와 같아야 합니다 (예: 수정 → 상세 조회). 조회 API 를 먼저 쌓아 두세요.' : '응답을 기다리지 않고 보낸 요청 값을 그 조회 캐시에 먼저 합치고, 실패하면 되돌립니다. 조회 API 를 먼저 쌓아 두세요.'}
               >
                 <Input mono value={v.cacheTarget ?? ''} onChange={(e) => set('cacheTarget', e.target.value)} placeholder="getProduct" />
               </Field>

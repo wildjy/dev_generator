@@ -175,6 +175,23 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
         ],
       },
       {
+        type: 'table',
+        head: ['', '요청 본문 (7)', '응답 (6)'],
+        rows: [
+          ['뜻', '**무엇을 바꿀지** — 바꿀 부분만', '**바뀐 뒤의 결과** — 서버가 처리하고 돌려준 값'],
+          ['예: 주문 상태 변경 `PATCH /orders/{orderId}/status`', '`{ "status": "CANCELED", "reason": "고객 요청" }`', '`{ "orderId", "status": "CANCELED", "ordererName", "totalPrice", "updatedAt" }` — 주문 상세 전체'],
+          ['값은 어디서', '화면 · 사용자가 넣은 값', '주소의 `{orderId}` 로 고른 주문 + 서버에 원래 있던 값 + 반영된 `status` + 서버가 찍은 `updatedAt`'],
+        ],
+      },
+      {
+        type: 'tip',
+        tone: 'info',
+        items: [
+          '응답은 요청 본문과 **합쳐진 값이 아닙니다**. 요청에 있던 값이 응답에 없을 수도 있고(`reason` — 서버가 따로 기록만 함), 요청에 없던 값이 응답에 있을 수도 있습니다(`ordererName` · `updatedAt`). 응답 칸에는 Swagger 의 **응답 예시를 그대로** 넣으세요.',
+          '그래서 변경 API 의 응답이 상세 조회와 같은 모양이면 **응답으로 덮어쓰기** 로 상세 화면을 바로 바꿀 수 있습니다. 요청 값을 화면에 먼저 합쳐 보여 주는 것은 **낙관적 업데이트** 입니다 (아래 옵션 · 패턴 가이드).',
+        ],
+      },
+      {
         type: 'tip',
         tone: 'info',
         items: ['입력은 언제든 바꿔도 됩니다. 바꾸면 오른쪽 결과 위에 "입력이 바뀌었습니다" 가 뜨고, **출력 ▶** 을 다시 누르면 반영됩니다.'],
