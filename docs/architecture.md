@@ -26,7 +26,7 @@ scripts/
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
 - **생성 코드의 대상**: `ky` 1.14.3 · `@tanstack/react-query` 5.90.20 (실행 검사도 이 버전으로 돌린다).
-- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `ToolLink`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, `float` 이면 띄움 — 툴바 예시 불러오기 `SamplePicker`), `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
+- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `ToolLink`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, `float` 이면 띄움 — 툴바 예시 불러오기 `SamplePicker` — 지금 입력의 API 를 선택 상태로), `Input`, `TextArea`, `Field`, `Section`, `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
 
 ## 폴더 (FSD · Feature-Sliced Design)
 
