@@ -14,6 +14,8 @@ export const HINTS: Record<string, Hint> = {
     body: '',
     response: '[\n  { "id": 101, "name": "무선 키보드", "price": 39000 }\n]',
     note: 'GET 은 조회용만 가능 — 파라미터는 path / query 로 전달',
+    req: '',
+    resp: '응답 = 조회 결과 그대로입니다. 목록이면 배열이거나 { items, totalCount } 같은 객체 — Swagger 예시 모양 그대로 넣고, { code, message, data } 로 감싸져 있으면 래퍼 해제 키에 data 를 넣습니다.',
   },
   'POST:query': {
     url: 'POST /api/v1/products/search',
@@ -25,6 +27,8 @@ export const HINTS: Record<string, Hint> = {
     body: '{\n  "keyword": "키보드",\n  "categoryIds": [3, 7],\n  "page": 1\n}',
     response: '{\n  "total": 1,\n  "items": [{ "id": 101, "name": "무선 키보드" }]\n}',
     note: '검색 조건이 많아 body 로 받는 조회 API — useQuery 로 생성',
+    req: '요청 본문 = 검색 조건입니다 (바꿀 값이 아님). 서버 데이터가 바뀌지 않으므로 POST 여도 조회용(useQuery)이고, 조건이 바뀌면 queryKey 가 바뀌어 다시 조회합니다.',
+    resp: '응답 = 조건에 맞는 검색 결과입니다. 보낸 검색 조건이 응답에 다시 오지 않아도 됩니다.',
   },
   'POST:mutation': {
     url: 'POST /api/v1/orders',
@@ -36,6 +40,8 @@ export const HINTS: Record<string, Hint> = {
     body: '{\n  "productId": 101,\n  "quantity": 2\n}',
     response: '{\n  "orderId": "O-0001",\n  "status": "PENDING"\n}',
     note: '새 데이터 생성 — useMutation 으로 생성',
+    req: '요청 본문 = 새로 만들 값입니다. id · 생성일 · 상태처럼 서버가 정하는 값은 넣지 않습니다.',
+    resp: '응답 = 서버가 만든 결과입니다 — 보통 새 id(orderId) · 상태처럼 요청에 없던 값이 붙어 옵니다. 본문 없이 201 · 204 만 오면 비워 두세요(void). 새 목록은 응답이 아니라 무효화로 다시 불러옵니다.',
   },
   'PUT:mutation': {
     url: 'PUT /api/v1/products/{productId}',
@@ -47,6 +53,8 @@ export const HINTS: Record<string, Hint> = {
     body: '{\n  "name": "무선 키보드 v2",\n  "price": 42000,\n  "stock": 30\n}',
     response: '{\n  "id": 101,\n  "name": "무선 키보드 v2"\n}',
     note: '리소스 전체 교체 — 보통 path 로 대상 지정 + body 전체',
+    req: '요청 본문 = 바꾼 뒤의 전체 값입니다 (PUT 은 전체 교체 — 안 보낸 필드는 지워지거나 기본값이 될 수 있음). 대상 id 는 본문이 아니라 주소의 {productId} 로 보냅니다.',
+    resp: '응답 = 교체된 뒤의 결과입니다 (요청 본문을 되돌려 주는 것이 아님). 상세 조회와 같은 모양이면 응답으로 덮어쓰기로 상세 화면을 바로 바꿀 수 있습니다. 비어 있으면 void.',
   },
   'PATCH:mutation': {
     url: 'PATCH /api/v1/products/{productId}/stock',
@@ -58,6 +66,8 @@ export const HINTS: Record<string, Hint> = {
     body: '{\n  "stock": 30\n}',
     response: '',
     note: '일부 필드만 수정 — 바꿀 값만 body 로 전달',
+    req: '요청 본문 = 바꿀 필드만입니다 (PATCH 는 일부 수정 — 안 보낸 필드는 그대로). 대상 id 는 본문이 아니라 주소의 {…} 로 보냅니다.',
+    resp: '응답 = 서버가 처리한 뒤의 결과입니다 — 보낸 요청 본문과 합쳐진 값이 아닙니다 (예: 주문 상태 변경은 { status, reason } 만 보내도 응답은 바뀐 주문 상세 전체). 비어 있으면 void.',
   },
   'DELETE:mutation': {
     url: 'DELETE /api/v1/products/{productId}',
@@ -69,6 +79,8 @@ export const HINTS: Record<string, Hint> = {
     body: '',
     response: '',
     note: '삭제 — 보통 path 로 대상 지정, 응답 없음(void)',
+    req: '보통 요청 본문이 없습니다 — 지울 대상은 주소의 {productId} 로 보냅니다. 여러 개를 한 번에 지우는 API 만 본문에 id 목록을 보냅니다.',
+    resp: '응답 = 보통 없음(204 → void) 입니다. 지운 뒤의 목록은 응답이 아니라 무효화로 다시 불러옵니다.',
   },
 };
 export const hintOf = (v: ApiInput): Hint => HINTS[`${v.method}:${v.purpose}`] ?? HINTS[`${v.method}:mutation`] ?? HINTS['GET:query'];

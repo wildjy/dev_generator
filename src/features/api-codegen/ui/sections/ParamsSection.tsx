@@ -4,6 +4,10 @@ import { TYPE_OPTIONS } from '../../model/constants';
 import type { ApiFormModel } from '../../model/useApiForm';
 import { ParamCounts } from '../parts/ParamCounts';
 
+/** 위치를 헷갈리지 않게 — path · query · body 가 각각 무엇인지 */
+const PLACE_NOTE =
+  '위치: path = 무엇을 (주소 안 {productId} — 대상 하나) · query = 어떻게 (?page=1&sort=latest — 필터 · 정렬 · 페이지) · body = 보낼 내용 (POST · PUT · PATCH). path · query 값은 조회의 queryKey 에 들어가 값이 바뀌면 다시 조회합니다.';
+
 /** ④ 파라미터 행 (위치별 색) */
 export function ParamsSection({ f }: { f: ApiFormModel }) {
   const { v, set, setParam, moveParam, h } = f;
@@ -21,9 +25,10 @@ export function ParamsSection({ f }: { f: ApiFormModel }) {
         }
       >
         {v.params.length === 0 ? (
-          <Notice items={['파라미터가 없는 API 라면 그대로 두세요.', 'path / query / body 위치를 지정하면 레벨별로 알맞게 전달 코드를 만듭니다.']} />
+          <Notice items={['파라미터가 없는 API 라면 그대로 두세요.', 'path / query / body 위치를 지정하면 레벨별로 알맞게 전달 코드를 만듭니다.', PLACE_NOTE]} />
         ) : (
           <div className="flex flex-col gap-2">
+            <p className="text-2xs text-gray-500">{PLACE_NOTE}</p>
             <ul className="flex flex-col gap-0.5 text-2xs text-[#d92d20]">
               <li>※ URL 분석으로 추가된 파라미터는 모두 "필수"입니다. 선택 파라미터는 필수 스위치를 꺼 주세요.</li>
               <li>※ 한 번만 나온 쿼리(예: ids=1)는 단일 값으로 잡힙니다. 여러 값을 받는다면 타입을 number[] / string[] 로 바꿔 주세요.</li>

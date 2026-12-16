@@ -42,12 +42,7 @@ export function ResponseSection({ f }: { f: ApiFormModel }) {
           onChange={(e) => set('responseExample', e.target.value)}
           placeholder={'Swagger 의 Example Value 를 그대로 붙여넣기' + (h.response ? '\n' + h.response : '\n(응답 본문이 없는 API 면 비워 두세요)')}
         />
-        {isMutation && (
-          <p className="mt-2 text-2xs text-gray-500">
-            응답 = 서버가 처리한 <b>뒤의 결과</b>입니다 — 보낸 요청 본문(⑦)과 합쳐진 값이 아니라, Swagger 의 응답 예시 그대로 넣습니다. (예: 상태 변경 요청은{' '}
-            <code>{'{ status, reason }'}</code> 만 보내도 응답은 바뀐 주문 상세 전체)
-          </p>
-        )}
+        {h.resp && <p className="mt-2 text-2xs text-gray-500">{h.resp}</p>}
         <JsonStatus text={v.responseExample} emptyHint={isMutation ? '비워두면 응답 없음(void)으로 처리' : '비워두면 응답 타입이 unknown 이 됩니다'} />
         <SchemaStatus src={v.schema?.response} text={v.responseExample} />
       </Section>

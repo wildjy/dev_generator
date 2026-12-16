@@ -22,6 +22,7 @@ export function BodySection({ f }: { f: ApiFormModel }) {
             onChange={(e) => set('bodyExample', e.target.value)}
             placeholder={h.body || '{\n  "field": "value"\n}'}
           />
+          {h.req && <p className="mt-2 text-2xs text-gray-500">{h.req}</p>}
           <JsonStatus text={v.bodyExample} emptyHint="비워두면 body 위치 파라미터 행으로 요청 본문을 만듭니다" />
           <SchemaStatus src={v.schema?.body} text={v.bodyExample} />
         </Section>

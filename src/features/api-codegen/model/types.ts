@@ -13,4 +13,4 @@ export interface ApiFormProps {
 }
 
 /** 메서드 · 용도에 맞춘 입력 예시 (placeholder) */
-export type Hint = { url: string; fn: string; desc: string; param: string; type: string; invalidate: string; body: string; response: string; note: string };
+export type Hint = { url: string; fn: string; desc: string; param: string; type: string; invalidate: string; body: string; response: string; note: string; /** ⑦ 요청 본문이 무엇인지 (헷갈리는 점) */ req: string; /** ⑥ 응답이 무엇인지 (헷갈리는 점) */ resp: string };
