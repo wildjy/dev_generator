@@ -222,10 +222,14 @@ export function argsLines(c: Ctx): string[] {
   const byName = new Map(c.fields.map((i) => [i.key, i]));
   const param = (name: string) => (byName.has(name) ? at('d', [name]) : 'undefined /* 입력칸 없음 */');
   const head = [`/** 1단계 ${c.level === 1 ? '함수' : '훅'}(${c.level === 1 ? c.spec.fnName : c.spec.hookName})가 받는 값 — 그 타입에서 꺼낸다 (레벨 · 인자 모양이 바뀌어도 맞음) */`, `export type ${c.n.args} = ${argsTypeExpr(c)};`, ''];
-  const fn = `export function ${c.n.toArgs}(d: ${c.n.data}): ${c.n.args} {`;
+  // L2~3 조회 훅은 enabled 조건 인자도 위치 인자 — 화면이 props 로 받은 값을 함께 넘긴다
+  const gate = sh.items.find((it) => it.from === 'gate');
+  const fn = `export function ${c.n.toArgs}(d: ${c.n.data}${gate ? `, ${gate.name}: string` : ''}): ${c.n.args} {`;
   if (sh.mode === 'tuple') {
-    const items = sh.items.flatMap((it) => (it.from === 'body' ? ['{', ...bodyLiteral(c, '      '), '    },'] : [`${param(it.name)},`]));
-    return [...head, `/** 검증한 값 → 요청 인자 */`, fn, '  return [', ...items.map((l) => (l.startsWith(' ') ? l : `    ${l}`)), '  ];', '}'];
+    const items = sh.items.flatMap((it) =>
+      it.from === 'body' ? ['{', ...bodyLiteral(c, '      '), '    },'] : it.from === 'gate' ? [`${it.name}, // enabled 조건 — 비어 있으면 요청하지 않음`] : [`${param(it.name)},`],
+    );
+    return [...head, `/** 검증한 값${gate ? ` + ${gate.name}` : ''} → 요청 인자 */`, fn, '  return [', ...items.map((l) => (l.startsWith(' ') ? l : `    ${l}`)), '  ];', '}'];
   }
   if (sh.mode === 'single') {
     const it = sh.items[0];

@@ -62,18 +62,16 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         title="API 가져오기"
         sub="1단계 API 연동에 쌓은 API 를 고릅니다"
         aside={
-          <ToolButton mode="tertiary" onClick={() => setStack(loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })))}>
-            목록 새로 읽기
-          </ToolButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <ToolButton mode="tertiary" onClick={() => setStack(loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })))}>
+              목록 새로 읽기
+            </ToolButton>
+            <ToolLink href={menuHref(API_QUERY_ID)}>1단계 API 연동 ▶</ToolLink>
+          </div>
         }
       >
         {stack.length === 0 ? (
-          <div className="flex flex-col gap-2">
-            <Notice tone="warn" items={['쌓인 API 가 없습니다. 1단계 "API 연동" 에서 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 상품 등록 · 상품 검색 예시를 불러와 볼 수도 있습니다.']} />
-            <ToolLink href={menuHref(API_QUERY_ID)} addClass="self-start">
-              API 연동으로 ▶
-            </ToolLink>
-          </div>
+          <Notice tone="warn" items={['쌓인 API 가 없습니다. 오른쪽 위 "1단계 API 연동" 에서 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 상품 등록 · 상품 검색 예시를 불러와 볼 수도 있습니다.']} />
         ) : (
           <div className="flex flex-col md:flex-row md:items-start gap-2">
             <DropSelect value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), lead: <MethodPill method={a.method} />, label: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
@@ -91,6 +89,11 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
             </div>
             {v.api.description && <span className="text-2xs text-gray-500 break-words">{v.api.description}</span>}
+            {v.api.purpose === 'query' && v.api.enabledBy.trim() && (
+              <span className="text-2xs text-gray-500 break-words">
+                enabled 조건 <span className="font-mono">{v.api.enabledBy.trim()}</span> — 화면(…View)이 props 로 받아 조회 훅에 넘깁니다. 비어 있으면 요청하지 않습니다.
+              </span>
+            )}
           </div>
         )}
         <span className="text-2xs text-gray-400">가져오면 파라미터 · 본문 필드가 입력칸으로, Swagger 의 값 제약 · 선택지가 규칙으로 채워집니다. 다시 가져오면 ③ 이 바뀝니다.</span>

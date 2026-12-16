@@ -71,10 +71,10 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
   const View = rt.View;
   const screen = rt.store ? (
     <ReduxProvider store={rt.store}>
-      <View />
+      <View {...rt.props} />
     </ReduxProvider>
   ) : (
-    <View />
+    <View {...rt.props} />
   );
 
   return (
@@ -86,6 +86,11 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
       <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
         <li>※ 같은 레벨의 1단계 코드와 함께 브라우저에서 실행합니다. 요청은 목 서버로 가고, 응답은 API 의 응답 예시입니다.</li>
         {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보이고, L3 까지는 화면 위 오류 문구로만 보입니다.</li>}
+        {Object.keys(rt.props).map((k) => (
+          <li key={k}>
+            ※ enabled 조건 <code className="font-mono">{k}</code> 는 props 로 <code className="font-mono">'{rt.props[k]}'</code> 를 넘겨 그립니다. 실제 화면에서는 로그인 상태 · 상위 화면에서 넘기세요.
+          </li>
+        ))}
         {level >= 5 && <li>※ L5 의 임시 저장은 이 브라우저 탭의 sessionStorage 에 들어갑니다. "화면 다시 열기" 로 복원을, "처음부터" 로 지우고 새로 시작합니다.</li>}
       </ul>
 

@@ -45,7 +45,9 @@ export interface FormPreviewOptions {
 }
 
 export interface FormPreviewRuntime {
-  View: ComponentType;
+  View: ComponentType<Record<string, string>>;
+  /** 화면에 넘길 props — 조회 API 의 enabled 조건 인자(1단계 enabledBy)에 'test' (비우면 요청하지 않으므로) */
+  props: Record<string, string>;
   name: string;
   client: QueryClient;
   /** Redux store (createSlice · Redux Toolkit + React Query 방식) */
@@ -111,7 +113,7 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   const viewFile = o.files.find((f) => f.path.startsWith('ui/') && f.path.endsWith('View.tsx'));
   if (!viewFile) throw new Error('생성 코드에서 화면(ui/…View.tsx)을 찾지 못했습니다.');
   const name = viewFile.path.split('/').pop()!.replace(/\.tsx$/, '');
-  const View = loader.load(viewFile.path)[name] as ComponentType | undefined;
+  const View = loader.load(viewFile.path)[name] as ComponentType<Record<string, string>> | undefined;
   if (typeof View !== 'function') throw new Error(`${viewFile.path} 에 ${name} 이(가) 없습니다.`);
 
   // Redux 방식은 store 를 만들어 Provider 로 감싼다 (createSlice 는 생성된 app/store.ts 의 makeStore)
@@ -129,5 +131,6 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   }
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
-  return { View, name, client, store, nav, exchanges: env.exchanges, serverField };
+  const props: Record<string, string> = o.input.kind === 'search' && spec.enabledBy ? { [spec.enabledBy]: 'test' } : {};
+  return { View, props, name, client, store, nav, exchanges: env.exchanges, serverField };
 }

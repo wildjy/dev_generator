@@ -20,7 +20,6 @@ export function validateForm(input: FormInput): string[] {
     if (k.split('.').length > 2) errs.push(`③ "${k}" — 중첩은 한 단계(부모.자식)까지입니다.`);
     if (!k.split('.').every((p) => /^[A-Za-z_$][\w$]*$/.test(p))) errs.push(`③ "${k}" — 이름은 영문 · 숫자 · _ 로 (점은 중첩).`);
   }
-  if (api.enabledBy.trim() && input.kind === 'search') errs.push('enabled 조건 인자(enabledBy)가 있는 조회 API 는 아직 검색 폼을 만들 수 없습니다. 1단계에서 비우고 다시 쌓아 주세요.');
   const spec = buildSpec(api, defaultApiSettings(), 2);
   if (spec.bodyMode === 'exampleWhole') errs.push('요청 본문이 배열인 API 는 폼으로 만들 수 없습니다.');
   if (input.kind === 'form' && !spec.posArgs.length && spec.bodyMode === 'none' && !spec.bodyRows.length) errs.push('보낼 값(파라미터 · 본문)이 없는 API 는 입력 폼이 필요 없습니다.');

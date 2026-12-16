@@ -1,6 +1,6 @@
 /** 화면 예시 — 폼 훅 · 화면 상태 훅을 쓰는 최소 컴포넌트 (실제 화면 모양은 3단계 UI 컴포넌트에서) */
 import { at, type FieldInfo, isIdent } from './fields';
-import type { Ctx } from './ctx';
+import { type Ctx, gateProps } from './ctx';
 
 const q = (s: string) => `'${s.replace(/'/g, "\\'")}'`;
 /** JSX 속성 값 */
@@ -68,13 +68,21 @@ export interface ViewParts {
 /** 검색 결과 — 1단계 조회 훅 (L1 은 useQuery + API 함수) */
 function resultLines(c: Ctx): string[] {
   const n = c.n;
+  const g = c.gate;
   const call =
     c.level === 1
-      ? [`  const args = ${n.toArgs}(data);`, `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args) });`]
-      : [`  const query = ${c.spec.hookName}(${c.level >= 4 ? '' : '...'}${n.toArgs}(data));`];
+      ? [
+          `  const args = ${n.toArgs}(data);`,
+          g
+            ? `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args), enabled: !!${g} });`
+            : `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args) });`,
+        ]
+      : c.level >= 4
+        ? [`  const query = ${c.spec.hookName}(${n.toArgs}(data)${g ? `, ${g}` : ''});`]
+        : [`  const query = ${c.spec.hookName}(...${n.toArgs}(data${g ? `, ${g}` : ''}));`];
   return [
-    `/** 검색 결과 — 조건이 정해진 뒤에만 그린다 (조건 없이 조회 훅이 돌지 않게) */`,
-    `function ${n.result}({ data }: { data: ${n.data} }) {`,
+    `/** 검색 결과 — 조건이 정해진 뒤에만 그린다 (조건 없이 조회 훅이 돌지 않게)${g ? ` · ${g} 값이 비면 요청하지 않는다` : ''} */`,
+    `function ${n.result}({ data${g ? `, ${g}` : ''} }: { data: ${n.data}${g ? `; ${g}: string` : ''} }) {`,
     ...call,
     `  if (query.isPending) return <p className="text-sm text-gray-500">불러오는 중…</p>;`,
     `  if (query.isError) return <p role="alert" className="text-sm text-red-600">{query.error.message}</p>;`,
@@ -91,15 +99,16 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
   const react: string[] = [];
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
   const inner = provider || wrapSuspense ? `${n.view}Inner` : n.view;
-  const out: string[] = [];
+  const gp = gateProps(c);
+  const out: string[] = [...gp.decl];
   if (provider || wrapSuspense) {
     if (wrapSuspense) react.push('Suspense');
     out.push(
       `/** 화면 — ${provider ? `${provider} 로 화면 상태를 감싼다` : 'useSearchParams 를 쓰므로 Suspense 경계 안에서 그린다 (Next.js)'} */`,
-      `export function ${n.view}() {`,
+      `export function ${n.view}(${gp.sig}) {`,
       `  return (`,
       provider ? `    <${provider}>` : `    <Suspense fallback={null}>`,
-      `      <${inner} />`,
+      `      <${inner}${gp.pass} />`,
       provider ? `    </${provider}>` : `    </Suspense>`,
       `  );`,
       `}`,
@@ -123,7 +132,7 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
     const applied = L1 ? 'applied' : 'screen.applied';
     out.push(
       `/** ${c.input.description || '검색'} — 조건 입력 → 검색 → 결과 */`,
-      `${exp}function ${inner}() {`,
+      `${exp}function ${inner}(${gp.sig}) {`,
       ...head,
       ...(rhf ? [`  const { register, formState: { errors } } = form;`] : []),
       '',
@@ -134,7 +143,7 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
       `        <button type="submit" className="rounded bg-blue-700 px-4 py-2 text-white">검색</button>`,
       `        <button type="button" onClick={reset} className="rounded border px-4 py-2">초기화</button>`,
       `      </form>`,
-      `      {${applied} ? <${n.result} data={${applied}} /> : <p className="text-sm text-gray-500">조건을 넣고 검색하세요.</p>}`,
+      `      {${applied} ? <${n.result} data={${applied}}${gp.pass} /> : <p className="text-sm text-gray-500">조건을 넣고 검색하세요.</p>}`,
       `    </section>`,
       `  );`,
       `}`,

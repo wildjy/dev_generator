@@ -42,6 +42,8 @@ export interface Ctx {
   kind: FormInput['kind'];
   /** 입력칸이 없는 검색 조건 → 목록 화면 (화면 상태 = 고른 행) */
   list: boolean;
+  /** 조회 훅의 enabled 조건 인자 (1단계 enabledBy — 예: accessToken). 화면이 props 로 받아 훅에 넘긴다. 없으면 '' */
+  gate: string;
   n: Names;
   fields: FieldInfo[];
   /** 훅 · 함수 import 경로 */
@@ -98,6 +100,7 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
     spec,
     kind: input.kind,
     list: input.kind === 'search' && fieldInfos(input).length === 0,
+    gate: input.kind === 'search' ? spec.enabledBy : '',
     n,
     fields: fieldInfos(input),
     hookFrom: fill(input.kind === 'search' ? settings.queriesImportPath : settings.mutationsImportPath),
@@ -124,12 +127,12 @@ export const fromUi = (path: string) => `../${path.replace(/\.tsx?$/, '')}`;
  * 1단계 훅 · 함수 인자 모양
  * - tuple: L1 API 함수 · L2~3 조회 훅 (위치 인자)
  * - object: L2~3 변경 훅 (위치 인자 이름 = 객체 키) · L4+ (Params 객체 하나)
- * 키 · 원소는 { name, from } — from = 'param' (경로 · 쿼리 · body 행) | 'body' (본문 객체)
+ * 키 · 원소는 { name, from } — from = 'param' (경로 · 쿼리 · body 행) | 'body' (본문 객체) | 'gate' (L2~3 조회 훅의 enabled 조건 인자 — 필수 인자 뒤에 낀다)
  */
 export interface ArgShape {
   /** tuple: 위치 인자 · object: 객체 하나 · single: 값 하나 그대로 (L2~3 변경 훅의 인자가 하나일 때) · none: 없음 */
   mode: 'tuple' | 'object' | 'single' | 'none';
-  items: { name: string; from: 'param' | 'body' }[];
+  items: { name: string; from: 'param' | 'body' | 'gate' }[];
   /** L4+ 처럼 본문 필드를 펼쳐 넣는다 */
   flatBody: boolean;
 }
@@ -142,9 +145,34 @@ export function argShape(c: Ctx): ArgShape {
     if (!s.paramsArgType) return { mode: 'none', items: [], flatBody: true };
     return { mode: 'object', items: [...s.posArgs, ...(s.bodyMode === 'rows' ? s.bodyRows : [])].map((r) => ({ name: r.name, from: 'param' as const })), flatBody: true };
   }
-  const list = positionalArgs(s).map((a) => ({ name: a.name, from: (a.name === 'body' && (s.bodyMode === 'exampleFields') ? 'body' : 'param') as 'param' | 'body' }));
+  // L2~3 조회 훅은 enabled 조건 인자를 위치 인자로 받는다 (1단계 positionalArgs 와 같은 자리)
+  const gate = c.level >= 2 && c.gate ? [{ name: c.gate, type: 'string', optional: false }] : [];
+  const list = positionalArgs(s, gate).map((a) => ({
+    name: a.name,
+    from: (gate.some((g) => g.name === a.name) ? 'gate' : a.name === 'body' && s.bodyMode === 'exampleFields' ? 'body' : 'param') as 'param' | 'body' | 'gate',
+  }));
   if (!list.length) return { mode: 'none', items: [], flatBody: false };
   const tuple = c.level === 1 || c.kind === 'search';
   if (tuple) return { mode: 'tuple', items: list, flatBody: false };
   return { mode: list.length === 1 ? 'single' : 'object', items: list, flatBody: false };
+}
+
+/**
+ * enabled 조건 인자(gate)를 화면 props 로 — 값을 어디서 가져올지(로그인 스토어 · 상위 화면)는 쓰는 쪽이 정한다.
+ * decl: props 타입 선언 줄, sig: 컴포넌트 인자, pass: JSX 로 넘기는 속성 (gate 가 없으면 모두 빈 값)
+ */
+export function gateProps(c: Ctx): { decl: string[]; sig: string; pass: string } {
+  if (!c.gate) return { decl: [], sig: '', pass: '' };
+  const type = `${c.n.view}Props`;
+  return {
+    decl: [
+      `export interface ${type} {`,
+      `  /** 조회 조건 (1단계 enabled 조건) — 비어 있으면 요청하지 않는다. 로그인 상태 · 상위 화면 등에서 넘긴다 */`,
+      `  ${c.gate}: string;`,
+      `}`,
+      '',
+    ],
+    sig: `{ ${c.gate} }: ${type}`,
+    pass: ` ${c.gate}={${c.gate}}`,
+  };
 }

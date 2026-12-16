@@ -5,7 +5,7 @@
  */
 import { isIdent, type Shape } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
-import { type Ctx, fromUi } from './ctx';
+import { type Ctx, fromUi, gateProps } from './ctx';
 import { storeFiles } from './genStore';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });
@@ -102,6 +102,8 @@ export function generateList(c: Ctx): OutputFile[] {
   const desc = c.input.description || '목록';
   const head = [`/** ${desc} — 조건 없이 불러와 하나 고르기${info ? ` (${info.note})` : ''} */`];
   const L5 = c.level >= 5;
+  const g = c.gate;
+  const gp = gateProps(c);
   if (c.level === 1) {
     return [
       file(c.files.view, [
@@ -111,10 +113,11 @@ export function generateList(c: Ctx): OutputFile[] {
         `import { useState } from 'react';`,
         `import { ${c.spec.fnName} } from '${c.apiFrom}';`,
         '',
+        ...gp.decl,
         ...head,
-        `export function ${n.view}() {`,
+        `export function ${n.view}(${gp.sig}) {`,
         `  const [selectedKey, setSelectedKey] = useState<string | null>(null);`,
-        `  const query = useQuery({ queryKey: ['${c.spec.fnName}'], queryFn: () => ${c.spec.fnName}() });`,
+        `  const query = useQuery({ queryKey: ['${c.spec.fnName}'], queryFn: () => ${c.spec.fnName}()${g ? `, enabled: !!${g}` : ''} });`,
         ...status,
         ...listJsx(c, info, 'selectedKey', 'setSelectedKey'),
         `}`,
@@ -125,9 +128,9 @@ export function generateList(c: Ctx): OutputFile[] {
   const inner = st.provider ? `${n.view}Inner` : n.view;
   const body = [
     ...head,
-    `${inner === n.view ? 'export ' : ''}function ${inner}() {`,
+    `${inner === n.view ? 'export ' : ''}function ${inner}(${gp.sig}) {`,
     `  const screen = ${n.screen}();`,
-    `  const query = ${c.spec.hookName}();`,
+    `  const query = ${c.spec.hookName}(${g});`,
     ...(L5
       ? [
           `  const { select } = screen;`,
@@ -155,8 +158,9 @@ export function generateList(c: Ctx): OutputFile[] {
     `import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${fromUi(st.screenPath)}';`,
     '',
     ...(L5 ? [`/** 고른 항목을 이 탭에 보관하는 키 */`, `const SELECTED_KEY = '${SEL_KEY(c)}';`, ''] : []),
+    ...gp.decl,
     ...(st.provider
-      ? [`/** 화면 — ${st.provider} 로 화면 상태를 감싼다 */`, `export function ${n.view}() {`, `  return (`, `    <${st.provider}>`, `      <${inner} />`, `    </${st.provider}>`, `  );`, `}`, '']
+      ? [`/** 화면 — ${st.provider} 로 화면 상태를 감싼다 */`, `export function ${n.view}(${gp.sig}) {`, `  return (`, `    <${st.provider}>`, `      <${inner}${gp.pass} />`, `    </${st.provider}>`, `  );`, `}`, '']
       : []),
     ...body,
   ]);

@@ -109,6 +109,39 @@ const getOrderStatuses = api({
   responseExample: json({ items: [{ code: 'PAID', label: '결제 완료' }, { code: 'SHIPPED', label: '배송 중' }], totalCount: 2 }),
 });
 
+/** 로그인했을 때만 조회 — enabled 조건(accessToken)은 화면 props 로 받는다. 필수(year) · 선택(status · page) 사이에 끼는 자리도 확인 */
+const getMyOrders = api({
+  url: 'GET https://api.example.com/api/v1/orders/me?year={year}&status={status}&page={page}',
+  method: 'GET',
+  purpose: 'query',
+  domain: 'order',
+  fnName: 'getMyOrders',
+  description: '내 주문 검색',
+  typeName: 'MyOrderList',
+  enabledBy: 'accessToken',
+  responseExample: json({ items: [{ orderId: 'A-1', amount: 25000 }], totalCount: 1 }),
+  params: [
+    emptyParam({ name: 'year', type: 'number', in: 'query', required: true, desc: '주문 연도', rules: { integer: true, min: 2000 } }),
+    emptyParam({ name: 'status', type: 'string', in: 'query', required: false, desc: '주문 상태', enum: ['PAID', 'SHIPPED'] }),
+    emptyParam({ name: 'page', type: 'number', in: 'query', required: false, desc: '페이지', rules: { integer: true, min: 1 } }),
+  ],
+});
+
+const getMyCoupons = api({
+  url: 'GET https://api.example.com/api/v1/coupons/me',
+  method: 'GET',
+  purpose: 'query',
+  domain: 'order',
+  fnName: 'getMyCoupons',
+  description: '내 쿠폰 목록',
+  typeName: 'Coupon',
+  enabledBy: 'accessToken',
+  responseExample: json([
+    { couponCode: 'WELCOME', name: '가입 쿠폰' },
+    { couponCode: 'BIRTHDAY', name: '생일 쿠폰' },
+  ]),
+});
+
 export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   {
     name: '입력 폼 │ 상품 등록 (본문 · 규칙 · 선택지 · 중첩 · 고정 값)',
@@ -129,6 +162,8 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   { name: '입력 폼 │ 주문 생성 (body 행 · 정수 범위)', input: () => from(createOrder) },
   { name: '목록 │ 카테고리 목록 (조건 없음 · 배열 응답 · 고르기)', input: () => from(getCategories) },
   { name: '목록 │ 주문 상태 목록 (조건 없음 · 응답 안 items 배열)', input: () => from(getOrderStatuses) },
+  { name: '검색 조건 │ 내 주문 검색 (enabled 조건 accessToken → 화면 props)', input: () => from(getMyOrders) },
+  { name: '목록 │ 내 쿠폰 목록 (enabled 조건 accessToken → 화면 props)', input: () => from(getMyCoupons) },
   {
     name: '입력 폼 │ 상품 수정 (경로 + 본문 · 체크박스 · 중첩)',
     input: () => tune(from(updateProduct), { name: { label: '상품명', rules: { maxLength: 50 } }, price: { label: '가격', rules: { integer: true, min: 0 } }, onSale: { label: '판매 중' } }),
