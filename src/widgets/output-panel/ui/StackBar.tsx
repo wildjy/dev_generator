@@ -115,7 +115,7 @@ export function StackBar({ stack }: { stack: StackProps }) {
           <ul className="flex flex-col gap-1">
             {needs.map((n) => (
               <li key={n.name} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-gray-700">
-                <span className={cn('rounded px-1.5 py-px text-3xs font-semi', n.required ? 'bg-[#8a5a00] text-white' : 'bg-white text-[#8a5a00] border border-[#f5c46b]')}>{n.required ? '필수' : '권장'}</span>
+                <span className={cn('rounded px-1.5 py-px text-3xs font-semi', n.required ? 'bg-red-30 text-white' : 'bg-white text-[#8a5a00] border border-[#f5c46b]')}>{n.required ? '필수' : '권장'}</span>
                 <code className="font-mono font-semi text-gray-900">{n.name}</code>
                 <span className="text-gray-600">{n.why}</span>
                 {n.from ? (

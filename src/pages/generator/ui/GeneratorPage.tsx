@@ -1,23 +1,14 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
-import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, SelectBox, ToolButton } from '@/shared/ui';
+import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, ToolButton } from '@/shared/ui';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { OutputPanel } from '@/widgets/output-panel';
 import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
+import { SamplePicker } from './SamplePicker';
 
 /**
  * 생성기 작업 화면 — 툴바(예시 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화) + 입력 폼 + 출력 패널.
  * 어떤 생성기(Generator 플러그인)든 같은 화면으로 돌린다.
  */
-/** 예시 목록 — 쌓인 API 가 필요로 하는 예시는 ⚠ 표시로 맨 위에 (함수명이 같으면) */
-function sampleOptions(samples: AnyGenerator['samples'], needs: { name: string; required: boolean }[]) {
-  const opts = samples.map((s, i) => {
-    const input = s.input() as { fnName?: string };
-    const need = needs.find((n) => n.name === input.fnName);
-    return { value: String(i), label: need ? `${need.required ? '⚠ 필요' : '⚠ 권장'} · ${s.name}` : s.name, rank: need ? (need.required ? 0 : 1) : 2 };
-  });
-  return opts.sort((a, b) => a.rank - b.rank).map(({ value, label }) => ({ value, label }));
-}
-
 export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
   const { focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
 
@@ -25,13 +16,11 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
       <PageToolbar>
-        <SelectBox
-          value=""
-          placeholder="예시 불러오기…"
-          addClass="w-[260px] md:w-[260px]"
-          options={sampleOptions(gen.samples, stackProps?.needs ?? [])}
-          onChange={(i) => {
-            const s = gen.samples[Number(i)];
+        <SamplePicker
+          samples={gen.samples}
+          needs={stackProps?.needs ?? []}
+          onPick={(i) => {
+            const s = gen.samples[i];
             if (!s) return;
             setInput(s.input());
             notify(`예시 "${s.name}" 을(를) 불러왔습니다.`);

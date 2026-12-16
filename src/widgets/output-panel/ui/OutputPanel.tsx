@@ -2,7 +2,7 @@ import Tab from '@/shared/ui/sharedUI/Tab/Tab';
 import { useMemo, useState } from 'react';
 import { InfoBox } from '@/shared/ui/sharedUI/Info/InfoBox';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
-import { ChipGroup, CodeBlock, InfoText, Notice, StatusBadge, ToolButton } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, InfoText, Notice, StatusBadge, ToolButton } from '@/shared/ui';
 import { copyText, downloadText } from '@/shared/lib/io';
 import { type Level, LEVELS } from '@/shared/lib/generator';
 import type { OutputPanelProps } from '../model/types';
@@ -31,6 +31,14 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
     if (single) return focusResult!.files;
     return all.filter((f) => !f.items || f.items.includes(focusKey));
   }, [result, focusKey, single, focusResult]);
+  /** 두 보기 비교용 숫자 — 이 API 만 생성한 파일 / 이 API 가 들어 있는 합친 파일과 그 안의 다른 API 수 */
+  const compare = useMemo(() => {
+    if (!focusKey) return null;
+    const merged = (result?.files ?? []).filter((f) => !f.items || f.items.includes(focusKey));
+    const others = new Set(merged.flatMap((f) => f.items ?? []).filter((k) => k !== focusKey));
+    const lines = (fs: { code: string }[]) => fs.reduce((n, f) => n + f.code.split('\n').length, 0);
+    return { singleFiles: focusResult?.files.length ?? 0, singleLines: lines(focusResult?.files ?? []), mergedFiles: merged.length, mergedLines: lines(merged), others: others.size };
+  }, [result, focusKey, focusResult]);
   const warnings = single ? focusResult!.warnings : (result?.warnings ?? []);
   const itemLabels = useMemo(() => (stack && !single ? Object.fromEntries(stack.items.map((it) => [it.key, it.label])) : undefined), [stack, single]);
   const current = picked ? files.find((f) => f.path === picked) : undefined;
@@ -130,20 +138,51 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
                 <span className="text-xs text-gray-800">
                   <b className="font-mono text-blue-800">{focusLabel}</b> 의 파일
                 </span>
-                <ChipGroup
-                  options={[
-                    { value: 'single' as const, label: '이 API 코드만' },
-                    { value: 'merged' as const, label: '합친 파일' },
-                  ]}
-                  value={apiView}
-                  onChange={setApiView}
-                />
+                <span className="text-2xs text-gray-600">아래에서 보기를 고르세요 — 파일 트리 · 코드가 그 보기로 바뀝니다</span>
               </div>
+              {/* 두 보기 비교 — 고른 쪽을 강조, 어떤 때 쓰는지 · 무엇이 들어 있는지 */}
+              {compare && (
+                <div className="grid gap-2 md:grid-cols-2">
+                  {([
+                    {
+                      id: 'single' as const,
+                      title: '이 API 코드만',
+                      count: `파일 ${compare.singleFiles}개 · ${compare.singleLines}줄`,
+                      what: '쌓인 목록과 상관없이 이 API 하나만 넣고 만든 코드 — 이 API 의 타입 · 요청 함수 · 훅만 들어 있습니다.',
+                      when: '프로젝트에 이미 그 파일(예: product.api.ts)이 있어 이 API 부분만 추가할 때. 필요한 블록을 골라 기존 파일 안에 붙여 넣습니다.',
+                      note: '파일 전체를 바꾸면 기존에 있던 다른 API 코드가 사라지니 블록만 옮기세요.',
+                    },
+                    {
+                      id: 'merged' as const,
+                      title: '합친 파일',
+                      count: `파일 ${compare.mergedFiles}개 · ${compare.mergedLines}줄 · 다른 API ${compare.others}개 함께`,
+                      what: '쌓인 API 를 도메인별로 합친 결과에서, 이 API 가 들어 있는 파일만 — 같은 도메인의 다른 API 코드도 함께 들어 있습니다.',
+                      when: '아직 그 파일이 없거나, 쌓인 API 로 파일을 통째로 만들 때(새로 만들기 · 덮어쓰기). 파일 단위로 복사 · 저장합니다.',
+                      note: '같은 타입은 한 번만 선언되고, 이름이 겹치면 뒤의 API 쪽이 …2 로 바뀌어 "이 API 코드만" 과 이름이 다를 수 있습니다.',
+                    },
+                  ]).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={apiView === c.id}
+                      onClick={() => setApiView(c.id)}
+                      className={cn('flex flex-col gap-1 rounded-md border px-2.5 py-2 text-left text-2xs leading-relaxed', apiView === c.id ? 'border-blue-800 bg-white ring-1 ring-blue-800' : 'border-grayBlue-200 bg-white/60 opacity-80 hover:opacity-100')}
+                    >
+                      <span className="flex flex-wrap items-baseline gap-x-2">
+                        <b className={cn('text-xs', apiView === c.id ? 'text-blue-800' : 'text-gray-800')}>{c.title}</b>
+                        <span className="text-gray-500">{c.count}</span>
+                      </span>
+                      <span className="text-gray-700">{c.what}</span>
+                      <span className="text-gray-700">
+                        <b className="font-semi">언제</b> {c.when}
+                      </span>
+                      <span className="text-gray-500">※ {c.note}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <span className="text-2xs text-gray-600">
-                {apiView === 'single'
-                  ? '이 API 하나만 생성한 코드입니다 — 이미 있는 파일에는 필요한 부분(타입 · 함수 · 훅)만 붙여 넣으세요.'
-                  : '같은 도메인 API 와 합쳐진 파일 중 이 API 가 들어 있는 파일입니다 — 파일을 통째로 바꿀 때.'}{' '}
-                쌓인 API 전체는 위 <b>전체</b>.
+                쌓인 API 전체의 파일은 위 <b>전체</b> 칩 — 프로젝트를 처음 만들 때는 전체를 파일별로 저장하는 것이 가장 간단합니다.
               </span>
             </div>
           )}

@@ -103,6 +103,8 @@ const installHelpers = () => ev(`window.__g = {
   button: (text) => [...document.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(text) && !b.disabled),
   click: (text) => { const b = window.__g.button(text); if (!b) throw new Error('버튼 없음: ' + text); b.click(); return true; },
   setValue: (el, v) => { const p = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; },
+  /** 툴바 "예시 불러오기" 드롭다운 — 펼치고 글자가 들어 있는 항목을 누른다 */
+  pickSample: (includes) => { const box = [...document.querySelectorAll('[role=combobox]')].find((c) => c.querySelector('button')?.textContent.includes('예시 불러오기')); if (!box) throw new Error('예시 드롭다운 없음'); box.querySelector('button').click(); const o = [...box.querySelectorAll('li[role=option]')].find((x) => x.textContent.includes(includes)); if (!o) throw new Error('예시 없음: ' + includes); o.click(); return true; },
   pickOption: (sel, includes) => { const o = [...sel.options].find((o) => o.textContent.includes(includes)); if (!o) throw new Error('옵션 없음: ' + includes); return window.__g.setValue(sel, o.value); },
   rect: (els, pad = 0, maxH = 0) => { const rs = els.filter(Boolean).map((e) => e.getBoundingClientRect()); if (!rs.length) return null; const x = Math.min(...rs.map((r) => r.left)) - pad, y = Math.min(...rs.map((r) => r.top)) - pad; const r = Math.max(...rs.map((r) => r.right)) + pad, b = Math.max(...rs.map((r) => r.bottom)) + pad; return { x: Math.max(0, x + scrollX), y: Math.max(0, y + scrollY), width: r - x, height: maxH ? Math.min(b - y, maxH) : b - y }; },
 }; true`);
@@ -133,7 +135,7 @@ try {
   await installHelpers();
 
   /* ── API 연동: 예시 2개 쌓고 다시 첫 예시 */
-  const sample = async (name) => { await ev(`window.__g.pickOption(document.querySelector('select'), ${JSON.stringify(name)})`); await sleep(300); await click('출력 ▶'); await sleep(500); };
+  const sample = async (name) => { await ev(`window.__g.pickSample(${JSON.stringify(name)})`); await sleep(300); await click('출력 ▶'); await sleep(500); };
   await sample('상품 목록');
   await sample('상품 상세');
   await sample('상품 전체 수정');
@@ -202,7 +204,7 @@ try {
   /* ── 상태 · 폼: 예시(상품 등록) 출력 */
   await navigate('state');
   await sleep(300);
-  await ev(`window.__g.pickOption(document.querySelector('select'), '상품 등록')`);
+  await ev(`window.__g.pickSample('상품 등록')`);
   await sleep(300);
   await click('출력 ▶');
   await sleep(600);
