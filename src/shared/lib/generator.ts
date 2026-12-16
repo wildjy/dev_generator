@@ -10,6 +10,8 @@ export interface OutputFile {
   /** 프로젝트 내 추천 경로 */
   path: string;
   code: string;
+  /** (쌓기 생성기) 이 파일에 들어 있는 쌓기 항목 키 — 출력 패널이 API 별로 파일을 거르고 표시한다. 없으면 모든 항목 */
+  items?: string[];
 }
 
 export interface GenerateResult {

@@ -5,6 +5,7 @@ import { assembleQuery } from './genQuery';
 import { assembleApi, groupByDomain, type TypeSource } from './genApi';
 import { EMPTY_TYPES, isEmptyTypes, parseTypes, printTypes } from './typeStack';
 import { cachePlan } from './query/mutations';
+import { apiItemKey } from './item';
 
 /** 타입 선언의 모양만 (주석 · 공백 제외) — 예시값 주석만 다른 같은 구조를 같은 타입으로 본다 */
 const shapeOf = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();
@@ -49,9 +50,11 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
     typeCodes.push(types);
   }
 
+  /** 명세 → 쌓기 항목 키 (출력 패널이 API 별로 파일을 거른다) */
+  const keyOfSpec = new Map(specs.map((s, i) => [s, apiItemKey(inputs[i])]));
   const groups = groupByDomain(specs.map((s, i) => ({ domain: s.domain, spec: s, types: typeCodes[i] })));
   const multiDomain = groups.length > 1;
-  const typeFiles: { domain: string; code: string; from: string; typeNames: string[]; guardNames: string[] }[] = [];
+  const typeFiles: { domain: string; code: string; from: string; typeNames: string[]; guardNames: string[]; items: string[] }[] = [];
 
   for (const g of groups) {
     const seen = new Set<string>();
@@ -73,7 +76,7 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
     const code = merged.length
       ? `${merged.join('\n\n')}\n`
       : `// 이 API 는 별도로 선언할 타입이 없습니다. (응답이 원시값/void, 파라미터가 원시값)\n${EMPTY_TYPES}\n`;
-    typeFiles.push({ domain: g[0].domain, code, from: g[0].spec.typesImport, typeNames: declaredTypeNames(code), guardNames: declaredGuardNames(code) });
+    typeFiles.push({ domain: g[0].domain, code, from: g[0].spec.typesImport, typeNames: declaredTypeNames(code), guardNames: declaredGuardNames(code), items: g.map((x) => keyOfSpec.get(x.spec)!) });
   }
 
   // api 파일에서 같은 이름을 두 도메인에서 import 하지 않도록 (처음 선언한 도메인에서만)
@@ -87,8 +90,8 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
 
   const files: OutputFile[] = [];
   const label = (base: string, domain: string) => (multiDomain ? `${domain}.${base}` : base);
-  for (const f of typeFiles) files.push({ label: label('types.ts', f.domain), path: `model/${f.domain}.types.ts`, code: f.code });
-  files.push({ label: 'api.ts', path: 'api/index.ts', code: assembleApi(specs, sources) });
+  for (const f of typeFiles) files.push({ label: label('types.ts', f.domain), path: `model/${f.domain}.types.ts`, code: f.code, items: f.items });
+  files.push({ label: 'api.ts', path: 'api/index.ts', code: assembleApi(specs, sources), items: specs.map((s) => keyOfSpec.get(s)!) });
 
   const allQueries = specs.filter((s) => !s.isMutation);
   // 캐시 직접 갱신을 만들 수 없는 경우 (대상이 안 쌓였거나 키 · 타입이 안 맞음)
@@ -105,7 +108,7 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
       if (!part.length) continue;
       const q = assembleQuery(part, typeNames, allQueries);
       const ext = q.tsx ? 'tsx' : 'ts';
-      files.push({ label: label(`${kind}.${ext}`, g[0].domain), path: `${q.tsx ? 'ui' : 'queries'}/${g[0].domain}.${kind}.${ext}`, code: q.code });
+      files.push({ label: label(`${kind}.${ext}`, g[0].domain), path: `${q.tsx ? 'ui' : 'queries'}/${g[0].domain}.${kind}.${ext}`, code: q.code, items: part.map((s) => keyOfSpec.get(s)!) });
     }
   }
 

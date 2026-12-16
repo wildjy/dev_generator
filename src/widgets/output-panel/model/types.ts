@@ -7,6 +7,10 @@ export interface StackProps {
   /** 현재 입력과 같은 항목의 위치 (-1 이면 목록에 없음) */
   currentIndex: number;
   currentLabel: string;
+  /** 고른 항목 키 (null = 전체) — 칩을 누르거나 출력하면 그 API 가 골라진다 */
+  focusKey: string | null;
+  /** "전체" 칩 */
+  onAll: () => void;
   onLoad: (i: number) => void;
   onRemove: (i: number) => void;
   onClear: () => void;
@@ -28,6 +32,8 @@ export interface OutputPanelProps {
   onGenerate: () => void;
   /** 쌓기 지원 생성기일 때 */
   stack?: StackProps;
+  /** 고른 항목 하나만 생성한 결과 ("이 API 코드만") */
+  focusResult?: GenerateResult | null;
   /** 미리 보기 패널 (생성기가 Preview 를 줄 때) — "코드 / 미리 보기" 전환 */
   preview?: ReactNode;
 }

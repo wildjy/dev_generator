@@ -167,7 +167,7 @@ try {
   await shot('08-response.webp', `window.__g.rect([window.__g.section('응답 타입')], 0, 1300)`);
   await click('출력 ▶');
   await sleep(500);
-  await shot('09-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 900)`);
+  await shot('09-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1300)`);
   await shot('10-stack.webp', `window.__g.rect([window.__g.smallest(['쌓인 API', '실행 테스트 ▶', '비우기'])], 2)`);
   await click('⚙ 프로젝트 설정');
   await sleep(600);

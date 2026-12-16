@@ -30,6 +30,8 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   /** 쌓기 목록 (생성기가 generateMany 를 지원할 때) */
   const canStack = !!gen.generateMany && !!gen.itemKey;
   const [stack, setStack] = useState<unknown[]>(() => loadRaw(keys.stack, []));
+  /** 출력 패널에서 고른 쌓기 항목 키 (null = 전체) — 그 API 의 파일만 보인다 */
+  const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => save(keys.input, input), [keys, input]);
   useEffect(() => save(keys.settings, settings), [keys, settings]);
@@ -56,6 +58,16 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   }, [gen, canStack, stack, snapshot, settings, level, variants]);
 
   const keyOf = (v: unknown) => (gen.itemKey ? gen.itemKey(v) : '');
+  /** 고른 항목 하나만 생성한 결과 ("이 API 코드만") — 목록에 없는 키면 null */
+  const focusItem = canStack && focus ? stack.find((it) => keyOf(it) === focus) : undefined;
+  const focusResult: GenerateResult | null = useMemo(() => {
+    if (!focusItem) return null;
+    try {
+      return gen.generate(focusItem, settings, level, variants);
+    } catch (e) {
+      return { files: [], warnings: [`생성 중 오류: ${(e as Error).message}`] };
+    }
+  }, [gen, focusItem, settings, level, variants]);
   const labelOf = (v: unknown) => (gen.itemLabel ? gen.itemLabel(v) : keyOf(v));
   const currentIndex = canStack ? stack.findIndex((it) => keyOf(it) === keyOf(input)) : -1;
   const currentChanged = currentIndex >= 0 && JSON.stringify(stack[currentIndex]) !== JSON.stringify(input);
@@ -70,6 +82,8 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
       return;
     }
     const copy = JSON.parse(JSON.stringify(input));
+    // 출력한 API 를 고른 상태로 — 그 API 의 파일부터 보이게 ("전체" 로 전환 가능)
+    setFocus(keyOf(input));
     if (currentIndex >= 0) {
       setStack(stack.map((it, i) => (i === currentIndex ? copy : it)));
       notify(`목록의 "${labelOf(input)}" 을(를) 갱신했습니다.`);
@@ -84,8 +98,11 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
         items: stack.map((it) => ({ key: keyOf(it), label: labelOf(it) })),
         currentIndex,
         currentLabel: labelOf(input),
+        focusKey: focusItem ? focus : null,
+        onAll: () => setFocus(null),
         onLoad: (i: number) => {
           setInput(JSON.parse(JSON.stringify(stack[i])));
+          setFocus(keyOf(stack[i]));
           notify(`"${labelOf(stack[i])}" 을(를) 입력창에 불러왔습니다.`);
         },
         onRemove: (i: number) => {
@@ -94,6 +111,7 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
         },
         onClear: () => {
           setStack([]);
+          setFocus(null);
           notify('쌓인 목록을 모두 비웠습니다.');
         },
       }
@@ -170,5 +188,5 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
 
   /** 마지막으로 출력한 입력 (미리 보기용 — 쌓기 생성기는 지금 입력) */
   const generatedInput = useMemo(() => (canStack ? input : snapshot ? JSON.parse(snapshot) : null), [canStack, input, snapshot]);
-  return { generatedInput, stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
+  return { focusResult, generatedInput, stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
 }
