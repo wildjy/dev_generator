@@ -12,7 +12,7 @@ import { asArrayFix, fromBody } from '../lib/fixResponse';
 /**
  * API 테스트 화면의 상태와 동작.
  * - 쌓인 API · 설정 읽기, 선택 · 레벨 · 모드 · 서버 주소 · 헤더 저장
- * - 쌓인 API 순서 바꾸기 (moveApi) — "API 연동" 의 쌓기 목록에 그대로 저장
+ * - 쌓인 API 순서 바꾸기 (moveApi) · 빼기 (removeApi) — "API 연동" 의 쌓기 목록에 그대로 저장
  * - 요청 값 저장 · 저장 해제 (saveTexts · unsaveTexts) — 저장한 값은 다른 화면에 다녀와도 그 값으로 채운다
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
  * - 실제 서버 응답을 응답 예시로 반영 (applyRealResponse) — 타입 · 훅 · 실사용 화면을 실제 응답 모양으로 다시 만든다
@@ -30,7 +30,6 @@ export function useApiTester() {
   const [stack, setStack] = useState<ApiInput[]>(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []));
   const [fallback, setFallback] = useState<ApiInput>(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }));
   const inputs = useMemo(() => (stack.length ? stack : [fallback]), [stack, fallback]);
-  /** 쌓인 API 를 from 자리에서 to 자리로 (위 · 아래 버튼, 끌어 놓기) */
   /** i 번째 API 입력을 바꿔 저장 — 쌓인 API 가 있으면 api-query:stack, 없으면 api-query:input. 바뀐 입력 목록을 돌려준다 */
   const replaceInput = (i: number, next: ApiInput): ApiInput[] => {
     if (stack.length) {
@@ -43,11 +42,19 @@ export function useApiTester() {
     save(STORAGE_KEY.apiQuery.input, next);
     return [next];
   };
+  /** 쌓인 API 를 from 자리에서 to 자리로 (위 · 아래 버튼, 끌어 놓기) */
   const moveApi = (from: number, to: number) => {
     if (from === to || from < 0 || to < 0 || from >= stack.length || to >= stack.length) return;
     const next = [...stack];
     const [it] = next.splice(from, 1);
     next.splice(to, 0, it);
+    setStack(next);
+    save(STORAGE_KEY.apiQuery.stack, next);
+  };
+  /** i 번째 쌓인 API 를 목록에서 빼기 — "API 연동" 의 칩 ✕ 와 같다. 다 빼면 "API 연동" 의 현재 입력을 쓴다 */
+  const removeApi = (i: number) => {
+    if (i < 0 || i >= stack.length) return;
+    const next = stack.filter((_, j) => j !== i);
     setStack(next);
     save(STORAGE_KEY.apiQuery.stack, next);
   };
@@ -208,6 +215,6 @@ export function useApiTester() {
 
   const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
 
-  return { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
+  return { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, removeApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile };
 }
 

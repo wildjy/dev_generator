@@ -18,7 +18,7 @@ import { UsagePanel } from './UsagePanel';
 import { useApiTester } from '../model/useApiTester';
 
 export function ApiTestPage() {
-  const { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
+  const { applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, removeApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
   /** 쌓인 API 끌어 놓기 — 잡은 자리 · 놓을 자리 */
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -44,7 +44,11 @@ export function ApiTestPage() {
         {/* 왼쪽: 설정 */}
         <div className="flex flex-col gap-3 min-w-0">
           <Section step={1} tone="blue" title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
-            {stack.length > 1 && <p className="text-2xs text-gray-500">끌어 놓거나 ▲ ▼ 로 순서를 바꿉니다 ("API 연동" 의 쌓인 목록 · 출력 순서도 같이 바뀝니다).</p>}
+            {stack.length > 0 && (
+              <p className="text-2xs text-gray-500">
+                {stack.length > 1 ? '끌어 놓거나 ▲ ▼ 로 순서를 바꾸고, ' : ''}✕ 로 목록에서 뺍니다 ("API 연동" 의 쌓인 목록 · 출력 순서도 같이 바뀝니다).
+              </p>
+            )}
             <ul className="flex flex-col gap-1.5">
               {all.map(({ input, spec }, i) => {
                 const k = apiItemKey(input);
@@ -103,6 +107,11 @@ export function ApiTestPage() {
                           ▼
                         </button>
                       </span>
+                    )}
+                    {stack.length > 0 && (
+                      <button type="button" title="목록에서 빼기" aria-label={`${spec.fnName} 빼기`} onClick={() => removeApi(i)} className="px-1.5 py-1 text-gray-400 hover:text-red-700">
+                        ✕
+                      </button>
                     )}
                   </li>
                 );
