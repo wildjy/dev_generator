@@ -11,7 +11,27 @@ ApiInput (폼 입력 · Swagger 변환 결과)
        ├─ genApi       features/api-codegen/lib/genApi.ts (조립) + lib/api/*     ── api/index.ts
        └─ genQuery     features/api-codegen/lib/genQuery.ts (조립) + lib/query/* ── queries/{domain}.queries.ts · {domain}.mutations.ts (L1 은 ui/*.tsx)
   features/api-codegen/lib/generate.ts: generateApi(input) = generateApiStack([input]) / 쌓기 · 도메인별 파일 합치기 (타입 쌓기는 lib/typeStack.ts)
+       └─ 폴더 구조(settings.structure)가 평면이 아니면 splitFiles() — 도메인마다 파일, 경로는 shared/config/structure.ts, import 는 shared/lib/modulePath.ts
 ```
+
+### 폴더 구조 (`shared/config/structure.ts` · `ApiSettings.structure`, 기본 `fsd`)
+
+| 파일 종류 | FSD (기본) | 도메인 폴더형 | 레이어형 | 평면 (예전) |
+|---|---|---|---|---|
+| 타입 | `src/entities/{d}/model/{d}.types.ts` | `src/features/{d}/types/{d}.types.ts` | `src/types/{d}.types.ts` | `model/{d}.types.ts` |
+| 요청 함수 | `…/api/{d}.api.ts` | `…/api/{d}.api.ts` | `src/apis/{d}.api.ts` | `api/index.ts` (모든 도메인) |
+| 조회 · 변경 훅 | `…/model/{d}.queries.ts` · `mutations.ts` | `…/hooks/…` | `src/hooks/queries/…` | `queries/…` |
+| L1 컴포넌트 | `…/ui/{d}.queries.tsx` | `…/components/…` | `src/components/{d}/…` | `ui/…` |
+| L5 엔드포인트 상수 | `…/config/{d}.endpoints.ts` (export) | `…/config/…` | `src/constants/…` | api 파일 안 |
+| L5 타입 가드 | `…/lib/{d}.guards.ts` | `…/utils/…` | `src/utils/…` | 타입 파일 안 |
+| L4+ `ApiResponse` | `src/shared/api/response.ts` | `src/types/api.ts` | `src/types/api.ts` | 타입 파일 안 |
+| L5 `warnShape` | `src/shared/lib/warnShape.ts` | `src/utils/warnShape.ts` | `src/utils/warnShape.ts` | api 파일 안 |
+| 공개 API | `src/entities/{d}/index.ts` (타입 · 요청 함수 · 훅 `export *`) | `src/features/{d}/index.ts` | 없음 | 없음 |
+| 실사용 화면 (API 테스트) | `…/ui/{Name}.tsx` | `…/components/…` | `src/components/{d}/…` | `ui/…` |
+
+- import 계산(`importSpec`): 같은 도메인 폴더 · 같은 폴더 = 상대경로, 다른 도메인 폴더 = 그 폴더의 공개 API(`@/entities/product` — 다른 도메인 대상 캐시 갱신의 key factory), 그 밖의 `src/` = `@/` 별칭. 평면은 ⚙ `typesImportPath` · `apiImportPath` 를 그대로 쓴다.
+- API 테스트 로더 · 실사용 화면도 같은 규칙으로 경로를 푼다 (`resolveSpec`). verify 는 케이스마다 `src/` 가 따로라 케이스 안 파일을 가리키는 `@/` 를 상대경로로 바꿔 쓴다.
+- 2단계 상태 · 폼은 아직 평면 구조 경로로 1단계 코드를 가져온다 (폼 미리 보기 · verify-form 은 1단계를 평면으로 생성) — 폼 경로를 구조에 맞추는 일은 다음 단계.
 
 | 파일 (FSD 위치) | 역할 |
 |---|---|
@@ -54,7 +74,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `bodyExample` | 요청 본문 예시 JSON |
 | `schema?` | Swagger 에서 온 구조 `{ response?, body?, from? }` — 아래 "타입 생성" 참고 |
 
-`ApiSettings`(⚙ 프로젝트 설정): `apiClientImport`, `apiClientCall`(예: `apiClient()`), `typesImportPath`(`{domain}` 치환), `apiImportPath`, `stripPrefix`(apiClient prefixUrl 에 포함된 경로 → 상대경로에서 뺀다).
+`ApiSettings`(⚙ 프로젝트 설정): `structure`(폴더 구조), `apiClientImport`, `apiClientCall`(예: `apiClient()`), `typesImportPath`(`{domain}` 치환, 평면 구조만), `apiImportPath`(평면 구조만), `stripPrefix`(apiClient prefixUrl 에 포함된 경로 → 상대경로에서 뺀다).
 
 ## 주소 해석 (`parseUrl`)
 
@@ -99,7 +119,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 | 레벨 | 파일 | 특징 |
 |---|---|---|
-| L1 기본 | `api/index.ts`, `model/*.types.ts`, `ui/{domain}.queries.tsx` | `fetch` 직접 호출, 컴포넌트 안에서 바로 `useQuery`/`useMutation` (`XxxExample` 컴포넌트), 실패 시 `요청 실패: 404` |
+| L1 기본 | 타입 · 요청 함수 · `{domain}.queries.tsx` 컴포넌트 (경로는 폴더 구조, 평면이면 `api/index.ts`, `model/*.types.ts`, `ui/{domain}.queries.tsx`) | `fetch` 직접 호출, 컴포넌트 안에서 바로 `useQuery`/`useMutation` (`XxxExample` 컴포넌트), 실패 시 `요청 실패: 404` |
 | L2 분리 | + `queries/*.ts` | 공통 `apiClient`(ky), 중첩 객체 interface 분리, 커스텀 훅 + enabled, 무한 스크롤이면 `useXxxInfinite` |
 | L3 팀 표준 | | 도메인 객체 `xxxApi`, JSDoc · 예시 주석, `queryKeys` + `queryOptions` 객체 + 훅, `export default queryOptions`, 훅 오류 타입(설정) |
 | L4 타입 안전 | | `Params` 단일 객체, `ApiResponse<T>`, `searchParams` · `AbortSignal`, Key Factory + v5 `queryOptions()` · `infiniteQueryOptions()`, `select` 제네릭, `xxxMutations` (`mutationOptions()` + `mutationKey`) + `UseMutationOptions`, 캐시 직접 갱신(setData · 낙관적) |
