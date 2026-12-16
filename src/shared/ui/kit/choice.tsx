@@ -1,6 +1,7 @@
 /** 선택 — 칩 그룹 · 선택 상자 */
 import Select from '../sharedUI/Input/Select';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
+import { DropDown } from '../sharedUI/DropDown/DropDown';
 import { Chip } from '../sharedUI/Chip/Chip';
 import { cn } from '../sharedUI/common/cn';
 
@@ -66,5 +67,56 @@ export function SelectBox<T extends string>({
         if (e.target.value !== '' || placeholder) onChange(e.target.value as T);
       }}
     />
+  );
+}
+
+/** DropSelect 항목 — label 은 한 줄(고정폭 글꼴), desc 는 그 밑에 작은 설명, lead 는 label 앞 (메서드 표시 등) */
+export interface DropSelectOption<T extends string> {
+  value: T;
+  label: string;
+  desc?: string;
+  lead?: ReactNode;
+}
+
+function DropSelectLabel({ lead, label, desc }: Omit<DropSelectOption<string>, 'value'>) {
+  return (
+    <span className="flex flex-col min-w-0 gap-0.5 text-left whitespace-normal">
+      <span className="flex items-center gap-2 min-w-0">
+        {lead && <span className="shrink-0">{lead}</span>}
+        <span className="font-mono text-sm text-gray-900 break-all">{label}</span>
+      </span>
+      {desc && <span className="text-2xs text-gray-500 font-normal break-words">{desc}</span>}
+    </span>
+  );
+}
+
+/**
+ * sharedUI DropDown 래퍼 — 긴 항목을 고를 때. native select 는 긴 option 이 화면 밖으로 넘치고 설명을 따로 보여 줄 수 없어서,
+ * 항목마다 label + 그 밑에 작은 desc 로 그리고 넘치면 줄바꿈한다 (닫힌 상자 · 펼친 목록 모두).
+ * 펼친 목록은 떠 있지 않고 자리를 차지한다 — Section 같은 overflow-hidden 상자 안에서도 잘리지 않게.
+ */
+export function DropSelect<T extends string>({
+  value,
+  options,
+  onChange,
+  placeholder,
+  addClass,
+}: {
+  value: T | '';
+  options: DropSelectOption<T>[];
+  onChange: (v: T) => void;
+  placeholder?: string;
+  addClass?: string;
+}) {
+  return (
+    <div className={cn('min-w-0 [&_.inner-box]:max-h-[18rem] [&_[role=combobox]>div]:relative [&_[role=combobox]>div]:mt-1 [&_[role=combobox][aria-expanded=false]>div]:hidden', addClass)}>
+      <DropDown
+        value={value || null}
+        label={placeholder ?? '선택'}
+        options={options.map(({ value: v, ...o }) => ({ value: v, label: <DropSelectLabel {...o} /> }))}
+        onChange={(o) => onChange(o.value as T)}
+        addClass={cn('min-h-10 h-auto py-1.5 px-3 pr-9 text-sm sm:text-sm md:text-sm border-gray-300 whitespace-normal overflow-visible', !value && 'text-gray-400')}
+      />
+    </div>
   );
 }

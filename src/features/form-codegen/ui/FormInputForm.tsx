@@ -3,7 +3,7 @@ import { type ApiInput, defaultApiInput } from '@/entities/api';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
 import { loadRaw } from '@/shared/lib/io';
 import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
-import { ChipGroup, cn, Field, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
+import { ChipGroup, cn, DropSelect, Field, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
 
@@ -13,7 +13,8 @@ const IN_OPTIONS = [
   { value: 'body' as const, label: 'body' },
 ];
 
-const apiLabel = (a: ApiInput) => `${a.method} ${a.url.replace(/^[A-Z]+\s+/, '').replace(/^https?:\/\/[^/]+/, '')}${a.description ? ` — ${a.description}` : ''}`;
+/** API 선택 목록에 보이는 주소 (메서드 · 호스트 뺀 경로) */
+const apiPath = (a: ApiInput) => a.url.replace(/^[A-Z]+\s+/, '').replace(/^https?:\/\/[^/]+/, '');
 
 /** 규칙 입력칸 — 고치는 동안은 글자 그대로, 벗어나면 규칙으로 */
 function RulesInput({ field, onChange }: { field: FormField; onChange: (p: Partial<FormField>) => void }) {
@@ -74,19 +75,22 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
             </ToolLink>
           </div>
         ) : (
-          <div className="flex flex-col md:flex-row gap-2">
-            <SelectBox name="form-api" value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), label: apiLabel(a) }))} onChange={setPicked} addClass="md:flex-1" />
+          <div className="flex flex-col md:flex-row md:items-start gap-2">
+            <DropSelect value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), lead: <MethodPill method={a.method} />, label: apiPath(a), desc: a.description }))} onChange={setPicked} addClass="md:flex-1" />
             <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" disabled={picked === ''} onClick={importApi}>
               가져오기
             </ToolButton>
           </div>
         )}
         {v.api && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-gray-500">가져온 API</span>
-            <MethodPill method={v.api.method} />
-            <span className="font-mono break-all">{apiLabel(v.api).replace(/^[A-Z]+ /, '')}</span>
-            <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
+          <div className="flex flex-col gap-0.5 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-gray-500">가져온 API</span>
+              <MethodPill method={v.api.method} />
+              <span className="font-mono break-all">{apiPath(v.api)}</span>
+              <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
+            </div>
+            {v.api.description && <span className="text-2xs text-gray-500 break-words">{v.api.description}</span>}
           </div>
         )}
         <span className="text-2xs text-gray-400">가져오면 파라미터 · 본문 필드가 입력칸으로, Swagger 의 값 제약 · 선택지가 규칙으로 채워집니다. 다시 가져오면 ③ 이 바뀝니다.</span>
