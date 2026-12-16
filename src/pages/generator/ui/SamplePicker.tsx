@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { cn, DropSelect, MethodPill } from '@/shared/ui';
 import type { AnyGenerator, StackNeed } from '@/shared/lib/generator';
 
@@ -24,13 +24,31 @@ function codeOf(input: unknown): { fn: string; method: string } {
   return { fn: o.fnName || o.api?.fnName || '', method: o.method || o.api?.method || '' };
 }
 
+/** 지금 입력이 어느 예시인지 — 그대로면 그 예시, 고쳤어도 함수명 · 주소가 같으면, 함수명이 하나뿐이면 그 예시. 없으면 -1 */
+function matchSample(samples: AnyGenerator['samples'], current: unknown): number {
+  if (current == null) return -1;
+  const cur = codeOf(current);
+  if (!cur.fn) return -1;
+  const all = samples.map((s) => s.input());
+  const exact = all.findIndex((x) => JSON.stringify(x) === JSON.stringify(current));
+  if (exact >= 0) return exact;
+  const url = (x: unknown) => {
+    const o = (x ?? {}) as { url?: string; api?: { url?: string } };
+    return o.url || o.api?.url || '';
+  };
+  const same = all.map((x, i) => (codeOf(x).fn === cur.fn ? i : -1)).filter((i) => i >= 0);
+  const byUrl = same.filter((i) => url(all[i]) === url(current));
+  if (byUrl.length) return byUrl[0];
+  return same.length === 1 ? same[0] : -1;
+}
+
 /**
  * 툴바 "예시 불러오기" — 펼치면 예시마다 [필수] (빨강) · 메서드 · 이름 · 함수명(login · getOrder …) · 설명.
  * 쌓인 API 가 필요로 하는 예시는 ⚠ 필요 / ⚠ 권장 으로 맨 위에.
+ * 닫힌 상자는 지금 입력창의 API 를 보여 준다 — 예시를 고르거나 쌓인 API 칩을 누르면 그 API 로 (예시에 없는 API 면 "예시 불러오기…").
  */
-export function SamplePicker({ samples, needs, onPick }: { samples: AnyGenerator['samples']; needs: StackNeed[]; onPick: (i: number) => void }) {
-  /** 고른 뒤 닫힌 상자는 다시 "예시 불러오기…" 로 (불러오기 버튼처럼) */
-  const [reset, setReset] = useState(0);
+export function SamplePicker({ samples, needs, current, onPick }: { samples: AnyGenerator['samples']; needs: StackNeed[]; current: unknown; onPick: (i: number) => void }) {
+  const selected = useMemo(() => matchSample(samples, current), [samples, current]);
   const rows = samples.map((s, i) => {
     const p = parseName(s.name);
     const c = codeOf(s.input());
@@ -46,9 +64,8 @@ export function SamplePicker({ samples, needs, onPick }: { samples: AnyGenerator
     ) : null;
   return (
     <DropSelect
-      key={reset}
       float
-      value=""
+      value={selected >= 0 ? String(selected) : ''}
       placeholder="예시 불러오기…"
       addClass="w-[280px] shrink-0"
       options={rows.map(({ i, p, c, need }) => ({
@@ -63,15 +80,13 @@ export function SamplePicker({ samples, needs, onPick }: { samples: AnyGenerator
             {group(p.group)}
             {c.method && <MethodPill method={c.method} />}
             <span className="text-sm font-semi text-gray-900">{p.title}</span>
+            {i === selected && <span className="[button_&]:hidden rounded bg-blue-800 px-1.5 py-0.5 text-2xs font-bold text-white">✓ 입력 중</span>}
           </span>
         ),
         label: c.fn,
         desc: [need ? `${need.by.join(' · ')} 이(가) 필요로 함 — ` : '', p.desc].join(''),
       }))}
-      onChange={(v) => {
-        onPick(Number(v));
-        setReset((n) => n + 1);
-      }}
+      onChange={(v) => onPick(Number(v))}
     />
   );
 }

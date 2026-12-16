@@ -19,6 +19,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
         <SamplePicker
           samples={gen.samples}
           needs={stackProps?.needs ?? []}
+          current={input}
           onPick={(i) => {
             const s = gen.samples[i];
             if (!s) return;
