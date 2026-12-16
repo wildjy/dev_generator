@@ -15,18 +15,21 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
-      <PageToolbar>
-        <SamplePicker
-          samples={gen.samples}
-          needs={stackProps?.needs ?? []}
-          current={input}
-          onPick={(i) => {
-            const s = gen.samples[i];
-            if (!s) return;
-            setInput(s.input());
-            notify(`예시 "${s.name}" 을(를) 불러왔습니다.`);
-          }}
-        />
+      <PageToolbar
+        lead={
+          <SamplePicker
+            samples={gen.samples}
+            needs={stackProps?.needs ?? []}
+            current={input}
+            onPick={(i) => {
+              const s = gen.samples[i];
+              if (!s) return;
+              setInput(s.input());
+              notify(`예시 "${s.name}" 을(를) 불러왔습니다.`);
+            }}
+          />
+        }
+      >
         <ToolButton onClick={() => setDialog('presets')}>내 프리셋 {presets.length ? `(${presets.length})` : ''}</ToolButton>
         <ToolButton onClick={openSavePreset}>현재 입력 저장</ToolButton>
         <span className="flex-1" />

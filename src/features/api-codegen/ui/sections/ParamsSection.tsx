@@ -53,7 +53,8 @@ export function ParamsSection({ f }: { f: ApiFormModel }) {
                   ]}
                   onChange={(where) => setParam(p.id, { in: where, required: where === 'path' ? true : p.required })}
                 />
-                <div className="flex justify-center">
+                {/* 모바일은 "필수" 글자와 함께 (넓은 화면은 머리글이 있어 스위치만) */}
+                <div className="flex items-center gap-2 md:justify-center">
                   <Toggle
                     size="sm"
                     checked={p.in === 'path' ? true : p.required}
@@ -61,9 +62,12 @@ export function ParamsSection({ f }: { f: ApiFormModel }) {
                     onChange={(e) => setParam(p.id, { required: e.target.checked })}
                     aria-label={`${p.name || '파라미터'} 필수`}
                   />
+                  <span className="md:hidden text-2xs text-gray-600" aria-hidden>
+                    필수
+                  </span>
                 </div>
                 <Input value={p.desc} onChange={(e) => setParam(p.id, { desc: e.target.value })} placeholder="설명" />
-                <div className="flex items-center gap-0.5 text-gray-400">
+                <div className="flex items-center justify-end gap-0.5 text-gray-400 md:justify-start">
                   <button type="button" className="row-icon" title="위로" disabled={i === 0} onClick={() => moveParam(p.id, -1)}>
                     ↑
                   </button>

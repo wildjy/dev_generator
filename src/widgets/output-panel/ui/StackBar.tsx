@@ -16,12 +16,14 @@ export function StackBar({ stack }: { stack: StackProps }) {
   };
   return (
     <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-grayBlue-200 bg-grayBlue-50">
-      <div className="flex items-center justify-between gap-2">
+      {/* 머리 — 모바일은 설명을 숨기고, 링크 묶음이 모자라면 다음 줄로 */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-2xs text-gray-600">
-          <b className="text-gray-900">쌓인 API {items.length}개</b> · 누르면 입력창에 불러오고 아래에 그 API 의 파일만 보입니다. 같은 도메인은 한 파일로 합쳐지고, 끌어서(또는 고른 칩의 ◀ ▶) 순서를 바꿉니다
+          <b className="text-gray-900">쌓인 API {items.length}개</b>
+          <span className="hidden sm:inline"> · 누르면 입력창에 불러오고 아래에 그 API 의 파일만 보입니다. 같은 도메인은 한 파일로 합쳐지고, 끌어서(또는 고른 칩의 ◀ ▶) 순서를 바꿉니다</span>
         </span>
         {items.length > 0 && (
-          <span className="shrink-0 flex items-center gap-3">
+          <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
             <ButtonLink
               tag="a"
               href={menuHref('api-test')}

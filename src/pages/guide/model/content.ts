@@ -255,6 +255,14 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
     blocks: [
       { type: 'figure', src: '03-toolbar.webp', caption: '툴바 — 스크롤해도 화면 위에 붙어 있습니다' },
       {
+        type: 'tip',
+        tone: 'info',
+        items: [
+          '**모바일(좁은 화면)** 에서는 툴바에 **예시 불러오기** 와 **도구 ▾** 만 보입니다. 도구 ▾ 를 누르면 프리셋 · 가져오기 / 내보내기 · 프로젝트 설정 · 초기화가 펼쳐지고, 펼친 채 스크롤하면 자동으로 접힙니다.',
+          '모바일에서는 헤더의 부제, 쌓인 API 목록의 설명 문장, API 테스트 목록의 설명을 숨기고, 표는 카드(설명서)나 가로 스크롤(테스트 결과)로 보여 줍니다.',
+        ],
+      },
+      {
         type: 'table',
         head: ['버튼', '하는 일'],
         rows: [

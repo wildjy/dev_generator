@@ -119,10 +119,11 @@ export default function App() {
 
   return (
     <div className="app min-h-screen flex flex-col">
-      <header ref={headerRef} className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
+      <header ref={headerRef} className="sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-5 py-2 sm:py-2.5 bg-[#151a26] text-white">
         <ButtonLink tag="a" href={menuHref(API_QUERY_ID)} mode="text" title="API 연동으로 이동" addClass={headerLogo}>
-          <b className="text-md text-white break-keep group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
-          <span className="text-3xs md:text-2xs text-[#9aa3b5] break-keep">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
+          <b className="text-md text-white whitespace-nowrap group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
+          {/* 부제는 모바일에서 숨김 — 헤더를 한 줄로 */}
+          <span className="hidden sm:inline text-3xs md:text-2xs text-[#9aa3b5] break-keep">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
         </ButtonLink>
         <span className="hidden md:flex items-center gap-2 pl-4 border-l border-[#2c3447] text-sm text-[#c9d1e3]">
           {item.step && <span className="px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
@@ -130,18 +131,21 @@ export default function App() {
           <span className="text-2xs text-[#7d879b]">{item.desc}</span>
         </span>
         <span className="flex-1" />
-        <ButtonLink tag="a" href={menuHref('guide')} mode="text" aria-label="사용 설명서" addClass={cn(headerLink, item.id === 'guide' && 'border-[#4a5570] text-white')}>
-          <IconSvg d={ICON_BOOK} className="w-4 h-4" />
-          <span className="hidden sm:inline">설명서</span>
-        </ButtonLink>
-        <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
-          <IconSvg d={dark ? ICON_SUN : ICON_MOON} className="w-4 h-4" />
-          <span className="hidden sm:inline">{dark ? '라이트' : '다크'}</span>
-        </button>
-        <button type="button" className={headerBtn} onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
-          <IconSvg d={ICON_MENU} className="w-4 h-4" />
-          메뉴
-        </button>
+        {/* 버튼 묶음 — 자리가 모자라면 묶음째 다음 줄(오른쪽 정렬)로 */}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <ButtonLink tag="a" href={menuHref('guide')} mode="text" aria-label="사용 설명서" addClass={cn(headerLink, item.id === 'guide' && 'border-[#4a5570] text-white')}>
+            <IconSvg d={ICON_BOOK} className="w-4 h-4" />
+            <span className="hidden sm:inline">설명서</span>
+          </ButtonLink>
+          <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
+            <IconSvg d={dark ? ICON_SUN : ICON_MOON} className="w-4 h-4" />
+            <span className="hidden sm:inline">{dark ? '라이트' : '다크'}</span>
+          </button>
+          <button type="button" className={headerBtn} onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
+            <IconSvg d={ICON_MENU} className="w-4 h-4" />
+            메뉴
+          </button>
+        </span>
       </header>
       <MenuDrawer open={menuOpen} active={item.id} onSelect={select} onClose={() => setMenuOpen(false)} />
       <IconGallery open={iconsOpen} onClose={() => setIconsOpen(false)} />

@@ -10,9 +10,10 @@ export function Card({ title, aside, children, tone }: { title: string; aside?: 
         tone === 'err' ? 'border-[#f3b4a2]' : tone === 'ok' ? 'border-[#9fd8b8]' : 'border-grayBlue-200',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <b className="text-sm text-gray-900">{title}</b>
-        {aside && <div className="flex items-center gap-1.5">{aside}</div>}
+      {/* 머리 — 좁으면 aside 가 다음 줄로 (제목 · 버튼 글자가 쪼개지지 않게) */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <b className="min-w-0 text-sm text-gray-900 break-keep">{title}</b>
+        {aside && <div className="ml-auto flex flex-wrap items-center gap-1.5 whitespace-nowrap">{aside}</div>}
       </div>
       {children}
     </section>

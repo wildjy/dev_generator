@@ -96,13 +96,14 @@ export function ApiTestPage() {
                     <button
                       type="button"
                       onClick={() => setSelKey(k)}
-                      className={cn('flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
+                      className={cn('flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
                     >
                       <MethodPill method={spec.method} />
-                      <span className={cn('font-mono text-xs', on ? 'text-blue-800 font-semi' : 'text-gray-900')}>{spec.fnName}</span>
-                      <span className="text-2xs text-gray-500 truncate">{input.description}</span>
+                      <span className={cn('min-w-0 break-all font-mono text-xs', on ? 'text-blue-800 font-semi' : 'text-gray-900')}>{spec.fnName}</span>
+                      {/* 설명은 모바일에서 숨김 — 좁은 줄에서 배지와 겹치지 않게 */}
+                      <span className="hidden sm:inline min-w-0 text-2xs text-gray-500 truncate">{input.description}</span>
                       <span className="flex-1" />
-                      <StatusBadge tone={spec.isMutation ? 'amber' : 'teal'} size="sm">
+                      <StatusBadge tone={spec.isMutation ? 'amber' : 'teal'} size="sm" addClass="shrink-0">
                         {spec.isMutation ? 'useMutation' : 'useQuery'}
                       </StatusBadge>
                     </button>
@@ -342,13 +343,15 @@ export function ApiTestPage() {
               {matrix && (
                 <Card title={`시나리오 전체 — ${cur.spec.method} ${cur.spec.fnName} · L${level}`} aside={running === 'all' && <span className="text-2xs text-gray-500">{matrix.length}/{SCENARIOS.length}</span>}>
                   <p className="text-2xs text-gray-500">같은 요청에 서버가 다르게 응답할 때 생성 코드가 어떻게 동작하는지 보여 줍니다. 행을 누르면 자세히 봅니다.</p>
-                  <table className="plain-table w-full text-xs">
+                  {/* 모바일 — 오류 타입 칸을 숨기고 글자를 쪼개지 않는다 (넘치면 가로 스크롤) */}
+                  <div className="overflow-x-auto scrollbar-thin">
+                  <table className="plain-table w-full whitespace-nowrap text-xs">
                     <thead className="text-gray-500 text-2xs">
                       <tr className="text-left">
                         <th className="font-semi py-1">시나리오</th>
                         <th className="font-semi py-1">HTTP</th>
                         <th className="font-semi py-1">결과</th>
-                        <th className="font-semi py-1">오류 타입</th>
+                        <th className="hidden sm:table-cell font-semi py-1">오류 타입</th>
                         <th className="font-semi py-1 text-right">시간</th>
                       </tr>
                     </thead>
@@ -376,13 +379,14 @@ export function ApiTestPage() {
                                 <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
                               )}
                             </td>
-                            <td className="py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
+                            <td className="hidden sm:table-cell py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
                             <td className="py-1.5 text-right text-2xs text-gray-500">{r.ms}ms</td>
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
+                  </div>
                 </Card>
               )}
 
@@ -410,14 +414,14 @@ export function ApiTestPage() {
                         <button
                           type="button"
                           onClick={() => setShown(i)}
-                          className={cn('w-full flex items-center gap-2 px-2 py-1 rounded text-left text-2xs hover:bg-grayBlue-50', shown === i && 'bg-blue-50')}
+                          className={cn('w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-1 rounded text-left text-2xs whitespace-nowrap hover:bg-grayBlue-50', shown === i && 'bg-blue-50')}
                         >
                           <span className={r.ok ? 'text-[#1d7a46]' : 'text-red-700'}>{r.ok ? '✓' : '✕'}</span>
                           <span className="font-mono text-gray-900">{r.api}</span>
                           <span className="text-gray-500">L{r.level} · {r.scenario === 'real' ? '실제 서버' : SCENARIOS.find((s) => s.id === r.scenario)?.label}</span>
                           <span className="flex-1" />
                           <span className="font-mono text-gray-500">{r.error?.name ?? `HTTP ${r.exchanges[r.exchanges.length - 1]?.status ?? '-'}`}</span>
-                          <span className="text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
+                          <span className="hidden sm:inline text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
                         </button>
                       </li>
                     ))}

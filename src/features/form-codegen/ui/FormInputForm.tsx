@@ -75,7 +75,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         step={1}
         tone="blue"
         title="API 가져오기"
-        sub="1단계 API 연동에 쌓은 API 를 고릅니다"
+        desc="1단계 API 연동에 쌓은 API 를 고릅니다"
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <ToolButton mode="tertiary" onClick={() => setStack(loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })))}>

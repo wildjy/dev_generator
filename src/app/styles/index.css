@@ -83,6 +83,10 @@ code, .font-mono { font-family: Consolas, 'D2Coding', 'Courier New', monospace; 
 @media (max-width: 767px) {
   .param-grid { grid-template-columns: 1fr 1fr; }
   .param-grid > :nth-child(1), .param-grid > :nth-child(5) { grid-column: span 2; }
+  /* 모바일 순서: 이름 / 타입 · 위치 / 필수 · 버튼 / 설명 */
+  .param-grid > :nth-child(5) { order: 1; }
+  /* 머리글 줄(hidden md:grid)은 모바일에서 숨김 — 위 display:grid 가 Tailwind hidden 보다 우선하므로 */
+  .param-grid.hidden { display: none; }
 }
 /* 파라미터 이름 입력칸 — 위치별 글자색 (다크 입력칸 기본 글자색보다 우선) */
 input.ptext-path { color: #6b3fc4; font-weight: 600; }

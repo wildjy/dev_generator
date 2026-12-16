@@ -10,7 +10,7 @@ export function RichText({ text }: { text: Rich }) {
     <>
       {parts.map((p, i) =>
         p.startsWith('`') && p.endsWith('`') && p.length > 1 ? (
-          <code key={i} className="px-1 py-px rounded bg-grayBlue-100 text-[0.92em] font-mono text-[#c2185b] break-all">
+          <code key={i} className="px-1 py-px rounded bg-grayBlue-100 text-[0.92em] font-mono text-[#c2185b] [overflow-wrap:anywhere]">
             {p.slice(1, -1)}
           </code>
         ) : p.startsWith('**') && p.endsWith('**') ? (
@@ -147,30 +147,50 @@ export function Block({ b }: { b: DocBlock }): ReactNode {
       );
     case 'table':
       return (
-        <div className="overflow-x-auto scrollbar-thin">
-          <table className={cn('plain-table w-full text-xs')}>
-            <thead>
-              <tr>
-                {b.head.map((h) => (
-                  <th key={h} className="whitespace-nowrap">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {b.rows.map((r, i) => (
-                <tr key={i}>
-                  {r.map((c, j) => (
-                    <td key={j} className={cn('align-top leading-relaxed', j === 0 && 'whitespace-nowrap font-semi text-gray-900')}>
+        <>
+          {/* 모바일 — 행마다 카드 (첫 칸 = 제목, 나머지는 "머리글: 내용"). 좁은 칸에서 글자 단위로 쪼개지지 않게 */}
+          <div className="flex flex-col gap-2 sm:hidden">
+            {b.rows.map((r, i) => (
+              <div key={i} className="flex flex-col gap-1 rounded-lg border border-grayBlue-200 px-3 py-2 text-xs leading-relaxed">
+                <b className="font-semi text-gray-900">
+                  <RichText text={r[0]} />
+                </b>
+                {r.slice(1).map((c, j) =>
+                  c ? (
+                    <div key={j} className="break-words">
+                      {b.head[j + 1] && <span className="mr-1 text-2xs text-gray-500">{b.head[j + 1]}</span>}
                       <RichText text={c} />
-                    </td>
+                    </div>
+                  ) : null,
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="hidden sm:block overflow-x-auto scrollbar-thin">
+            <table className={cn('plain-table w-full text-xs')}>
+              <thead>
+                <tr>
+                  {b.head.map((h) => (
+                    <th key={h} className="whitespace-nowrap">
+                      {h}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {b.rows.map((r, i) => (
+                  <tr key={i}>
+                    {r.map((c, j) => (
+                      <td key={j} className={cn('align-top leading-relaxed', j === 0 && 'whitespace-nowrap font-semi text-gray-900')}>
+                        <RichText text={c} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       );
   }
 }
