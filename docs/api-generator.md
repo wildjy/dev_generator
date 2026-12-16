@@ -24,6 +24,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `entities/api/lib/inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
 | `entities/api/lib/printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |
 | `entities/api/model/spec.ts` | `buildSpec` (입력 정규화) |
+| `entities/api/lib/guide.ts` · `ui/ApiGuideModal.tsx` | **사용 가이드** — `buildApiGuide(input, spec, overrides?)`: 꼭 넣을 값 · 선택 값(들어가는 곳 · 타입 · 규칙 문장 `ruleTexts` · 선택지 · 규칙에 맞는 예시 값 · 비워 두면), 본문(필드 · 통째 · 행) · 응답 모양 · 필드, 예시 요청 주소, 채우기 값(`fill`). `checkGuideValue` 지금 값 점검, `descOptions` 설명에 적힌 값('a' \| 'b'). 스키마 없이 예시로 짐작한 본문 필수 여부는 요약에 알림. `overrides` 로 사람이 고친 필수 · 규칙 · 선택지 · 라벨을 덮어쓴다. 팝업은 API 테스트 · 상태 · 폼이 함께 쓴다 |
 | `entities/api/lib/args.ts` | 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor` · `sigOf` · `namesOf`), `wireRespExpr` |
 | `features/api-codegen/lib/genTypes.ts` · `codeUtil.ts` | 타입 파일 · 공통 코드 조각 |
 | `features/api-codegen/lib/genApi.ts` + `lib/api/` | API 파일 조립 / `helpers.ts`(쿼리스트링 · ky 반환식 · 주석) · `entries.ts`(레벨별 함수 본문) |

@@ -55,7 +55,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 │  ├─ api-test/              # 생성 코드 브라우저 실행기 (model/runTest · env · usagePreview · lib/loader · mock · classify · checkType · usage/ 실사용 화면 코드)
 │  └─ swagger-import/        # OpenAPI → ApiInput 변환 (lib/readDoc · schema · convert · uniqueNames)
 ├─ entities/
-│  └─ api/                   # API 정의(ApiInput) · 생성용 명세(Spec) · 주소 해석 · 이름 규칙 · 타입 추론/출력
+│  └─ api/                   # API 정의(ApiInput) · 생성용 명세(Spec) · 주소 해석 · 이름 규칙 · 타입 추론/출력 · 사용 가이드(lib/guide · ui/ApiGuideModal — API 테스트 · 상태 · 폼이 함께 씀)
 └─ shared/                   # 업무 무관 공통
    ├─ ui/                    # kit/(sharedUI 래퍼: buttons · choice · inputs · layout · Modal · badges, 색 규칙 tone.ts) · CodeBlock · sharedUI/(공통 UI 원본)
    ├─ api/gate.ts            # 게이트 연결 (hasGate · gateFetch · gateStatus · gateSetCookie)
