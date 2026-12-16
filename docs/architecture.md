@@ -43,7 +43,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 │  ├─ api-test/              # ApiTestPage + model/useApiTester · ui/ResultView — API 테스트 (메뉴 › 검증) → testing.md
 │  └─ planned/               # PlannedPage — "준비 중" 단계
 ├─ widgets/                  # 여러 페이지가 쓰는 큰 화면 조각
-│  ├─ output-panel/          # OutputPanel · StackBar(쌓기 목록) — 레벨 탭 · 파일 탭 · 복사/저장
+│  ├─ output-panel/          # OutputPanel · StackBar(쌓기 목록 — 전체 · API 고르기) · FileTree(생성 파일 폴더 트리 · 넣을 경로) — 레벨 탭 · 이 API 코드만(작업 영역 focusResult) / 합친 파일(OutputFile.items 로 거름) · 복사/저장
 │  ├─ app-menu/              # MenuDrawer — 우측 메뉴
 │  ├─ doc-viewer/            # DocViewer · DocBlock/DocChapter 타입 · useActiveChapter — 목차 + 블록 문서 화면 (사용 설명서 · 패턴 가이드)
 │  ├─ form-preview/          # FormPreview · model/buildFormPreview · navigation — 상태 · 폼 미리 보기 (api-test 실행기 + 1단계 생성기 + form-codegen) → form-generator.md
