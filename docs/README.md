@@ -15,6 +15,7 @@
 | [testing.md](testing.md) | `npm run verify`(FSD 규칙 · 주소 해석 · 타입 · 실행 검사 · 상태 · 폼), API 테스트 페이지, 브라우저 점검 방법 |
 | [decisions.md](decisions.md) | 정해진 방향 · 제약 (공개 저장소, sharedUI, 오프라인 …) |
 | [changelog.md](changelog.md) | 커밋 단위 변경 이력 |
+| [next-steps.md](next-steps.md) | **다음 작업 (이어서 할 일)** — C단계 · D단계 순서 |
 | [roadmap.md](roadmap.md) | 남은 일 · 알려진 한계 |
 
 Claude 작업용 절차서는 [`.claude/skills/`](../.claude/skills) 에 있습니다.
