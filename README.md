@@ -157,7 +157,7 @@ npm run verify            # 예시 · 무한 스크롤 · 쌓기(캐시 갱신 �
 npm run verify -- --print # 생성된 코드도 함께 출력
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
                           # 그 Swagger 문서의 API 를 전부 쌓아 L1~L5 로 생성 · 검사 (예시 문서 scripts/fixtures/openapi-sample.json 은 항상 포함)
-npm run verify:form       # 상태 · 폼만: 예시 × L1~5 × 폼 방식 × 화면 상태 378 조합 tsc + 실행 검사 (npm run verify 마지막 단계)
+npm run verify:form       # 상태 · 폼만: 예시 × L1~5 × 폼 방식 × 화면 상태 462 조합 tsc + 실행 검사 (npm run verify 마지막 단계)
 ```
 
 **실행 검사**는 생성된 코드를 실제로 실행해 로컬 목 서버(응답 예시를 그대로 돌려주는 서버)로 요청을 보냅니다. React 화면 없이 `useQuery` / `useMutation` 에 넘긴 옵션을 가로채 진짜 `QueryClient` 로 실행합니다.

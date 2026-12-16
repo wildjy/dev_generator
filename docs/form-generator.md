@@ -23,7 +23,7 @@
 
 ### 입력 검증 (`lib/validate.ts`)
 
-입력 폼은 변경 API, 검색 조건은 조회 API 만. 이름 영문 · 숫자, 입력칸 1개 이상 · 이름 중복 없음 · 중첩 한 단계. `enabledBy` 가 있는 조회 API 와 본문이 배열인 API 는 아직 만들지 않는다.
+입력 폼은 변경 API, 검색 조건은 조회 API 만. 이름 영문 · 숫자, 입력칸 1개 이상 · 이름 중복 없음 · 중첩 한 단계. 본문이 배열인 API 는 만들지 않는다. `enabledBy` 가 있는 조회 API 는 아래 "enabled 조건 → 화면 props" 로 만든다.
 
 ## 출력 방식 탭 (`FORM_VARIANTS` — 프레임의 `Generator.variants`)
 
@@ -59,6 +59,16 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 | L4+ 검색 | `Parameters<typeof useXxx>[0]` (Params 객체) |
 
 `to{Name}Args` 의 모양은 `lib/ctx.ts` `argShape` — L4+ 는 Params 객체에 본문 필드를 펼치고, L2~3 변경 훅의 인자가 하나면 그 값 그대로(`single`).
+
+## enabled 조건 → 화면 props (조회 API 의 `enabledBy`)
+
+1단계 조회 훅에 enabled 조건 인자(`enabledBy` — 예: `accessToken`)가 있으면, 그 값은 입력칸이 아니라 로그인 상태 · 상위 화면에서 와야 한다. 생성기는 값을 어디서 가져올지 추측하지 않고 **화면이 props 로 받게** 한다 (`Ctx.gate` = `spec.enabledBy`, 검색 조건 · 목록 모드만).
+
+- 화면: `export interface {Name}ViewProps { accessToken: string }` → `{Name}View` · `…Inner`(Provider · Suspense 로 감쌀 때) · 검색 결과 `{Name}Result` 로 넘긴다 (`lib/ctx.ts` `gateProps`).
+- 훅 호출: L2~3 은 위치 인자라 `to{Name}Args(data, accessToken)` 가 1단계와 같은 자리(필수 인자 뒤 · 선택 인자 앞)에 끼운다 — `argShape` 의 `from: 'gate'`, `{Name}Args` 는 그대로 `Parameters<typeof useXxx>`. L4+ 는 `useXxx(to{Name}Args(data), accessToken)`. 목록 모드는 `useXxx(accessToken)`.
+- L1 (1단계 API 함수 + `useQuery`) 은 `enabled: !!accessToken` 을 직접 붙인다.
+- 미리 보기는 props 로 `'test'` 를 넘겨 그리고(`FormPreviewRuntime.props`) 그 사실을 안내 줄로 보여 준다.
+- 입력 화면 "가져온 API" 에 enabled 조건과 props 로 받는다는 안내.
 
 ## 목록 모드 (입력칸 없는 조회 — `lib/genList.ts`)
 
@@ -99,13 +109,13 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 ## 입력 화면 (`ui/FormInputForm.tsx`)
 
-① API 가져오기(쌓기 목록 선택 — `DropSelect`: 메서드 · 주소만, 길면 줄바꿈. 가져오면 아래 "가져온 API" 에 주소 · 설명(작게) · 목록 새로 읽기, 비었으면 API 연동 링크) ② 종류 · 이름 · 설명 · 저장 후 비우기 ③ 입력칸 표(요청 키 · 라벨 · 필수 / 값 타입 · 입력칸 종류 · 위치 · 선택지 / 기본값 · 규칙 · 오류 문구) ④ 입력칸이 없는 값. 규칙은 한 줄 글자(`min=0 max=100 int pattern=…`, `model/rulesText.ts`).
+① API 가져오기(쌓기 목록 선택 — `DropSelect`: 메서드 · 주소만, 길면 줄바꿈. 가져오면 아래 "가져온 API" 에 주소 · 설명(작게) · enabled 조건 안내. 머리 오른쪽에 목록 새로 읽기 · **1단계 API 연동 ▶** 링크(`ToolLink` + `menuHref(API_QUERY_ID)`, 늘 보임)) ② 종류 · 이름 · 설명 · 저장 후 비우기 ③ 입력칸 표(요청 키 · 라벨 · 필수 / 값 타입 · 입력칸 종류 · 위치 · 선택지 / 기본값 · 규칙 · 오류 문구) ④ 입력칸이 없는 값. 규칙은 한 줄 글자(`min=0 max=100 int pattern=…`, `model/rulesText.ts`).
 
 설정(`FormSettings`): 변경 훅 · 조회 훅 · API 함수 import 경로(`{domain}` 치환), 서버 검증 오류 응답의 키 이름.
 
 ## 검증 (`npm run verify` 마지막 단계 — `scripts/verify-form.mjs`)
 
-- 예시(`FORM_SAMPLES` 6개 — 목록 2개 포함 + 예시 Swagger 문서에서 3개) × L1~5 × 폼 방식 2 × 화면 상태 5 = 378 조합을 1단계 생성 코드와 같은 폴더에 쓰고 실제 라이브러리 타입으로 tsc. Next.js 는 설치하지 않고 `next/navigation` 타입만 stub.
+- 예시(`FORM_SAMPLES` 8개 — 목록 3개 · enabled 조건 2개(내 주문 검색 · 내 쿠폰 목록) 포함 + 예시 Swagger 문서에서 3개) × L1~5 × 폼 방식 2 × 화면 상태 5 = 462 조합을 1단계 생성 코드와 같은 폴더에 쓰고 실제 라이브러리 타입으로 tsc. Next.js 는 설치하지 않고 `next/navigation` 타입만 stub.
 - 실행 검사(`scripts/verify-form-runtime.mjs`): 모델 파일을 묶어 node 에서 — 빈 필수 · 숫자 아님 · 범위 · 길이 · 형식 · 선택지 · 개수 위반은 그 칸에만 오류, 올바른 값은 통과 · 타입 변환, 비운 선택 칸은 undefined(null), 요청 값에 모든 값 · 고정 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice reducer · zustand store 동작.
 - 목록 모드는 폼 모델 · 폼 훅 파일이 없는지, 화면 파일이 있는지, createSlice · zustand 의 select · reset 을 실행 검사.
 - 미리 보기는 브라우저 점검으로 — 예시 6개 × 레벨 · 폼 방식 · 화면 상태 252 조합이 오류 없이 그려지는지, 입력 → 검증 오류 → 등록 요청 → 저장 횟수, 서버 검증 오류가 입력칸 아래에, L5 복원, 검색 URL · 뒤로, 목록 행 고르기 · L5 고른 항목 복원.
