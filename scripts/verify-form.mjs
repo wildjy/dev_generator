@@ -43,6 +43,8 @@ const apiSettings = {
   typesImportPath: '../model/{domain}.types',
   apiImportPath: '../api',
   stripPrefix: '/api/v1',
+  // 2단계 폼은 아직 평면 구조 경로(../queries/…)로 가져온다 — C단계에서 구조를 따르게 바꾼다
+  structure: 'flat',
 };
 const formSettings = defaultFormSettings();
 const write = (p, c) => {

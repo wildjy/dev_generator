@@ -7,10 +7,21 @@ import { generateMutations } from './query/mutations';
  * 같은 도메인 · 같은 종류(조회/변경)의 API 들을 한 파일로 조립.
  * 조회는 queryKeys / queryOptions 객체에 항목이 쌓이고, 변경은 훅이 차례로 쌓인다.
  * allQueries: 전체 스택의 조회 API (변경 훅의 무효화 키를 맞추는 데 사용)
+ * imp: import 경로 — 없으면 ⚙ 설정값 (평면 구조)
  */
-export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Spec[]): { code: string; tsx: boolean } {
+export interface QueryImports {
+  api: string;
+  types: string;
+  /** 캐시 직접 갱신 대상 도메인의 key factory 가 있는 파일 */
+  keys: (domain: string) => string;
+  /** 공통 응답 래퍼 ApiResponse (나눠 넣는 구조) */
+  response?: string;
+}
+
+export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Spec[], imp?: QueryImports): { code: string; tsx: boolean } {
   const s = specs[0];
   const L = s.level;
+  const from: QueryImports = imp ?? { api: s.settings.apiImportPath, types: s.typesImport, keys: (d) => `./${d}.queries` };
   let body: string;
   const rq = new Set<string>();
   const rqTypes = new Set<string>();
@@ -41,7 +52,7 @@ export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Sp
       rqTypes.add('UseMutationOptions');
     }
     // 캐시 직접 갱신 대상의 key factory (queries/{domain}.queries.ts)
-    for (const [domain, keysObj] of m.keyImports) extraImports.push(`import { ${keysObj} } from './${domain}.queries';`);
+    for (const [domain, keysObj] of m.keyImports) extraImports.push(`import { ${keysObj} } from '${from.keys(domain)}';`);
   }
   // 오류 타입: DefaultError 는 react-query 에서, 그 밖의 타입은 설정의 import 문
   const errUsed = L >= 3 && s.errorType !== 'Error' && new RegExp(`\\b${s.errorType.replace(/[^\w$]/g, '')}\\b`).test(body);
@@ -51,8 +62,8 @@ export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Sp
   const rqImport = `import { ${[...[...rq].sort(), ...[...rqTypes].sort().map((t) => `type ${t}`)].join(', ')} } from '@tanstack/react-query';`;
   const apiImport =
     L <= 2
-      ? `import { ${specs.map((x) => x.fnName).join(', ')} } from '${s.settings.apiImportPath}';`
-      : `import { ${s.apiObj} } from '${s.settings.apiImportPath}';`;
-  const imports = [rqImport, ...extraImports, apiImport, importLine(body, typeNames, s.typesImport, true)].filter(Boolean);
+      ? `import { ${specs.map((x) => x.fnName).join(', ')} } from '${from.api}';`
+      : `import { ${s.apiObj} } from '${from.api}';`;
+  const imports = [rqImport, ...extraImports, apiImport, from.response ? importLine(body, ['ApiResponse'], from.response, true) : '', importLine(body, typeNames, from.types, true)].filter(Boolean);
   return { code: joinBlocks(imports.join('\n'), body), tsx: L === 1 };
 }

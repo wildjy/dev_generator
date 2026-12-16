@@ -12,7 +12,7 @@ import { FileTree } from './FileTree';
 /** 생성 결과 패널 — 레벨 탭 · 파일 탭 · 코드 · 복사 / 내려받기 · 쌓인 목록 */
 const API_GUIDE = ['① API 주소를 붙여넣고 "URL 분석"', '② 메서드 · 용도(조회/변경) 선택', '③ 파라미터 확인, queryKey 방식 선택', '④ 응답 Example Value 붙여넣기', '⑤ 출력 ▶ 후 L1~L5 를 바꿔 보며 복사'];
 
-export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack, focusResult, preview }: OutputPanelProps) {
+export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack, focusResult, filesAside, preview }: OutputPanelProps) {
   const [view, setView] = useState<'code' | 'preview'>('code');
   const showPreview = !!preview && view === 'preview';
   /** 고른 파일 경로 (null = 전체 합본) */
@@ -157,6 +157,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
               <ToolButton onClick={save}>{current ? '파일 저장' : '모두 저장'}</ToolButton>
             </div>
           </div>
+          {filesAside}
           <FileTree files={files} selected={current ? current.path : null} onSelect={setPicked} itemLabels={itemLabels} />
           <div className="flex items-center justify-between text-2xs text-gray-500">
             <span>

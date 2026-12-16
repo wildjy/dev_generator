@@ -64,7 +64,8 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   const api = o.input.api;
   if (!api) throw new Error('가져온 API 가 없습니다.');
   // 1단계 코드는 "API 연동" 의 프로젝트 설정(apiClient · prefix · 경로)으로 — 쌓은 그대로
-  const apiSettings: ApiSettings = load(STORAGE_KEY.apiQuery.settings, defaultApiSettings());
+  // 2단계 폼 코드는 아직 평면 구조 경로(../queries/…)로 가져온다 — 구조를 따르게 바꿀 때까지 1단계도 평면으로
+  const apiSettings: ApiSettings = { ...load(STORAGE_KEY.apiQuery.settings, defaultApiSettings()), structure: 'flat' };
   const spec = buildSpec(api, apiSettings, o.level);
   const apiFiles = generateApi(api, apiSettings, o.level).files;
   const nav = createNavigation();

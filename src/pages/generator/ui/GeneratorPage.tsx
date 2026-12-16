@@ -49,6 +49,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
         </div>
         <div className="lg:sticky lg:top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)] min-w-0">
           <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} variantGroups={gen.variants} variants={variants} onVariant={setVariant} emptyGuide={gen.emptyGuide} stale={stale} onGenerate={generate} stack={stackProps} focusResult={focusResult}
+            filesAside={gen.FilesAside ? <gen.FilesAside settings={settings} onSettingsChange={setSettings} /> : undefined}
             preview={gen.Preview && result && generatedInput ? <gen.Preview input={generatedInput} settings={settings} level={level} variants={variants} result={result} /> : undefined}
           />
         </div>

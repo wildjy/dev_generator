@@ -1,3 +1,4 @@
+import { DEFAULT_STRUCTURE } from '@/shared/config/structure';
 import type { ApiInput, ApiSettings, ParamRow } from './types';
 
 /** 파라미터 행 id — 화면에서 행을 구분하는 용도 */
@@ -42,6 +43,7 @@ export const defaultApiInput = (): ApiInput => ({
 });
 
 export const defaultApiSettings = (): ApiSettings => ({
+  structure: DEFAULT_STRUCTURE,
   apiClientImport: "import apiClient from '@/shared/api';",
   apiClientCall: 'apiClient()',
   typesImportPath: '../model/{domain}.types',

@@ -2,6 +2,7 @@ import { API_QUERY_ID } from '@/shared/config/storage';
 import type { Generator } from '@/shared/lib/generator';
 import { ApiForm } from '../ui/ApiForm';
 import { ApiSettingsForm } from '../ui/ApiSettingsForm';
+import { StructurePickerCompact } from '../ui/StructurePicker';
 import { generateApi, generateApiStack } from '../lib/generate';
 import { apiItemKey, apiItemLabel } from '../lib/item';
 import { validateApi } from '../lib/validate';
@@ -24,4 +25,5 @@ export const apiQueryGenerator: Generator<ApiInput, ApiSettings> = {
   generateMany: generateApiStack,
   itemKey: apiItemKey,
   itemLabel: apiItemLabel,
+  FilesAside: StructurePickerCompact,
 };

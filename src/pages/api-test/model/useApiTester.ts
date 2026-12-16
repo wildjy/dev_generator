@@ -211,7 +211,7 @@ export function useApiTester() {
   };
 
   const current = shown >= 0 ? history[shown] : undefined;
-  const apiFile = files.find((f) => f.path === 'api/index.ts');
+  const apiFile = files.find((f) => f.path === 'api/index.ts' || /\.api\.ts$/.test(f.path));
 
   const prefixNotInUrl = prefixMissing(cur.spec.rawPath, settings.stripPrefix);
 

@@ -34,6 +34,8 @@ export interface OutputPanelProps {
   stack?: StackProps;
   /** 고른 항목 하나만 생성한 결과 ("이 API 코드만") */
   focusResult?: GenerateResult | null;
+  /** "생성 파일" 머리 아래 붙는 설정 고르기 (생성기가 FilesAside 를 줄 때 — 예: 폴더 구조) */
+  filesAside?: ReactNode;
   /** 미리 보기 패널 (생성기가 Preview 를 줄 때) — "코드 / 미리 보기" 전환 */
   preview?: ReactNode;
 }

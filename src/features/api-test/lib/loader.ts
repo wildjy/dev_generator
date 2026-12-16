@@ -2,6 +2,7 @@
 import { transform } from 'sucrase';
 import type { ApiSettings } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
+import { resolveSpec } from '@/shared/lib/modulePath';
 
 export const norm = (p: string) => {
   const out: string[] = [];
@@ -23,13 +24,12 @@ export function makeLoader(files: OutputFile[], settings: ApiSettings, externals
   const typesRe = new RegExp(`^${escapeRe(settings.typesImportPath).replace(escapeRe('{domain}'), '([\\w-]+)')}$`);
 
   const resolve = (from: string, spec: string): string | null => {
-    if (spec === settings.apiImportPath) return 'api/index.ts';
+    // 평면 구조: ⚙ 설정의 import 경로 (별칭일 수 있다)
+    if (spec === settings.apiImportPath && sources.has('api/index.ts')) return 'api/index.ts';
     const t = spec.match(typesRe);
-    if (t && !spec.startsWith('.')) return `model/${t[1]}.types.ts`;
-    if (!spec.startsWith('.')) return null;
-    const base = norm(`${dirOf(from)}/${spec}`);
-    for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`]) if (sources.has(c)) return c;
-    return null;
+    if (t && !spec.startsWith('.') && sources.has(`model/${t[1]}.types.ts`)) return `model/${t[1]}.types.ts`;
+    // 나눠 넣는 구조: 상대경로 · @/ 별칭 (파일 경로에서 계산한 import)
+    return resolveSpec(from, spec, (p) => sources.has(p));
   };
 
   const load = (path: string): Record<string, unknown> => {

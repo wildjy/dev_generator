@@ -1,4 +1,5 @@
 /** API 한 개의 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts, 상수는 constants.ts) */
+import type { StructureId } from '@/shared/config/structure';
 import type { Shape, ValueRules } from './shape';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -88,6 +89,8 @@ export interface SchemaSource {
 }
 
 export interface ApiSettings {
+  /** 폴더 구조 (shared/config/structure) — 생성 파일 경로 · import 를 정한다. 없으면 FSD */
+  structure?: StructureId;
   /** apiClient import 문 */
   apiClientImport: string;
   /** ky 인스턴스를 얻는 식 */

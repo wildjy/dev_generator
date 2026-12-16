@@ -1,6 +1,7 @@
 import { Field, Input, SelectBox } from '@/shared/ui';
 import type { ApiSettings } from '@/entities/api';
 import { ERROR_TYPES } from '../model/constants';
+import { StructurePicker } from './StructurePicker';
 
 /** ⚙ 프로젝트 설정 팝업 — apiClient · import 경로 · prefix · 오류 타입 · sharedUI 경로 */
 export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; onChange: (n: ApiSettings) => void }) {
@@ -13,18 +14,25 @@ export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; on
   };
   return (
     <div className="flex flex-col gap-4">
+      <Field label="폴더 구조" hint="생성 파일을 넣을 경로와 파일끼리의 import 가 이 구조를 따릅니다 (출력 패널 '생성 파일' 위에서도 바꿀 수 있음)">
+        <StructurePicker settings={s} onSettingsChange={onChange} />
+      </Field>
       <Field label="apiClient import 문">
         <Input mono value={s.apiClientImport} onChange={(e) => set('apiClientImport', e.target.value)} />
       </Field>
       <Field label="ky 인스턴스 호출식" hint="예: apiClient() / apiClientFor(process.env.NEXT_PUBLIC_API_URL)">
         <Input mono value={s.apiClientCall} onChange={(e) => set('apiClientCall', e.target.value)} />
       </Field>
-      <Field label="타입 파일 import 경로" hint="{domain} 은 도메인명으로 치환">
-        <Input mono value={s.typesImportPath} onChange={(e) => set('typesImportPath', e.target.value)} />
-      </Field>
-      <Field label="api 파일 import 경로 (queries 파일 기준)">
-        <Input mono value={s.apiImportPath} onChange={(e) => set('apiImportPath', e.target.value)} />
-      </Field>
+      {s.structure === 'flat' && (
+        <>
+          <Field label="타입 파일 import 경로 (평면 구조)" hint="{domain} 은 도메인명으로 치환. 다른 구조는 파일 경로에서 계산합니다">
+            <Input mono value={s.typesImportPath} onChange={(e) => set('typesImportPath', e.target.value)} />
+          </Field>
+          <Field label="api 파일 import 경로 (평면 구조 · queries 파일 기준)">
+            <Input mono value={s.apiImportPath} onChange={(e) => set('apiImportPath', e.target.value)} />
+          </Field>
+        </>
+      )}
       <Field label="URL 에서 제거할 prefix" hint="apiClient 의 prefixUrl 에 이미 포함된 경로">
         <Input mono value={s.stripPrefix} onChange={(e) => set('stripPrefix', e.target.value)} placeholder="/api/v1" />
       </Field>

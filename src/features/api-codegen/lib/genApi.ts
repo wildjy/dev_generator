@@ -45,3 +45,38 @@ export function assembleApi(specs: Spec[], sources: TypeSource[]): string {
   ].filter(Boolean);
   return joinBlocks(imports.join('\n'), body);
 }
+
+/** 나눠 넣는 구조(FSD 등)의 import 경로 — 파일 경로에서 계산한 값 */
+export interface SplitImports {
+  types: string;
+  typeNames: string[];
+  guards: string;
+  guardNames: string[];
+  endpoints: string;
+  warn: string;
+  response: string;
+}
+
+/**
+ * 도메인 하나의 api 파일 (나눠 넣는 구조). 엔드포인트 상수는 config 파일, warnShape 는 공통 파일,
+ * 타입 가드는 lib 파일, ApiResponse 는 공통 응답 파일에서 가져온다.
+ */
+export function assembleApiSplit(specs: Spec[], imp: SplitImports): { api: string; endpoints: string } {
+  const L = specs[0].level;
+  const entry = L === 1 ? level1 : L === 2 ? level2 : L === 3 ? entry3 : L === 4 ? entry4 : entry5;
+  const body = L <= 2 ? specs.map(entry).join('\n\n') : `export const ${specs[0].apiObj} = {\n${specs.map(entry).join('\n')}\n};`;
+  const endpoints =
+    L >= 5 ? `/** 엔드포인트 경로 모음 — 경로 변경 시 이곳만 수정 */\nexport const ${endpointsName(specs[0])} = {\n${specs.map(endpointLine).join('\n')}\n} as const;\n` : '';
+  const imports = [
+    L >= 2 ? specs[0].settings.apiClientImport : '',
+    endpoints ? importLine(body, [endpointsName(specs[0])], imp.endpoints, false) : '',
+    importLine(body, ['warnShape'], imp.warn, false),
+    importLine(body, imp.guardNames, imp.guards, false),
+    importLine(body, ['ApiResponse'], imp.response, true),
+    importLine(body, imp.typeNames, imp.types, true),
+  ].filter(Boolean);
+  return { api: joinBlocks(imports.join('\n'), body), endpoints };
+}
+
+/** 공통 warnShape 파일 (나눠 넣는 구조) */
+export const WARN_SHAPE_FILE = `${WARN_SHAPE.replace('const warnShape', 'export const warnShape')}\n`;

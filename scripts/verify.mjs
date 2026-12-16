@@ -26,6 +26,7 @@ await build({
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
       "export { usageViews } from './features/api-test/lib/usage';",
       "export { buildApiGuide, checkGuideValue, descOptions, ruleTexts } from './entities/api/lib/guide';",
+      "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -36,7 +37,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -44,11 +45,23 @@ const settings = {
   typesImportPath: '../model/{domain}.types',
   apiImportPath: '../api',
   stripPrefix: '/api/v1',
+  structure: 'fsd',
 };
 
 const write = (p, c) => {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, c);
+};
+/**
+ * 케이스 폴더마다 src/ 가 따로라 '@/…' 별칭을 케이스 안 파일로 풀 수 없다 — 케이스에 있는 파일을 가리키는 별칭은 상대경로로 바꿔 쓴다
+ * (apiClient '@/shared/api' 처럼 케이스 밖 공통 파일은 그대로 → tsconfig paths)
+ */
+const localize = (file, files) => {
+  const has = (p) => files.some((f) => f.path === p);
+  return file.code.replace(/from '(@\/[^']+)'/g, (m, spec) => {
+    const t = resolveSpec(file.path, spec, has);
+    return t ? `from '${relativeSpec(file.path, t)}'` : m;
+  });
 };
 
 write(
@@ -193,6 +206,11 @@ const stacks = [
   { name: '쌓기: 낙관적 업데이트 (재고 → 상세)', inputs: [all[1], all[5]] },
   { name: '쌓기: 낙관적 업데이트 (다른 도메인 대상 · 계층형)', inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'getProduct', invalidateKeys: '' }] },
   { name: '쌓기: 캐시 갱신 대상 없음 (TODO 주석)', inputs: [{ ...all[4], cacheMode: 'setData', cacheTarget: 'getProduct' }] },
+  // 폴더 구조 (기본 FSD 는 위 전부) — 나머지 세 구조는 대표 쌓기로: 예시 전부 + 다른 도메인 대상 캐시 갱신(도메인 폴더 밖 import)
+  ...[['domain', '도메인 폴더형'], ['layer', '레이어형'], ['flat', '평면']].flatMap(([id, label]) => [
+    { name: `구조 ${label}: 필수 + 기본 예시 전부`, inputs: API_SAMPLES.map((x) => x.input()), settings: { ...settings, structure: id } },
+    { name: `구조 ${label}: 낙관적 업데이트 (다른 도메인 대상)`, inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'getProduct', invalidateKeys: '' }], settings: { ...settings, structure: id } },
+  ]),
   { name: '설정: 오류 타입 DefaultError', inputs: all, settings: { ...settings, errorType: 'DefaultError' } },
   { name: '설정: 오류 타입 HTTPError (ky)', inputs: all, settings: { ...settings, errorType: 'HTTPError', errorImport: "import type { HTTPError } from 'ky';" } },
   { name: '설정: 오류 타입 ApiError (직접 만든 타입)', inputs: all, settings: { ...settings, errorType: 'ApiError', errorImport: "import type { ApiError } from '@/shared/api';" } },
@@ -330,7 +348,7 @@ const writeUsage = (dir, inputs, s, level) => {
   for (const spec of res.specs)
     for (const flavor of ['tailwind', 'sharedui']) {
       for (const v of usageViews(spec, flavor, res.files, s)) {
-        write(join(dir, v.file.path), v.file.code);
+        write(join(dir, v.file.path), localize(v.file, [...res.files, v.file]));
         usageCount++;
         if (print) console.log(`\n===== 실사용 화면 / L${level} / ${v.file.path} =====\n${v.file.code}`);
       }
@@ -347,7 +365,7 @@ for (const v of variants) {
     runCases.push({ name: `${v.name} / L${level}`, dir, level, inputs: [v.input], files: res.files.map((f) => f.path) });
     writeUsage(dir, [v.input], settings, level);
     for (const f of res.files) {
-      write(join(dir, f.path), f.code);
+      write(join(dir, f.path), localize(f, res.files));
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
     }
   }
@@ -360,7 +378,7 @@ for (const v of stacks) {
     runCases.push({ name: `${v.name} / L${level}`, dir, level, inputs: v.inputs, files: res.files.map((f) => f.path) });
     writeUsage(dir, v.inputs, v.settings ?? settings, level);
     for (const f of res.files) {
-      write(join(dir, f.path), f.code);
+      write(join(dir, f.path), localize(f, res.files));
       if (print) console.log(`\n===== ${v.name} / L${level} / ${f.path} =====\n${f.code}`);
     }
     if (print && res.warnings.length) console.log(`\n----- 경고: ${res.warnings.join(' | ')}`);
@@ -379,7 +397,7 @@ for (const set of openapiSets) {
       openapiCases.push({ set, c: { name: `${g.name} / L${level}`, dir, level, inputs: g.inputs, files: res.files.map((f) => f.path) } });
       writeUsage(dir, g.inputs, set.settings, level);
       for (const f of res.files) {
-        write(join(dir, f.path), f.code);
+        write(join(dir, f.path), localize(f, res.files));
         if (print) console.log(`\n===== ${g.name} / L${level} / ${f.path} =====\n${f.code}`);
       }
     }

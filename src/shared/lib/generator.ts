@@ -85,6 +85,8 @@ export interface Generator<Input, Settings> {
   emptyGuide?: string[];
   /** (선택) 미리 보기 — 생성 코드를 실제로 그려 보는 패널. 있으면 출력 패널에 "코드 / 미리 보기" 전환이 생긴다 */
   Preview?: FC<PreviewProps<Input, Settings>>;
+  /** 출력 패널 "생성 파일" 머리에 붙는 설정 고르기 (예: 폴더 구조) — 바꾸면 결과가 바로 다시 만들어진다 */
+  FilesAside?: FC<{ settings: Settings; onSettingsChange: (next: Settings) => void }>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

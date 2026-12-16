@@ -8,6 +8,8 @@
  */
 import { type Arg, type Field, positionalArgs, type Shape, type Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
+import { pathOf, structureOf, type StructureId } from '@/shared/config/structure';
+import { importSpec, resolveSpec } from '@/shared/lib/modulePath';
 import { idOf, isSimple, labelOf, listOf, MAX_DEPTH, MAX_ITEMS, primOf, type Prim, prop, totalOf, unwrap } from './fields';
 import { ind, jsxText, type Kit, kitOf, sharedUiImports, type UsageFlavor } from './kit';
 
@@ -25,20 +27,27 @@ const enabledExtra = (s: Spec): Arg[] => (s.enabledBy ? [{ name: s.enabledBy, ty
 const baseName = (s: Spec) => s.hookName.replace(/^use/, '').replace(/Mutation$/, '');
 const BUILTIN = new Set(['Omit', 'Pick', 'Partial', 'Record', 'Array', 'Readonly', 'Required', 'Date']);
 
-/** 생성 파일의 import type 문에서 이름 → 경로 */
-function typeSources(files: OutputFile[]): Map<string, string> {
+/**
+ * 생성 파일의 import type 문에서 이름 → 화면 파일(viewPath)이 쓸 import 경로.
+ * 생성 파일 안의 경로를 파일로 풀어 화면 위치에서 다시 계산한다 (못 풀면 — 평면 구조의 별칭 설정 — 그대로).
+ */
+function typeSources(files: OutputFile[], viewPath: string, rule: ReturnType<typeof structureOf>): Map<string, string> {
   const m = new Map<string, string>();
+  const has = (p: string) => files.some((f) => f.path === p);
   for (const f of files)
-    for (const g of f.code.matchAll(/import type \{([^}]+)\} from '([^']+)'/g))
-      for (const n of g[1].split(',').map((x) => x.trim()).filter(Boolean)) if (!m.has(n)) m.set(n, g[2]);
+    for (const g of f.code.matchAll(/import type \{([^}]+)\} from '([^']+)'/g)) {
+      const target = resolveSpec(f.path, g[2], has);
+      const spec = target ? importSpec(rule, viewPath, target) : g[2];
+      for (const n of g[1].split(',').map((x) => x.trim()).filter(Boolean)) if (!m.has(n)) m.set(n, spec);
+    }
   return m;
 }
 
-function header(s: Spec, k: Kit, settings: { sharedUiPath?: string }, lines: { react?: string[]; hook: string; hookFrom: string; types: string[] }, files: OutputFile[]) {
+function header(s: Spec, k: Kit, settings: { sharedUiPath?: string }, lines: { react?: string[]; hook: string; hookFrom: string; types: string[] }, typeSrc: Map<string, string>) {
   const out: string[] = [];
   if (lines.react?.length) out.push(`import { ${lines.react.join(', ')} } from 'react';`);
   out.push(`import { ${lines.hook} } from '${lines.hookFrom}';`);
-  const src = typeSources(files);
+  const src = typeSrc;
   const byPath = new Map<string, string[]>();
   for (const t of [...new Set(lines.types)].sort()) {
     const p = src.get(t);
@@ -160,7 +169,7 @@ function jsonPre(expr: string) {
   return `<pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-xs">{JSON.stringify(${expr}, null, 2)}</pre>`;
 }
 
-function queryView(s: Spec, k: Kit, files: OutputFile[], queriesFrom: string, settings: { sharedUiPath?: string }): string {
+function queryView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom: string, settings: { sharedUiPath?: string }): string {
   const name = `${baseName(s)}View`;
   const args = s.level >= 4 ? [...(s.paramsArgType ? [{ name: 'params', type: s.paramsArgType, optional: false }] : []), ...enabledExtra(s)] : positionalArgs(s, enabledExtra(s));
   const body = queryBody(s, k);
@@ -179,12 +188,12 @@ function queryView(s: Spec, k: Kit, files: OutputFile[], queriesFrom: string, se
     ...ind(body, 2),
     '}',
   ];
-  return [...header(s, k, settings, { hook: s.hookName, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, files), '', ...fn, ''].join('\n');
+  return [...header(s, k, settings, { hook: s.hookName, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, typeSrc), '', ...fn, ''].join('\n');
 }
 
 /* ───────────────────────── 무한 스크롤 ───────────────────────── */
 
-function infiniteView(s: Spec, k: Kit, files: OutputFile[], queriesFrom: string, settings: { sharedUiPath?: string }): string {
+function infiniteView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom: string, settings: { sharedUiPath?: string }): string {
   const inf = s.infinite!;
   const page = inf.param.name;
   const name = `${baseName(s)}InfiniteList`;
@@ -230,7 +239,7 @@ function infiniteView(s: Spec, k: Kit, files: OutputFile[], queriesFrom: string,
     '  );',
     '}',
   );
-  return [...header(s, k, settings, { react: usesFragment ? ['Fragment'] : [], hook, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, files), '', ...fn, ''].join('\n');
+  return [...header(s, k, settings, { react: usesFragment ? ['Fragment'] : [], hook, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, typeSrc), '', ...fn, ''].join('\n');
 }
 
 /* ───────────────────────── 변경 ───────────────────────── */
@@ -323,7 +332,7 @@ function fieldCode(f: FormField, k: Kit): string[] {
 
 const SUBMIT: Record<string, string> = { POST: '등록', PUT: '저장', PATCH: '저장', DELETE: '삭제' };
 
-function mutationView(s: Spec, k: Kit, files: OutputFile[], mutationsFrom: string, settings: { sharedUiPath?: string }): string {
+function mutationView(s: Spec, k: Kit, typeSrc: Map<string, string>, mutationsFrom: string, settings: { sharedUiPath?: string }): string {
   const name = `${baseName(s)}Form`;
   const shape = mutationShape(s);
   const has = shape.kind === 'value';
@@ -352,7 +361,7 @@ function mutationView(s: Spec, k: Kit, files: OutputFile[], mutationsFrom: strin
     '  );',
     '}',
   ];
-  return [...header(s, k, settings, { react: has ? ['useState'] : [], hook: s.hookName, hookFrom: mutationsFrom, types: [] }, files), '', ...fn, ''].join('\n');
+  return [...header(s, k, settings, { react: has ? ['useState'] : [], hook: s.hookName, hookFrom: mutationsFrom, types: [] }, typeSrc), '', ...fn, ''].join('\n');
 }
 
 /* ───────────────────────── 입구 ───────────────────────── */
@@ -362,20 +371,25 @@ function mutationView(s: Spec, k: Kit, files: OutputFile[], mutationsFrom: strin
  * 조회는 테스트한 훅(useXxx)의 화면 + 무한 스크롤이면 useXxxInfinite 목록 화면까지 두 개.
  * files = 같은 레벨의 생성 결과 (훅 · 타입 import 경로를 여기서 찾는다)
  */
-export function usageViews(s: Spec, flavor: UsageFlavor, files: OutputFile[], settings: { sharedUiPath?: string }): UsageView[] {
+export function usageViews(s: Spec, flavor: UsageFlavor, files: OutputFile[], settings: { sharedUiPath?: string; structure?: StructureId }): UsageView[] {
   if (s.level < 2) return [];
   const suffix = flavor === 'sharedui' ? '.sharedui' : '';
   const kind = s.isMutation ? 'mutations' : 'queries';
-  if (!files.some((f) => f.path === `queries/${s.domain}.${kind}.ts`)) return [];
-  const from = `../queries/${s.domain}.${kind}`;
-  const make = (k: UsageView['kind'], name: string, hook: string, code: (kit: Kit) => string): UsageView => ({
-    kind: k,
-    name,
-    hook,
-    file: { path: `ui/${name}${suffix}.tsx`, label: `${name} (${flavor === 'sharedui' ? 'sharedUI' : 'Tailwind'})`, code: code(kitOf(flavor)) },
-  });
-  if (s.isMutation) return [make('mutation', `${baseName(s)}Form`, s.hookName, (k) => mutationView(s, k, files, from, settings))];
-  const out = [make('query', `${baseName(s)}View`, s.hookName, (k) => queryView(s, k, files, from, settings))];
-  if (s.infinite) out.push(make('infinite', `${baseName(s)}InfiniteList`, `${s.hookName}Infinite`, (k) => infiniteView(s, k, files, from, settings)));
+  // 화면 파일 위치 · 훅 import 는 폴더 구조(⚙ 설정)를 따른다
+  const rule = structureOf(settings.structure);
+  const hookPath = pathOf(rule, kind, { d: s.domain })!;
+  if (!files.some((f) => f.path === hookPath)) return [];
+  const make = (k: UsageView['kind'], name: string, hook: string, code: (kit: Kit, typeSrc: Map<string, string>, from: string) => string): UsageView => {
+    const path = pathOf(rule, 'view', { d: s.domain, name: `${name}${suffix}` })!;
+    return {
+      kind: k,
+      name,
+      hook,
+      file: { path, label: `${name} (${flavor === 'sharedui' ? 'sharedUI' : 'Tailwind'})`, code: code(kitOf(flavor), typeSources(files, path, rule), importSpec(rule, path, hookPath)) },
+    };
+  };
+  if (s.isMutation) return [make('mutation', `${baseName(s)}Form`, s.hookName, (k, t, from) => mutationView(s, k, t, from, settings))];
+  const out = [make('query', `${baseName(s)}View`, s.hookName, (k, t, from) => queryView(s, k, t, from, settings))];
+  if (s.infinite) out.push(make('infinite', `${baseName(s)}InfiniteList`, `${s.hookName}Infinite`, (k, t, from) => infiniteView(s, k, t, from, settings)));
   return out;
 }

@@ -6,7 +6,8 @@ import { type ApiInput, type ApiSettings, defaultApiSettings } from '@/entities/
 import { API_SAMPLES, generateApiStack } from '@/features/api-codegen';
 import type { Level } from '@/shared/lib/generator';
 
-const SETTINGS: ApiSettings = { ...defaultApiSettings(), stripPrefix: '/api/v1' };
+/** 패턴 설명은 코드 모양을 보이는 것이라 한 파일에 모아 보이는 평면 구조로 (폴더 배치는 API 연동 출력의 폴더 구조) */
+const SETTINGS: ApiSettings = { ...defaultApiSettings(), stripPrefix: '/api/v1', structure: 'flat' };
 
 /** 예시 이름 일부로 입력 하나 (patch 로 일부만 바꿀 수 있다) */
 export const sample = (name: string, patch: Partial<ApiInput> = {}): ApiInput => {

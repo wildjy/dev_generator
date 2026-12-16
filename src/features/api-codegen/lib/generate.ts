@@ -2,7 +2,11 @@ import { type ApiInput, type ApiSettings, buildSpec, type Spec } from '@/entitie
 import type { GenerateResult, Level, OutputFile } from '@/shared/lib/generator';
 import { declaredGuardNames, declaredTypeNames, genTypes } from './genTypes';
 import { assembleQuery } from './genQuery';
-import { assembleApi, groupByDomain, type TypeSource } from './genApi';
+import { assembleApi, assembleApiSplit, groupByDomain, type TypeSource, WARN_SHAPE_FILE } from './genApi';
+import { importLine, joinBlocks } from './codeUtil';
+import { needsWarn } from './api/entries';
+import { type FileKind, pathOf, type StructureRule, structureOf } from '@/shared/config/structure';
+import { importSpec } from '@/shared/lib/modulePath';
 import { EMPTY_TYPES, isEmptyTypes, parseTypes, printTypes } from './typeStack';
 import { cachePlan } from './query/mutations';
 import { apiItemKey } from './item';
@@ -79,6 +83,12 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
     typeFiles.push({ domain: g[0].domain, code, from: g[0].spec.typesImport, typeNames: declaredTypeNames(code), guardNames: declaredGuardNames(code), items: g.map((x) => keyOfSpec.get(x.spec)!) });
   }
 
+  const rule = structureOf(settings.structure);
+  if (rule.id !== 'flat') {
+    const files = splitFiles(rule, specs, groups.map((g) => g.map((x) => x.spec)), typeFiles, keyOfSpec, level, inputs.length, warnings);
+    return { warnings: finishWarnings(specs, warnings), files, specs };
+  }
+
   // api 파일에서 같은 이름을 두 도메인에서 import 하지 않도록 (처음 선언한 도메인에서만)
   const owner = new Map<string, string>();
   for (const f of typeFiles) for (const n of [...f.typeNames, ...f.guardNames]) if (!owner.has(n)) owner.set(n, f.domain);
@@ -112,12 +122,129 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
     }
   }
 
-  // 함수명이 겹치면 (도메인이 달라도 훅 이름이 겹친다) 경고
+  return { warnings: finishWarnings(specs, warnings), files, specs };
+}
+
+/** 함수명이 겹치면 (도메인이 달라도 훅 이름이 겹친다) 경고 */
+function finishWarnings(specs: Spec[], warnings: string[]): string[] {
   const names = specs.map((s) => s.hookName);
   const dup = names.filter((n, i) => names.indexOf(n) !== i);
   if (dup.length) warnings.push(`훅 이름이 겹칩니다: ${[...new Set(dup)].join(', ')} — 함수명을 다르게 지정하세요.`);
+  return warnings;
+}
 
-  return { warnings, files, specs };
+const GUARD_HEADER = '// ── 런타임 타입 가드';
+const baseName = (p: string) => p.split('/').pop()!;
+
+/**
+ * 나눠 넣는 구조(FSD · 도메인 폴더형 · 레이어형) — 도메인마다 타입 · 요청 함수 · 훅 파일,
+ * L5 엔드포인트 상수 → config, 타입 가드 → lib, L4+ ApiResponse → 공통 파일, warnShape → 공통 파일, 도메인 공개 API index.ts.
+ * import 는 파일 경로에서 계산한다.
+ */
+function splitFiles(
+  rule: StructureRule,
+  specs: Spec[],
+  groups: Spec[][],
+  typeFiles: { domain: string; code: string; items: string[] }[],
+  keyOfSpec: Map<Spec, string>,
+  level: Level,
+  inputCount: number,
+  warnings: string[],
+): OutputFile[] {
+  const P = (kind: FileKind, d = '', k = '') => pathOf(rule, kind, { d, kind: k })!;
+  const shared: OutputFile[] = [];
+  const out: OutputFile[] = [];
+  const responsePath = P('response');
+  const warnPath = P('warn');
+  let responseCode = '';
+  const keysOf = (ss: Spec[]) => ss.map((s) => keyOfSpec.get(s)!);
+  const allQueries = specs.filter((s) => !s.isMutation);
+
+  for (const s of specs) {
+    if (!s.cacheMode || level < 4) continue;
+    const plan = cachePlan(s, allQueries);
+    if (typeof plan === 'string') warnings.push(`${inputCount > 1 ? `[${s.fnName}] ` : ''}${plan}`);
+  }
+
+  for (const [gi, g] of groups.entries()) {
+    const d = g[0].domain;
+    const tf = typeFiles[gi];
+    const typesPath = P('types', d);
+    // 타입 파일에서 ApiResponse · 타입 가드를 떼어 낸다
+    const guardChunks: string[] = [];
+    const sections = parseTypes(tf.code).map((sec) => {
+      if (sec.header.startsWith(GUARD_HEADER)) {
+        guardChunks.push(...sec.chunks.map((c) => c.code));
+        return { ...sec, chunks: [] };
+      }
+      return {
+        ...sec,
+        chunks: sec.chunks.filter((c) => {
+          if (c.name !== 'ApiResponse') return true;
+          if (!responseCode) responseCode = c.code;
+          return false;
+        }),
+      };
+    });
+    let typesBody = isEmptyTypes(tf.code) ? '' : printTypes(sections);
+    const typeNames = declaredTypeNames(typesBody);
+    const respImport = (from: string, body: string) => importLine(body, ['ApiResponse'], importSpec(rule, from, responsePath), true);
+    typesBody = typesBody.trim()
+      ? joinBlocks(respImport(typesPath, typesBody), typesBody)
+      : `// 이 API 는 별도로 선언할 타입이 없습니다. (응답이 원시값/void, 파라미터가 원시값)\n${EMPTY_TYPES}\n`;
+    const domainFiles: OutputFile[] = [{ label: baseName(typesPath), path: typesPath, code: typesBody, items: tf.items }];
+
+    // 타입 가드 (L5)
+    const guardsPath = P('guards', d);
+    const guardsBody = [...new Set(guardChunks)].join('\n\n');
+    const guardNames = declaredGuardNames(guardsBody);
+    if (guardsBody.trim()) {
+      const code = joinBlocks(importLine(guardsBody, typeNames, importSpec(rule, guardsPath, typesPath), true), `${GUARD_HEADER} (응답 구조 검증)\n${guardsBody}`);
+      domainFiles.push({ label: baseName(guardsPath), path: guardsPath, code, items: tf.items });
+    }
+
+    // 요청 함수 + 엔드포인트 상수
+    const apiPath = P('api', d);
+    const endpointsPath = P('endpoints', d);
+    const a = assembleApiSplit(g, {
+      types: importSpec(rule, apiPath, typesPath),
+      typeNames,
+      guards: importSpec(rule, apiPath, guardsPath),
+      guardNames,
+      endpoints: importSpec(rule, apiPath, endpointsPath),
+      warn: importSpec(rule, apiPath, warnPath),
+      response: importSpec(rule, apiPath, responsePath),
+    });
+    domainFiles.push({ label: baseName(apiPath), path: apiPath, code: a.api, items: keysOf(g) });
+    if (a.endpoints) domainFiles.push({ label: baseName(endpointsPath), path: endpointsPath, code: a.endpoints, items: keysOf(g) });
+
+    // 훅 (L1 은 컴포넌트 .tsx)
+    for (const kind of ['queries', 'mutations'] as const) {
+      const part = g.filter((s) => (kind === 'mutations') === s.isMutation);
+      if (!part.length) continue;
+      const path = level === 1 ? P('component', d, kind) : P(kind, d);
+      const q = assembleQuery(part, typeNames, allQueries, {
+        api: importSpec(rule, path, apiPath),
+        types: importSpec(rule, path, typesPath),
+        keys: (dom) => importSpec(rule, path, P('queries', dom)),
+        response: importSpec(rule, path, responsePath),
+      });
+      domainFiles.push({ label: baseName(path), path, code: q.code, items: keysOf(part) });
+    }
+
+    // 도메인 공개 API
+    const indexPath = pathOf(rule, 'index', { d });
+    if (indexPath) {
+      const pub = domainFiles.filter((f) => f.path !== guardsPath && f.path !== endpointsPath);
+      const code = `/** ${d} 도메인 공개 API — 밖에서는 이 파일로만 가져온다 */\n${pub.map((f) => `export * from '${importSpec(rule, indexPath, f.path)}';`).join('\n')}\n`;
+      domainFiles.push({ label: baseName(indexPath), path: indexPath, code, items: keysOf(g) });
+    }
+    out.push(...domainFiles);
+  }
+
+  if (responseCode) shared.push({ label: baseName(responsePath), path: responsePath, code: `${responseCode}\n`, items: keysOf(specs.filter((s) => s.wrapper)) });
+  if (level >= 5 && specs.some(needsWarn)) shared.push({ label: baseName(warnPath), path: warnPath, code: WARN_SHAPE_FILE, items: keysOf(specs.filter(needsWarn)) });
+  return [...shared, ...out];
 }
 
 export function generateApi(input: ApiInput, settings: ApiSettings, level: Level): GenerateResult {

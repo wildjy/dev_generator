@@ -217,7 +217,8 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
       {
         type: 'steps',
         items: [
-          '**생성 파일** 폴더 트리에서 파일을 고르고 **복사** — 트리의 폴더 · 파일 이름이 넣을 경로입니다. 줄마다 줄 수와 그 파일에 들어 있는 API 가 보이고, 코드 위 **넣을 경로** 옆 **경로 복사** 로 경로만 복사합니다. 맨 위 **전체 합본** 은 모든 파일을 한 번에.',
+          '**생성 파일** 위 **폴더 구조** 를 고릅니다 — **FSD (기본)** `src/entities/product/{api · model · config · lib}` + `index.ts`, **도메인 폴더형** `src/features/product/{api · types · hooks}`, **레이어형** `src/apis · src/types · src/hooks/queries`, **평면 (예전 방식)** `model · api · queries`. 바꾸면 경로와 파일끼리의 import 가 바로 바뀝니다 (같은 도메인 폴더 안은 상대경로, 다른 도메인은 공개 API `@/entities/product`, 공통 파일은 `@/shared/…`).',
+          '**생성 파일** 폴더 트리에서 파일을 고르고 **복사** — 트리의 폴더 · 파일 이름이 넣을 경로입니다. 줄마다 줄 수와 그 파일에 들어 있는 API 가 보이고, 코드 위 **넣을 경로** 옆 **경로 복사** 로 경로만 복사합니다. 맨 위 **전체 합본** 은 모든 파일을 한 번에, 옆 **파일 N개 ▾** 를 누르면 트리를 접습니다 (고른 파일은 접혀도 전체 경로로 한 줄).',
           '또는 **파일 저장 / 모두 저장** 으로 파일을 받습니다.',
           'import 경로 · apiClient 이름이 프로젝트와 다르면 **⚙ 프로젝트 설정** 에서 한 번 맞춰 두면 다음부터 그대로 나옵니다.',
         ],
@@ -277,7 +278,8 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
         items: [
           '**apiClient import 문**: 예) `import apiClient from \'@/shared/api\';` — 프로젝트의 공통 ky 인스턴스.',
           '**ky 인스턴스 호출식**: 생성 코드에서 요청할 때 쓰는 이름.',
-          '**타입 파일 · api 파일 import 경로**: 생성 파일끼리 서로 import 하는 경로.',
+          '**폴더 구조**: 생성 파일을 넣을 경로 (FSD 기본 · 도메인 폴더형 · 레이어형 · 평면). 출력 패널의 생성 파일 위에서도 바꿉니다.',
+          '**타입 파일 · api 파일 import 경로** (평면 구조만): 생성 파일끼리 서로 import 하는 경로. 다른 구조는 파일 경로에서 계산합니다.',
           '**URL 에서 제거할 prefix**: apiClient 의 `prefixUrl` 에 이미 들어 있는 공통 경로 (예: `/shop/api`). 주소에서 이 부분을 빼고 코드를 만듭니다.',
           '**sharedUI 경로**: API 테스트 › 실사용 화면의 sharedUI 버전 코드가 가져올 경로 (기본 `@/shared/ui/sharedUI` → `@/shared/ui/sharedUI/Button`).',
           '**훅 오류 타입** (L3 이상): 훅의 `error` 타입. 기본 `Error`, 팀 전체에서 한 번에 정하려면 **DefaultError** (+ 프로젝트의 `Register` 선언), ky 오류를 그대로 쓰면 **HTTPError**, 직접 만든 클래스면 이름과 import 문을 적습니다.',
