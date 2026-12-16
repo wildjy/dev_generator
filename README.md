@@ -109,7 +109,7 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 
 ## 예시 (상단 "예시 불러오기")
 
-목록 맨 위의 **필수 8개**는 실무에서 거의 매번 만나는 API 이고, 그 아래 **기본 8개**는 메서드 × 용도 조합마다 하나씩입니다 (상품 · 주문 · 회원).
+목록 맨 위의 **필수 8개**는 실무에서 거의 매번 만나는 API 이고, 그 아래 **기본 9개**는 메서드 × 용도 조합마다 하나씩과, 필수 "상태 변경" 이 캐시를 채울 **주문 상세** 입니다 (상품 · 주문 · 회원).
 
 ### 필수
 
@@ -138,6 +138,7 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 | PATCH · 변경 | 재고 수정 `PATCH /api/v1/products/{productId}/stock` | path + body 1개, 응답 없음 |
 | DELETE · 변경 | 상품 삭제 `DELETE /api/v1/products/{productId}` | path 만, 응답 없음(void) |
 | GET · 조회 | 상품 리뷰 `GET /api/v1/products/{productId}/reviews?cursor=…` | 커서 무한 스크롤, 계층형 키 |
+| GET · 조회 | 주문 상세 `GET /api/v1/orders/{orderId}` | path, 필수 "상태 변경"(`updateOrderStatus`)의 캐시 직접 갱신 대상 — 함께 쌓으면 응답으로 바로 덮어씀 |
 
 ## 레벨
 

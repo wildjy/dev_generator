@@ -386,6 +386,22 @@ export const BASIC_SAMPLES: { name: string; input: () => ApiInput }[] = [
       }),
     }),
   },
+  {
+    // 필수 "상태 변경"(updateOrderStatus)의 캐시 직접 갱신 대상 — 응답 모양이 상태 변경 응답과 같아 응답으로 바로 덮어쓴다
+    name: 'GET · 조회 │ 주문 상세 (path · 상태 변경의 캐시 갱신 대상)',
+    input: () => ({
+      ...base(),
+      url: 'GET /api/v1/orders/{orderId}',
+      method: 'GET',
+      purpose: 'query',
+      domain: 'order',
+      fnName: 'getOrder',
+      description: '주문 상세 (상태 · 주문자 · 금액)',
+      params: [emptyParam({ name: 'orderId', in: 'path', desc: '주문 번호' })],
+      typeName: 'OrderDetail',
+      responseExample: json({ orderId: 'O-20261214-0001', status: 'PAID', ordererName: '홍길동', totalPrice: 39000, updatedAt: '2026-12-14T10:00:00' }),
+    }),
+  },
 ];
 
 /** "예시 불러오기" 목록 — 필수 8개를 맨 위에 */

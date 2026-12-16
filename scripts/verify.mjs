@@ -343,6 +343,18 @@ if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argO
 // 함께 쌓을 API — 찾기 · 쌓는 순서와 상관없이 같은 코드
 {
   const fails = [];
+  // 예시끼리: 예시가 가리키는 캐시 갱신 · 무효화 대상은 예시에 있어야 한다 ("불러오기" 로 찾을 수 있게)
+  const samples = API_SAMPLES.map((x) => x.input());
+  const left = stackNeeds(samples);
+  if (left.length) fails.push(`예시 전부를 쌓아도 없는 대상: ${left.map((n) => `${n.name}(${n.by.join(', ')})`).join(' · ')} — 그 예시를 추가하세요`);
+  for (const s of samples) {
+    const one = stackNeeds([s]).map((n) => n.name);
+    const all2 = stackNeeds([s, ...samples.filter((x) => one.includes(x.fnName))]);
+    if (all2.length) fails.push(`${s.fnName}: 필요한 예시를 함께 쌓아도 남음 ${all2.map((n) => n.name).join(', ')}`);
+  }
+  const ug = generateApiStack([ess('updateOrderStatus'), ess('getOrder')], { ...settings }, 4);
+  if (ug.warnings.some((w) => /getOrder/.test(w) && /(쌓여 있지 않|덮어쓸 수 없)/.test(w))) fails.push(`상태 변경 + 주문 상세: 캐시 갱신 경고 — ${ug.warnings.join(' | ')}`);
+  if (!/setQueryData\([^\n]*, data\)/.test(ug.files.find((f) => f.path.includes('order.mutations'))?.code ?? '')) fails.push('상태 변경 + 주문 상세: 응답으로 주문 상세 캐시를 바꾸지 않음');
   const login = ess('login');
   const me = ess('getMe');
   const n1 = stackNeeds([login]);
