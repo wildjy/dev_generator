@@ -156,7 +156,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 ### 캐시 직접 갱신 (`ApiInput.cacheMode` = `'setData'` | `'optimistic'`, 변경용 · L4+)
 
 - `cacheTarget` = 대상 조회 함수명 (예: `getProduct`). 대상 조회가 **같이 쌓여 있어야** 하고, 대상 키에 필요한 값이 변경 요청 값에 같은 이름 · 맞는 타입으로 있어야 한다 (`cachePlan`, `lib/query/mutations.ts`). 안 되면 출력 경고 + 코드에 `TODO` 주석 (무효화만 남음).
-- `setData`: `onSuccess` 에서 `setQueryData(대상 키, data)`. 응답 타입이 대상 조회와 같아야 한다.
+- `setData`: `onSuccess` 에서 `setQueryData(대상 키, data)`. 응답 타입이 대상 조회와 다르면 응답 객체의 **꼭 있는 필드 중 대상 응답과 같은 모양인 것이 하나**면 그 필드로 채운다 (`CachePlan.field` — 로그인 응답 `{ accessToken, member }` 의 `member` → `getMe`, 모양 비교 `shapeKey` 는 이름 · 예시 · 제약 제외). 없거나 여럿이면 이유 + 대안(낙관적 업데이트 · 무효화)을 경고로.
 - `optimistic`: `onMutate`(cancelQueries → 이전 값 저장 → 요청 값을 합쳐 `setQueryData`) · `onError`(되돌림) · `onSettled`(대상 접두어 무효화). 콜백 시그니처는 React Query 5.90 (`onMutate(variables, context)`, `onError(error, variables, onMutateResult, context)`).
 - 사용자가 넘긴 `options` 는 생성 옵션 뒤에 펼친다. 같은 콜백을 넘기면 생성 콜백을 덮으니 `mutate(vars, { onSuccess })` 를 쓰도록 안내한다 (패턴 가이드 7장).
 
@@ -177,7 +177,9 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 ## 쌓기 (`generateApiStack`)
 
-- 출력할 때마다 입력이 목록에 쌓이고(같은 `domain.fnName` 은 갱신), **목록 전체를 다시 생성**한다.
+- 출력할 때마다 입력이 목록에 쌓이고(같은 `domain.fnName` 은 갱신), **목록 전체를 다시 생성**한다. 캐시 갱신 · 무효화 대상은 목록 전체에서 찾으므로 **쌓는 순서와 상관없다** (verify "함께 쌓을 API" 가 두 순서의 변경 훅이 같은지 검사).
+- 순서가 바꾸는 것: 타입 이름 충돌 때 원래 이름을 갖는 쪽(앞), 합친 파일 안의 차례. 출력 패널 칩을 끌어 놓거나 고른 칩의 ◀ ▶ 로 바꾼다 (`StackProps.onMove`, API 테스트 목록과 같은 저장값).
+- **함께 쌓을 API** (`lib/related.ts` `stackNeeds`, 플러그인 `stackNeeds` · `findItem`): 쌓인 변경 API 의 `cacheTarget`(필수) · `invalidateKeys`(권장) 중 목록에 없는 조회 함수명. 함수명으로만 찾으므로 예시 · Swagger · 직접 입력 어느 것이든 같다. 쌓인 목록 아래 안내 + "불러오기"(앱 조립 `registry.ts`: 마지막으로 연결한 Swagger 문서에서 Swagger 연결과 같은 변환으로 함수명이 같은 API → 없으면 예시), 예시 목록 · Swagger API 드롭다운에 ⚠ 필요 / ⚠ 권장 으로 맨 위.
 - 도메인별로 타입 파일 · queries/mutations 파일을 합친다. api 파일은 하나.
 - **타입 이름 충돌**: 먼저 쌓인 API 와 이름은 같은데 모양이 다르면 (모양 비교 `shapeOf` 는 예시 주석을 빼고 비교 — 예시 값만 다른 같은 타입은 하나로) `taken` 으로 다시 만들어 `…2` 를 붙인다. `XxxParams` / `XxxRequest` 도 포함(→ 함수 시그니처와 선언이 항상 같은 이름). 같은 이름 · 같은 모양이면 한 번만 선언, 여러 도메인이면 처음 선언한 도메인에서만 import.
 - 훅 이름이 겹치면 경고. Swagger 에서 쌓을 때는 `uniqueFnNames` 가 미리 피한다 (→ swagger-gate.md).
