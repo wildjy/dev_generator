@@ -34,7 +34,7 @@ const clearHash = () => {
   if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
 };
 
-const headerBtn = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
+const headerBtn = 'shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
 /** 헤더 링크(ButtonLink) — 버튼 변형의 크기 · 밑줄을 걷어 내고 헤더 버튼과 같은 모양 */
 const headerReset = 'w-auto h-auto min-w-0 grow-0 sm:h-auto md:w-auto md:h-auto md:min-w-0 no-underline';
 const headerLink = cn(headerReset, headerBtn, 'flex-none sm:text-sm md:text-sm leading-none');
@@ -121,8 +121,8 @@ export default function App() {
     <div className="app min-h-screen flex flex-col">
       <header ref={headerRef} className="sticky top-0 z-40 flex items-center gap-4 px-5 py-2.5 bg-[#151a26] text-white">
         <ButtonLink tag="a" href={menuHref(API_QUERY_ID)} mode="text" title="API 연동으로 이동" addClass={headerLogo}>
-          <b className="text-md text-white group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
-          <span className="text-3xs md:text-2xs text-[#9aa3b5]">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
+          <b className="text-md text-white break-keep group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
+          <span className="text-3xs md:text-2xs text-[#9aa3b5] break-keep">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
         </ButtonLink>
         <span className="hidden md:flex items-center gap-2 pl-4 border-l border-[#2c3447] text-sm text-[#c9d1e3]">
           {item.step && <span className="px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}

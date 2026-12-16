@@ -81,9 +81,10 @@ export interface DropSelectOption<T extends string> {
 function DropSelectLabel({ lead, label, desc }: Omit<DropSelectOption<string>, 'value'>) {
   return (
     <span className="flex flex-col min-w-0 gap-0.5 text-left whitespace-normal">
-      <span className="flex items-center gap-2 min-w-0">
-        {lead && <span className="shrink-0">{lead}</span>}
-        <span className="font-mono text-sm text-gray-900 break-all">{label}</span>
+      {/* 좁으면 label 이 글자 단위로 쪼개지지 않고 다음 줄로 통째로 내려간다 (최소 14글자 폭, 그보다 길 때만 줄바꿈) */}
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+        {lead && <span className="max-w-full">{lead}</span>}
+        <span className="min-w-[min(100%,14ch)] font-mono text-sm text-gray-900 break-all">{label}</span>
       </span>
       {desc && <span className="text-2xs text-gray-500 font-normal break-words">{desc}</span>}
     </span>
@@ -94,7 +95,8 @@ function DropSelectLabel({ lead, label, desc }: Omit<DropSelectOption<string>, '
  * sharedUI DropDown 래퍼 — 긴 항목을 고를 때. native select 는 긴 option 이 화면 밖으로 넘치고 설명을 따로 보여 줄 수 없어서,
  * 항목마다 label + 그 밑에 작은 desc 로 그리고 넘치면 줄바꿈한다 (닫힌 상자 · 펼친 목록 모두).
  * 펼친 목록은 떠 있지 않고 자리를 차지한다 — Section 같은 overflow-hidden 상자 안에서도 잘리지 않게.
- * float = 펼친 목록을 띄운다 (툴바처럼 자리를 차지하면 안 되는 곳 — 넓이 40rem, 화면이 좁으면 92vw).
+ * float = 펼친 목록을 띄운다 (툴바처럼 자리를 차지하면 안 되는 곳 — 모바일은 상자 넓이, sm 이상은 40rem · 최대 92vw).
+ * 항목은 좁으면 label 이 lead 다음 줄로 통째로 내려간다 (모바일에서 글자 단위로 쪼개지지 않게).
  */
 export function DropSelect<T extends string>({
   value,
@@ -116,7 +118,7 @@ export function DropSelect<T extends string>({
       className={cn(
         'min-w-0 [&_[role=combobox][aria-expanded=false]>div]:hidden',
         float
-          ? '[&_.inner-box]:max-h-[28rem] [&_[role=combobox]>div]:absolute [&_[role=combobox]>div]:z-30 [&_[role=combobox]>div]:top-full [&_[role=combobox]>div]:left-0 [&_[role=combobox]>div]:mt-1 [&_[role=combobox]>div]:shadow-lg [&_[role=combobox]>div]:w-[min(40rem,92vw)]'
+          ? '[&_.inner-box]:max-h-[28rem] [&_[role=combobox]>div]:absolute [&_[role=combobox]>div]:z-30 [&_[role=combobox]>div]:top-full [&_[role=combobox]>div]:left-0 [&_[role=combobox]>div]:mt-1 [&_[role=combobox]>div]:shadow-lg [&_[role=combobox]>div]:w-full sm:[&_[role=combobox]>div]:w-[min(40rem,92vw)]'
           : '[&_.inner-box]:max-h-[18rem] [&_[role=combobox]>div]:relative [&_[role=combobox]>div]:mt-1',
         addClass,
       )}
