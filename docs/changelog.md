@@ -2,6 +2,16 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-17 · `64d6bf1` — 모바일 입력 | 결과 전환 · 칩 스와이프
+
+- 왜: 모바일에서 출력 · 테스트 실행 뒤 결과가 입력 아래에 있어 한참 스크롤해야 함, 칩이 아래로 쌓여 자리를 차지함 (사용자 요청).
+- 무엇:
+  - `shared/ui/kit/swipe.tsx` `SplitPanes` — `STACKED_QUERY`(1100px 이하, `.split` 과 같은 값)에서 한 쪽만 보이고 위에 붙은 "입력 | 결과" 전환 줄(`role=tablist`). `showRightKey` 가 바뀌면 결과로(오른쪽에서 슬라이드 `pane-in-right`, 맨 위로), 입력으로 돌아가면 보던 scrollY 복원. `showLeftKey` 로 입력 쪽으로. 넓은 화면은 `.split` 두 칸 그대로.
+  - 신호: `useGeneratorWorkspace` 의 `outputSeq`(출력 성공) · `loadSeq`(결과 화면의 예시에서 불러오기), `useApiTester` 의 `runSeq`(테스트 실행 · 시나리오 전체).
+  - `ChipSwiper` — `MOBILE_QUERY`(sm 미만)에서 `swiper/react` freeMode `slidesPerView="auto"`, 넘길 칩이 남은 쪽 끝을 mask 로 흐리게, `active` 칩이 보이게 넘김. 넓은 화면은 flex-wrap. `ChipGroup` 전부 · `StackBar` 칩 줄(모바일 끌어 놓기 끔)에 적용.
+  - `shared/lib/useMediaQuery`. sharedUI `SwiperSlider` 는 기본 컨트롤러 · console 출력이 있어 칩 줄에 맞지 않아 같은 swiper 라이브러리로 kit 에 작게 만듦.
+- 검증: tsc · FSD 통과. 390px: 출력 ▶ → 결과 탭 · scrollY 0, 입력으로 → 위치 복원, 예시에서 불러오기 → 입력 탭, 테스트 실행 ▶ → 결과 탭 · scrollY 0, 칩 줄 높이 24px(전: 여러 줄) · 끝 흐림. 1600px: 전환 줄 없음 · 두 칸 · 스와이퍼 0. 라이트 · 다크, 콘솔 오류 0. 설명서 이미지 변화 없음.
+
 ## 2026-12-17 · `c5a940d` — 모바일 최적화 (전수 점검)
 
 - 왜: 모바일에서 헤더 · 툴바 · 쌓인 API 목록 · 좁은 영역이 틀어짐 — 줄바꿈 · 토글로 최적화, 비슷한 영역 전수 점검 (사용자 요청).
