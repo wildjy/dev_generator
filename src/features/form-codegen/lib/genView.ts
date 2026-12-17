@@ -1,5 +1,6 @@
 /** 화면 예시 — 폼 훅 · 화면 상태 훅을 쓰는 최소 컴포넌트 (실제 화면 모양은 3단계 UI 컴포넌트에서) */
 import { at, type FieldInfo, isIdent } from './fields';
+import { ind, responseView } from '@/entities/api';
 import { type Ctx, gateProps } from './ctx';
 
 const q = (s: string) => `'${s.replace(/'/g, "\\'")}'`;
@@ -56,8 +57,6 @@ function fieldJsx(c: Ctx, i: FieldInfo): string[] {
   return [`<label className="flex flex-col gap-1">`, `  <span className="text-sm font-semibold">${label}</span>`, ...input, errLine, `</label>`];
 }
 
-const ind = (lines: string[], n: number) => lines.map((l) => ' '.repeat(n) + l);
-
 export interface ViewParts {
   /** 컴포넌트 코드 (import 제외) */
   body: string[];
@@ -86,7 +85,8 @@ function resultLines(c: Ctx): string[] {
     ...call,
     `  if (query.isPending) return <p className="text-sm text-gray-500">불러오는 중…</p>;`,
     `  if (query.isError) return <p role="alert" className="text-sm text-red-600">{query.error.message}</p>;`,
-    `  return <pre className="max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs">{JSON.stringify(query.data, null, 2)}</pre>;`,
+    // 응답 값을 빠짐없이 — 목록이면 함께 온 값 + 항목마다 카드, 객체면 항목 : 값 (공통 responseView, API 테스트 실사용 화면과 같은 모양)
+    ...(c.spec.respKind === 'json' ? ['  return (', ...ind(responseView(c.spec.respModel?.root, 'query.data'), 4), '  );'] : ['  return <pre className="overflow-auto rounded bg-gray-50 p-3 text-xs">{JSON.stringify(query.data, null, 2)}</pre>;']),
     `}`,
   ];
 }

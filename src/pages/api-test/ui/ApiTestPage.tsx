@@ -5,7 +5,8 @@
 import { useMemo, useState } from 'react';
 import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
 import { ChipGroup, cn, CodeBlock, Field, IconButton, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, StickyActions, SelectBox, SplitPanes, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
-import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
+import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT, STORAGE_KEY } from '@/shared/config/storage';
+import { save } from '@/shared/lib/io';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
 import { hasGate } from '@/shared/api/gate';
@@ -46,7 +47,11 @@ export function ApiTestPage() {
         >
           ← 이전 화면
         </ToolLink>
-        <span className="text-2xs text-gray-500">메뉴나 "실행 테스트 ▶" 로 오기 전 화면으로 돌아갑니다</span>
+        <span className="hidden md:inline text-2xs text-gray-500">메뉴나 "실행 테스트 ▶" 로 오기 전 화면으로 돌아갑니다</span>
+        {/* 지금 고른 API 로 상태 · 폼 만들기 — 상태 · 폼이 열리며 이 API 를 가져온다 */}
+        <ToolLink href={menuHref('state')} onClick={() => save(STORAGE_KEY.form.pick, apiItemKey(cur.input))} addClass="ml-auto">
+          이 API 로 상태 · 폼 ▶
+        </ToolLink>
       </PageToolbar>
       {/* 설정 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 테스트 실행 ▶ 하면 결과가 밀려 들어오며 맨 위로 */}
       <SplitPanes

@@ -183,3 +183,29 @@ export function listBlock(item: Shape, rows: string, depth: number, key?: Field)
     ];
   return [jsonPre(rows)];
 }
+
+/**
+ * 응답 전체를 그리는 JSX (요소 하나) — expr = 응답 값 식 (예: query.data).
+ * 목록 응답이면 함께 온 값(전체 개수 · 요약 등) 카드 + 항목마다 카드(빈 목록 안내), 객체면 항목 : 값 카드, 모양을 모르면 JSON.
+ * 상태 · 폼의 검색 결과처럼 "응답을 받은 그대로 다 보여 줄" 곳에 쓴다.
+ */
+export function responseView(root: Shape | undefined, expr: string, empty = '항목이 없습니다.'): string[] {
+  if (!root) return [jsonPre(expr)];
+  const list = listOf(root);
+  if (list) {
+    const rows = list.field ? prop(expr, list.field.key) : expr;
+    const others = root.kind === 'object' ? root.fields.filter((f) => f !== list.field) : [];
+    return [
+      '<div className="flex flex-col gap-3">',
+      ...ind(objectBlock(others, expr, 0), 2),
+      `  {${rows}.length === 0 ? (`,
+      `    <p className="text-sm text-gray-500">${jsxText(empty)}</p>`,
+      '  ) : (',
+      ...ind(listBlock(list.item, rows, 0, idOf(list.item)), 4),
+      '  )}',
+      '</div>',
+    ];
+  }
+  if (root.kind === 'object' && root.fields.length) return ['<div className="flex flex-col gap-3">', ...ind(objectBlock(root.fields, expr, 0), 2), '</div>'];
+  return [jsonPre(expr)];
+}

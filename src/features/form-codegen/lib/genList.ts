@@ -3,7 +3,7 @@
  * 폼 모델 · 폼 훅 없이 화면 상태(고른 행)와 1단계 조회 훅을 바로 부르는 목록 화면만 만든다.
  * 응답 구조(1단계 respModel)에서 배열을 찾아 행마다 키 · 라벨 필드를 고른다 — 못 찾으면 응답을 그대로 보여 준다.
  */
-import { isIdent, type Shape } from '@/entities/api';
+import { type Field, ind, isIdent, objectBlock, type Shape } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { type Ctx, fromUi, gateProps } from './ctx';
 import { storeFiles } from './genStore';
@@ -20,6 +20,10 @@ export interface ListInfo {
   label: (row: string) => string;
   /** 설명용: 어느 필드를 썼는지 */
   note: string;
+  /** 행 하나의 모양 (객체면 카드에 값을 전부 그린다) */
+  item: Shape;
+  /** 목록과 함께 온 응답 필드 (요약 · 개수 등 — 목록 위에 그린다) */
+  others: Field[];
 }
 
 /** 응답에서 목록 · 키 · 라벨 고르기 */
@@ -29,6 +33,7 @@ export function listInfo(c: Ctx): ListInfo | null {
   let arr: Shape | undefined;
   let rows: ListInfo['rows'] = (d) => d;
   let where = '응답';
+  let others: Field[] = [];
   const r = unNull(root);
   if (r.kind === 'array') {
     arr = r;
@@ -40,11 +45,12 @@ export function listInfo(c: Ctx): ListInfo | null {
       arr = unNull(f.shape);
       rows = (d) => (f.optional || f.shape.kind === 'union' ? `(${prop(d, f.key, false)} ?? [])` : prop(d, f.key));
       where = `응답의 ${f.key}`;
+      others = r.fields.filter((x) => x !== f);
     }
   }
   if (!arr || arr.kind !== 'array') return null;
   const item = unNull(arr.item);
-  if (item.kind === 'prim') return { rows, key: (x) => `String(${x})`, label: (x) => `String(${x})`, note: `${where} (값 목록)` };
+  if (item.kind === 'prim') return { rows, key: (x) => `String(${x})`, label: (x) => `String(${x})`, note: `${where} (값 목록)`, item, others };
   if (item.kind !== 'object') return null;
   const prims = item.fields.filter((f) => unNull(f.shape).kind === 'prim');
   if (!prims.length) return null;
@@ -52,7 +58,7 @@ export function listInfo(c: Ctx): ListInfo | null {
   const keyF = find(/^(id|code|key|value)$/i, /(Id|Code|Key|Cd)$/, /id$/i) ?? prims[0];
   const labelF = find(/^(name|title|label|text)$/i, /(Name|Title|Label|Nm)$/) ?? keyF;
   const val = (x: string, f: typeof keyF) => (f.optional || f.shape.kind === 'union' ? `String(${prop(x, f.key)} ?? '')` : `String(${prop(x, f.key)})`);
-  return { rows, key: (x) => val(x, keyF), label: (x) => val(x, labelF), note: `${where} — 키 ${keyF.key} · 라벨 ${labelF.key}` };
+  return { rows, key: (x) => val(x, keyF), label: (x) => val(x, labelF), note: `${where} — 키 ${keyF.key} · 라벨 ${labelF.key}`, item, others };
 }
 
 const SEL_KEY = (c: Ctx) => `selected:${c.n.camel}`;
@@ -67,21 +73,40 @@ function listJsx(c: Ctx, info: ListInfo | null, sel: string, choose: string): st
     '',
     `  return (`,
     `    <section className="flex flex-col gap-3">`,
-    `      <ul className="flex flex-col gap-1">`,
+    // 목록과 함께 온 값 (요약 · 개수 등) — 응답 값을 빠짐없이 (공통 objectBlock)
+    ...ind(objectBlock(info.others, 'query.data', 0), 6),
+    `      <ul className="flex flex-col gap-2">`,
     `        {rows.map((row, i) => {`,
     `          const key = ${info.key('row')};`,
     `          const active = ${sel} === key;`,
     `          return (`,
-    `            <li key={\`\${key}-\${i}\`}>`,
-    `              <button`,
-    `                type="button"`,
-    `                aria-pressed={active}`,
-    `                onClick={() => ${choose}(key)}`,
-    `                className={\`w-full rounded border px-3 py-2 text-left text-sm \${active ? 'border-blue-700 bg-blue-50 font-semibold' : 'border-gray-300'}\`}`,
-    `              >`,
-    `                {${info.label('row')}}`,
-    `              </button>`,
-    `            </li>`,
+    ...(info.item.kind === 'object'
+      ? [
+          // 행마다 값 전부(항목 : 값 카드) + 고르기 버튼
+          `            <li key={\`\${key}-\${i}\`} className={\`flex flex-col gap-3 rounded-lg border p-3 \${active ? 'border-blue-700 bg-blue-50' : 'border-gray-200 bg-white'}\`}>`,
+          `              <button`,
+          `                type="button"`,
+          `                aria-pressed={active}`,
+          `                onClick={() => ${choose}(key)}`,
+          `                className={\`self-start rounded border px-3 py-1.5 text-left text-sm \${active ? 'border-blue-700 font-semibold text-blue-700' : 'border-gray-300'}\`}`,
+          `              >`,
+          `                {active ? '✓ ' : ''}{${info.label('row')}}`,
+          `              </button>`,
+          ...ind(objectBlock(info.item.fields, 'row', 1), 14),
+          `            </li>`,
+        ]
+      : [
+          `            <li key={\`\${key}-\${i}\`}>`,
+          `              <button`,
+          `                type="button"`,
+          `                aria-pressed={active}`,
+          `                onClick={() => ${choose}(key)}`,
+          `                className={\`w-full rounded border px-3 py-2 text-left text-sm \${active ? 'border-blue-700 bg-blue-50 font-semibold' : 'border-gray-300'}\`}`,
+          `              >`,
+          `                {${info.label('row')}}`,
+          `              </button>`,
+          `            </li>`,
+        ]),
     `          );`,
     `        })}`,
     `      </ul>`,

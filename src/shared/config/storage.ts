@@ -34,6 +34,10 @@ export const STORAGE_KEY = {
     /** ② 요청 값 "저장" 한 값 — API 키(apiItemKey) → 입력칸 글자 (userId 처럼 계속 쓰는 값) */
     values: 'tester:values',
   },
+  form: {
+    /** API 테스트의 "이 API 로 상태 · 폼 ▶" 이 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
+    pick: 'form:pick',
+  },
   swagger: {
     profiles: 'swagger:profiles',
     current: 'swagger:current',

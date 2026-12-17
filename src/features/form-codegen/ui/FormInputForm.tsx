@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
-import { type ApiInput, ApiGuideModal, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, paramInOptions } from '@/entities/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, paramInOptions } from '@/entities/api';
+import { loadRaw, onSaved, remove, save } from '@/shared/lib/io';
 import { stripOrigin } from '@/shared/lib/url';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
-import { API_QUERY_ID, menuHref } from '@/shared/config/storage';
+import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
 import { ApiSelect, ChipGroup, cn, Field, RemoveButton, RowActions, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
@@ -63,6 +64,27 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
     const api = stack[Number(picked)];
     if (api) onChange({ ...v, ...formFromApi(api) });
   };
+  // API 테스트의 "이 API 로 상태 · 폼 ▶" 으로 왔으면 그 API 를 가져온다 (이미 같은 API 면 고친 입력칸을 지키려고 다시 가져오지 않음)
+  const latest = useRef({ v, onChange });
+  latest.current = { v, onChange };
+  useEffect(() => {
+    const take = () => {
+      const key = loadRaw<string>(STORAGE_KEY.form.pick, '');
+      if (!key) return;
+      remove(STORAGE_KEY.form.pick);
+      const list = loadApiStack();
+      setStack(list);
+      const i = list.findIndex((a) => apiItemKey(a) === key);
+      if (i < 0) return;
+      setPicked(String(i));
+      const { v: cur, onChange: change } = latest.current;
+      if (!cur.api || apiItemKey(cur.api) !== key) change({ ...cur, ...formFromApi(list[i]) });
+    };
+    take();
+    return onSaved(STORAGE_KEY.form.pick, take);
+  }, []);
+  /** 가져온 API 가 쌓기 목록에 있으면 — API 테스트에서 그 API 를 고른 채로 열 수 있다 */
+  const testable = !!v.api && stack.some((a) => apiItemKey(a) === apiItemKey(v.api!));
   const kindMismatch = v.api && ((v.kind === 'form') !== (v.api.purpose === 'mutation'));
 
   return (
@@ -98,6 +120,11 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               <MethodPill method={v.api.method} />
               <span className="font-mono break-all">{apiPath(v.api)}</span>
               <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
+              {testable && (
+                <ToolLink href={menuHref('api-test')} onClick={() => save(STORAGE_KEY.tester.selected, apiItemKey(v.api!))} addClass="ml-auto">
+                  실행 테스트 ▶
+                </ToolLink>
+              )}
               <ToolButton mode="tertiary" addClass="h-8 text-xs" onClick={() => setGuideOpen(true)}>
                 사용 가이드
               </ToolButton>
