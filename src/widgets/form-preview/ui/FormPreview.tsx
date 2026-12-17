@@ -1,8 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Component, type ReactNode, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { Component, type ReactNode, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { Provider as ReduxProvider } from 'react-redux';
-import type { FormInput, FormSettings } from '@/features/form-codegen';
-import { ChipGroup, cn, Input, Notice, ToolButton } from '@/shared/ui';
+import { loadSavedTestValues } from '@/entities/api';
+import { type FormInput, type FormSettings, generateForm, withTestValues } from '@/features/form-codegen';
+import { STORAGE_KEY } from '@/shared/config/storage';
+import { onSaved } from '@/shared/lib/io';
+import { ChipGroup, cn, Input, Notice, Toggle, ToolButton } from '@/shared/ui';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { buildFormPreview, PREVIEW_SCENARIOS, type PreviewScenario } from '../model/buildFormPreview';
 
@@ -38,16 +41,28 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
   const scenarios = PREVIEW_SCENARIOS.filter((s) => s.kinds.includes(input.kind));
   const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
 
+  // API 테스트 저장값으로 입력칸 채우기 — 미리 보기에서만 (출력 코드는 그대로): 기본값을 바꾼 입력으로 코드를 한 번 더 만들어 그린다
+  const [fill, setFill] = useState(true);
+  const [savedSeq, bumpSaved] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => onSaved(STORAGE_KEY.tester.values, bumpSaved), []);
+  const filled = useMemo(() => {
+    const r = input.api ? withTestValues(input, loadSavedTestValues(input.api)) : { input, applied: [] };
+    if (!fill || !r.applied.length) return { input, files: result.files, applied: r.applied };
+    return { input: r.input, files: generateForm(r.input, settings, level, variants).files, applied: r.applied };
+    // savedSeq: API 테스트에서 저장값이 바뀌면 다시 읽는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input, settings, level, variants, result, fill, savedSeq]);
+
   const built = useMemo(() => {
     try {
       clearDrafts();
       return {
         rt: buildFormPreview({
-          input,
+          input: filled.input,
           settings,
           level,
           variants,
-          files: result.files,
+          files: filled.files,
           scenario: sc,
           onChange: () => queueMicrotask(() => tickRef.current()),
           onAlert: (m) => setAlerts((a) => [...a, m]),
@@ -58,7 +73,7 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
     }
     // nonce: "처음부터" 로 다시 만든다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, settings, level, variants, result, sc, nonce]);
+  }, [filled, settings, level, variants, sc, nonce]);
 
   const rt = built.rt;
   const nav = rt?.nav;
@@ -85,6 +100,19 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
       </div>
       <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
         <li>※ 같은 레벨의 1단계 코드와 함께 브라우저에서 실행합니다. 요청은 목 서버로 가고, 응답은 API 의 응답 예시입니다.</li>
+        {input.fields.length > 0 &&
+          (filled.applied.length ? (
+            <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <label className="flex items-center gap-1.5">
+                <Toggle size="sm" checked={fill} onChange={(e) => setFill(e.target.checked)} aria-label="API 테스트 저장값으로 채우기" />
+                <span>API 테스트 저장값으로 채움</span>
+              </label>
+              <code className="font-mono break-all">{filled.applied.map((a) => `${a.name} = ${a.value}`).join(' · ')}</code>
+              <span>(미리 보기에서만 — 출력 코드의 기본값은 그대로)</span>
+            </li>
+          ) : (
+            <li>※ "실행 테스트 ▶" 에서 요청 값을 넣고 "저장" 하면 미리 보기 입력칸에 채워집니다.</li>
+          ))}
         <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 실제 값으로 보려면 "실행 테스트 ▶" 에서 실제 서버로 실행한 뒤 "받은 응답을 응답 예시로 저장" 하세요.</li>
         {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보이고, L3 까지는 화면 위 오류 문구로만 보입니다.</li>}
         {Object.keys(rt.props).map((k) => (

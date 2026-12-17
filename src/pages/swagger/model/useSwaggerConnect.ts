@@ -188,6 +188,15 @@ export function useSwaggerConnect() {
     }
   };
 
+  /** 연결 끊기 — 받아 둔 문서만 지운다 (주소 · 연결 정보 · 쌓은 API 는 그대로, "연결 ▶" 으로 다시 불러옴). API 연동의 Swagger API 드롭다운도 문서가 없으면 숨는다 */
+  const disconnect = () => {
+    remove(STORAGE_KEY.swagger.doc(prof.id, prof.specUrl.trim() || undefined));
+    setDoc(null);
+    setSelected([]);
+    setPreviewKey('');
+    setMsg({ tone: 'info', items: ['연결을 끊었습니다 (받아 둔 문서를 지움). 주소 · 연결 정보 · 쌓은 API 는 그대로이고, "연결 ▶" 으로 다시 불러옵니다.'] });
+  };
+
   const loadFile = async () => {
     const text = await pickTextFile('.json');
     if (!text) return;
@@ -316,5 +325,5 @@ export function useSwaggerConnect() {
   /** 이 연결에 등록한 Swagger 주소 (2개 이상이면 드롭다운) */
   const specList = prof.specUrls ?? [];
 
-  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn };
+  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn };
 }

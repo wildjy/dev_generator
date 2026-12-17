@@ -6,6 +6,7 @@
  */
 import { STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
+import { apiItemKey } from '../lib/item';
 import { defaultApiInput, defaultApiSettings } from './defaults';
 import type { ApiInput, ApiSettings } from './types';
 
@@ -28,3 +29,6 @@ export const patchApiSettings = (patch: Partial<ApiSettings>): ApiSettings => {
   saveApiSettings(next);
   return next;
 };
+
+/** API 테스트에서 "저장" 한 요청 값 (tester:values) — 이 API(apiItemKey)의 입력칸 이름 → 글자. 없으면 빈 객체 */
+export const loadSavedTestValues = (input: ApiInput): Record<string, string> => loadRaw<Record<string, Record<string, string>>>(STORAGE_KEY.tester.values, {})[apiItemKey(input)] ?? {};

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, paramInOptions } from '@/entities/api';
+import { type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, loadSavedTestValues, paramInOptions } from '@/entities/api';
+import { withTestValues } from '../model/testValues';
 import { loadRaw, onSaved, remove, save } from '@/shared/lib/io';
 import { stripOrigin } from '@/shared/lib/url';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
@@ -100,6 +101,8 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
       offStack();
     };
   }, []);
+  /** API 테스트 저장값 중 입력칸 기본값과 다른 것 — "기본값으로 넣기" (출력 코드에도 들어감) */
+  const testFill = v.api ? withTestValues(v, loadSavedTestValues(v.api)) : null;
   /** 가져온 API 가 쌓기 목록에 있으면 — API 테스트에서 그 API 를 고른 채로 열 수 있다 */
   const testable = !!v.api && stack.some((a) => apiItemKey(a) === apiItemKey(v.api!));
   const kindMismatch = v.api && ((v.kind === 'form') !== (v.api.purpose === 'mutation'));
@@ -185,9 +188,16 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         title="입력칸"
         sub={`${v.fields.length}개`}
         aside={
-          <ToolButton mode="tertiary" onClick={() => set('fields', [...v.fields, emptyField({ in: v.kind === 'search' ? 'query' : 'body' })])}>
-            + 추가
-          </ToolButton>
+          <div className="flex flex-wrap items-center gap-2">
+            {testFill && testFill.applied.length > 0 && (
+              <ToolButton mode="tertiary" title={testFill.applied.map((a) => `${a.name} = ${a.value}`).join('\n')} onClick={() => onChange(testFill.input)}>
+                API 테스트 저장값을 기본값으로
+              </ToolButton>
+            )}
+            <ToolButton mode="tertiary" onClick={() => set('fields', [...v.fields, emptyField({ in: v.kind === 'search' ? 'query' : 'body' })])}>
+              + 추가
+            </ToolButton>
+          </div>
         }
       >
         {v.fields.length === 0 ? (

@@ -11,7 +11,7 @@ import { originOf, specLabel } from '../lib/profile';
 import { useSwaggerConnect } from '../model/useSwaggerConnect';
 
 export function SwaggerPage() {
-  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn } = useSwaggerConnect();
+  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn } = useSwaggerConnect();
 
   return (
     <div className="split">
@@ -90,9 +90,16 @@ export function SwaggerPage() {
             </Field>
           </div>
           <div className="flex flex-wrap gap-2">
-            <PrimaryButton onClick={connect} disabled={loading === 'connect'}>
-              {loading === 'connect' ? '불러오는 중…' : '연결 ▶'}
-            </PrimaryButton>
+            {/* 연결되면(문서를 받아 두면) 같은 자리에 "연결 끊기" — 끊은 뒤 다시 "연결 ▶" */}
+            {doc ? (
+              <PrimaryButton mode="tertiary" onClick={disconnect}>
+                연결 끊기
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton onClick={connect} disabled={loading === 'connect'}>
+                {loading === 'connect' ? '불러오는 중…' : '연결 ▶'}
+              </PrimaryButton>
+            )}
             <ToolButton onClick={saveProfile}>연결 정보 저장</ToolButton>
             <ToolButton onClick={loadFile}>파일로 불러오기</ToolButton>
             {doc && <ToolButton onClick={applySettings}>프로젝트 설정에 반영</ToolButton>}
