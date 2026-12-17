@@ -120,3 +120,8 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 - 목록 모드는 폼 모델 · 폼 훅 파일이 없는지, 화면 파일이 있는지, createSlice · zustand 의 select · reset 을 실행 검사.
 - 미리 보기는 브라우저 점검으로 — 예시 6개 × 레벨 · 폼 방식 · 화면 상태 252 조합이 오류 없이 그려지는지, 입력 → 검증 오류 → 등록 요청 → 저장 횟수, 서버 검증 오류가 입력칸 아래에, L5 복원, 검색 URL · 뒤로, 목록 행 고르기 · L5 고른 항목 복원.
 - `.verify-out/form/index.txt` 에 케이스 폴더 목록, `node scripts/verify-form.mjs --print` 로 코드 보기.
+
+## API 테스트 저장값 채우기
+
+- 미리 보기: API 테스트에서 "저장" 한 요청 값(`tester:values`, `entities/api` `loadSavedTestValues`)을 입력칸 이름으로 맞춰 기본값으로 바꾼 입력(`withTestValues`)으로 코드를 한 번 더 만들어 그린다 — 출력 코드는 그대로. 켜고 끄기 · 채운 값 표시. 본문 JSON 통째(`__body`)는 쓰지 않음.
+- ③ 입력칸 "API 테스트 저장값을 기본값으로": 출력 코드의 기본값에도 넣고 싶을 때만.
