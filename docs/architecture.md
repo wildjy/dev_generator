@@ -26,7 +26,7 @@ scripts/
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
 - **생성 코드의 대상**: `ky` 1.14.3 · `@tanstack/react-query` 5.90.20 (실행 검사도 이 버전으로 돌린다).
-- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `ToolLink`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, 좁으면 label 이 lead 다음 줄로 통째로, `float` 이면 띄움(모바일은 상자 넓이) — 툴바 예시 불러오기 `SamplePicker` — 지금 입력의 API 를 선택 상태로), `Input`, `TextArea`, `Field`, `Section`(머리는 격자 — 제목 | aside, 설명은 모바일에서 아래 한 줄 전체), `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
+- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `ToolLink`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `ApiSelect`(API 고르기 공통 — `DropSelect` 위에 메서드 · 경로 · 배지, API 연동 Swagger 고르기 · 상태 · 폼 API 가져오기가 같이 씀), `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, 좁으면 label 이 lead 다음 줄로 통째로, `float` 이면 띄움(모바일은 상자 넓이) — 툴바 예시 불러오기 `SamplePicker` — 지금 입력의 API 를 선택 상태로), `Input`, `TextArea`, `Field`, `Section`(머리는 격자 — 제목 | aside, 설명은 모바일에서 아래 한 줄 전체), `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
 
 ## 폴더 (FSD · Feature-Sliced Design)
 
@@ -136,7 +136,7 @@ interface Generator<Input, Settings> {
 
 `GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다. `lead`(예시 드롭다운)를 주면 모바일(sm 미만)에서 나머지 버튼을 "도구 ▾" 토글로 접고, 펼친 뒤 스크롤하면 자동으로 접는다.
 
-**좁은 화면 · 모바일** — `SplitPanes`(`shared/ui/kit/swipe.tsx`): 1100px 이하는 입력 | 결과를 한 쪽씩 + 전환 줄, 출력 · 실행 신호(`outputSeq` · `runSeq`)로 결과 쪽으로 슬라이드 · 맨 위, 입력은 보던 위치 복원. `ChipSwiper`: 모바일 칩 줄은 swiper 로 좌우 넘김(`ChipGroup` · 쌓인 API 칩).
+**좁은 화면 · 모바일** — `SplitPanes`(`shared/ui/kit/swipe.tsx`): 1100px 이하는 입력 | 결과를 한 쪽씩 + 전환 줄, 출력 · 실행 신호(`outputSeq` · `runSeq`)로 결과 쪽으로 슬라이드 · 맨 위, 입력은 보던 위치 복원. 넓은 · 좁은 화면이 같은 구조(`.split` 안 두 칸, 좁을 때만 전환 줄 · 숨김)라 1100px 경계를 넘어도 입력 · 결과가 다시 만들어지지 않는다 (화면 상태 유지). `ChipSwiper`: 모바일 칩 줄은 swiper 로 좌우 넘김(`ChipGroup` · 쌓인 API 칩).
 
 **모바일(sm 미만 — 이 프로젝트의 sm 은 480px) 원칙** — 글자가 글자 단위로 쪼개지지 않게: 버튼 묶음 · 꼬리 글은 `flex-wrap` 으로 다음 줄, 부가 설명(헤더 부제 · 쌓인 API 설명 · API 테스트 목록 설명)은 숨김, 문장이 긴 표(설명서 · 패턴 가이드)는 행마다 카드, 데이터 표(시나리오 · 응답 타입 검사)는 가로 스크롤.
 

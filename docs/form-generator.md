@@ -109,7 +109,7 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 ## 입력 화면 (`ui/FormInputForm.tsx`)
 
-① API 가져오기(쌓기 목록 선택 — `DropSelect`: 메서드 · 주소만, 길면 줄바꿈. 가져오면 아래 "가져온 API" 에 주소 · 설명(작게) · enabled 조건 안내. 머리 오른쪽에 목록 새로 읽기 · **1단계 API 연동 ▶** 링크(`ToolLink` + `menuHref(API_QUERY_ID)`, 늘 보임). "가져온 API" 옆 **사용 가이드** — `entities/api` `ApiGuideModal`(context `state-form`)에 ③ 입력칸의 필수 · 규칙 · 선택지 · 라벨, ④ 값('입력칸 없음')을 `overrides` 로 넘긴다) ② 종류 · 이름 · 설명 · 저장 후 비우기 ③ 입력칸 표(요청 키 · 라벨 · 필수 / 값 타입 · 입력칸 종류 · 위치 · 선택지 / 기본값 · 규칙 · 오류 문구) ④ 입력칸이 없는 값. 규칙은 한 줄 글자(`min=0 max=100 int pattern=…`, `model/rulesText.ts`).
+① API 가져오기(쌓기 목록 선택 — `ApiSelect`(공통): 메서드 · 주소만, 길면 줄바꿈. 가져오면 아래 "가져온 API" 에 주소 · 설명(작게) · enabled 조건 안내. 머리 오른쪽에 목록 새로 읽기 · **1단계 API 연동 ▶** 링크(`ToolLink` + `menuHref(API_QUERY_ID)`, 늘 보임). "가져온 API" 옆 **사용 가이드** — `entities/api` `ApiGuideModal`(context `state-form`)에 ③ 입력칸의 필수 · 규칙 · 선택지 · 라벨, ④ 값('입력칸 없음')을 `overrides` 로 넘긴다) ② 종류 · 이름 · 설명 · 저장 후 비우기 ③ 입력칸 표(요청 키 · 라벨 · 필수 / 값 타입 · 입력칸 종류 · 위치 · 선택지 / 기본값 · 규칙 · 오류 문구) ④ 입력칸이 없는 값. 규칙은 한 줄 글자(`min=0 max=100 int pattern=…`, `model/rulesText.ts`).
 
 설정(`FormSettings`): 변경 훅 · 조회 훅 · API 함수 import 경로(`{domain}` 치환), 서버 검증 오류 응답의 키 이름.
 
