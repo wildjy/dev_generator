@@ -221,6 +221,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 아이콘 `Icon` · `ICON` (책 · 해 · 달 · 메뉴 · 위 · 아래 · 닫기 · 맨 위) | `shared/ui/kit/icons.tsx` | 헤더 · 아이콘 버튼 |
 | 아이콘 버튼 `IconButton` (`iconButtonVariants` — size sm 28px · md 32px, tone plain · danger · outline) | `shared/ui/kit/buttons.tsx` | 행 버튼 · API 테스트 목록 가이드 |
 | 행 버튼 `RowActions` (↑ ↓ ✕, onMove · onRemove 없으면 그 버튼 없음, children = 앞에 둘 버튼) · `RemoveButton` (✕) | `shared/ui/kit/buttons.tsx` | API 연동 파라미터 표, 상태 · 폼 입력칸 · 고정 값, URL 분석 닫기, API 테스트 목록(md) |
+| 끌어서 순서 바꾸기 `useDragReorder` (handleProps · itemProps, 마우스 · 터치) | `shared/lib/useDragReorder.ts` | API 테스트 목록 |
 | 맨 위로 `ScrollTopButton` | `shared/ui/kit/buttons.tsx` | App (모든 화면, 한 화면 넘게 내려가면) |
 | 변형(cva) `pillVariants`(배지 tone · weight · mono) · `sectionVariants` · `sectionHeadVariants` · `stepBadgeVariants` · `noticeVariants` · `noticeTextVariants` · `segmentTabVariants` · `inputVariants` · `textAreaVariants` | `shared/ui/kit/*` | 새 모양은 변형을 더해 쓴다 |
 | 복사 버튼 `CopyButton` (잠깐 "복사됨 ✓") | `shared/ui/kit/buttons.tsx` | API 테스트 반환값 · 이 화면의 코드 |
