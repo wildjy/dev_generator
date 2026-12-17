@@ -4,7 +4,7 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { menuHref } from '@/shared/config/storage';
-import { cn, ToolLink } from '@/shared/ui';
+import { cn, IconLabel, ToolLink } from '@/shared/ui';
 import type { DocChapter } from '../model/types';
 import { useActiveChapter } from '../model/useActiveChapter';
 import { Block } from './parts';
@@ -66,7 +66,7 @@ export function DocViewer({
               </div>
               {c.open && (
                 <ToolLink addClass="shrink-0" href={menuHref(c.open.menu)}>
-                  {c.open.label} ▶
+                  <IconLabel icon="arrow" size="sm">{c.open.label}</IconLabel>
                 </ToolLink>
               )}
             </div>

@@ -109,10 +109,10 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
         needs,
         onLoadNeed: (name: string) => {
           const hit = gen.findItem?.(name, stack);
-          if (!hit) return notify(`"${name}" 을(를) 예시 · Swagger 문서에서 찾지 못했습니다 — 직접 입력해 출력 ▶ 으로 쌓으세요.`);
+          if (!hit) return notify(`"${name}" 을(를) 예시 · Swagger 문서에서 찾지 못했습니다 — 직접 입력해 "출력" 으로 쌓으세요.`);
           setInput(JSON.parse(JSON.stringify(hit.input)));
           setLoadSeq((n) => n + 1);
-          notify(`"${name}" 을(를) ${hit.from}에서 입력창에 불러왔습니다 — 출력 ▶ 을 누르면 쌓입니다.`);
+          notify(`"${name}" 을(를) ${hit.from}에서 입력창에 불러왔습니다 — "출력" 을 누르면 쌓입니다.`);
         },
         onMove: (from: number, to: number) => {
           if (from === to || to < 0 || to >= stack.length) return;

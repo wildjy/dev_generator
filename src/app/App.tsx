@@ -79,7 +79,7 @@ export default function App() {
     else goTo(m.id);
   };
 
-  // 다른 화면에서 메뉴 이동 요청 (예: 출력 패널의 "실행 테스트 ▶", API 테스트의 "← 이전 화면")
+  // 다른 화면에서 메뉴 이동 요청 (예: 출력 패널의 "실행 테스트", API 테스트의 "← 이전 화면")
   useEffect(() => {
     const go = (e: Event) => navRef.current.goTo((e as CustomEvent<string>).detail);
     const back = () => navRef.current.goBack();

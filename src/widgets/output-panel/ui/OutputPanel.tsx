@@ -2,7 +2,7 @@ import Tab from '@/shared/ui/sharedUI/Tab/Tab';
 import { useMemo, useState } from 'react';
 import { InfoBox } from '@/shared/ui/sharedUI/Info/InfoBox';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
-import { ChipGroup, cn, CodeBlock, InfoText, Notice, StatusBadge, ToolButton } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, IconLabel, InfoText, Notice, StatusBadge, ToolButton } from '@/shared/ui';
 import { copyText, downloadText } from '@/shared/lib/io';
 import { menuHref } from '@/shared/config/storage';
 import { ButtonLink } from '@/shared/ui/sharedUI/Button';
@@ -12,7 +12,7 @@ import { StackBar } from './StackBar';
 import { FileTree } from './FileTree';
 
 /** 생성 결과 패널 — 레벨 탭 · 파일 탭 · 코드 · 복사 / 내려받기 · 쌓인 목록 */
-const API_GUIDE = ['① API 주소를 붙여넣고 "URL 분석"', '② 메서드 · 용도(조회/변경) 선택', '③ 파라미터 확인, queryKey 방식 선택', '④ 응답 Example Value 붙여넣기', '⑤ 출력 ▶ 후 L1~L5 를 바꿔 보며 복사'];
+const API_GUIDE = ['① API 주소를 붙여넣고 "URL 분석"', '② 메서드 · 용도(조회/변경) 선택', '③ 파라미터 확인, queryKey 방식 선택', '④ 응답 Example Value 붙여넣기', '⑤ 출력 후 L1~L5 를 바꿔 보며 복사'];
 
 export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack, focusResult, filesAside, preview }: OutputPanelProps) {
   const [view, setView] = useState<'code' | 'preview'>('code');
@@ -145,7 +145,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
                   mode="text"
                   addClass="w-auto h-auto min-w-0 grow-0 sm:h-auto sm:text-2xs md:w-auto md:h-auto md:min-w-0 p-0 border-0 rounded-none leading-normal text-2xs md:text-2xs lg:text-2xs text-blue-800 underline"
                 >
-                  자세한 차이 — 설명서 "출력 · 레벨 · 쌓기" ▶
+                  <IconLabel icon="arrow" size="xs">자세한 차이 — 설명서 "출력 · 레벨 · 쌓기"</IconLabel>
                 </ButtonLink>
               </div>
               {/* 두 보기 — 짧게 (자세한 차이는 설명서 "이 API 코드만 · 합친 파일") */}

@@ -27,12 +27,13 @@ export const ICON = {
   close: 'M6 6l12 12M18 6 6 18',
   /** 맨 위로 — 위 막대 + 화살표 */
   top: 'M5 4h14M12 20V9m-6 6 6-6 6 6',
-  /** 실행 · 진행 (글자 ▶ 대신) — 옅은 원판 + 고리 + 모서리 둥근 채운 삼각형 (배지형) */
-  play: [
-    { d: 'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19Z', fill: true, opacity: 0.18 },
-    { d: 'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19Z', opacity: 0.55 },
-    { d: 'M10 8.3v7.4c0 .75.82 1.2 1.45.8l5.7-3.7a.95.95 0 0 0 0-1.6l-5.7-3.7c-.63-.4-1.45.05-1.45.8Z', fill: true },
-  ],
+  /** 진행 → (버튼 · 링크의 다음 단계 — 글자 ▶ 대신) — 앞의 옅은 짧은 선(움직임) + 몸통 + 화살촉 */
+  arrow: [{ d: 'M3.5 12h2', opacity: 0.45 }, { d: 'M8.5 12h11' }, { d: 'M14 6.5l5.5 5.5-5.5 5.5' }],
+  /** 겹친 꺾쇠 » (더 보기 · 건너뛰기) — 앞 꺾쇠를 옅게 */
+  chevrons: [{ d: 'M5.5 6.5 11 12l-5.5 5.5', opacity: 0.5 }, { d: 'M12.5 6.5 18 12l-5.5 5.5' }],
+  /** 꺾쇠 ‹ · › (방향 — 앞 · 뒤로 옮기기) */
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
 } as const satisfies Record<string, string | readonly IconPart[]>;
 export type IconName = keyof typeof ICON;
 /** 아이콘 이름 목록 (문서 · 점검용) */
@@ -58,7 +59,7 @@ export function Icon({ name, size, addClass }: { name: IconName; addClass?: stri
   );
 }
 
-/** 글자 + 아이콘 (버튼 · 링크 안) — at: 아이콘 위치(뒤 = 진행 ▶ 자리, 앞 = 종류 표시) */
+/** 글자 + 아이콘 (버튼 · 링크 안) — at: 아이콘 위치(뒤 = 진행 → 자리, 앞 = 종류 표시). 작은 글자 링크는 size xs · sm */
 export function IconLabel({ icon, children, at = 'end', size = 'md' }: { icon: IconName; children: ReactNode; at?: 'start' | 'end' } & VariantProps<typeof iconVariants>) {
   const i = <Icon name={icon} size={size} />;
   return (

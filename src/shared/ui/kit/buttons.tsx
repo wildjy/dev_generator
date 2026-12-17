@@ -9,7 +9,7 @@ import { Icon, type IconName } from './icons';
 type BtnProps = ComponentProps<typeof Button>;
 
 /**
- * 버튼 크기 덧입히기 — sharedUI Button(size auto) 위에. lg = 화면 아래 고정 실행 버튼(출력 ▶ · 테스트 실행 ▶):
+ * 버튼 크기 덧입히기 — sharedUI Button(size auto) 위에. lg = 화면 아래 고정 실행 버튼(출력 · 테스트 실행):
  * 모바일은 손가락으로 누르기 쉽게 40px · 글자 text-md, 태블릿 · PC 는 sharedUI 크기 그대로.
  * (sharedUI 가 sm · md · lg 마다 높이 · 글자를 따로 주므로 같은 단계에 맞춰 덮어쓴다)
  */
@@ -118,7 +118,7 @@ export function RowActions({
   );
 }
 
-/** 맨 위로 버튼 — 한 화면 넘게 내려가면 오른쪽 아래에 뜬다 (App 이 한 번 둔다). 모바일은 아래 고정 버튼(출력 ▶ 등) 위로 */
+/** 맨 위로 버튼 — 한 화면 넘게 내려가면 오른쪽 아래에 뜬다 (App 이 한 번 둔다). 모바일은 아래 고정 버튼(출력 등) 위로 */
 export function ScrollTopButton() {
   const [show, setShow] = useState(false);
   useEffect(() => {

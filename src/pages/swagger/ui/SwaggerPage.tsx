@@ -97,7 +97,7 @@ export function SwaggerPage() {
               </PrimaryButton>
             ) : (
               <PrimaryButton onClick={connect} disabled={loading === 'connect'}>
-                {loading === 'connect' ? '불러오는 중…' : <IconLabel icon="play">연결</IconLabel>}
+                {loading === 'connect' ? '불러오는 중…' : <IconLabel icon="arrow">연결</IconLabel>}
               </PrimaryButton>
             )}
             <ToolButton onClick={saveProfile}>연결 정보 저장</ToolButton>
@@ -189,7 +189,7 @@ export function SwaggerPage() {
             </ul>
             <div className="flex flex-wrap gap-2">
               <PrimaryButton onClick={() => addToStack(selected, true)} disabled={!selected.length}>
-                선택 {selected.length}개 쌓고 API 연동으로 ▶
+                <IconLabel icon="arrow">선택 {selected.length}개 쌓고 API 연동으로</IconLabel>
               </PrimaryButton>
               <ToolButton onClick={() => addToStack(selected, false)} disabled={!selected.length}>
                 쌓기만
@@ -223,7 +223,7 @@ export function SwaggerPage() {
               aside={
                 <div className="flex gap-2 shrink-0">
                   <ToolButton addClass="whitespace-nowrap" onClick={() => addToStack([preview.op.key], false)}>쌓기</ToolButton>
-                  <PrimaryButton addClass="whitespace-nowrap" onClick={() => addToStack([preview.op.key], true)}>쌓고 열기 ▶</PrimaryButton>
+                  <PrimaryButton addClass="whitespace-nowrap" onClick={() => addToStack([preview.op.key], true)}><IconLabel icon="arrow">쌓고 열기</IconLabel></PrimaryButton>
                 </div>
               }
             >

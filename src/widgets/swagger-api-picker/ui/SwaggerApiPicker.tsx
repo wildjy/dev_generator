@@ -5,7 +5,7 @@ import { useSwaggerSource } from '../model/useSwaggerSource';
 
 /**
  * Swagger API 드롭다운 — Swagger 연결 화면에서 "API 연동" 으로 넘어온 뒤, 같은 문서의 다른 API 를
- * 화면 이동 없이 골라 "연동" 버튼으로 입력창에 불러온다 (고르기만 해서는 입력이 바뀌지 않음). 불러온 API 는 "출력 ▶" 으로 쌓기 목록에 추가 · 갱신한다.
+ * 화면 이동 없이 골라 "연동" 버튼으로 입력창에 불러온다 (고르기만 해서는 입력이 바뀌지 않음). 불러온 API 는 "출력" 으로 쌓기 목록에 추가 · 갱신한다.
  * 출처(STORAGE_KEY.swagger.source)나 받아 둔 문서가 없으면 그리지 않는다.
  */
 export function SwaggerApiPicker({ value, onChange }: { value: ApiInput; onChange: (next: ApiInput) => void }) {

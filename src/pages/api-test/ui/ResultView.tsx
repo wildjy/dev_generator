@@ -138,7 +138,7 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
                   <ToolButton addClass="h-8 text-xs" disabled={applied === 'ok'} onClick={() => setApplied(onApply(r) ? 'ok' : 'fail')}>
                     받은 응답을 응답 예시로 반영
                   </ToolButton>
-                  {applied === 'ok' && <span className="text-xs text-[#1d7a46]">반영했습니다 ✓ 테스트 실행 ▶ 을 다시 누르면 새 타입으로 검사하고 실사용 화면을 그립니다.</span>}
+                  {applied === 'ok' && <span className="text-xs text-[#1d7a46]">반영했습니다 ✓ "테스트 실행" 을 다시 누르면 새 타입으로 검사하고 실사용 화면을 그립니다.</span>}
                   {applied === 'fail' && <span className="text-xs text-red-700">반영하지 못했습니다 (응답 본문이 JSON 이 아니거나 API 를 찾지 못함).</span>}
                 </span>
               </div>

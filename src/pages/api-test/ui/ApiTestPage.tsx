@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
-import { ChipGroup, cn, CodeBlock, Field, IconButton, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, StickyActions, SelectBox, SplitPanes, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StickyActions, TextArea, ToolButton, ToolLink } from '@/shared/ui';
 import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT, STORAGE_KEY } from '@/shared/config/storage';
 import { save } from '@/shared/lib/io';
 import type { Level } from '@/shared/lib/generator';
@@ -47,13 +47,13 @@ export function ApiTestPage() {
         >
           ← 이전 화면
         </ToolLink>
-        <span className="hidden md:inline text-2xs text-gray-500">메뉴나 "실행 테스트 ▶" 로 오기 전 화면으로 돌아갑니다</span>
+        <span className="hidden md:inline text-2xs text-gray-500">메뉴나 "실행 테스트" 로 오기 전 화면으로 돌아갑니다</span>
         {/* 지금 고른 API 로 상태 · 폼 만들기 — 상태 · 폼이 열리며 이 API 를 가져온다 */}
         <ToolLink href={menuHref('state')} onClick={() => save(STORAGE_KEY.form.pick, apiItemKey(cur.input))} addClass="ml-auto">
-          이 API 로 상태 · 폼 ▶
+          <IconLabel icon="arrow" size="sm">이 API 로 상태 · 폼</IconLabel>
         </ToolLink>
       </PageToolbar>
-      {/* 설정 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 테스트 실행 ▶ 하면 결과가 밀려 들어오며 맨 위로 */}
+      {/* 설정 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 테스트 실행 하면 결과가 밀려 들어오며 맨 위로 */}
       <SplitPanes
         showRightKey={runSeq}
         leftLabel="설정"
@@ -266,7 +266,7 @@ export function ApiTestPage() {
 
               <StickyActions notice={formErrors.length > 0 && <Notice tone="error" items={formErrors} />}>
                 <PrimaryButton scale="lg" onClick={run} disabled={!!running}>
-                  {running === 'run' ? '실행 중…' : '테스트 실행 ▶'}
+                  {running === 'run' ? '실행 중…' : <IconLabel icon="arrow">테스트 실행</IconLabel>}
                 </PrimaryButton>
                 <ToolButton scale="lg" onClick={runAll} disabled={!!running} addClass="shrink-0">
                   {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
@@ -315,7 +315,7 @@ export function ApiTestPage() {
                 />
               ) : (
                 <div className="bg-white border border-dashed border-grayBlue-300 rounded-xl px-6 py-10 text-center">
-                  <p className="text-md font-semi text-gray-800">왼쪽에서 "테스트 실행 ▶" 을 누르면 실사용 화면을 그립니다</p>
+                  <p className="text-md font-semi text-gray-800">왼쪽에서 "테스트 실행" 을 누르면 실사용 화면을 그립니다</p>
                   <p className="mt-2 text-xs text-gray-500 leading-relaxed">
                     생성된 훅을 쓰는 화면 컴포넌트(Tailwind · sharedUI)를 진짜 React Query 로 그려
                     <br />

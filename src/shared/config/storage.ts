@@ -35,7 +35,7 @@ export const STORAGE_KEY = {
     values: 'tester:values',
   },
   form: {
-    /** API 테스트의 "이 API 로 상태 · 폼 ▶" 이 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
+    /** API 테스트의 "이 API 로 상태 · 폼" 이 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
     pick: 'form:pick',
   },
   swagger: {

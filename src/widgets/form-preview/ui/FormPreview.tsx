@@ -111,9 +111,9 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
               <span>(미리 보기에서만 — 출력 코드의 기본값은 그대로)</span>
             </li>
           ) : (
-            <li>※ "실행 테스트 ▶" 에서 요청 값을 넣고 "저장" 하면 미리 보기 입력칸에 채워집니다.</li>
+            <li>※ "실행 테스트" 에서 요청 값을 넣고 "저장" 하면 미리 보기 입력칸에 채워집니다.</li>
           ))}
-        <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 실제 값으로 보려면 "실행 테스트 ▶" 에서 실제 서버로 실행한 뒤 "받은 응답을 응답 예시로 저장" 하세요.</li>
+        <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 실제 값으로 보려면 "실행 테스트" 에서 실제 서버로 실행한 뒤 "받은 응답을 응답 예시로 저장" 하세요.</li>
         {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보이고, L3 까지는 화면 위 오류 문구로만 보입니다.</li>}
         {Object.keys(rt.props).map((k) => (
           <li key={k}>

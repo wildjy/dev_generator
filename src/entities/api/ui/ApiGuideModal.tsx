@@ -125,7 +125,7 @@ function steps(g: ApiGuide, context: ApiGuideContext, canFill: boolean): ReactNo
         ③ <b>서버</b>에서 목 서버(응답 예시로 대답)나 실제 서버 주소를 고릅니다.{g.isMutation && <> 변경 API 라 실제 서버로 보내면 데이터가 정말 바뀝니다.</>}
       </>,
       <>
-        <b>테스트 실행 ▶</b>을 누르고 오른쪽 결과에서 상태 · 응답 · 타입 점검을 봅니다. 타입 표의 빨간 줄은 응답이 예시와 다른 필드입니다.
+        <b>테스트 실행</b>을 누르고 오른쪽 결과에서 상태 · 응답 · 타입 점검을 봅니다. 타입 표의 빨간 줄은 응답이 예시와 다른 필드입니다.
       </>,
     ];
   }
@@ -144,7 +144,7 @@ function steps(g: ApiGuide, context: ApiGuideContext, canFill: boolean): ReactNo
     ),
     ...(g.gate ? [<><span className="font-mono">{g.gate.name}</span> 은(는) 입력칸이 아니라 화면(…View)이 props 로 받습니다. 쓰는 곳에서 로그인 상태 · 상위 화면 값을 넘기세요.</>] : []),
     <>
-      <b>출력 ▶</b>을 누르면 오른쪽에 코드가 나오고, <b>보기 › 미리 보기</b>에서 실제로 입력하고 {g.isMutation ? '등록' : '검색'}해 볼 수 있습니다 (요청은 목 서버로).
+      <b>출력</b>을 누르면 오른쪽에 코드가 나오고, <b>보기 › 미리 보기</b>에서 실제로 입력하고 {g.isMutation ? '등록' : '검색'}해 볼 수 있습니다 (요청은 목 서버로).
     </>,
   ];
 }

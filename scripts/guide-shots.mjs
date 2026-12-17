@@ -137,7 +137,7 @@ try {
   await installHelpers();
 
   /* ── API 연동: 예시 2개 쌓고 다시 첫 예시 */
-  const sample = async (name) => { await ev(`window.__g.pickSample(${JSON.stringify(name)})`); await sleep(300); await click('출력 ▶'); await sleep(500); };
+  const sample = async (name) => { await ev(`window.__g.pickSample(${JSON.stringify(name)})`); await sleep(300); await click('출력'); await sleep(500); };
   await sample('상품 목록');
   await sample('상품 상세');
   await sample('상품 전체 수정');
@@ -169,10 +169,10 @@ try {
   await shot('06-params.webp', `window.__g.rect([window.__g.section('파라미터')])`);
   await shot('07-options.webp', `window.__g.rect([window.__g.section('queryKey')])`);
   await shot('08-response.webp', `window.__g.rect([window.__g.section('응답 타입')], 0, 1300)`);
-  await click('출력 ▶');
+  await click('출력');
   await sleep(500);
   await shot('09-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1300)`);
-  await shot('10-stack.webp', `window.__g.rect([window.__g.smallest(['쌓인 API', '실행 테스트 ▶', '비우기', '전체'])], 2)`);
+  await shot('10-stack.webp', `window.__g.rect([window.__g.smallest(['쌓인 API', '실행 테스트', '비우기', '전체'])], 2)`);
   await click('⚙ 프로젝트 설정');
   await sleep(600);
   await shot('11-settings.webp', `(() => { let e = window.__g.smallest(['apiClient import 문']); while (e && !(e.innerText.includes('기본값으로') && e.innerText.includes('프로젝트 설정'))) e = e.parentElement; return window.__g.rect([e]); })()`);
@@ -180,9 +180,9 @@ try {
   await sleep(400);
 
   /* ── API 테스트 */
-  await click('실행 테스트 ▶');
+  await click('실행 테스트');
   await sleep(800);
-  await click('테스트 실행 ▶');
+  await click('테스트 실행');
   await waitFor(`!document.body.innerText.includes('실행 중…') && document.body.innerText.includes('실행 순서')`);
   await sleep(400);
   await shot('14-test-form.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement])`);
@@ -208,7 +208,7 @@ try {
   await sleep(300);
   await ev(`window.__g.pickSample('상품 등록')`);
   await sleep(300);
-  await click('출력 ▶');
+  await click('출력');
   await sleep(600);
   await shot('18-state-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('종류 · 이름')])`);
   await shot('19-state-fields.webp', `window.__g.rect([window.__g.section('입력칸')], 0, 900)`);
@@ -229,7 +229,7 @@ try {
   const connect = async (url) => {
     await ev(`window.__g.setValue([...document.querySelectorAll('input')].find((i) => i.placeholder === 'https://api.example.com/swagger'), ${JSON.stringify(url)})`);
     await sleep(200);
-    await click('연결 ▶');
+    await click('연결');
     await waitFor(`!document.body.innerText.includes('불러오는 중…') && /API \\d+개를 불러왔습니다/.test(document.body.innerText)`);
     await sleep(300);
   };
@@ -238,7 +238,7 @@ try {
   // 드롭다운에서 첫 번째(상품) 문서를 골라 다시 연결
   await ev(`window.__g.pickOption([...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === '__new' && o.textContent.includes('새 Swagger'))), 'Sample Shop API')`);
   await sleep(300);
-  await click('연결 ▶');
+  await click('연결');
   await waitFor(`/API 10개를 불러왔습니다/.test(document.body.innerText)`);
   await shot('12-swagger-connect.webp', `window.__g.rect([window.__g.section('Swagger 연결')])`);
   await ev(`(() => { const li = [...document.querySelectorAll('li')].find((l) => l.innerText.includes('/shop/api/products/{productId}') && !l.innerText.includes('stock')); (li.querySelector('button') ?? li).click(); return true; })()`);

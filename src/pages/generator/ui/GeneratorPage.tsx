@@ -1,5 +1,5 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
-import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, SplitPanes, StickyActions, ToolButton } from '@/shared/ui';
+import { Field, IconLabel, Input, Modal, Notice, PageToolbar, PrimaryButton, SplitPanes, StickyActions, ToolButton } from '@/shared/ui';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { OutputPanel } from '@/widgets/output-panel';
 import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
@@ -39,7 +39,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
         <ToolButton onClick={() => setDialog('reset')}>초기화</ToolButton>
       </PageToolbar>
 
-      {/* 입력 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 출력 ▶ 하면 결과가 밀려 들어오며 맨 위로 */}
+      {/* 입력 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 출력 하면 결과가 밀려 들어오며 맨 위로 */}
       <SplitPanes
         showRightKey={outputSeq}
         showLeftKey={loadSeq}
@@ -51,7 +51,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
             <Form value={input} onChange={setInput} settings={settings} onSettingsChange={setSettings} />
             <StickyActions notice={errors.length > 0 && <Notice tone="error" items={errors} />}>
               <PrimaryButton scale="lg" onClick={generate}>
-                출력 ▶{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
+                <IconLabel icon="arrow">출력</IconLabel>{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
                 <span className="ml-2 hidden md:inline text-2xs font-normal opacity-70">Ctrl + Enter</span>
               </PrimaryButton>
             </StickyActions>

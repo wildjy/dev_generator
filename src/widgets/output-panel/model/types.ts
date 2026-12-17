@@ -14,7 +14,7 @@ export interface StackProps {
   onLoad: (i: number) => void;
   onRemove: (i: number) => void;
   onClear: () => void;
-  /** 순서 바꾸기 (끌어 놓기 · ◀▶) — 결과는 바로 다시 만들어진다 */
+  /** 순서 바꾸기 (끌어 놓기 · ‹ ›) — 결과는 바로 다시 만들어진다 */
   onMove: (from: number, to: number) => void;
   /** 함께 쌓을 항목 (필수 · 권장) — canLoad = 불러올 곳(예시 · Swagger 문서)에서 찾음 */
   needs: (StackNeed & { from: string | null })[];

@@ -5,7 +5,7 @@ import { loadRaw, onSaved, remove, save } from '@/shared/lib/io';
 import { stripOrigin } from '@/shared/lib/url';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
 import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
-import { ApiSelect, ChipGroup, cn, Field, RemoveButton, RowActions, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
+import { ApiSelect, ChipGroup, cn, Field, IconLabel, Input, MethodPill, Notice, RemoveButton, RowActions, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
 
@@ -67,7 +67,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
   };
   // 가져온 API 는 복사본(v.api)이라, 쌓기 목록의 같은 API(도메인 + 함수명)가 바뀌면 — API 테스트의 "받은 응답을 응답 예시로 저장" 등 —
   // 그 최신 정보로 맞춘다 (입력칸 설정은 그대로). 맞추지 않으면 미리 보기가 예전 응답 예시(Swagger 예시는 배열마다 1건)로 그린다.
-  // API 테스트의 "이 API 로 상태 · 폼 ▶" 으로 왔으면 그 API 를 가져온다 (이미 같은 API 면 입력칸은 지키고 API 정보만 최신으로)
+  // API 테스트의 "이 API 로 상태 · 폼" 으로 왔으면 그 API 를 가져온다 (이미 같은 API 면 입력칸은 지키고 API 정보만 최신으로)
   const latest = useRef({ v, onChange });
   latest.current = { v, onChange };
   useEffect(() => {
@@ -119,7 +119,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
             <ToolButton mode="tertiary" onClick={() => setStack(loadApiStack())}>
               목록 새로 읽기
             </ToolButton>
-            <ToolLink href={menuHref(API_QUERY_ID)}>1단계 API 연동 ▶</ToolLink>
+            <ToolLink href={menuHref(API_QUERY_ID)}><IconLabel icon="arrow" size="sm">1단계 API 연동</IconLabel></ToolLink>
           </div>
         }
       >
@@ -142,7 +142,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
               {testable && (
                 <ToolLink href={menuHref('api-test')} onClick={() => save(STORAGE_KEY.tester.selected, apiItemKey(v.api!))} addClass="ml-auto">
-                  실행 테스트 ▶
+                  <IconLabel icon="arrow" size="sm">실행 테스트</IconLabel>
                 </ToolLink>
               )}
               <ToolButton mode="tertiary" addClass="h-8 text-xs" onClick={() => setGuideOpen(true)}>
