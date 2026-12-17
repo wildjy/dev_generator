@@ -1,4 +1,5 @@
-import { type ApiInput, camelCase } from '@/entities/api';
+import type { ApiInput } from '../model/types';
+import { camelCase } from './naming';
 
 /** 쌓기 목록에서 같은 API 로 보는 기준 (도메인 + 함수명) */
 export const apiItemKey = (input: ApiInput) => `${camelCase(input.domain) || 'common'}.${camelCase(input.fnName) || 'callApi'}`;

@@ -6,12 +6,12 @@
  *   변경: 입력 폼 → 저장(처리 중) → 성공 · 실패
  * API 테스트 › 실사용 화면이 이 코드를 그대로 실행해 보여 주고, verify 가 tsc 로 검사한다.
  */
-import { type Arg, type Field, positionalArgs, type Shape, type Spec } from '@/entities/api';
+import { type Arg, positionalArgs, type Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { pathOf, structureOf, type StructureId } from '@/shared/config/structure';
 import { importSpec, resolveSpec } from '@/shared/lib/modulePath';
-import { idOf, isSimple, labelOf, listOf, MAX_DEPTH, MAX_ITEMS, primOf, type Prim, prop, totalOf, unwrap } from './fields';
-import { ind, jsxText, type Kit, kitOf, sharedUiImports, type UsageFlavor, titleAttr } from './kit';
+import { idOf, ind, jsonPre, listBlock, listOf, MAX_ITEMS, objectBlock, primOf, type Prim, prop, totalOf } from '@/entities/api';
+import { type Kit, kitOf, sharedUiImports, type UsageFlavor } from './kit';
 
 export interface UsageView {
   /** 화면 종류 */
@@ -65,67 +65,6 @@ const usageOf = (name: string, args: Arg[]) => `<${name}${args.map((a) => ` ${a.
 
 /* ───────────────────────── 응답 값 전부 그리기 ───────────────────────── */
 
-/** 목록 변수 이름 — 겹친 목록마다 item · item2 · item3 … (순번은 index · index2 …) */
-const itemVar = (depth: number) => (depth === 0 ? 'item' : `item${depth + 1}`);
-const indexVar = (v: string) => v.replace(/^item/, 'index');
-
-/** 객체의 필드 전부 — 단순 값은 항목 · 값 목록으로 한데, 중첩 객체 · 객체 배열은 필드 이름 제목 아래에 */
-function objectBlock(fields: Field[], obj: string, depth: number, k: Kit): string[] {
-  const simple = fields.filter((f) => isSimple(f.shape));
-  const out = simple.length ? k.detail(simple, obj) : [];
-  for (const f of fields.filter((x) => !isSimple(x.shape))) {
-    const v = prop(obj, f.key);
-    const u = unwrap(f.shape);
-    const body = nestedBlock(u.shape, v, depth, k);
-    out.push(
-      '<div className="flex flex-col gap-2">',
-      `  <h4 className="text-xs font-semibold text-gray-500"${titleAttr(f)}>${jsxText(labelOf(f))}</h4>`,
-      ...ind(f.optional || u.nullable ? [`{${v} == null ? (`, '  <p className="text-sm text-gray-400">-</p>', ') : (', ...ind(body, 2), ')}'] : body, 2),
-      '</div>',
-    );
-  }
-  return out;
-}
-
-/** 중첩 값 하나 (요소 하나로) — 너무 깊거나 모양을 모르면 JSON */
-function nestedBlock(sh: Shape, expr: string, depth: number, k: Kit): string[] {
-  if (depth >= MAX_DEPTH) return [jsonPre(expr)];
-  if (sh.kind === 'object' && sh.fields.length)
-    return ['<div className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3">', ...ind(objectBlock(sh.fields, expr, depth + 1, k), 2), '</div>'];
-  if (sh.kind === 'array') return listBlock(sh.item, expr, depth, k);
-  return [jsonPre(expr)];
-}
-
-/**
- * 목록 (요소 하나로): 객체면 항목마다 카드(objectBlock — 항목 : 값 줄, 중첩은 카드 안 제목 아래), 원시 값이면 줄 목록.
- * 표는 쓰지 않는다 — 필드가 많아도 가로로 넘치지 않고 JSON 을 읽듯 보이게.
- * key = 행 key 로 쓸 필드 (없으면 순번)
- */
-function listBlock(item: Shape, rows: string, depth: number, k: Kit, key?: Field): string[] {
-  const v = itemVar(depth);
-  const keyExpr = key ? prop(v, key.key) : undefined;
-  if (item.kind === 'object' && item.fields.length && depth < MAX_DEPTH) {
-    return [
-      '<div className="flex flex-col gap-2">',
-      `  {${rows}.map((${v}${keyExpr ? '' : `, ${indexVar(v)}`}) => (`,
-      `    <div key={${keyExpr ?? indexVar(v)}} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3">`,
-      ...ind(objectBlock(item.fields, v, depth + 1, k), 6),
-      '    </div>',
-      '  ))}',
-      '</div>',
-    ];
-  }
-  if (isSimple(item))
-    return [
-      '<ul className="flex flex-col gap-1 text-sm">',
-      `  {${rows}.map((${v}, ${indexVar(v)}) => (`,
-      `    <li key={${indexVar(v)}}>{${v} == null ? '-' : String(${v})}</li>`,
-      '  ))}',
-      '</ul>',
-    ];
-  return [jsonPre(rows)];
-}
-
 /* ───────────────────────── 조회 ───────────────────────── */
 
 /** 데이터가 있을 때의 화면 (return 문까지) */
@@ -151,23 +90,20 @@ function queryBody(s: Spec, k: Kit): string[] {
     const total = totalOf(root);
     // 목록 말고 함께 온 값 (페이지 정보 등) — 전체 개수는 위 개수 표시에 쓴다
     const others = root?.kind === 'object' ? root.fields.filter((f) => f !== list.field && f !== total) : [];
-    const inner = listBlock(list.item, 'rows', 0, k, idOf(list.item));
+    const inner = listBlock(list.item, 'rows', 0, idOf(list.item));
     return [
       `const rows = ${rowsExpr};`,
       ...wrap(
         [k.count(total ? `전체 {${prop('data', total.key)}}건` : '{rows.length}건')],
-        [...objectBlock(others, 'data', 0, k), '{rows.length === 0 ? (', ...ind([k.message('데이터가 없습니다.')], 2), ') : (', ...ind(inner, 2), ')}'],
+        [...objectBlock(others, 'data', 0), '{rows.length === 0 ? (', ...ind([k.message('데이터가 없습니다.')], 2), ') : (', ...ind(inner, 2), ')}'],
       ),
     ];
   }
-  if (root?.kind === 'object' && root.fields.length) return wrap([k.count('상세')], objectBlock(root.fields, 'data', 0, k));
+  if (root?.kind === 'object' && root.fields.length) return wrap([k.count('상세')], objectBlock(root.fields, 'data', 0));
   if (root && primOf(root)) return wrap([k.count('값')], ['<p className="text-sm text-gray-900">{String(data)}</p>']);
   return wrap([k.count('응답')], [jsonPre('data')]);
 }
 
-function jsonPre(expr: string) {
-  return `<pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-xs">{JSON.stringify(${expr}, null, 2)}</pre>`;
-}
 
 function queryView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom: string, settings: { sharedUiPath?: string }): string {
   const name = `${baseName(s)}View`;
@@ -206,7 +142,7 @@ function infiniteView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom
   const pageRows = list ? (list.field ? prop('page', list.field.key) : 'page') : '';
   // 모든 페이지의 항목을 이어 카드 · 줄 목록으로 (응답 값을 빠짐없이)
   const id = list ? idOf(list.item) : undefined;
-  const content = list ? listBlock(list.item, `data.pages.flatMap((page) => ${pageRows})`, 0, k, id) : [jsonPre('data.pages')];
+  const content = list ? listBlock(list.item, `data.pages.flatMap((page) => ${pageRows})`, 0, id) : [jsonPre('data.pages')];
   const fn = [
     ...doc(s, `무한 스크롤 화면 예시 (${inf.how})`, usageOf(name, args)).slice(0, -1),
     ' * 스크롤로 자동으로 불러오려면 목록 끝에 둔 요소를 IntersectionObserver 로 보고 fetchNextPage() — API 코드 패턴 가이드 6장',

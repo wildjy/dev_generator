@@ -9,6 +9,7 @@ export { API_LEVELS } from './model/levels';
 export { API_SAMPLES } from './model/samples';
 export { analyzeApiUrl, suggestDomain, type AnalyzeReport } from './model/analyze';
 export { generateApi, generateApiStack } from './lib/generate';
-export { apiItemKey, apiItemLabel } from './lib/item';
+/** 쌓기 목록 키 · 이름 — 공통(entities/api), 예전 import 경로 그대로 쓰게 */
+export { apiItemKey, apiItemLabel } from '@/entities/api';
 export { validateApi } from './lib/validate';
 export { stackNeeds } from './lib/related';

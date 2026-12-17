@@ -4,7 +4,7 @@ import { ApiForm } from '../ui/ApiForm';
 import { ApiSettingsForm } from '../ui/ApiSettingsForm';
 import { StructurePickerCompact } from '../ui/StructurePicker';
 import { generateApi, generateApiStack } from '../lib/generate';
-import { apiItemKey, apiItemLabel } from '../lib/item';
+import { apiItemKey, apiItemLabel } from '@/entities/api';
 import { validateApi } from '../lib/validate';
 import { stackNeeds } from '../lib/related';
 import { API_LEVELS } from './levels';

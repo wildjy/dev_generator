@@ -9,7 +9,7 @@ import { type FileKind, pathOf, type StructureRule, structureOf } from '@/shared
 import { importSpec } from '@/shared/lib/modulePath';
 import { EMPTY_TYPES, isEmptyTypes, parseTypes, printTypes } from './typeStack';
 import { cachePlan } from './query/mutations';
-import { apiItemKey } from './item';
+import { apiItemKey } from '@/entities/api';
 
 /** 타입 선언의 모양만 (주석 · 공백 제외) — 예시값 주석만 다른 같은 구조를 같은 타입으로 본다 */
 const shapeOf = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();

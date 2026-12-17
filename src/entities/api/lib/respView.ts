@@ -1,0 +1,185 @@
+/**
+ * 응답 값 화면 코드 (공통) — 응답 구조(Shape)로 "응답 값을 빠짐없이" 그리는 JSX 줄을 만든다.
+ * 단순 값은 항목 : 값 카드(dl), 중첩 객체는 제목 + 묶음, 객체 배열은 항목마다 카드, 원시 값 배열은 줄 목록. 표는 쓰지 않는다.
+ * API 테스트 실사용 화면(features/api-test usage) · 상태 · 폼 결과 화면(features/form-codegen)이 같이 쓴다.
+ * 클래스 이름은 통째로 적는다 (Tailwind 가 src 전체에서 찾아 앱 CSS 에 넣는다 → 미리보기에서도 같은 모양).
+ */
+import type { Field, Shape } from '../model/shape';
+
+const LIST_KEYS = ['items', 'content', 'list', 'data', 'rows', 'results', 'records'];
+const TOTAL_KEYS = ['totalCount', 'total', 'totalElements', 'totalItems', 'count'];
+/** 변경 폼의 입력칸 최대 수 (조회 화면은 응답 값을 전부 보여 준다) */
+export const MAX_ITEMS = 10;
+/** 조회 화면에서 중첩을 펼쳐 그리는 깊이 — 더 깊으면 JSON 으로 */
+export const MAX_DEPTH = 4;
+
+export type Prim = 'string' | 'number' | 'boolean';
+
+const IDENT = /^[A-Za-z_$][\w$]*$/;
+/** 객체 접근식 (식별자가 아니면 ['a-b']) */
+export const prop = (obj: string, key: string) => (IDENT.test(key) ? `${obj}.${key}` : `${obj}[${JSON.stringify(key)}]`);
+
+/** 원시 값 필드 (prim 또는 prim | null) */
+export function primOf(sh: Shape): { t: Prim; nullable: boolean } | undefined {
+  if (sh.kind === 'prim') return { t: sh.t, nullable: false };
+  if (sh.kind === 'union') {
+    const rest = sh.options.filter((o) => o.kind !== 'null');
+    if (rest.length === 1 && rest[0].kind === 'prim' && rest.length < sh.options.length) return { t: rest[0].t, nullable: true };
+  }
+  return undefined;
+}
+
+/** prim | null 같은 nullable 을 벗긴 모양 */
+export function unwrap(sh: Shape): { shape: Shape; nullable: boolean } {
+  if (sh.kind === 'union') {
+    const rest = sh.options.filter((o) => o.kind !== 'null');
+    if (rest.length === 1) return { shape: rest[0], nullable: rest.length < sh.options.length };
+  }
+  return { shape: sh, nullable: false };
+}
+
+/** 원시 값 · 원시 값 묶음(union) · 모름 */
+const scalar = (sh: Shape) => sh.kind === 'prim' || sh.kind === 'null' || sh.kind === 'unknown' || (sh.kind === 'union' && sh.options.every((o) => o.kind === 'prim' || o.kind === 'null'));
+
+/** 한 칸에 글자로 보여 줄 수 있는 값: 원시 값 또는 원시 값 배열 (쉼표로 이어 붙임) */
+export function isSimple(sh: Shape): boolean {
+  const u = unwrap(sh).shape;
+  return scalar(u) || (u.kind === 'array' && scalar(unwrap(u.item).shape));
+}
+
+/** 화면 글자로 쓸 이름 = 응답 필드 이름 그대로 (설명으로 바꾸지 않는다 — JSON 과 같은 이름이어야 찾기 쉽다) */
+export const labelOf = (f: Field) => f.key;
+/** 필드 설명 — 이름 위에 마우스를 올리면 보이는 title (JSX 속성 값으로 넣을 수 있게 따옴표 · 줄바꿈 정리, 없으면 '') */
+export const descOf = (f: Field) => (f.desc ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim();
+
+/** JSX 안에 넣을 값 식 — 비어 있을 수 있으면 '-', boolean 은 Y / N, 원시 값 배열은 쉼표로 이어서 */
+export function cellExpr(obj: string, f: Field): string {
+  const p = primOf(f.shape);
+  const v = prop(obj, f.key);
+  const u = unwrap(f.shape);
+  const maybe = f.optional || u.nullable;
+  if (!p) {
+    if (u.shape.kind === 'array') return scalar(unwrap(u.shape.item).shape) ? (maybe ? `${v}?.join(', ') ?? '-'` : `${v}.join(', ')`) : maybe ? `${v}?.length ?? 0` : `${v}.length`;
+    if (u.shape.kind === 'union' || u.shape.kind === 'null') return `${v} == null ? '-' : String(${v})`;
+    return `JSON.stringify(${v})`;
+  }
+  if (p.t === 'boolean') return maybe ? `${v} == null ? '-' : ${v} ? 'Y' : 'N'` : `${v} ? 'Y' : 'N'`;
+  return maybe ? `${v} ?? '-'` : v;
+}
+
+
+/** 목록 응답: 응답 자체가 배열이거나, items · content 같은 배열 필드를 가진 객체 */
+export function listOf(root: Shape | undefined): { field?: Field; item: Shape } | undefined {
+  if (!root) return undefined;
+  if (root.kind === 'array') return { item: root.item };
+  if (root.kind !== 'object') return undefined;
+  const arr = (f: Field) => !f.optional && f.shape.kind === 'array';
+  // items · content 같은 목록 필드, 또는 배열 하나 + 나머지가 페이지 정보(숫자 · 참거짓)뿐인 객체만 목록으로 본다 (상세 안의 options 배열은 목록이 아님)
+  const meta = (f: Field) => f.shape.kind === 'prim' && f.shape.t !== 'string';
+  const arrays = root.fields.filter(arr);
+  const field =
+    LIST_KEYS.map((k) => root.fields.find((f) => f.key === k && arr(f))).find(Boolean) ??
+    (arrays.length === 1 && root.fields.every((f) => f === arrays[0] || meta(f)) ? arrays[0] : undefined);
+  return field && field.shape.kind === 'array' ? { field, item: field.shape.item } : undefined;
+}
+
+/** 전체 개수 필드 (목록과 함께 오는 totalCount 등) */
+export const totalOf = (root: Shape | undefined): Field | undefined =>
+  root?.kind === 'object' ? TOTAL_KEYS.map((k) => root.fields.find((f) => f.key === k && !f.optional && f.shape.kind === 'prim' && f.shape.t === 'number')).find(Boolean) : undefined;
+
+/** 목록 행의 key 로 쓸 필드 (id · xxxId), 없으면 undefined (순번 사용) */
+export function idOf(item: Shape): Field | undefined {
+  if (item.kind !== 'object') return undefined;
+  const ok = (f: Field) => !f.optional && f.shape.kind === 'prim' && f.shape.t !== 'boolean';
+  return item.fields.find((f) => f.key === 'id' && ok(f)) ?? item.fields.find((f) => /Id$/.test(f.key) && ok(f));
+}
+
+/** 들여쓰기 */
+export const ind = (lines: string[], n: number) => lines.map((l) => (l ? ' '.repeat(n) + l : l));
+/** JSX 글자 안에 그대로 넣어도 되게 */
+export const jsxText = (t: string) => t.replace(/[{}<>]/g, (c) => `{'${c}'}`);
+
+const th = (f: Field) => jsxText(labelOf(f));
+/** 설명이 있으면 title="설명" (앞 공백 포함) */
+export const titleAttr = (f: Field) => (descOf(f) ? ` title="${descOf(f)}"` : '');
+
+/**
+ * 카드 안 항목 : 값 줄 — 두 방식(tailwind · sharedui)이 같이 쓴다.
+ * 표처럼 열이 늘어나 가로로 넘치지 않고, 값이 많아도 JSON 을 읽듯 아래로 이어진다. 긴 값은 줄바꿈.
+ * (나중에 UI 컴포넌트 · 페이지 조립 단계가 실사용 화면을 만들 때 이 카드 모양을 그대로 쓴다)
+ */
+export function cardFields(fields: Field[], obj: string): string[] {
+  return [
+    '<dl className="grid grid-cols-[minmax(3.5rem,7rem)_1fr] gap-x-3 gap-y-1.5 text-sm md:grid-cols-[minmax(4.5rem,9rem)_1fr] md:gap-x-4">',
+    ...fields.flatMap((f) => [`  <dt className="break-words text-gray-500"${titleAttr(f)}>${th(f)}</dt>`, `  <dd className="min-w-0 break-words text-gray-900">{${cellExpr(obj, f)}}</dd>`]),
+    '</dl>',
+  ];
+}
+
+/** 모양을 모를 때 · 너무 깊을 때 — JSON 그대로 */
+export function jsonPre(expr: string) {
+  return `<pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-xs">{JSON.stringify(${expr}, null, 2)}</pre>`;
+}
+
+/* ───────────────────────── 응답 값 전부 그리기 ───────────────────────── */
+
+/** 목록 변수 이름 — 겹친 목록마다 item · item2 · item3 … (순번은 index · index2 …) */
+const itemVar = (depth: number) => (depth === 0 ? 'item' : `item${depth + 1}`);
+const indexVar = (v: string) => v.replace(/^item/, 'index');
+
+/** 객체의 필드 전부 — 단순 값은 항목 · 값 목록으로 한데, 중첩 객체 · 객체 배열은 필드 이름 제목 아래에 */
+export function objectBlock(fields: Field[], obj: string, depth: number): string[] {
+  const simple = fields.filter((f) => isSimple(f.shape));
+  const out = simple.length ? cardFields(simple, obj) : [];
+  for (const f of fields.filter((x) => !isSimple(x.shape))) {
+    const v = prop(obj, f.key);
+    const u = unwrap(f.shape);
+    const body = nestedBlock(u.shape, v, depth);
+    out.push(
+      '<div className="flex flex-col gap-2">',
+      `  <h4 className="text-xs font-semibold text-gray-500"${titleAttr(f)}>${jsxText(labelOf(f))}</h4>`,
+      ...ind(f.optional || u.nullable ? [`{${v} == null ? (`, '  <p className="text-sm text-gray-400">-</p>', ') : (', ...ind(body, 2), ')}'] : body, 2),
+      '</div>',
+    );
+  }
+  return out;
+}
+
+/** 중첩 값 하나 (요소 하나로) — 너무 깊거나 모양을 모르면 JSON */
+export function nestedBlock(sh: Shape, expr: string, depth: number): string[] {
+  if (depth >= MAX_DEPTH) return [jsonPre(expr)];
+  if (sh.kind === 'object' && sh.fields.length)
+    return ['<div className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3">', ...ind(objectBlock(sh.fields, expr, depth + 1), 2), '</div>'];
+  if (sh.kind === 'array') return listBlock(sh.item, expr, depth);
+  return [jsonPre(expr)];
+}
+
+/**
+ * 목록 (요소 하나로): 객체면 항목마다 카드(objectBlock — 항목 : 값 줄, 중첩은 카드 안 제목 아래), 원시 값이면 줄 목록.
+ * 표는 쓰지 않는다 — 필드가 많아도 가로로 넘치지 않고 JSON 을 읽듯 보이게.
+ * key = 행 key 로 쓸 필드 (없으면 순번)
+ */
+export function listBlock(item: Shape, rows: string, depth: number, key?: Field): string[] {
+  const v = itemVar(depth);
+  const keyExpr = key ? prop(v, key.key) : undefined;
+  if (item.kind === 'object' && item.fields.length && depth < MAX_DEPTH) {
+    return [
+      '<div className="flex flex-col gap-2">',
+      `  {${rows}.map((${v}${keyExpr ? '' : `, ${indexVar(v)}`}) => (`,
+      `    <div key={${keyExpr ?? indexVar(v)}} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3">`,
+      ...ind(objectBlock(item.fields, v, depth + 1), 6),
+      '    </div>',
+      '  ))}',
+      '</div>',
+    ];
+  }
+  if (isSimple(item))
+    return [
+      '<ul className="flex flex-col gap-1 text-sm">',
+      `  {${rows}.map((${v}, ${indexVar(v)}) => (`,
+      `    <li key={${indexVar(v)}}>{${v} == null ? '-' : String(${v})}</li>`,
+      '  ))}',
+      '</ul>',
+    ];
+  return [jsonPre(rows)];
+}

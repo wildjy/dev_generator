@@ -3,8 +3,7 @@
  * 같은 화면 구조(로딩 · 오류 · 빈 화면 · 데이터 · 입력 · 버튼)를 부품만 바꿔 만든다.
  * 클래스 이름은 반드시 통째로 적는다 (Tailwind 가 이 파일에서 클래스를 찾아 앱 CSS 에 넣는다 → 미리보기에서도 같은 모양).
  */
-import { type Field } from '@/entities/api';
-import { cellExpr, descOf, labelOf } from './fields';
+import { cardFields, type Field, jsxText } from '@/entities/api';
 
 export type UsageFlavor = 'tailwind' | 'sharedui';
 
@@ -17,10 +16,6 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   StatusBadge: { from: 'Badge', named: true },
 };
 
-/** 들여쓰기 */
-export const ind = (lines: string[], n: number) => lines.map((l) => (l ? ' '.repeat(n) + l : l));
-/** JSX 글자 안에 그대로 넣어도 되게 */
-export const jsxText = (t: string) => t.replace(/[{}<>]/g, (c) => `{'${c}'}`);
 
 export interface Kit {
   flavor: UsageFlavor;
@@ -46,23 +41,6 @@ export interface Kit {
   select(label: string, value: string, options: string[], blank: boolean, onChange: string): string[];
   submit(label: string): string[];
   mutationResult(showData: boolean): string[];
-}
-
-const th = (f: Field) => jsxText(labelOf(f));
-/** 설명이 있으면 title="설명" (앞 공백 포함) */
-export const titleAttr = (f: Field) => (descOf(f) ? ` title="${descOf(f)}"` : '');
-
-/**
- * 카드 안 항목 : 값 줄 — 두 방식(tailwind · sharedui)이 같이 쓴다.
- * 표처럼 열이 늘어나 가로로 넘치지 않고, 값이 많아도 JSON 을 읽듯 아래로 이어진다. 긴 값은 줄바꿈.
- * (나중에 UI 컴포넌트 · 페이지 조립 단계가 실사용 화면을 만들 때 이 카드 모양을 그대로 쓴다)
- */
-function cardFields(fields: Field[], obj: string): string[] {
-  return [
-    '<dl className="grid grid-cols-[minmax(3.5rem,7rem)_1fr] gap-x-3 gap-y-1.5 text-sm md:grid-cols-[minmax(4.5rem,9rem)_1fr] md:gap-x-4">',
-    ...fields.flatMap((f) => [`  <dt className="break-words text-gray-500"${titleAttr(f)}>${th(f)}</dt>`, `  <dd className="min-w-0 break-words text-gray-900">{${cellExpr(obj, f)}}</dd>`]),
-    '</dl>',
-  ];
 }
 
 export function tailwindKit(): Kit {
