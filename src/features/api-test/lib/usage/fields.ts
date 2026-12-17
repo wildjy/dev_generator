@@ -45,11 +45,10 @@ export function isSimple(sh: Shape): boolean {
   return scalar(u) || (u.kind === 'array' && scalar(unwrap(u.item).shape));
 }
 
-/** 화면 글자로 쓸 이름: 짧은 설명이 있으면 설명, 없으면 필드 이름 */
-export const labelOf = (f: Field) => {
-  const d = f.desc?.split(/[\n(.·,]/)[0].trim();
-  return d && d.length <= 14 && !/[{}<>]/.test(d) ? d : f.key;
-};
+/** 화면 글자로 쓸 이름 = 응답 필드 이름 그대로 (설명으로 바꾸지 않는다 — JSON 과 같은 이름이어야 찾기 쉽다) */
+export const labelOf = (f: Field) => f.key;
+/** 필드 설명 — 이름 위에 마우스를 올리면 보이는 title (JSX 속성 값으로 넣을 수 있게 따옴표 · 줄바꿈 정리, 없으면 '') */
+export const descOf = (f: Field) => (f.desc ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim();
 
 /** JSX 안에 넣을 값 식 — 비어 있을 수 있으면 '-', boolean 은 Y / N, 원시 값 배열은 쉼표로 이어서 */
 export function cellExpr(obj: string, f: Field): string {

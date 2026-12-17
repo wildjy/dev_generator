@@ -1,5 +1,5 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
-import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, SplitPanes, ToolButton } from '@/shared/ui';
+import { Field, Input, Modal, Notice, PageToolbar, PrimaryButton, SplitPanes, StickyActions, ToolButton } from '@/shared/ui';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { OutputPanel } from '@/widgets/output-panel';
 import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
@@ -49,13 +49,12 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
         left={
           <div className="flex flex-col gap-3 min-w-0">
             <Form value={input} onChange={setInput} settings={settings} onSettingsChange={setSettings} />
-            <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
-              {errors.length > 0 && <Notice tone="error" items={errors} />}
-              <PrimaryButton onClick={generate}>
+            <StickyActions notice={errors.length > 0 && <Notice tone="error" items={errors} />}>
+              <PrimaryButton scale="lg" onClick={generate}>
                 출력 ▶{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
-                <span className="ml-2 text-2xs font-normal opacity-70">Ctrl + Enter</span>
+                <span className="ml-2 hidden md:inline text-2xs font-normal opacity-70">Ctrl + Enter</span>
               </PrimaryButton>
-            </div>
+            </StickyActions>
           </div>
         }
         right={

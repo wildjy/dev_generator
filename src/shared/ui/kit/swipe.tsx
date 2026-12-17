@@ -125,22 +125,19 @@ export function SplitPanes({
     setAnim(to === 'right' ? 'pane-in-right' : 'pane-in-left');
     setPane(to);
   };
-  // 출력 · 실행 → 결과 쪽으로
-  const first = useRef(true);
+  // 출력 · 실행 → 결과 쪽으로. 값이 지난번과 달라졌을 때만 — 처음 그릴 때(StrictMode 의 두 번 실행 포함)는 입력 쪽 그대로
+  // (예: "API 연동" 의 결과 쪽에서 "실행 테스트 ▶" 로 오면 API 테스트는 설정부터, "테스트 실행 ▶" 을 눌러야 결과로)
+  const lastRight = useRef(showRightKey);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (lastRight.current === showRightKey) return;
+    lastRight.current = showRightKey;
     if (stacked) go('right');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showRightKey]);
-  const firstLeft = useRef(true);
+  const lastLeft = useRef(showLeftKey);
   useEffect(() => {
-    if (firstLeft.current) {
-      firstLeft.current = false;
-      return;
-    }
+    if (lastLeft.current === showLeftKey) return;
+    lastLeft.current = showLeftKey;
     if (stacked) go('left');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showLeftKey]);

@@ -170,3 +170,16 @@ export function PageToolbar({ children, lead, addClass }: { children: ReactNode;
   );
 }
 
+
+/**
+ * 화면 아래 고정 실행 줄 — 입력 쪽 맨 아래에 붙어 스크롤해도 보인다 (출력 ▶ · 테스트 실행 ▶).
+ * notice = 버튼 위 안내 (오류 등). 안의 버튼은 scale="lg" 로 (모바일 40px · text-md).
+ */
+export function StickyActions({ children, notice }: { children: ReactNode; notice?: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
+      {notice}
+      <div className="flex gap-2 items-stretch">{children}</div>
+    </div>
+  );
+}

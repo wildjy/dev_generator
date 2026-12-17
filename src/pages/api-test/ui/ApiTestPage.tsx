@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
-import { ChipGroup, cn, CodeBlock, Field, IconButton, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, Field, IconButton, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, StickyActions, SelectBox, SplitPanes, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
 import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
@@ -278,17 +278,14 @@ export function ApiTestPage() {
                 )}
               </Section>
 
-              <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#f4f5f7] via-[#f4f5f7] to-transparent flex flex-col gap-2">
-                {formErrors.length > 0 && <Notice tone="error" items={formErrors} />}
-                <div className="flex gap-2 items-stretch">
-                  <PrimaryButton onClick={run} disabled={!!running}>
-                    {running === 'run' ? '실행 중…' : '테스트 실행 ▶'}
-                  </PrimaryButton>
-                  <ToolButton onClick={runAll} disabled={!!running} addClass="shrink-0">
-                    {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
-                  </ToolButton>
-                </div>
-              </div>
+              <StickyActions notice={formErrors.length > 0 && <Notice tone="error" items={formErrors} />}>
+                <PrimaryButton scale="lg" onClick={run} disabled={!!running}>
+                  {running === 'run' ? '실행 중…' : '테스트 실행 ▶'}
+                </PrimaryButton>
+                <ToolButton scale="lg" onClick={runAll} disabled={!!running} addClass="shrink-0">
+                  {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
+                </ToolButton>
+              </StickyActions>
             </div>
           </>
         }

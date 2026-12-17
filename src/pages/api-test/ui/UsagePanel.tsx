@@ -139,7 +139,7 @@ export function UsagePanel({
                         &lt;{v.name} /&gt; · {v.hook}
                       </span>
                     </div>
-                    <div className="bg-white p-5 min-w-0 overflow-auto scrollbar-thin">
+                    <div className="bg-white p-5 min-w-0 max-h-[40rem] overflow-auto scrollbar-thin">
                       <ViewBoundary>
                         <v.Component {...v.props} />
                       </ViewBoundary>

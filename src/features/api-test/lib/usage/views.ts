@@ -11,7 +11,7 @@ import type { OutputFile } from '@/shared/lib/generator';
 import { pathOf, structureOf, type StructureId } from '@/shared/config/structure';
 import { importSpec, resolveSpec } from '@/shared/lib/modulePath';
 import { idOf, isSimple, labelOf, listOf, MAX_DEPTH, MAX_ITEMS, primOf, type Prim, prop, totalOf, unwrap } from './fields';
-import { ind, jsxText, type Kit, kitOf, sharedUiImports, type UsageFlavor } from './kit';
+import { ind, jsxText, type Kit, kitOf, sharedUiImports, type UsageFlavor, titleAttr } from './kit';
 
 export interface UsageView {
   /** 화면 종류 */
@@ -79,7 +79,7 @@ function objectBlock(fields: Field[], obj: string, depth: number, k: Kit): strin
     const body = nestedBlock(u.shape, v, depth, k);
     out.push(
       '<div className="flex flex-col gap-2">',
-      `  <h4 className="text-xs font-semibold text-gray-500">${jsxText(labelOf(f))}</h4>`,
+      `  <h4 className="text-xs font-semibold text-gray-500"${titleAttr(f)}>${jsxText(labelOf(f))}</h4>`,
       ...ind(f.optional || u.nullable ? [`{${v} == null ? (`, '  <p className="text-sm text-gray-400">-</p>', ') : (', ...ind(body, 2), ')}'] : body, 2),
       '</div>',
     );

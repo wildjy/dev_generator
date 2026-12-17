@@ -4,7 +4,7 @@
  * 클래스 이름은 반드시 통째로 적는다 (Tailwind 가 이 파일에서 클래스를 찾아 앱 CSS 에 넣는다 → 미리보기에서도 같은 모양).
  */
 import { type Field } from '@/entities/api';
-import { cellExpr, labelOf } from './fields';
+import { cellExpr, descOf, labelOf } from './fields';
 
 export type UsageFlavor = 'tailwind' | 'sharedui';
 
@@ -49,6 +49,8 @@ export interface Kit {
 }
 
 const th = (f: Field) => jsxText(labelOf(f));
+/** 설명이 있으면 title="설명" (앞 공백 포함) */
+export const titleAttr = (f: Field) => (descOf(f) ? ` title="${descOf(f)}"` : '');
 
 /**
  * 카드 안 항목 : 값 줄 — 두 방식(tailwind · sharedui)이 같이 쓴다.
@@ -58,7 +60,7 @@ const th = (f: Field) => jsxText(labelOf(f));
 function cardFields(fields: Field[], obj: string): string[] {
   return [
     '<dl className="grid grid-cols-[minmax(3.5rem,7rem)_1fr] gap-x-3 gap-y-1.5 text-sm md:grid-cols-[minmax(4.5rem,9rem)_1fr] md:gap-x-4">',
-    ...fields.flatMap((f) => [`  <dt className="break-words text-gray-500">${th(f)}</dt>`, `  <dd className="min-w-0 break-words text-gray-900">{${cellExpr(obj, f)}}</dd>`]),
+    ...fields.flatMap((f) => [`  <dt className="break-words text-gray-500"${titleAttr(f)}>${th(f)}</dt>`, `  <dd className="min-w-0 break-words text-gray-900">{${cellExpr(obj, f)}}</dd>`]),
     '</dl>',
   ];
 }

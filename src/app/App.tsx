@@ -137,6 +137,12 @@ export default function App() {
             메뉴
           </button>
         </span>
+        {/* 모바일 — 지금 화면 이름 (넓은 화면은 로고 옆에 있음). 헤더 둘째 줄이라 툴바 · 드롭다운 위에 붙어 있다 */}
+        <div className="md:hidden basis-full min-w-0 flex items-center gap-2 border-t border-[#2c3447] pt-2 text-sm text-[#c9d1e3]">
+          {item.step && <span className="shrink-0 px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
+          <b className="shrink-0 font-semi text-white">{item.title}</b>
+          <span className="min-w-0 truncate text-2xs text-[#7d879b]">{item.desc}</span>
+        </div>
       </header>
       <MenuDrawer open={menuOpen} active={item.id} onSelect={select} onClose={() => setMenuOpen(false)} />
       <IconGallery open={iconsOpen} onClose={() => setIconsOpen(false)} />
