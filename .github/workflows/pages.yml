@@ -1,0 +1,35 @@
+# GitHub Pages 배포 — 커밋된 dist/ (단일 파일 빌드 index.html + fonts · icons · guide)를 그대로 올린다.
+# main 에 dist 가 바뀌어 push 되면 자동, 또는 Actions 탭에서 직접 실행 (workflow_dispatch).
+# 처음 한 번: 저장소 Settings › Pages › Build and deployment › Source 를 "GitHub Actions" 로.
+# Pages 에는 게이트(scripts/gate.mjs)가 없다 — Swagger 실제 서버 연결 · 실제 서버 테스트는 안 되고, 목 서버 · 코드 생성은 그대로 된다.
+name: Pages 배포
+
+on:
+  push:
+    branches: [main]
+    paths: ['dist/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
