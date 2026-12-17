@@ -30,6 +30,7 @@ git status -s            # 아직 커밋 안 한 변경도 포함
 | 사용 방법 · 명령 · 메뉴 | 루트 `README.md` |
 | 화면 · 버튼 이름 · 사용 흐름 | 앱 안 사용 설명서 `src/pages/guide/model/content.ts` + `npm run guide:shots` (이미지) |
 | 작업 방식 · 명령 · 규칙 | `.claude/skills/*/SKILL.md`, `CLAUDE.md` |
+| 공통 요소 추가 · 이동 (`src/shared/ui/kit/**`, `src/shared/lib/**`, `src/entities/api/model/constants.ts` · `store.ts`) | `docs/architecture.md` 의 "공통 요소" 표 |
 | **항상** | `docs/changelog.md` 맨 위 항목 + `docs/README.md` 의 문서 기준 커밋 |
 
 ## 3. 쓰는 방법

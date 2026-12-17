@@ -26,7 +26,7 @@ scripts/
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
 - **생성 코드의 대상**: `ky` 1.14.3 · `@tanstack/react-query` 5.90.20 (실행 검사도 이 버전으로 돌린다).
-- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 (`ToolButton`, `ToolLink`, `PrimaryButton`, `ChipGroup`, `SelectBox`, `ApiSelect`(API 고르기 공통 — `DropSelect` 위에 배지 · 메서드 · 경로, 상단 예시 드롭다운과 같은 형태: 닫힌 상자 한 줄 · 펼친 목록은 떠 있음. API 연동 Swagger 고르기 · 상태 · 폼 API 가져오기가 같이 씀. `Section` 은 안의 드롭다운이 열려 있는 동안 overflow-visible), `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, 좁으면 label 이 lead 다음 줄로 통째로, `float` 이면 띄움(모바일은 상자 넓이) — 툴바 예시 불러오기 `SamplePicker` — 지금 입력의 API 를 선택 상태로), `Input`, `TextArea`, `Field`, `Section`(머리는 격자 — 제목 | aside, 설명은 모바일에서 아래 한 줄 전체), `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`).
+- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 — 무엇이 어디 있는지는 아래 **공통 요소** 표 (`ToolButton`, `ToolLink`, `PrimaryButton`, `CopyButton`, `RowActions` · `RemoveButton`, `ChipGroup`, `SelectBox`, `ApiSelect`(`kit/ApiSelect.tsx`, API 고르기 공통 — `DropSelect` 위에 배지 · 메서드 · 경로, 상단 예시 드롭다운과 같은 형태: 닫힌 상자 한 줄 · 펼친 목록은 떠 있음. API 연동 Swagger 고르기 · 상태 · 폼 API 가져오기가 같이 씀. `Section` 은 안의 드롭다운이 열려 있는 동안 overflow-visible), `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, 좁으면 label 이 lead 다음 줄로 통째로, `float` 이면 띄움(모바일은 상자 넓이) — 툴바 예시 불러오기 `SamplePicker` — 지금 입력의 API 를 선택 상태로), `Input`, `TextArea`, `Field`, `Section`(머리는 격자 — 제목 | aside, 설명은 모바일에서 아래 한 줄 전체), `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`, `MarkBadge`).
 
 ## 폴더 (FSD · Feature-Sliced Design)
 
@@ -208,6 +208,27 @@ interface Generator<Input, Settings> {
 - 섹션 색 배정: API 연동 화면은 ①② 파랑 · ③ 회색 · ④ 보라 · ⑤ 청록(쿼리) / 장미(변경) · ⑥ 초록 · ⑦ 주황, API 테스트 · Swagger 연결 화면도 같은 계열로 맞춘다.
 - **옅은 배경은 "원색 + 낮은 투명도"**(`bg-[#14b8a6]/[0.06]`)로 쓴다. 다크 변환이 투명도 있는 진한 색은 그대로 두므로 라이트에서는 옅게, 다크에서는 어두운 바탕 위 은은한 색으로 보인다. `#f3fbf9` 같은 아주 옅은 색은 밝기에 따라 무채색이 되거나 진한 색이 돼 결과가 일정하지 않다.
 - 입력칸 글자색은 다크 입력칸 규칙(`app/styles/index.css`)이 덮어쓰므로, 파라미터 이름 칸은 `ptext-path|query|body` 클래스로 라이트 · 다크 색을 따로 준다.
+
+## 공통 요소 (먼저 찾아 쓰기 · 중복 만들지 않기)
+
+UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래에서 같은 기능 · 형태를 찾아 그대로 쓴다. 없으면 한 화면 전용으로 두지 말고, FSD 에서 가장 낮은 알맞은 계층(보통 `shared`, API 도메인이면 `entities/api`)에 만들어 여러 곳이 같이 쓴다. 같은 것을 두 곳에서 따로 만들었으면 합친다.
+
+| 무엇 | 어디 | 쓰는 곳 |
+|---|---|---|
+| 드롭다운 `DropSelect` (`float` · `singleLine`) | `shared/ui/kit/choice.tsx` | 상단 예시 고르기 · 아래 `ApiSelect` |
+| API 고르기 드롭다운 `ApiSelect` (메서드 · 경로 · 표시 배지) | `shared/ui/kit/ApiSelect.tsx` | 상태 · 폼 API 가져오기, Swagger API 고르기 |
+| 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated) | `shared/ui/kit/badges.tsx` | 상단 예시 드롭다운 · `ApiSelect` |
+| 행 버튼 `RowActions` (↑ ↓ ✕) · `RemoveButton` (✕) | `shared/ui/kit/buttons.tsx` | API 연동 파라미터 표, 상태 · 폼 입력칸 · 고정 값, URL 분석 닫기 |
+| 복사 버튼 `CopyButton` (잠깐 "복사됨 ✓") | `shared/ui/kit/buttons.tsx` | API 테스트 반환값 · 이 화면의 코드 |
+| 화면 나누기 `SplitPanes` · 섹션 `Section` | `shared/ui/kit/swipe.tsx` · `layout.tsx` | 각 작업 화면 |
+| 주소 도우미 `originOf` · `hostOf` · `stripOrigin` | `shared/lib/url.ts` | Swagger 연결 · API 테스트 · 상태 · 폼 |
+| 생성 코드 레벨 `LEVELS` | `shared/lib/generator.ts` | 생성기 · API 테스트 |
+| 메서드 `METHODS` · `METHOD_PATTERN` (정규식 원본) | `entities/api/model/constants.ts` | 주소 해석 · Swagger 연결 · 예시 드롭다운 |
+| 값 타입 · 위치 선택지 `PARAM_TYPE_OPTIONS` · `paramInOptions(method)` | `entities/api/model/constants.ts` | API 연동 파라미터 표 · 상태 · 폼 입력칸 |
+| 저장소 읽기 · 쓰기 `loadApiStack` · `loadApiInput` · `loadApiSettings` · `patchApiSettings` · `save…` (기본값 합치기 포함) | `entities/api/model/store.ts` | API 테스트 · Swagger 연결 · 상태 · 폼 · 미리 보기 |
+
+- `api-query:*` 키를 `loadRaw` · `save` 로 바로 읽고 쓰지 말고 `entities/api` 의 저장소 도우미를 쓴다 (예전 버전 값에 빠진 필드를 기본값으로 채우는 규칙이 한 곳에 있음).
+- 메서드 목록 · 정규식을 직접 적지 않는다 (`METHODS` · `METHOD_PATTERN`). 생성 규칙(`features/*/lib`)도 같다.
 
 ## 전역 스타일 주의
 

@@ -2,6 +2,21 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증.
 
+## 2026-12-17 · `44b458d` — 공통 요소 정리 (UI · 상수 · 주소 · 저장소 도우미)
+
+- 왜: 같은 기능 · 형태의 UI · 상수 · 저장소 읽기가 화면마다 따로 있었음. 공통 요소를 먼저 쓰고 중복을 만들지 않는다는 규칙을 정하고(사용자 요청 — CLAUDE.md · dev-generator 스킬 · decisions.md), 지금까지 만든 것 중 겹치는 것을 합침.
+- 무엇 (UI, `shared/ui/kit`): `ApiSelect` 를 `choice.tsx` 에서 `ApiSelect.tsx` 로 분리. `MarkBadge`(⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated — 상단 예시 드롭다운과 `ApiSelect` 가 각자 그리던 배지). `RowActions`(↑↓✕) · `RemoveButton`(✕) — API 연동 파라미터 표 · 상태 · 폼 입력칸 · 고정 값 · URL 분석 닫기. `CopyButton`(잠깐 "복사됨 ✓") — API 테스트 반환값 · 이 화면의 코드.
+- 무엇 (상수 · 도우미): `shared/lib/url.ts` (`originOf` · `hostOf` · `stripOrigin`). `entities/api` 에 `METHOD_PATTERN` · `PARAM_TYPE_OPTIONS` · `paramInOptions(method)`(두 기능이 따로 갖던 타입 · 위치 선택지), `model/store.ts`(쌓인 API · 입력 · 설정 읽기 · 쓰기, 기본값 합치기 — API 테스트 · Swagger 연결 · 상태 · 폼 · 미리 보기). API 테스트의 `LEVELS` 는 shared 의 것을 다시 내보냄. 목록은 `architecture.md` "공통 요소".
+- 함께: `api-patterns.md` 를 다시 만들어 생성 규칙에 이미 있던 "요청 본문 ≠ 응답" tip 반영.
+- 동작이 바뀌는 공통화(저장 상태 훅 · 토스트 · 끌어 놓기 훅 · 따옴표 통일 등)는 확인 후 따로.
+- 검증: tsc · FSD 178개 파일, `npm run verify` 전체 통과 (실행 검사 18,593). 설명서 이미지 다시 촬영 — 파라미터 · 입력칸 표 · 예시 배지 그대로. 다크: 상태 · 폼 API 드롭다운 · 가져오기(입력칸 28개) · 입력칸 행 버튼, 1100px · 420px 가로 넘침 없음, 콘솔 오류 0.
+
+## 2026-12-17 · `eb909d7` — ApiSelect 를 상단 예시 드롭다운과 같은 형태로
+
+- 왜: Swagger API 고르기 드롭다운의 펼친 목록이 자리를 차지해 영역 높이가 늘어났고, 배지 모양이 상단 예시 드롭다운과 달랐음 (사용자 요청).
+- 무엇: `ApiSelect` 기본 `float` · `singleLine` (닫힌 상자 한 줄, 펼친 목록은 띄움 — 넓이 40rem). 배지 모양 · 순서를 예시 드롭다운과 같게 (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 → 메서드 → 경로). `Section` 은 안의 드롭다운이 열린 동안 overflow-visible.
+- 검증: 섹션 높이가 열기 전후 같음, 가로 넘침 없음, 라이트 · 다크.
+
 ## 2026-12-17 · `5b4ca58` — API 고르기 드롭다운 공통화 (ApiSelect) · 화면 전환 시 상태 유지
 
 - 왜: 상태 · 폼의 API 드롭다운과 API 연동의 Swagger API 고르기(native select — 긴 항목이 화면 밖으로 넘침)를 같은 모양으로 쓰자는 요청.

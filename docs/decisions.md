@@ -13,6 +13,7 @@
 |---|---|
 | 실행 형태 | `dist/index.html` 한 파일 (`file://` 더블클릭). 외부 CDN · 이미지 없음. 게이트는 선택 기능 |
 | 저장소 | GitHub **공개** 저장소, `main` 브랜치 |
+| 공통 요소 (2026-12-17) | UI · 레이아웃 · 훅 · 쿼리 · 상수는 공통 요소(`@/shared/ui` kit · `shared/lib` · `shared/config` · `entities/api`)를 먼저 찾아 쓰고, 같은 기능 · 형태를 따로 만들지 않는다. 없으면 FSD 상 가장 낮은 알맞은 계층에 만들어 같이 쓴다 (목록: `docs/architecture.md` "공통 요소") |
 | 사내 코드 | 넣지 않는다. 사내 주소 · 회사명 · 업무 전용 컴포넌트 · 사내 도메인 예시 금지. 예시는 상품 · 주문, 주소는 `example.com` |
 | UI | `src/shared/ui/sharedUI` 공통 컴포넌트를 **그대로** 사용 (래퍼 `shared/ui/kit/`). 사내 전용 부분만 대체 |
 | 레벨 3 | 팀 표준: `import apiClient from '@/shared/api'`, 도메인 `xxxApi` 객체, `queryKeys` / `queryOptions` 객체 + 훅 |
