@@ -155,7 +155,7 @@ export function useSwaggerConnect() {
 
   const connect = async () => {
     if (!prof.specUrl.trim()) return setMsg({ tone: 'error', items: ['Swagger 주소를 입력하세요.'] });
-    if (!hasGate()) return setMsg({ tone: 'error', items: ['게이트로 연 페이지에서만 서버에 연결할 수 있습니다. 터미널에서 npm run gate 를 실행하고 열린 주소(http://127.0.0.1:5180)에서 다시 시도하세요.', '게이트 없이 쓰려면 문서(JSON) 파일을 받아 "파일로 불러오기"를 쓰세요.'] });
+    if (!hasGate()) return setMsg({ tone: 'error', items: ['게이트로 연 페이지에서만 서버에 연결할 수 있습니다. 터미널에서 npm run gate 를 실행하고 열린 주소(http://127.0.0.1:5180)에서 다시 시도하세요. 프레임을 고치는 중이면 npm run dev 주소에서도 됩니다.', '게이트 없이 쓰려면 문서(JSON) 파일을 받아 "파일로 불러오기"를 쓰세요.'] });
     setLoading('connect');
     setMsg(null);
     const tried: string[] = [];

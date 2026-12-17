@@ -1,6 +1,6 @@
 /**
  * 게이트(scripts/gate.mjs) 연결.
- * 페이지를 `npm run gate` 로 열면 window.__GATE__ 에 토큰이 들어 있고,
+ * 페이지를 `npm run gate` 또는 `npm run dev`(vite.config.ts 의 devGate) 로 열면 window.__GATE__ 에 토큰이 들어 있고,
  * 그때만 실제 서버 호출을 게이트로 중계한다 (CORS · 쿠키 문제 없음).
  */
 interface GateInfo {
