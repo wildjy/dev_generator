@@ -64,10 +64,20 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
     const api = stack[Number(picked)];
     if (api) onChange({ ...v, ...formFromApi(api) });
   };
-  // API 테스트의 "이 API 로 상태 · 폼 ▶" 으로 왔으면 그 API 를 가져온다 (이미 같은 API 면 고친 입력칸을 지키려고 다시 가져오지 않음)
+  // 가져온 API 는 복사본(v.api)이라, 쌓기 목록의 같은 API(도메인 + 함수명)가 바뀌면 — API 테스트의 "받은 응답을 응답 예시로 저장" 등 —
+  // 그 최신 정보로 맞춘다 (입력칸 설정은 그대로). 맞추지 않으면 미리 보기가 예전 응답 예시(Swagger 예시는 배열마다 1건)로 그린다.
+  // API 테스트의 "이 API 로 상태 · 폼 ▶" 으로 왔으면 그 API 를 가져온다 (이미 같은 API 면 입력칸은 지키고 API 정보만 최신으로)
   const latest = useRef({ v, onChange });
   latest.current = { v, onChange };
   useEffect(() => {
+    const sync = () => {
+      const list = loadApiStack();
+      setStack(list);
+      const { v: cur, onChange: change } = latest.current;
+      if (!cur.api) return;
+      const fresh = list.find((a) => apiItemKey(a) === apiItemKey(cur.api!));
+      if (fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api)) change({ ...cur, api: fresh });
+    };
     const take = () => {
       const key = loadRaw<string>(STORAGE_KEY.form.pick, '');
       if (!key) return;
@@ -79,9 +89,16 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
       setPicked(String(i));
       const { v: cur, onChange: change } = latest.current;
       if (!cur.api || apiItemKey(cur.api) !== key) change({ ...cur, ...formFromApi(list[i]) });
+      else if (JSON.stringify(list[i]) !== JSON.stringify(cur.api)) change({ ...cur, api: list[i] });
     };
-    take();
-    return onSaved(STORAGE_KEY.form.pick, take);
+    if (loadRaw<string>(STORAGE_KEY.form.pick, '')) take();
+    else sync();
+    const offPick = onSaved(STORAGE_KEY.form.pick, take);
+    const offStack = onSaved(STORAGE_KEY.apiQuery.stack, sync);
+    return () => {
+      offPick();
+      offStack();
+    };
   }, []);
   /** 가져온 API 가 쌓기 목록에 있으면 — API 테스트에서 그 API 를 고른 채로 열 수 있다 */
   const testable = !!v.api && stack.some((a) => apiItemKey(a) === apiItemKey(v.api!));
