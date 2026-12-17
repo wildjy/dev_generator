@@ -219,7 +219,8 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 드롭다운 `DropSelect` (`float` · `singleLine`) | `shared/ui/kit/choice.tsx` | 상단 예시 고르기 · 아래 `ApiSelect` |
 | API 고르기 드롭다운 `ApiSelect` (메서드 · 경로 · 표시 배지) | `shared/ui/kit/ApiSelect.tsx` | 상태 · 폼 API 가져오기, Swagger API 고르기 |
 | 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated) | `shared/ui/kit/badges.tsx` | 상단 예시 드롭다운 · `ApiSelect` |
-| 아이콘 `Icon` · `ICON` (책 · 해 · 달 · 메뉴 · 위 · 아래 · 닫기 · 맨 위) | `shared/ui/kit/icons.tsx` | 헤더 · 아이콘 버튼 |
+| 아이콘 `Icon` · `ICON` · `ICON_NAMES` (아래 "아이콘 목록") | `shared/ui/kit/icons.tsx` | 헤더 · 아이콘 버튼 |
+| 글자 + 아이콘 `IconLabel` (at start · end, 간격 · 세로 맞춤) | `shared/ui/kit/icons.tsx` | 버튼 · 링크 글자 옆 아이콘 (▶ 글자 대신) |
 | 아이콘 버튼 `IconButton` (`iconButtonVariants` — size sm 28px · md 32px, tone plain · danger · outline) | `shared/ui/kit/buttons.tsx` | 행 버튼 · API 테스트 목록 가이드 |
 | 행 버튼 `RowActions` (↑ ↓ ✕, onMove · onRemove 없으면 그 버튼 없음, children = 앞에 둘 버튼) · `RemoveButton` (✕) | `shared/ui/kit/buttons.tsx` | API 연동 파라미터 표, 상태 · 폼 입력칸 · 고정 값, URL 분석 닫기, API 테스트 목록(md) |
 | 끌어서 순서 바꾸기 `useDragReorder` (handleProps · itemProps, 마우스 · 터치) | `shared/lib/useDragReorder.ts` | API 테스트 목록 |
@@ -234,6 +235,20 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 메서드 `METHODS` · `METHOD_PATTERN` (정규식 원본) | `entities/api/model/constants.ts` | 주소 해석 · Swagger 연결 · 예시 드롭다운 |
 | 값 타입 · 위치 선택지 `PARAM_TYPE_OPTIONS` · `paramInOptions(method)` | `entities/api/model/constants.ts` | API 연동 파라미터 표 · 상태 · 폼 입력칸 |
 | 저장소 읽기 · 쓰기 `loadApiStack` · `loadApiInput` · `loadApiSettings` · `patchApiSettings` · `save…` (기본값 합치기 포함) | `entities/api/model/store.ts` | API 테스트 · Swagger 연결 · 상태 · 폼 · 미리 보기 |
+
+### 아이콘 목록 (`ICON` — 24×24 선 아이콘, 글자색 따름)
+
+새 SVG 아이콘은 화면 파일에 그리지 않고 `ICON` 에 path 를 더한 뒤 여기 한 줄 적는다.
+
+| 이름 | 모양 | 쓰는 곳 |
+|---|---|---|
+| `menu` | 가로줄 셋 | 헤더 메뉴 |
+| `sun` · `moon` | 해 · 달 | 헤더 라이트 · 다크 |
+| `book` | 펼친 책 | 헤더 설명서 · API 테스트 사용 가이드 |
+| `up` · `down` | 위 · 아래 화살표 | 목록 행 순서 (`RowActions`) |
+| `close` | ✕ | 목록에서 빼기 (`RemoveButton`) |
+| `top` | 막대 + 위 화살표 | 맨 위로 (`ScrollTopButton`) |
+| `play` | 오른쪽 삼각형 | 실행 · 진행 (글자 ▶ 대신 — Swagger "연결") |
 
 - `api-query:*` 키를 `loadRaw` · `save` 로 바로 읽고 쓰지 말고 `entities/api` 의 저장소 도우미를 쓴다 (예전 버전 값에 빠진 필드를 기본값으로 채우는 규칙이 한 곳에 있음).
 - 메서드 목록 · 정규식을 직접 적지 않는다 (`METHODS` · `METHOD_PATTERN`). 생성 규칙(`features/*/lib`)도 같다.
