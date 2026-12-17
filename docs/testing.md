@@ -75,7 +75,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 
 | 부분 | 파일 | 하는 일 |
 |---|---|---|
-| 화면 코드 생성 | `features/api-test/lib/usage/` (`views.ts` · `kit.ts` · `fields.ts`) | `usageViews(spec, flavor, files, settings)` → `ui/XxxView.tsx`(테스트한 훅 useXxx) + 무한 스크롤이면 `XxxInfiniteList`(useXxxInfinite), 변경은 `XxxForm` (sharedUI 는 `.sharedui.tsx`). L2 이상. 카드 제목에 컴포넌트 · 훅 이름 |
+| 화면 코드 생성 | `features/api-test/lib/usage/` (`views.ts` · `kit.ts`, 응답 값 블록 · 필드 도우미는 공통 `entities/api/lib/respView.ts` — 상태 · 폼 결과 화면도 씀) | `usageViews(spec, flavor, files, settings)` → `ui/XxxView.tsx`(테스트한 훅 useXxx) + 무한 스크롤이면 `XxxInfiniteList`(useXxxInfinite), 변경은 `XxxForm` (sharedUI 는 `.sharedui.tsx`). L2 이상. 카드 제목에 컴포넌트 · 훅 이름 |
 | 미리보기 실행 | `features/api-test/model/usagePreview.ts` | `buildPreview`: 생성 파일 + 화면 코드를 sucrase 로 불러 실제 `@tanstack/react-query` · sharedUI 모듈에 연결, props 는 실행기 규칙(`queryHookArgs` · `paramsObj` · `mutationVars`) |
 | 화면 | `pages/api-test/ui/UsagePanel.tsx` | 화면 버전 · 응답 지연(0 · 1 · 3초) · 처음부터 다시, 화면 오류 경계, 요청 기록, 코드 복사 |
 

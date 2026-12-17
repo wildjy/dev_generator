@@ -41,7 +41,7 @@
 | `model/{camel}.form.ts` | 입력칸 값 `Values`(입력칸 그대로 — 숫자도 문자열) · 기본값 · 검증한 값 `Data` · 검증(`parse{Name}Form` 또는 zod 스키마) · 요청 값 변환 `to{Name}Args` |
 | `model/use{Name}Form.ts` | 폼 훅. 입력 폼은 1단계 변경 훅을 부르고 `{ onSuccess }`, 검색은 `{ initial, onSearch, onReset }` 로 조건만 넘긴다 |
 | 화면 상태 파일 | `use{Name}Screen()` — 검색: `applied · selectedKey · apply · reset · select`, 입력: `isOpen · savedCount · open · close · saved` (방식이 달라도 같은 모양) |
-| `ui/{Name}View.tsx` | `'use client'` 화면 예시. 검색 결과는 조건이 정해진 뒤에만 그리는 `{Name}Result` 가 1단계 조회 훅을 부른다 |
+| `ui/{Name}View.tsx` | `'use client'` 화면 예시. 검색 결과는 조건이 정해진 뒤에만 그리는 `{Name}Result` 가 1단계 조회 훅을 부르고, 응답 값을 빠짐없이 카드로 그린다 (공통 `entities/api` `responseView` — 요약 객체 · 중첩 배열 · 목록 행마다 카드, 모양을 모르면 JSON). 조건 없는 목록은 행마다 값 전부 + 고르기 버튼 |
 
 화면 상태 파일: `slice` → `{camel}.slice.ts` + `use{Name}Screen.ts` + `app/store.ts`(`makeStore` · 타입 훅) / `rtkQuery` → slice + 화면 훅(`useIsFetching` · `useIsMutating`) / `zustand` → `{camel}.store.ts` / `context` → `{camel}.context.tsx`(Provider) / `query` → `use{Name}Screen.ts`.
 
