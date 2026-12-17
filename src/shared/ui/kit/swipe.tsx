@@ -138,14 +138,6 @@ export function SplitPanes({
     window.scrollTo({ top: pane === 'right' ? 0 : leftScroll.current });
   }, [pane, stacked]);
 
-  if (!stacked) {
-    return (
-      <div className="split">
-        {left}
-        <div className={cn('min-w-0', rightClass)}>{right}</div>
-      </div>
-    );
-  }
   const tab = (id: 'left' | 'right', label: ReactNode) => (
     <button
       type="button"
@@ -157,18 +149,21 @@ export function SplitPanes({
       {label}
     </button>
   );
+  // 넓은 화면 · 좁은 화면이 같은 구조를 쓴다 — 1100px 경계를 넘어도 입력 · 결과 화면이 다시 만들어지지 않아 화면 상태(고른 항목 · 입력 중 값)가 남는다
   return (
     <>
-      {/* 입력 | 결과 전환 줄 — 툴바 바로 아래에 붙어 있다 */}
-      <div className="sticky top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px))] z-20 bg-[#f4f5f7] px-2 sm:px-3">
-        <div role="tablist" aria-label="입력 · 결과 전환" className="flex gap-1 rounded-b-lg bg-grayBlue-100 p-1">
-          {tab('left', leftLabel)}
-          {tab('right', rightLabel)}
+      {/* 입력 | 결과 전환 줄 — 툴바 바로 아래에 붙어 있다 (좁은 화면만) */}
+      {stacked && (
+        <div className="sticky top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px))] z-20 bg-[#f4f5f7] px-2 sm:px-3">
+          <div role="tablist" aria-label="입력 · 결과 전환" className="flex gap-1 rounded-b-lg bg-grayBlue-100 p-1">
+            {tab('left', leftLabel)}
+            {tab('right', rightLabel)}
+          </div>
         </div>
-      </div>
-      <div className="split overflow-x-clip">
-        <div className={cn('min-w-0', pane === 'left' ? anim : 'hidden')}>{left}</div>
-        <div className={cn('min-w-0', rightClass, pane === 'right' ? anim : 'hidden')}>{right}</div>
+      )}
+      <div className={cn('split', stacked && 'overflow-x-clip')}>
+        <div className={cn('min-w-0', stacked && (pane === 'left' ? anim : 'hidden'))}>{left}</div>
+        <div className={cn('min-w-0', rightClass, stacked && (pane === 'right' ? anim : 'hidden'))}>{right}</div>
       </div>
     </>
   );

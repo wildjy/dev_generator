@@ -2,6 +2,7 @@
 import Select from '../sharedUI/Input/Select';
 import type { ChangeEvent, ReactNode } from 'react';
 import { DropDown } from '../sharedUI/DropDown/DropDown';
+import { MethodPill } from './badges';
 import { Chip } from '../sharedUI/Chip/Chip';
 import { cn } from '../sharedUI/common/cn';
 import { ChipSwiper } from './swipe';
@@ -99,15 +100,7 @@ function DropSelectLabel({ lead, label, desc }: Omit<DropSelectOption<string>, '
  * float = 펼친 목록을 띄운다 (툴바처럼 자리를 차지하면 안 되는 곳 — 모바일은 상자 넓이, sm 이상은 40rem · 최대 92vw).
  * 항목은 좁으면 label 이 lead 다음 줄로 통째로 내려간다 (모바일에서 글자 단위로 쪼개지지 않게).
  */
-export function DropSelect<T extends string>({
-  value,
-  options,
-  onChange,
-  placeholder,
-  addClass,
-  float,
-  singleLine,
-}: {
+export interface DropSelectProps<T extends string> {
   value: T | '';
   options: DropSelectOption<T>[];
   onChange: (v: T) => void;
@@ -116,7 +109,9 @@ export function DropSelect<T extends string>({
   float?: boolean;
   /** 닫힌 상자는 설명 없이 한 줄 (넘치면 label 끝을 … 로) — 툴바처럼 버튼과 높이를 맞출 곳. 펼친 목록은 그대로 */
   singleLine?: boolean;
-}) {
+}
+
+export function DropSelect<T extends string>({ value, options, onChange, placeholder, addClass, float, singleLine }: DropSelectProps<T>) {
   return (
     <div
       className={cn(
@@ -137,5 +132,49 @@ export function DropSelect<T extends string>({
         addClass={cn('min-h-10 h-auto py-1.5 px-3 pr-9 text-sm sm:text-sm md:text-sm border-gray-300 whitespace-normal overflow-visible', !value && 'text-gray-400')}
       />
     </div>
+  );
+}
+
+/** ApiSelect 항목 표시 — ⚠ 필요(warn) · ✓ 쌓임(ok) · deprecated(muted) 같은 작은 배지 */
+export interface ApiSelectMark {
+  text: string;
+  tone: 'warn' | 'ok' | 'muted';
+}
+export interface ApiSelectOption<T extends string> {
+  value: T;
+  method: string;
+  /** 호스트 뺀 경로 */
+  path: string;
+  marks?: ApiSelectMark[];
+}
+const MARK_TONE: Record<ApiSelectMark['tone'], string> = {
+  warn: 'bg-amber-50 text-amber-800 border-amber-200',
+  ok: 'bg-teal-50 text-teal-700 border-teal-200',
+  muted: 'bg-gray-100 text-gray-500 border-gray-200',
+};
+
+/**
+ * API 고르기 드롭다운 (공통) — 항목은 메서드 표시 · 표시 배지 · 경로만. 설명은 고른 뒤 쓰는 쪽에서 아래에 보여 준다.
+ * "API 연동" 의 Swagger API 고르기 · "상태 · 폼" 의 API 가져오기가 같이 쓴다. 나머지 속성은 DropSelect 와 같다.
+ */
+export function ApiSelect<T extends string>({ options, ...props }: Omit<DropSelectProps<T>, 'options'> & { options: ApiSelectOption<T>[] }) {
+  return (
+    <DropSelect
+      {...props}
+      options={options.map((o) => ({
+        value: o.value,
+        label: o.path,
+        lead: (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <MethodPill method={o.method} />
+            {o.marks?.map((m) => (
+              <span key={m.text} className={cn('px-1.5 py-px rounded border text-3xs md:text-2xs font-semi whitespace-nowrap', MARK_TONE[m.tone])}>
+                {m.text}
+              </span>
+            ))}
+          </span>
+        ),
+      }))}
+    />
   );
 }

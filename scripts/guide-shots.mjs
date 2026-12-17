@@ -105,6 +105,8 @@ const installHelpers = () => ev(`window.__g = {
   setValue: (el, v) => { const p = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; },
   /** 툴바 "예시 불러오기" 드롭다운 — 펼치고 글자가 들어 있는 항목을 누른다 */
   pickSample: (includes) => { const box = [...document.querySelectorAll('div.sticky [role=combobox]')][0]; /* 툴바 첫 상자 — 고르면 글자가 그 API 로 바뀜 */ if (!box) throw new Error('예시 드롭다운 없음'); box.querySelector('button').click(); const o = [...box.querySelectorAll('li[role=option]')].find((x) => x.textContent.includes(includes)); if (!o) throw new Error('예시 없음: ' + includes); o.click(); return true; },
+  /** ApiSelect 드롭다운에서 메서드 · 경로가 같은 항목 고르기 (root 안의 첫 combobox) */
+  pickApi: (root, method, path) => { const box = root.querySelector('[role=combobox]'); if (!box) throw new Error('API 드롭다운 없음'); box.querySelector('button').click(); const o = [...box.querySelectorAll('li[role=option]')].find((x) => x.querySelector('.ds-lead')?.textContent.startsWith(method) && x.querySelector('.ds-label')?.textContent === path); if (!o) throw new Error('API 없음: ' + method + ' ' + path); o.click(); return true; },
   pickOption: (sel, includes) => { const o = [...sel.options].find((o) => o.textContent.includes(includes)); if (!o) throw new Error('옵션 없음: ' + includes); return window.__g.setValue(sel, o.value); },
   rect: (els, pad = 0, maxH = 0) => { const rs = els.filter(Boolean).map((e) => e.getBoundingClientRect()); if (!rs.length) return null; const x = Math.min(...rs.map((r) => r.left)) - pad, y = Math.min(...rs.map((r) => r.top)) - pad; const r = Math.max(...rs.map((r) => r.right)) + pad, b = Math.max(...rs.map((r) => r.bottom)) + pad; return { x: Math.max(0, x + scrollX), y: Math.max(0, y + scrollY), width: r - x, height: maxH ? Math.min(b - y, maxH) : b - y }; },
 }; true`);
@@ -184,7 +186,7 @@ try {
   await waitFor(`!document.body.innerText.includes('실행 중…') && document.body.innerText.includes('실행 순서')`);
   await sleep(400);
   await shot('14-test-form.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement])`);
-  await shot('15-test-result.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement.nextElementSibling], 0, 1000)`);
+  await shot('15-test-result.webp', `window.__g.rect([window.__g.section('테스트할 API').closest('.split > div').nextElementSibling], 0, 1000)`);
   // 사용 가이드 팝업 (요청 값 머리의 버튼)
   await click('사용 가이드');
   await sleep(700);
@@ -198,7 +200,7 @@ try {
   await click('실사용 화면');
   await waitFor(`document.body.innerText.includes('이 화면의 코드')`);
   await sleep(800);
-  await shot('17-test-usage.webp', `window.__g.rect([window.__g.section('테스트할 API').parentElement.nextElementSibling], 0, 1300)`);
+  await shot('17-test-usage.webp', `window.__g.rect([window.__g.section('테스트할 API').closest('.split > div').nextElementSibling], 0, 1300)`);
   await click('실행 결과');
 
   /* ── 상태 · 폼: 예시(상품 등록) 출력 */
@@ -248,7 +250,7 @@ try {
   await click('선택 1개 쌓고 API 연동으로');
   await waitFor(`!!document.querySelector('[aria-label="Swagger API 검색"]')`);
   await sleep(500);
-  await ev(`window.__g.pickOption(window.__g.section('API 주소').querySelector('select'), '상품 등록')`);
+  await ev(`window.__g.pickApi(window.__g.section('API 주소'), 'POST', '/shop/api/products')`); // 상품 등록
   await sleep(300);
   await shot('13b-swagger-picker.webp', `window.__g.rect([window.__g.section('API 주소')])`);
 

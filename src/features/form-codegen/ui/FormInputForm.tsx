@@ -3,7 +3,7 @@ import { type ApiInput, ApiGuideModal, type GuideOverride, buildSpec, defaultApi
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
 import { loadRaw } from '@/shared/lib/io';
 import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
-import { ChipGroup, cn, DropSelect, Field, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
+import { ApiSelect, ChipGroup, cn, Field, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
 
@@ -89,7 +89,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
           <Notice tone="warn" items={['쌓인 API 가 없습니다. 오른쪽 위 "1단계 API 연동" 에서 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 상품 등록 · 상품 검색 예시를 불러와 볼 수도 있습니다.']} />
         ) : (
           <div className="flex flex-col md:flex-row md:items-start gap-2">
-            <DropSelect value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), lead: <MethodPill method={a.method} />, label: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
+            <ApiSelect value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), method: a.method, path: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
             <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" disabled={picked === ''} onClick={importApi}>
               가져오기
             </ToolButton>
