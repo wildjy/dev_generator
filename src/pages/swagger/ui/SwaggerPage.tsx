@@ -11,7 +11,7 @@ import { originOf, specLabel } from '../lib/profile';
 import { useSwaggerConnect } from '../model/useSwaggerConnect';
 
 export function SwaggerPage() {
-  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn } = useSwaggerConnect();
+  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn } = useSwaggerConnect();
 
   return (
     <div className="split">
@@ -90,8 +90,8 @@ export function SwaggerPage() {
             </Field>
           </div>
           <div className="flex flex-wrap gap-2">
-            {/* 연결되면(문서를 받아 두면) 같은 자리에 "연결 끊기" — 끊은 뒤 다시 "연결" */}
-            {doc ? (
+            {/* 지금 주소의 문서를 받아 두면 같은 자리에 "연결 끊기" — 끊은 뒤 · 주소를 새로 넣으면 "연결" */}
+            {connected ? (
               <PrimaryButton mode="tertiary" onClick={disconnect}>
                 연결 끊기
               </PrimaryButton>

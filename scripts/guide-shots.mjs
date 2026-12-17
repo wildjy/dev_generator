@@ -237,9 +237,9 @@ try {
   await connect(`http://127.0.0.1:${DOC_PORT}/order/v3/api-docs`);
   // 드롭다운에서 첫 번째(상품) 문서를 골라 다시 연결
   await ev(`window.__g.pickOption([...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === '__new' && o.textContent.includes('새 Swagger'))), 'Sample Shop API')`);
+  // 받아 둔 문서가 바로 보임 (버튼은 "연결 끊기")
+  await waitFor(`document.body.innerText.includes('/shop/api/products/{productId}') && [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === '연결 끊기')`);
   await sleep(300);
-  await click('연결');
-  await waitFor(`/API 10개를 불러왔습니다/.test(document.body.innerText)`);
   await shot('12-swagger-connect.webp', `window.__g.rect([window.__g.section('Swagger 연결')])`);
   await ev(`(() => { const li = [...document.querySelectorAll('li')].find((l) => l.innerText.includes('/shop/api/products/{productId}') && !l.innerText.includes('stock')); (li.querySelector('button') ?? li).click(); return true; })()`);
   await sleep(600);

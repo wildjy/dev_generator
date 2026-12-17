@@ -31,7 +31,14 @@ export function useSwaggerConnect() {
     const id = loadRaw<string>(STORAGE_KEY.swagger.current, '');
     return profiles.find((p) => p.id === id) ?? profiles[0] ?? newProfile();
   });
-  const [doc, setDoc] = useState<OpenApiDoc | null>(() => loadDoc(prof, prof.specUrl));
+  const [doc, setDocState] = useState<OpenApiDoc | null>(() => loadDoc(prof, prof.specUrl));
+  /** 보이는 문서가 어느 Swagger 주소의 것인지 — 주소를 새로 입력하면 "연결 끊기" 대신 "연결" */
+  const [docUrl, setDocUrl] = useState(() => prof.specUrl.trim());
+  const setDoc = (d: OpenApiDoc | null, url: string) => {
+    setDocState(d);
+    setDocUrl(url.trim());
+  };
+  const connected = !!doc && docUrl === prof.specUrl.trim();
   const [loading, setLoading] = useState<string>('');
   const [msg, setMsg] = useState<{ tone: 'info' | 'warn' | 'error'; items: string[] } | null>(null);
   const [gate, setGate] = useState<GateStatus | null>(null);
@@ -77,7 +84,7 @@ export function useSwaggerConnect() {
     const p = id === '__new' ? newProfile() : profiles.find((x) => x.id === id);
     if (!p) return;
     setProf(p);
-    setDoc(loadDoc(p, p.specUrl));
+    setDoc(loadDoc(p, p.specUrl), p.specUrl);
     setSelected([]);
     setPreviewKey('');
     setMsg(null);
@@ -98,7 +105,7 @@ export function useSwaggerConnect() {
     const p = { ...prof, specUrl: u };
     setProf(p);
     persist(p);
-    setDoc(u ? loadDoc(p, u) : null);
+    setDoc(u ? loadDoc(p, u) : null, u);
     setSelected([]);
     setPreviewKey('');
     setMsg(u ? null : { tone: 'info', items: ['새 Swagger 주소를 입력하고 "연결" 또는 "주소 추가" 를 누르세요.'] });
@@ -123,7 +130,7 @@ export function useSwaggerConnect() {
     const p = { ...prof, specUrls: list, specTitles: titles, specUrl: list[0] ?? '' };
     setProf(p);
     persist(p);
-    setDoc(p.specUrl ? loadDoc(p, p.specUrl) : null);
+    setDoc(p.specUrl ? loadDoc(p, p.specUrl) : null, p.specUrl);
     setSelected([]);
     setPreviewKey('');
     setMsg({ tone: 'info', items: [`목록에서 뺐습니다: ${u}`] });
@@ -132,8 +139,8 @@ export function useSwaggerConnect() {
   /* ── 문서 불러오기 */
   const accept = (raw: unknown, from: string) => {
     const d = readOpenApi(raw);
-    setDoc(d);
     const spec = prof.specUrl.trim();
+    setDoc(d, spec);
     save(STORAGE_KEY.swagger.doc(prof.id, spec || undefined), raw);
     // 연결에 성공하면 연결 정보도 저장 (새로고침해도 문서 · 설정 유지). 주소는 목록에 추가 → 2개 이상이면 드롭다운
     const base = spec && from !== '파일' ? withSpecUrl(prof, spec) : prof;
@@ -191,7 +198,7 @@ export function useSwaggerConnect() {
   /** 연결 끊기 — 받아 둔 문서만 지운다 (주소 · 연결 정보 · 쌓은 API 는 그대로, "연결" 으로 다시 불러옴). API 연동의 Swagger API 드롭다운도 문서가 없으면 숨는다 */
   const disconnect = () => {
     remove(STORAGE_KEY.swagger.doc(prof.id, prof.specUrl.trim() || undefined));
-    setDoc(null);
+    setDoc(null, prof.specUrl);
     setSelected([]);
     setPreviewKey('');
     setMsg({ tone: 'info', items: ['연결을 끊었습니다 (받아 둔 문서를 지움). 주소 · 연결 정보 · 쌓은 API 는 그대로이고, "연결" 으로 다시 불러옵니다.'] });
@@ -325,5 +332,5 @@ export function useSwaggerConnect() {
   /** 이 연결에 등록한 Swagger 주소 (2개 이상이면 드롭다운) */
   const specList = prof.specUrls ?? [];
 
-  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn };
+  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn };
 }
