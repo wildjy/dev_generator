@@ -1,5 +1,6 @@
 /** 모바일 좌우 넘기기 — 칩 줄 (swiper) · 좌우 분할 화면 전환 */
 import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { cva } from 'class-variance-authority';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { FreeMode } from 'swiper/modules';
 import type { Swiper as SwiperClass } from 'swiper';
@@ -9,7 +10,7 @@ import { cn } from '../sharedUI/common/cn';
 import { MOBILE_QUERY, STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 
 /**
- * 칩 줄 — 넓은 화면은 줄바꿈(flex-wrap), 모바일(sm 미만)은 아래로 쌓지 않고 좌우로 넘긴다 (swiper freeMode).
+ * 칩 줄 — 넓은 화면은 줄바꿈(flex-wrap), 모바일(md 미만)은 아래로 쌓지 않고 좌우로 넘긴다 (swiper freeMode).
  * role · aria 는 바깥 상자에 (예: radiogroup).
  */
 export function ChipSwiper({
@@ -84,6 +85,17 @@ export function ChipSwiper({
  * 위에 붙은 "입력 | 결과" 전환 줄로 바꾼다. showRightKey 가 바뀌면(출력 ▶ · 테스트 실행 ▶) 결과 쪽이 오른쪽에서 밀려 들어오며 맨 위로.
  * 입력으로 돌아가면 보던 위치로 되돌린다.
  */
+/** 입력 | 결과 같은 전환 탭 하나 — 고른 탭은 파란 바탕, 아닌 탭은 흰 바탕 테두리 (툴바 · 내용과 구분되는 띠 위에 놓인다) */
+export const segmentTabVariants = cva('flex-1 rounded-lg px-3 py-2 text-sm transition-colors', {
+  variants: {
+    active: {
+      true: 'bg-blue-800 font-semi text-white shadow-sm',
+      false: 'border border-grayBlue-200 bg-white text-gray-600 hover:border-blue-800 hover:text-blue-800',
+    },
+  },
+  defaultVariants: { active: false },
+});
+
 export function SplitPanes({
   left,
   right,
@@ -144,7 +156,7 @@ export function SplitPanes({
       role="tab"
       aria-selected={pane === id}
       onClick={() => go(id)}
-      className={cn('flex-1 rounded-md px-3 py-1.5 text-sm', pane === id ? 'bg-white font-semi text-blue-800 shadow-sm' : 'text-gray-600')}
+      className={segmentTabVariants({ active: pane === id })}
     >
       {label}
     </button>
@@ -154,8 +166,8 @@ export function SplitPanes({
     <>
       {/* 입력 | 결과 전환 줄 — 툴바 바로 아래에 붙어 있다 (좁은 화면만) */}
       {stacked && (
-        <div className="sticky top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px))] z-20 bg-[#f4f5f7] px-2 sm:px-3">
-          <div role="tablist" aria-label="입력 · 결과 전환" className="flex gap-1 rounded-b-lg bg-grayBlue-100 p-1">
+        <div className="sticky top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px))] z-20 border-b border-grayBlue-200 bg-[#e8edf5] px-3 py-2 shadow-[0_2px_6px_rgba(15,23,42,0.08)] md:px-4">
+          <div role="tablist" aria-label="입력 · 결과 전환" className="flex gap-2">
             {tab('left', leftLabel)}
             {tab('right', rightLabel)}
           </div>

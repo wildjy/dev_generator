@@ -134,11 +134,11 @@ interface Generator<Input, Settings> {
 - **빈 화면 안내**(`emptyGuide`): 출력 전 출력 패널에 보일 순서 (비우면 API 연동 안내).
 - **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. 상태 · 폼은 `app/registry.ts` 에서 `widgets/form-preview` 의 `FormPreview` 를 끼운다.
 
-`GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다. `lead`(예시 드롭다운)를 주면 모바일(sm 미만)에서 나머지 버튼을 "도구 ▾" 토글로 접고, 펼친 뒤 스크롤하면 자동으로 접는다.
+`GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다. `lead`(예시 드롭다운)를 주면 모바일(md 미만)에서 나머지 버튼을 "도구 ▾" 토글로 접고, 펼친 뒤 스크롤하면 자동으로 접는다.
 
 **좁은 화면 · 모바일** — `SplitPanes`(`shared/ui/kit/swipe.tsx`): 1100px 이하는 입력 | 결과를 한 쪽씩 + 전환 줄, 출력 · 실행 신호(`outputSeq` · `runSeq`)로 결과 쪽으로 슬라이드 · 맨 위, 입력은 보던 위치 복원. 넓은 · 좁은 화면이 같은 구조(`.split` 안 두 칸, 좁을 때만 전환 줄 · 숨김)라 1100px 경계를 넘어도 입력 · 결과가 다시 만들어지지 않는다 (화면 상태 유지). `ChipSwiper`: 모바일 칩 줄은 swiper 로 좌우 넘김(`ChipGroup` · 쌓인 API 칩).
 
-**모바일(sm 미만 — 이 프로젝트의 sm 은 480px) 원칙** — 글자가 글자 단위로 쪼개지지 않게: 버튼 묶음 · 꼬리 글은 `flex-wrap` 으로 다음 줄, 부가 설명(헤더 부제 · 쌓인 API 설명 · API 테스트 목록 설명)은 숨김, 문장이 긴 표(설명서 · 패턴 가이드)는 행마다 카드, 데이터 표(시나리오 · 응답 타입 검사)는 가로 스크롤.
+**모바일(md 미만 — 768px. 폴더블 · 큰 휴대폰도 모바일로 본다. 너비로 나누는 클래스는 `md:`, JS 는 `MOBILE_QUERY`, `sm:`(480px)은 sharedUI 크기 되돌리기에만) 원칙** — 글자가 글자 단위로 쪼개지지 않게: 버튼 묶음 · 꼬리 글은 `flex-wrap` 으로 다음 줄, 부가 설명(헤더 부제 · 쌓인 API 설명 · API 테스트 목록 설명)은 숨김, 문장이 긴 표(설명서 · 패턴 가이드)는 행마다 카드, 데이터 표(시나리오 · 응답 타입 검사)는 가로 스크롤.
 
 ## 브라우저 저장 키 (`localStorage`, 접두어 `dev-generator:`)
 
@@ -218,7 +218,11 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 드롭다운 `DropSelect` (`float` · `singleLine`) | `shared/ui/kit/choice.tsx` | 상단 예시 고르기 · 아래 `ApiSelect` |
 | API 고르기 드롭다운 `ApiSelect` (메서드 · 경로 · 표시 배지) | `shared/ui/kit/ApiSelect.tsx` | 상태 · 폼 API 가져오기, Swagger API 고르기 |
 | 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated) | `shared/ui/kit/badges.tsx` | 상단 예시 드롭다운 · `ApiSelect` |
-| 행 버튼 `RowActions` (↑ ↓ ✕) · `RemoveButton` (✕) | `shared/ui/kit/buttons.tsx` | API 연동 파라미터 표, 상태 · 폼 입력칸 · 고정 값, URL 분석 닫기 |
+| 아이콘 `Icon` · `ICON` (책 · 해 · 달 · 메뉴 · 위 · 아래 · 닫기 · 맨 위) | `shared/ui/kit/icons.tsx` | 헤더 · 아이콘 버튼 |
+| 아이콘 버튼 `IconButton` (`iconButtonVariants` — size sm 28px · md 32px, tone plain · danger · outline) | `shared/ui/kit/buttons.tsx` | 행 버튼 · API 테스트 목록 가이드 |
+| 행 버튼 `RowActions` (↑ ↓ ✕, onMove · onRemove 없으면 그 버튼 없음, children = 앞에 둘 버튼) · `RemoveButton` (✕) | `shared/ui/kit/buttons.tsx` | API 연동 파라미터 표, 상태 · 폼 입력칸 · 고정 값, URL 분석 닫기, API 테스트 목록(md) |
+| 맨 위로 `ScrollTopButton` | `shared/ui/kit/buttons.tsx` | App (모든 화면, 한 화면 넘게 내려가면) |
+| 변형(cva) `pillVariants`(배지 tone · weight · mono) · `sectionVariants` · `sectionHeadVariants` · `stepBadgeVariants` · `noticeVariants` · `noticeTextVariants` · `segmentTabVariants` · `inputVariants` · `textAreaVariants` | `shared/ui/kit/*` | 새 모양은 변형을 더해 쓴다 |
 | 복사 버튼 `CopyButton` (잠깐 "복사됨 ✓") | `shared/ui/kit/buttons.tsx` | API 테스트 반환값 · 이 화면의 코드 |
 | 화면 나누기 `SplitPanes` · 섹션 `Section` | `shared/ui/kit/swipe.tsx` · `layout.tsx` | 각 작업 화면 |
 | 주소 도우미 `originOf` · `hostOf` · `stripOrigin` | `shared/lib/url.ts` | Swagger 연결 · API 테스트 · 상태 · 폼 |

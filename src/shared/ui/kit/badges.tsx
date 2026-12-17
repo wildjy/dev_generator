@@ -1,17 +1,11 @@
-/** 메서드 · 파라미터 위치 · 표시(⚠ ✓) 배지 (색은 tone.ts) */
+/**
+ * 작은 배지 — 메서드 · 파라미터 위치 · 표시(⚠ ✓). 모양은 pillVariants(cva) 하나, 색은 tone.ts 의 규칙을 그대로 변형으로.
+ * 새 배지도 pillVariants 에 tone 을 더해 쓴다 (클래스를 따로 적지 않는다).
+ */
 import type { ReactNode } from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../sharedUI/common/cn';
 import { METHOD_TONE, PARAM_TONE, type ParamIn } from './tone';
-
-/** HTTP 메서드 배지 */
-export function MethodPill({ method, addClass }: { method: string; addClass?: string }) {
-  return <span className={cn('px-1.5 py-0.5 rounded text-2xs font-bold font-mono', METHOD_TONE[method] ?? 'bg-gray-100', addClass)}>{method}</span>;
-}
-
-/** 파라미터 위치 배지 */
-export function InBadge({ where, addClass }: { where: ParamIn; addClass?: string }) {
-  return <span className={cn('px-1.5 py-0.5 rounded text-2xs font-semi font-mono', PARAM_TONE[where].chip, addClass)}>{where}</span>;
-}
 
 /** 표시 배지 색 — ⚠ 필요(required) · ⚠ 권장(recommend) · ✓ 쌓임(ok) · deprecated(muted) */
 export type MarkTone = 'required' | 'recommend' | 'ok' | 'muted';
@@ -22,7 +16,36 @@ const MARK_TONE: Record<MarkTone, string> = {
   muted: 'bg-gray-100 text-gray-500 ring-1 ring-gray-200',
 };
 
+export const pillVariants = cva('inline-block rounded px-1.5 py-0.5 text-2xs whitespace-nowrap', {
+  variants: {
+    /** 색 — 메서드(GET …) · 위치(path · query · body) · 표시(required …) */
+    tone: {
+      ...METHOD_TONE,
+      path: PARAM_TONE.path.chip,
+      query: PARAM_TONE.query.chip,
+      body: PARAM_TONE.body.chip,
+      ...MARK_TONE,
+      none: 'bg-gray-100',
+    },
+    weight: { bold: 'font-bold', semi: 'font-semi' },
+    mono: { true: 'font-mono' },
+  },
+  defaultVariants: { tone: 'none', weight: 'bold' },
+});
+export type PillTone = NonNullable<VariantProps<typeof pillVariants>['tone']>;
+
+/** HTTP 메서드 배지 */
+export function MethodPill({ method, addClass }: { method: string; addClass?: string }) {
+  const tone = (method in METHOD_TONE ? method : 'none') as PillTone;
+  return <span className={cn(pillVariants({ tone, mono: true }), addClass)}>{method}</span>;
+}
+
+/** 파라미터 위치 배지 */
+export function InBadge({ where, addClass }: { where: ParamIn; addClass?: string }) {
+  return <span className={cn(pillVariants({ tone: where, weight: 'semi', mono: true }), addClass)}>{where}</span>;
+}
+
 /** 작은 표시 배지 — 예시 드롭다운 · API 고르기 드롭다운(ApiSelect) 등 항목 앞에 붙는 ⚠ 필요 / ⚠ 권장 / ✓ 쌓임 */
 export function MarkBadge({ tone, children, addClass }: { tone: MarkTone; children: ReactNode; addClass?: string }) {
-  return <span className={cn('rounded px-1.5 py-0.5 text-2xs font-bold whitespace-nowrap', MARK_TONE[tone], addClass)}>{children}</span>;
+  return <span className={cn(pillVariants({ tone }), addClass)}>{children}</span>;
 }

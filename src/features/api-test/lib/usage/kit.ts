@@ -15,7 +15,6 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   Spinner: { from: 'Loading', named: true },
   NoData: { from: 'NoData', named: true },
   StatusBadge: { from: 'Badge', named: true },
-  TableBase: { from: 'Table/TableBase', named: true },
 };
 
 /** 들여쓰기 */
@@ -36,11 +35,7 @@ export interface Kit {
   textButton(label: string, onClick: string, disabled: string): string[];
   /** 개수 표시 */
   count(jsx: string): string;
-  /** 목록 표 — rowsExpr 의 각 값(v, 기본 item)을 한 행으로. keyExpr 가 없으면 순번 */
-  table(cols: Field[], rowsExpr: string, keyExpr: string | undefined, v?: string): string[];
-  /** 무한 스크롤 표 — pages 별로 묶어 그린다 */
-  pagedTable(cols: Field[], pageRows: string, keyExpr: string | undefined): string[];
-  /** 상세 항목 · 값 */
+  /** 항목 : 값 줄 (카드 안 · 상세) — 표 대신 JSON 을 읽듯 위에서 아래로 */
   detail(fields: Field[], obj: string): string[];
   /** 더 보기 + 마지막 안내 */
   more(): string[];
@@ -54,8 +49,19 @@ export interface Kit {
 }
 
 const th = (f: Field) => jsxText(labelOf(f));
-/** 목록 변수 이름 item · item2 … 에 맞춘 순번 이름 index · index2 … */
-const indexOf = (v: string) => v.replace(/^item/, 'index');
+
+/**
+ * 카드 안 항목 : 값 줄 — 두 방식(tailwind · sharedui)이 같이 쓴다.
+ * 표처럼 열이 늘어나 가로로 넘치지 않고, 값이 많아도 JSON 을 읽듯 아래로 이어진다. 긴 값은 줄바꿈.
+ * (나중에 UI 컴포넌트 · 페이지 조립 단계가 실사용 화면을 만들 때 이 카드 모양을 그대로 쓴다)
+ */
+function cardFields(fields: Field[], obj: string): string[] {
+  return [
+    '<dl className="grid grid-cols-[minmax(3.5rem,7rem)_1fr] gap-x-3 gap-y-1.5 text-sm md:grid-cols-[minmax(4.5rem,9rem)_1fr] md:gap-x-4">',
+    ...fields.flatMap((f) => [`  <dt className="break-words text-gray-500">${th(f)}</dt>`, `  <dd className="min-w-0 break-words text-gray-900">{${cellExpr(obj, f)}}</dd>`]),
+    '</dl>',
+  ];
+}
 
 export function tailwindKit(): Kit {
   return {
@@ -77,51 +83,7 @@ export function tailwindKit(): Kit {
       '</button>',
     ],
     count: (jsx) => `<span className="text-xs text-gray-500">${jsx}</span>`,
-    table: (cols, rowsExpr, keyExpr, v = 'item') => [
-      '<div className="overflow-x-auto">',
-      '  <table className="w-full text-left text-sm">',
-      '    <thead>',
-      '      <tr className="border-b border-gray-200 text-gray-500">',
-      ...cols.map((c) => `        <th className="whitespace-nowrap px-2 py-2 font-medium">${th(c)}</th>`),
-      '      </tr>',
-      '    </thead>',
-      '    <tbody>',
-      `      {${rowsExpr}.map((${v}${keyExpr ? '' : `, ${indexOf(v)}`}) => (`,
-      `        <tr key={${keyExpr ?? indexOf(v)}} className="border-b border-gray-100">`,
-      ...cols.map((c) => `          <td className="px-2 py-2">{${cellExpr(v, c)}}</td>`),
-      '        </tr>',
-      '      ))}',
-      '    </tbody>',
-      '  </table>',
-      '</div>',
-    ],
-    pagedTable: (cols, pageRows, keyExpr) => [
-      '<div className="overflow-x-auto">',
-      '  <table className="w-full text-left text-sm">',
-      '    <thead>',
-      '      <tr className="border-b border-gray-200 text-gray-500">',
-      ...cols.map((c) => `        <th className="whitespace-nowrap px-2 py-2 font-medium">${th(c)}</th>`),
-      '      </tr>',
-      '    </thead>',
-      '    <tbody>',
-      '      {data.pages.map((page, pageIndex) => (',
-      '        <Fragment key={pageIndex}>',
-      `          {${pageRows}.map((item${keyExpr ? '' : ', index'}) => (`,
-      `            <tr key={${keyExpr ?? 'index'}} className="border-b border-gray-100">`,
-      ...cols.map((c) => `              <td className="px-2 py-2">{${cellExpr('item', c)}}</td>`),
-      '            </tr>',
-      '          ))}',
-      '        </Fragment>',
-      '      ))}',
-      '    </tbody>',
-      '  </table>',
-      '</div>',
-    ],
-    detail: (fields, obj) => [
-      '<dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">',
-      ...fields.flatMap((f) => [`  <dt className="text-gray-500">${th(f)}</dt>`, `  <dd className="text-gray-900">{${cellExpr(obj, f)}}</dd>`]),
-      '</dl>',
-    ],
+    detail: cardFields,
     more: () => [
       '{hasNextPage ? (',
       '  <button',
@@ -173,7 +135,6 @@ export function tailwindKit(): Kit {
 export function sharedUiKit(): Kit {
   const used = new Set<string>();
   const use = (n: string) => used.add(n);
-  const rows = (cols: Field[], item: string) => cols.map((c) => `{ title: '${labelOf(c).replace(/'/g, "\\'")}', data: ${cellExpr(item, c)} },`);
   return {
     flavor: 'sharedui',
     used,
@@ -194,27 +155,11 @@ export function sharedUiKit(): Kit {
     // sharedUI Button 은 disabled 를 모양에만 쓰므로 눌림 막기는 onClick 에서
     textButton: (label, onClick, disabled) => (
       use('Button'),
-      [`<Button size="xs" mode="quarter" disabled={${disabled}} onClick={${onClick}}>`, `  ${label}`, '</Button>']
+      [`<Button size="xs" mode="quarter" addClass="grow-0" disabled={${disabled}} onClick={${onClick}}>`, `  ${label}`, '</Button>']
     ),
     count: (jsx) => (use('StatusBadge'), `<StatusBadge tone="gray" addClass="self-start">${jsx}</StatusBadge>`),
-    table: (cols, rowsExpr, _keyExpr, v = 'item') => (
-      use('TableBase'),
-      ['<TableBase', `  datas={${rowsExpr}.map((${v}) => ({`, '    children: [', ...ind(rows(cols, v), 6), '    ],', '  }))}', '/>']
-    ),
-    pagedTable: (cols, pageRows) => (
-      use('TableBase'),
-      ['<TableBase', `  datas={data.pages.flatMap((page) => ${pageRows}).map((item) => ({`, '    children: [', ...ind(rows(cols, 'item'), 6), '    ],', '  }))}', '/>']
-    ),
-    detail: (fields, obj) => (
-      use('TableBase'),
-      [
-        '<TableBase',
-        '  datas={[',
-        ...fields.map((f) => `    { children: [{ title: '항목', data: '${labelOf(f).replace(/'/g, "\\'")}' }, { title: '값', data: ${cellExpr(obj, f)} }] },`),
-        '  ]}',
-        '/>',
-      ]
-    ),
+    // 카드 안 항목 : 값 — sharedUI 에 카드 · 정의 목록 부품이 없어 Tailwind 와 같은 마크업 (TableBase 표는 쓰지 않는다)
+    detail: cardFields,
     more: () => (
       use('Button'),
       [

@@ -97,18 +97,18 @@ function nestedBlock(sh: Shape, expr: string, depth: number, k: Kit): string[] {
 }
 
 /**
- * 목록 (요소 하나로): 객체이고 값이 모두 단순하면 표, 중첩이 있으면 카드(항목마다 objectBlock), 원시 값이면 줄 목록.
+ * 목록 (요소 하나로): 객체면 항목마다 카드(objectBlock — 항목 : 값 줄, 중첩은 카드 안 제목 아래), 원시 값이면 줄 목록.
+ * 표는 쓰지 않는다 — 필드가 많아도 가로로 넘치지 않고 JSON 을 읽듯 보이게.
  * key = 행 key 로 쓸 필드 (없으면 순번)
  */
 function listBlock(item: Shape, rows: string, depth: number, k: Kit, key?: Field): string[] {
   const v = itemVar(depth);
   const keyExpr = key ? prop(v, key.key) : undefined;
   if (item.kind === 'object' && item.fields.length && depth < MAX_DEPTH) {
-    if (item.fields.every((f) => isSimple(f.shape))) return k.table(item.fields, rows, keyExpr, v);
     return [
       '<div className="flex flex-col gap-2">',
       `  {${rows}.map((${v}${keyExpr ? '' : `, ${indexVar(v)}`}) => (`,
-      `    <div key={${keyExpr ?? indexVar(v)}} className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3">`,
+      `    <div key={${keyExpr ?? indexVar(v)}} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3">`,
       ...ind(objectBlock(item.fields, v, depth + 1, k), 6),
       '    </div>',
       '  ))}',
@@ -204,15 +204,9 @@ function infiniteView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom
   const root = s.respModel?.root;
   const list = listOf(root);
   const pageRows = list ? (list.field ? prop('page', list.field.key) : 'page') : '';
-  // 행 값이 모두 단순하면 페이지별 표, 중첩이 있으면 카드 · 줄 목록 (응답 값을 빠짐없이)
-  const cols = list && list.item.kind === 'object' && list.item.fields.every((f) => isSimple(f.shape)) ? list.item.fields : [];
-  const id = list && idOf(list.item);
-  const usesFragment = k.flavor === 'tailwind' && cols.length > 0;
-  const content = list
-    ? cols.length
-      ? k.pagedTable(cols, pageRows, id ? prop('item', id.key) : undefined)
-      : listBlock(list.item, `data.pages.flatMap((page) => ${pageRows})`, 0, k, id)
-    : [jsonPre('data.pages')];
+  // 모든 페이지의 항목을 이어 카드 · 줄 목록으로 (응답 값을 빠짐없이)
+  const id = list ? idOf(list.item) : undefined;
+  const content = list ? listBlock(list.item, `data.pages.flatMap((page) => ${pageRows})`, 0, k, id) : [jsonPre('data.pages')];
   const fn = [
     ...doc(s, `무한 스크롤 화면 예시 (${inf.how})`, usageOf(name, args)).slice(0, -1),
     ' * 스크롤로 자동으로 불러오려면 목록 끝에 둔 요소를 IntersectionObserver 로 보고 fetchNextPage() — API 코드 패턴 가이드 6장',
@@ -239,7 +233,7 @@ function infiniteView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom
     '  );',
     '}',
   );
-  return [...header(s, k, settings, { react: usesFragment ? ['Fragment'] : [], hook, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, typeSrc), '', ...fn, ''].join('\n');
+  return [...header(s, k, settings, { react: [], hook, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, typeSrc), '', ...fn, ''].join('\n');
 }
 
 /* ───────────────────────── 변경 ───────────────────────── */

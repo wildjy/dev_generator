@@ -150,7 +150,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
               </div>
               {/* 두 보기 — 짧게 (자세한 차이는 설명서 "이 API 코드만 · 합친 파일") */}
               {compare && (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 md:grid-cols-2">
                   {([
                     { id: 'single' as const, title: '이 API 코드만', desc: '이 API 혼자 — 다른 API 와 연결 없음', count: `파일 ${compare.singleFiles}개` },
                     { id: 'merged' as const, title: '합친 파일', desc: '쌓인 API 와 연결 — 같은 도메인 · 캐시 연결 포함', count: `파일 ${compare.mergedFiles}개 · 다른 API ${compare.others}개` },

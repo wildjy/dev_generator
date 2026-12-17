@@ -144,7 +144,7 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
           )}
           {/* 모바일 — 최소 30rem 으로 두고 가로 스크롤 (값이 글자 단위로 쪼개지지 않게) */}
           <div className="max-h-[320px] overflow-auto scrollbar-thin rounded-lg border border-grayBlue-100">
-            <table className="plain-table w-full min-w-[30rem] sm:min-w-0 text-2xs">
+            <table className="plain-table w-full min-w-[30rem] md:min-w-0 text-2xs">
               <thead className="sticky top-0 bg-grayBlue-50 text-gray-600">
                 <tr>
                   <th className="text-left font-semi px-2 py-1.5">필드</th>

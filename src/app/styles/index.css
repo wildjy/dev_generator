@@ -95,11 +95,6 @@ input.ptext-body { color: #b45309; font-weight: 600; }
 .dark input.ptext-path { color: #b99cff !important; }
 .dark input.ptext-query { color: #4fd1c5 !important; }
 .dark input.ptext-body { color: #f5b454 !important; }
-.row-icon {
-  width: 24px; height: 28px; border-radius: 6px; font-size: 13px; line-height: 1;
-}
-.row-icon:hover:not(:disabled) { background: #eef1f5; color: #272727; }
-.row-icon:disabled { opacity: 0.3; cursor: default; }
 
 /* ── 코드 뷰어 */
 .code {

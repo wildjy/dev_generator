@@ -24,7 +24,7 @@ export function StackBar({ stack }: { stack: StackProps }) {
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-2xs text-gray-600">
           <b className="text-gray-900">쌓인 API {items.length}개</b>
-          <span className="hidden sm:inline"> · 누르면 입력창에 불러오고 아래에 그 API 의 파일만 보입니다. 같은 도메인은 한 파일로 합쳐지고, 끌어서(또는 고른 칩의 ◀ ▶) 순서를 바꿉니다</span>
+          <span className="hidden md:inline"> · 누르면 입력창에 불러오고 아래에 그 API 의 파일만 보입니다. 같은 도메인은 한 파일로 합쳐지고, 끌어서(또는 고른 칩의 ◀ ▶) 순서를 바꿉니다</span>
         </span>
         {items.length > 0 && (
           <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">

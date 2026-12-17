@@ -149,7 +149,7 @@ export function Block({ b }: { b: DocBlock }): ReactNode {
       return (
         <>
           {/* 모바일 — 행마다 카드 (첫 칸 = 제목, 나머지는 "머리글: 내용"). 좁은 칸에서 글자 단위로 쪼개지지 않게 */}
-          <div className="flex flex-col gap-2 sm:hidden">
+          <div className="flex flex-col gap-2 md:hidden">
             {b.rows.map((r, i) => (
               <div key={i} className="flex flex-col gap-1 rounded-lg border border-grayBlue-200 px-3 py-2 text-xs leading-relaxed">
                 <b className="font-semi text-gray-900">
@@ -166,7 +166,7 @@ export function Block({ b }: { b: DocBlock }): ReactNode {
               </div>
             ))}
           </div>
-          <div className="hidden sm:block overflow-x-auto scrollbar-thin">
+          <div className="hidden md:block overflow-x-auto scrollbar-thin">
             <table className={cn('plain-table w-full text-xs')}>
               <thead>
                 <tr>

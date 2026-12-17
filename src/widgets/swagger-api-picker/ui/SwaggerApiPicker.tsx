@@ -46,7 +46,7 @@ export function SwaggerApiPicker({ value, onChange }: { value: ApiInput; onChang
           {doc.title || source.specUrl || '파일로 불러온 문서'} · API {doc.ops.length}개 · ✓ 표시는 쌓인 API{needOf.size > 0 && ` · ⚠ 는 쌓인 API 가 필요로 하는 API ${needOf.size}개 (맨 위)`}
         </span>
       </div>
-      <div className="grid grid-cols-[180px_minmax(0,1fr)_auto] items-start gap-2">
+      <div className="grid md:grid-cols-[180px_minmax(0,1fr)_auto] items-start gap-2">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색 (경로 · 설명 · 태그)" aria-label="Swagger API 검색" />
         <ApiSelect
           value={shownKey}

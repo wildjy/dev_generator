@@ -9,6 +9,7 @@ export { StatusBadge } from '../sharedUI/Badge';
 export { ButtonBox } from '../sharedUI/Button';
 export { InfoText } from '../sharedUI/Info/InfoText';
 export { Toggle } from '../sharedUI/Input/Toggle';
+export * from './icons';
 export * from './buttons';
 export * from './choice';
 export * from './ApiSelect';

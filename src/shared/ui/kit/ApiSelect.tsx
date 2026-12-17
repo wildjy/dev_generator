@@ -18,7 +18,7 @@ export interface ApiSelectOption<T extends string> {
 /**
  * API 고르기 드롭다운 (공통) — 항목은 표시 배지 · 메서드 표시 · 경로만. 설명은 고른 뒤 쓰는 쪽에서 아래에 보여 준다.
  * "API 연동" 의 Swagger API 고르기 · "상태 · 폼" 의 API 가져오기가 같이 쓴다.
- * 상단 예시 드롭다운(SamplePicker)과 같은 형태 — 닫힌 상자는 한 줄(singleLine), 펼친 목록은 떠서(float) 자리를 차지하지 않는다 (목록 넓이도 같음: 모바일 상자 넓이, sm 이상 40rem · 최대 92vw).
+ * 상단 예시 드롭다운(SamplePicker)과 같은 형태 — 닫힌 상자는 한 줄(singleLine), 펼친 목록은 떠서(float) 자리를 차지하지 않는다 (목록 넓이도 같음: 모바일 상자 넓이, md 이상 40rem · 최대 92vw).
  * Section(overflow-hidden) 안에서도 잘리지 않게 Section 은 안의 드롭다운이 열려 있는 동안 overflow-visible.
  */
 export function ApiSelect<T extends string>({ options, float = true, singleLine = true, addClass, ...props }: Omit<DropSelectProps<T>, 'options'> & { options: ApiSelectOption<T>[] }) {

@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
-import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, Section, SelectBox, SplitPanes, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, Field, IconButton, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, TextArea, ToolButton, ToolLink } from '@/shared/ui';
 import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
@@ -60,10 +60,13 @@ export function ApiTestPage() {
               <Section step={1} tone="blue" title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
                 {stack.length > 0 && (
                   <p className="text-2xs text-gray-500">
-                    {stack.length > 1 ? '끌어 놓거나 ▲ ▼ 로 순서를 바꾸고, ' : ''}✕ 로 목록에서 뺍니다 ("API 연동" 의 쌓인 목록 · 출력 순서도 같이 바뀝니다).
+                    {stack.length > 1 ? '끌어 놓거나 ↑ ↓ 로 순서를 바꾸고, ' : ''}✕ 로 목록에서 뺍니다 ("API 연동" 의 쌓인 목록 · 출력 순서도 같이 바뀝니다). 책 아이콘은 사용 가이드입니다.
                   </p>
                 )}
-                <ul className="flex flex-col gap-1.5">
+                <Field label="실행할 생성 코드 레벨">
+                  <ChipGroup options={LEVELS.map((l) => ({ value: l, label: `L${l}` }))} value={level} onChange={(l) => setLevel(l as Level)} />
+                </Field>
+                <ul className="flex flex-col gap-1.5 max-h-[18rem] md:max-h-[25rem] overflow-y-auto scrollbar-thin">
                   {all.map(({ input, spec }, i) => {
                     const k = apiItemKey(input);
                     const on = k === apiItemKey(cur.input);
@@ -95,58 +98,49 @@ export function ApiTestPage() {
                         className={cn('flex items-center gap-1 rounded-lg', dragFrom === i && 'opacity-50', dragOver === i && dragFrom !== null && dragFrom !== i && 'ring-2 ring-blue-800')}
                       >
                         {movable && (
-                          <span className="cursor-grab select-none px-0.5 text-gray-400" title="끌어서 순서 바꾸기" aria-hidden>
+                          <span className="hidden md:inline cursor-grab select-none px-0.5 text-gray-400" title="끌어서 순서 바꾸기" aria-hidden>
                             ⠿
                           </span>
                         )}
                         <button
                           type="button"
+                          title={`${spec.fnName}${input.description ? ` — ${input.description}` : ''}`}
                           onClick={() => setSelKey(k)}
-                          className={cn('flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
+                          className={cn('flex-1 min-w-0 flex items-center gap-1.5 md:gap-2 px-2.5 md:px-3 py-2 rounded-lg border text-left', on ? 'border-blue-800 bg-blue-50' : 'border-grayBlue-200 hover:bg-grayBlue-50')}
                         >
-                          <MethodPill method={spec.method} />
-                          <span className={cn('min-w-0 break-all font-mono text-xs', on ? 'text-blue-800 font-semi' : 'text-gray-900')}>{spec.fnName}</span>
-                          {/* 설명은 모바일에서 숨김 — 좁은 줄에서 배지와 겹치지 않게 */}
-                          <span className="hidden sm:inline min-w-0 text-2xs text-gray-500 truncate">{input.description}</span>
-                          <span className="flex-1" />
-                          <StatusBadge tone={spec.isMutation ? 'amber' : 'teal'} size="sm" addClass="shrink-0">
+                          <MethodPill method={spec.method} addClass="shrink-0" />
+                          {/* 함수명은 한 줄 — 넘치면 … (전체는 title) */}
+                          <span className={cn('min-w-0 shrink truncate font-mono text-xs', on ? 'text-blue-800 font-semi' : 'text-gray-900')}>{spec.fnName}</span>
+                          {/* 설명 · 훅 배지는 모바일(md 미만)에서 숨김 — 함수명 자리를 남긴다 */}
+                          <span className="hidden md:inline min-w-0 flex-1 truncate text-2xs text-gray-500">{input.description}</span>
+                          <StatusBadge tone={spec.isMutation ? 'amber' : 'teal'} size="sm" addClass="hidden md:inline-flex ml-auto shrink-0">
                             {spec.isMutation ? 'useMutation' : 'useQuery'}
                           </StatusBadge>
                         </button>
-                        {movable && (
-                          <span className="flex flex-col">
-                            <button type="button" aria-label={`${spec.fnName} 위로`} title="위로" disabled={i === 0} onClick={() => moveApi(i, i - 1)} className="px-1.5 text-2xs leading-4 text-gray-500 hover:text-blue-800 disabled:opacity-30">
-                              ▲
-                            </button>
-                            <button type="button" aria-label={`${spec.fnName} 아래로`} title="아래로" disabled={i === all.length - 1} onClick={() => moveApi(i, i + 1)} className="px-1.5 text-2xs leading-4 text-gray-500 hover:text-blue-800 disabled:opacity-30">
-                              ▼
-                            </button>
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          title="이 API 의 사용 가이드"
-                          aria-label={`${spec.fnName} 사용 가이드`}
-                          onClick={() => {
-                            setSelKey(k);
-                            setGuideOpen(true);
-                          }}
-                          className="shrink-0 rounded-md border border-grayBlue-200 px-1.5 py-1 text-2xs text-gray-600 hover:border-blue-800 hover:text-blue-800"
+                        <RowActions
+                          size="md"
+                          name={spec.fnName}
+                          first={i === 0}
+                          last={i === all.length - 1}
+                          onMove={movable ? (d) => moveApi(i, i + d) : undefined}
+                          onRemove={stack.length > 0 ? () => removeApi(i) : undefined}
+                          removeTitle="목록에서 빼기"
                         >
-                          가이드
-                        </button>
-                        {stack.length > 0 && (
-                          <button type="button" title="목록에서 빼기" aria-label={`${spec.fnName} 빼기`} onClick={() => removeApi(i)} className="px-1.5 py-1 text-gray-400 hover:text-red-700">
-                            ✕
-                          </button>
-                        )}
+                          <IconButton
+                            icon="book"
+                            size="md"
+                            tone="outline"
+                            label={`${spec.fnName} 사용 가이드`}
+                            onClick={() => {
+                              setSelKey(k);
+                              setGuideOpen(true);
+                            }}
+                          />
+                        </RowActions>
                       </li>
                     );
                   })}
                 </ul>
-                <Field label="실행할 생성 코드 레벨">
-                  <ChipGroup options={LEVELS.map((l) => ({ value: l, label: `L${l}` }))} value={level} onChange={(l) => setLevel(l as Level)} />
-                </Field>
               </Section>
 
               <Section
@@ -360,7 +354,7 @@ export function ApiTestPage() {
                           <th className="font-semi py-1">시나리오</th>
                           <th className="font-semi py-1">HTTP</th>
                           <th className="font-semi py-1">결과</th>
-                          <th className="hidden sm:table-cell font-semi py-1">오류 타입</th>
+                          <th className="hidden md:table-cell font-semi py-1">오류 타입</th>
                           <th className="font-semi py-1 text-right">시간</th>
                         </tr>
                       </thead>
@@ -388,7 +382,7 @@ export function ApiTestPage() {
                                   <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
                                 )}
                               </td>
-                              <td className="hidden sm:table-cell py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
+                              <td className="hidden md:table-cell py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
                               <td className="py-1.5 text-right text-2xs text-gray-500">{r.ms}ms</td>
                             </tr>
                           );
@@ -430,7 +424,7 @@ export function ApiTestPage() {
                             <span className="text-gray-500">L{r.level} · {r.scenario === 'real' ? '실제 서버' : SCENARIOS.find((s) => s.id === r.scenario)?.label}</span>
                             <span className="flex-1" />
                             <span className="font-mono text-gray-500">{r.error?.name ?? `HTTP ${r.exchanges[r.exchanges.length - 1]?.status ?? '-'}`}</span>
-                            <span className="hidden sm:inline text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
+                            <span className="hidden md:inline text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
                           </button>
                         </li>
                       ))}

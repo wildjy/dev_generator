@@ -8,21 +8,12 @@ import { PlannedPage } from '@/pages/planned';
 import { SwaggerPage } from '@/pages/swagger';
 import { MENU_ITEMS, type MenuItem } from '@/shared/config/menu';
 import { loadRaw, save } from '@/shared/lib/io';
-import { cn } from '@/shared/ui';
+import { cn, Icon, ScrollTopButton } from '@/shared/ui';
 import { ButtonLink } from '@/shared/ui/sharedUI/Button';
 import { MenuDrawer } from '@/widgets/app-menu';
 import { IconGallery } from '@/widgets/icon-gallery';
 import { GENERATORS } from './registry';
 
-const IconSvg = ({ d, className }: { d: string; className?: string }) => (
-  <svg viewBox="0 0 24 24" className={cn('w-5 h-5', className)} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d={d} />
-  </svg>
-);
-const ICON_MENU = 'M4 6h16M4 12h16M4 18h16';
-const ICON_SUN = 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m11.32 0 1.41 1.41M4.93 4.93l1.41 1.41M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z';
-const ICON_BOOK = 'M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2Zm0 0v14';
-const ICON_MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z';
 
 /** 주소의 해시 `#/메뉴id` (menuHref 링크) → 메뉴 id, 없거나 모르는 id 면 null */
 const menuFromHash = () => {
@@ -119,11 +110,11 @@ export default function App() {
 
   return (
     <div className="app min-h-screen flex flex-col">
-      <header ref={headerRef} className="sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-5 py-2 sm:py-2.5 bg-[#151a26] text-white">
+      <header ref={headerRef} className="sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 md:px-5 py-2 md:py-2.5 bg-[#151a26] text-white">
         <ButtonLink tag="a" href={menuHref(API_QUERY_ID)} mode="text" title="API 연동으로 이동" addClass={headerLogo}>
           <b className="text-md text-white whitespace-nowrap group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
           {/* 부제는 모바일에서 숨김 — 헤더를 한 줄로 */}
-          <span className="hidden sm:inline text-3xs md:text-2xs text-[#9aa3b5] break-keep">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
+          <span className="hidden md:inline text-2xs text-[#9aa3b5] break-keep">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
         </ButtonLink>
         <span className="hidden md:flex items-center gap-2 pl-4 border-l border-[#2c3447] text-sm text-[#c9d1e3]">
           {item.step && <span className="px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
@@ -134,15 +125,15 @@ export default function App() {
         {/* 버튼 묶음 — 자리가 모자라면 묶음째 다음 줄(오른쪽 정렬)로 */}
         <span className="ml-auto flex shrink-0 items-center gap-2">
           <ButtonLink tag="a" href={menuHref('guide')} mode="text" aria-label="사용 설명서" addClass={cn(headerLink, item.id === 'guide' && 'border-[#4a5570] text-white')}>
-            <IconSvg d={ICON_BOOK} className="w-4 h-4" />
-            <span className="hidden sm:inline">설명서</span>
+            <Icon name="book" size="sm" />
+            <span className="hidden md:inline">설명서</span>
           </ButtonLink>
           <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
-            <IconSvg d={dark ? ICON_SUN : ICON_MOON} className="w-4 h-4" />
-            <span className="hidden sm:inline">{dark ? '라이트' : '다크'}</span>
+            <Icon name={dark ? 'sun' : 'moon'} size="sm" />
+            <span className="hidden md:inline">{dark ? '라이트' : '다크'}</span>
           </button>
           <button type="button" className={headerBtn} onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
-            <IconSvg d={ICON_MENU} className="w-4 h-4" />
+            <Icon name="menu" size="sm" />
             메뉴
           </button>
         </span>
@@ -150,6 +141,7 @@ export default function App() {
       <MenuDrawer open={menuOpen} active={item.id} onSelect={select} onClose={() => setMenuOpen(false)} />
       <IconGallery open={iconsOpen} onClose={() => setIconsOpen(false)} />
       {page}
+      <ScrollTopButton />
     </div>
   );
 }
