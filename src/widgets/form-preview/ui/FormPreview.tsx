@@ -85,6 +85,7 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
       </div>
       <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
         <li>※ 같은 레벨의 1단계 코드와 함께 브라우저에서 실행합니다. 요청은 목 서버로 가고, 응답은 API 의 응답 예시입니다.</li>
+        <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 실제 값으로 보려면 "실행 테스트 ▶" 에서 실제 서버로 실행한 뒤 "받은 응답을 응답 예시로 저장" 하세요.</li>
         {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보이고, L3 까지는 화면 위 오류 문구로만 보입니다.</li>}
         {Object.keys(rt.props).map((k) => (
           <li key={k}>

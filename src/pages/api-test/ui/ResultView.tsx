@@ -26,6 +26,8 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
   /** 응답 전체 모양부터 다른 경우 (객체라던 응답이 배열 등) — 실사용 화면이 값을 하나도 못 그린다 */
   const rootBad = r.typeRows?.find((x) => x.path === '(응답 전체)' && x.status === 'type');
   const canApply = !!onApply && r.ok && r.scenario === 'real' && typeBad;
+  /** 타입은 맞지만 실제 값(행 수 · 값)을 응답 예시로 — 목 서버 · 상태 · 폼 미리 보기가 실제 값으로 그린다 (Swagger 예시는 배열마다 1건) */
+  const canKeep = !!onApply && r.ok && r.scenario === 'real' && !!r.typeRows && !typeBad;
   return (
     <div className="flex flex-col gap-3">
       {/* 요약 */}
@@ -138,6 +140,20 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
                   </ToolButton>
                   {applied === 'ok' && <span className="text-xs text-[#1d7a46]">반영했습니다 ✓ 테스트 실행 ▶ 을 다시 누르면 새 타입으로 검사하고 실사용 화면을 그립니다.</span>}
                   {applied === 'fail' && <span className="text-xs text-red-700">반영하지 못했습니다 (응답 본문이 JSON 이 아니거나 API 를 찾지 못함).</span>}
+                </span>
+              </div>
+            </Notice>
+          )}
+          {canKeep && (
+            <Notice tone="info">
+              <div className="flex flex-col gap-2">
+                <span>타입은 응답 예시와 같습니다. 받은 값을 응답 예시로 저장하면 목 서버 · 실사용 화면 · 상태 · 폼 미리 보기가 이 값(배열은 앞 20건)으로 그립니다 ("API 연동" 의 쌓기 목록에도 저장).</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <ToolButton addClass="h-8 text-xs" disabled={applied === 'ok'} onClick={() => setApplied(onApply(r) ? 'ok' : 'fail')}>
+                    받은 응답을 응답 예시로 저장
+                  </ToolButton>
+                  {applied === 'ok' && <span className="text-xs text-[#1d7a46]">저장했습니다 ✓ 상태 · 폼 미리 보기도 이 값으로 그립니다.</span>}
+                  {applied === 'fail' && <span className="text-xs text-red-700">저장하지 못했습니다 (응답 본문이 JSON 이 아니거나 API 를 찾지 못함).</span>}
                 </span>
               </div>
             </Notice>
