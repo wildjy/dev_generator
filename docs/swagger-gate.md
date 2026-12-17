@@ -12,13 +12,20 @@
 Swagger 문서 · 실제 API 서버
 ```
 
-## 게이트 (`scripts/gate.mjs`)
+## 게이트 (`scripts/gate.mjs` · `scripts/gate-core.mjs`)
 
 ```bash
-npm run gate                       # 빌드(pregate) 후 게이트 시작 · 브라우저 자동 열기 (--open)
+npm run gate                       # 빌드(pregate) 후 게이트 시작 · 브라우저 자동 열기 (--open) — 실사용
 GATE_PORT=5190 npm run gate        # 포트 변경
+npm run dev                        # 개발 서버(http://127.0.0.1:5173)에도 같은 중계가 붙음 — 프레임 개발용, 저장하면 바로 반영(HMR)
 ```
 
+| 상황 | 쓰는 것 | 반영 |
+|---|---|---|
+| 실사용 (API 연동 · 테스트 · Swagger) | `npm run gate` — 빌드한 `dist/index.html` | 소스를 고쳐도 자동 반영 안 됨. 게이트를 켠 채 `npm run build` 후 새로고침 (요청마다 `dist/index.html` 을 새로 읽음) |
+| 프레임 개발 | `npm run dev` — Vite 개발 서버 + 게이트 중계(`vite.config.ts` 의 `devGate`) | 저장하면 바로 반영, 화면 상태 유지. 마무리 전에 `npm run build` 결과(게이트)로 한 번 확인 |
+
+- 중계 · 토큰 · 쿠키 보관은 `gate-core.mjs` 의 `createGate({ port })` 하나 — `handle(req, res)`(`/__gate/*` 처리, 아니면 false), `inject(html)`(`window.__GATE__` 넣기). `gate.mjs` 는 정적 파일 제공 + 이것, 개발 서버는 미들웨어 + `transformIndexHtml` 로 같은 것을 쓴다 (`apply: 'serve'` 라 빌드에는 안 들어감). 개발 서버는 `127.0.0.1` 에만 열린다.
 - Node 기본 모듈만 쓴다 (의존성 없음, Node 18+ 의 `fetch`).
 - `GET /` → `dist/index.html` 에 `<script>window.__GATE__={token,port,version}</script>` 를 넣어 준다. 그 밖의 경로는 `dist/` 정적 파일 (상위 폴더 접근 차단).
 - 게이트 API (모두 `x-gate-token` 필요, Origin 이 있으면 `http://127.0.0.1:<port>` · `http://localhost:<port>` 만):

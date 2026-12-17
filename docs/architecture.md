@@ -164,6 +164,7 @@ interface Generator<Input, Settings> {
 
 - `npm run build` = `tsc -b` + `vite build` → `dist/index.html` (JS · CSS 인라인, 약 1,560KB / gzip 445KB) + `dist/fonts` · `dist/icons`.
 - `npm run dev` · `npm run gate` 는 `predev` · `pregate` 로 빌드를 먼저 실행한다 (게이트는 `dist/index.html` 을 제공하므로 항상 최신 빌드로 열린다). 그래서 실행할 때마다 `dist/` 가 바뀐다.
+- 개발 서버(`npm run dev`)에도 게이트 중계가 붙어 있다 (`vite.config.ts` 의 `devGate`, `scripts/gate-core.mjs`) — 프레임 개발은 dev(바로 반영 · 실제 서버 호출), 실사용은 gate(빌드 결과).
 - 폐쇄망 PC 에는 `dist` 폴더만 복사해 `index.html` 을 더블클릭(`file://`)해도 동작한다. `dist/` 는 저장소에 커밋한다.
 - `@/` 별칭 = `src/`, `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체 (`vite.config.ts`, `tsconfig.json`).
 - 번들 크기의 대부분은 API 테스트용 `sucrase`(TS → JS 변환) · `ky` · `query-core`, 상태 · 폼 미리 보기용 zod · react-hook-form · Redux Toolkit · react-redux · zustand (약 330KB).
