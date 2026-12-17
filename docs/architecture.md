@@ -236,9 +236,9 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 값 타입 · 위치 선택지 `PARAM_TYPE_OPTIONS` · `paramInOptions(method)` | `entities/api/model/constants.ts` | API 연동 파라미터 표 · 상태 · 폼 입력칸 |
 | 저장소 읽기 · 쓰기 `loadApiStack` · `loadApiInput` · `loadApiSettings` · `patchApiSettings` · `save…` (기본값 합치기 포함) | `entities/api/model/store.ts` | API 테스트 · Swagger 연결 · 상태 · 폼 · 미리 보기 |
 
-### 아이콘 목록 (`ICON` — 24×24 선 아이콘, 글자색 따름)
+### 아이콘 목록 (`ICON` — 24×24, 글자색 따름)
 
-새 SVG 아이콘은 화면 파일에 그리지 않고 `ICON` 에 path 를 더한 뒤 여기 한 줄 적는다.
+새 SVG 아이콘은 화면 파일에 그리지 않고 `ICON` 에 더한 뒤 여기 한 줄 적는다. 값이 글자면 선 path 하나, 배열이면 여러 겹(`IconPart` — `fill` 채움 · `opacity` 옅게)으로 꾸민 아이콘. 크기 `size` xs 14 · sm 16 · md 20 · lg 24px.
 
 | 이름 | 모양 | 쓰는 곳 |
 |---|---|---|
@@ -248,7 +248,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | `up` · `down` | 위 · 아래 화살표 | 목록 행 순서 (`RowActions`) |
 | `close` | ✕ | 목록에서 빼기 (`RemoveButton`) |
 | `top` | 막대 + 위 화살표 | 맨 위로 (`ScrollTopButton`) |
-| `play` | 오른쪽 삼각형 | 실행 · 진행 (글자 ▶ 대신 — Swagger "연결") |
+| `play` | 배지형 — 옅은 원판 + 고리 + 둥근 채운 삼각형 (여러 겹) | 실행 · 진행 (글자 ▶ 대신 — Swagger "연결") |
 
 - `api-query:*` 키를 `loadRaw` · `save` 로 바로 읽고 쓰지 말고 `entities/api` 의 저장소 도우미를 쓴다 (예전 버전 값에 빠진 필드를 기본값으로 채우는 규칙이 한 곳에 있음).
 - 메서드 목록 · 정규식을 직접 적지 않는다 (`METHODS` · `METHOD_PATTERN`). 생성 규칙(`features/*/lib`)도 같다.
