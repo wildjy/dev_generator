@@ -101,7 +101,7 @@ export function useSwaggerConnect() {
     setDoc(u ? loadDoc(p, u) : null);
     setSelected([]);
     setPreviewKey('');
-    setMsg(u ? null : { tone: 'info', items: ['새 Swagger 주소를 입력하고 "연결 ▶" 또는 "주소 추가" 를 누르세요.'] });
+    setMsg(u ? null : { tone: 'info', items: ['새 Swagger 주소를 입력하고 "연결" 또는 "주소 추가" 를 누르세요.'] });
   };
   /** 입력한 주소를 목록에 추가 (연결은 하지 않음) */
   const addSpecUrl = () => {
@@ -111,7 +111,7 @@ export function useSwaggerConnect() {
     const p = withSpecUrl(prof, u);
     setProf(p);
     persist(p);
-    setMsg({ tone: 'info', items: [`Swagger 주소를 추가했습니다 (${(p.specUrls ?? []).length}개). "연결 ▶" 을 누르면 이 주소의 문서를 불러옵니다.`] });
+    setMsg({ tone: 'info', items: [`Swagger 주소를 추가했습니다 (${(p.specUrls ?? []).length}개). "연결" 을 누르면 이 주소의 문서를 불러옵니다.`] });
   };
   /** 고른 주소를 목록에서 빼기 (받아 둔 문서도 지움) */
   const removeSpecUrl = () => {
@@ -188,13 +188,13 @@ export function useSwaggerConnect() {
     }
   };
 
-  /** 연결 끊기 — 받아 둔 문서만 지운다 (주소 · 연결 정보 · 쌓은 API 는 그대로, "연결 ▶" 으로 다시 불러옴). API 연동의 Swagger API 드롭다운도 문서가 없으면 숨는다 */
+  /** 연결 끊기 — 받아 둔 문서만 지운다 (주소 · 연결 정보 · 쌓은 API 는 그대로, "연결" 으로 다시 불러옴). API 연동의 Swagger API 드롭다운도 문서가 없으면 숨는다 */
   const disconnect = () => {
     remove(STORAGE_KEY.swagger.doc(prof.id, prof.specUrl.trim() || undefined));
     setDoc(null);
     setSelected([]);
     setPreviewKey('');
-    setMsg({ tone: 'info', items: ['연결을 끊었습니다 (받아 둔 문서를 지움). 주소 · 연결 정보 · 쌓은 API 는 그대로이고, "연결 ▶" 으로 다시 불러옵니다.'] });
+    setMsg({ tone: 'info', items: ['연결을 끊었습니다 (받아 둔 문서를 지움). 주소 · 연결 정보 · 쌓은 API 는 그대로이고, "연결" 으로 다시 불러옵니다.'] });
   };
 
   const loadFile = async () => {

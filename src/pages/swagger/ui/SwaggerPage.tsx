@@ -3,7 +3,7 @@
  * 게이트로 Swagger(OpenAPI) 문서를 불러와 API 를 고르면, "API 연동" 입력값(주소 · 파라미터 · 요청/응답 구조)을 자동으로 채워 쌓는다.
  * 연결 정보(프로필)와 문서는 이 PC 의 브라우저 저장소에만 남는다.
  */
-import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PARAM_TONE, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PARAM_TONE, IconLabel, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
 import { apiItemKey } from '@/features/api-codegen';
 import { METHODS } from '@/entities/api';
 import { hostOf } from '@/shared/lib/url';
@@ -90,14 +90,14 @@ export function SwaggerPage() {
             </Field>
           </div>
           <div className="flex flex-wrap gap-2">
-            {/* 연결되면(문서를 받아 두면) 같은 자리에 "연결 끊기" — 끊은 뒤 다시 "연결 ▶" */}
+            {/* 연결되면(문서를 받아 두면) 같은 자리에 "연결 끊기" — 끊은 뒤 다시 "연결" */}
             {doc ? (
               <PrimaryButton mode="tertiary" onClick={disconnect}>
                 연결 끊기
               </PrimaryButton>
             ) : (
               <PrimaryButton onClick={connect} disabled={loading === 'connect'}>
-                {loading === 'connect' ? '불러오는 중…' : '연결 ▶'}
+                {loading === 'connect' ? '불러오는 중…' : <IconLabel icon="play">연결</IconLabel>}
               </PrimaryButton>
             )}
             <ToolButton onClick={saveProfile}>연결 정보 저장</ToolButton>
