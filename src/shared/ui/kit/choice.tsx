@@ -115,6 +115,9 @@ export function DropSelect<T extends string>({ value, options, onChange, placeho
     <div
       className={cn(
         'min-w-0 [&_[role=combobox][aria-expanded=false]>div]:hidden',
+        // 펼친 목록 여백 — sharedUI 가 닫힌 상자 클래스(px-3 pr-9 py-1.5, pr-9 = 화살표 자리)를 항목에도 붙여 모바일에서 넓으므로
+        // md 미만은 목록 p-1.5 · 항목 px-2.5 py-1.5 로 줄인다 (md 이상은 sharedUI 그대로: 목록 p-3 · 항목 px-3 pr-9)
+        '[&_[role=listbox]]:p-1.5 md:[&_[role=listbox]]:p-3 [&_[role=option]]:px-2.5 [&_[role=option]]:py-1.5 md:[&_[role=option]]:pl-3 md:[&_[role=option]]:pr-9',
         float
           ? '[&_.inner-box]:max-h-[28rem] [&_[role=combobox]>div]:absolute [&_[role=combobox]>div]:z-30 [&_[role=combobox]>div]:top-full [&_[role=combobox]>div]:left-0 [&_[role=combobox]>div]:mt-1 [&_[role=combobox]>div]:shadow-lg [&_[role=combobox]>div]:w-full md:[&_[role=combobox]>div]:w-[min(40rem,92vw)]'
           : '[&_.inner-box]:max-h-[18rem] [&_[role=combobox]>div]:relative [&_[role=combobox]>div]:mt-1',
