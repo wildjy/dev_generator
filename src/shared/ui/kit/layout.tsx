@@ -25,8 +25,9 @@ export function Section({
   children: ReactNode;
 }) {
   const c = SECTION_TONE[tone];
+  // 안의 드롭다운(DropSelect float)이 열려 있는 동안은 overflow-visible — 펼친 목록이 섹션 밖으로 나가도 잘리지 않게
   return (
-    <section className={cn('bg-white border border-grayBlue-200 border-l-4 rounded-xl overflow-hidden', c.bar)}>
+    <section className={cn('bg-white border border-grayBlue-200 border-l-4 rounded-xl overflow-hidden has-[[role=combobox][aria-expanded=true]]:overflow-visible', c.bar)}>
       {/* 머리 — 격자: 1줄 = 번호 · 제목 | 버튼 묶음(aside), 2줄 = 설명.
           모바일은 설명이 한 줄 전체를 쓰고(버튼 옆에 좁게 끼지 않게), md 이상은 제목 밑(버튼은 두 줄에 걸침).
           제목 칸은 최소 8rem — 버튼이 많으면 버튼끼리 줄바꿈 */}

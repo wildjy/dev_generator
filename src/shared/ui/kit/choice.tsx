@@ -135,10 +135,10 @@ export function DropSelect<T extends string>({ value, options, onChange, placeho
   );
 }
 
-/** ApiSelect 항목 표시 — ⚠ 필요(warn) · ✓ 쌓임(ok) · deprecated(muted) 같은 작은 배지 */
+/** ApiSelect 항목 표시 — ⚠ 필요(required) · ⚠ 권장(recommend) · ✓ 쌓임(ok) · deprecated(muted) 같은 작은 배지 (상단 예시 드롭다운과 같은 모양) */
 export interface ApiSelectMark {
   text: string;
-  tone: 'warn' | 'ok' | 'muted';
+  tone: 'required' | 'recommend' | 'ok' | 'muted';
 }
 export interface ApiSelectOption<T extends string> {
   value: T;
@@ -148,30 +148,36 @@ export interface ApiSelectOption<T extends string> {
   marks?: ApiSelectMark[];
 }
 const MARK_TONE: Record<ApiSelectMark['tone'], string> = {
-  warn: 'bg-amber-50 text-amber-800 border-amber-200',
-  ok: 'bg-teal-50 text-teal-700 border-teal-200',
-  muted: 'bg-gray-100 text-gray-500 border-gray-200',
+  required: 'bg-red-90 text-red-20 ring-1 ring-red-30',
+  recommend: 'bg-[#fff7e6] text-[#8a5a00] ring-1 ring-[#f5c46b]',
+  ok: 'bg-teal-50 text-teal-700 ring-1 ring-teal-200',
+  muted: 'bg-gray-100 text-gray-500 ring-1 ring-gray-200',
 };
 
 /**
- * API 고르기 드롭다운 (공통) — 항목은 메서드 표시 · 표시 배지 · 경로만. 설명은 고른 뒤 쓰는 쪽에서 아래에 보여 준다.
- * "API 연동" 의 Swagger API 고르기 · "상태 · 폼" 의 API 가져오기가 같이 쓴다. 나머지 속성은 DropSelect 와 같다.
+ * API 고르기 드롭다운 (공통) — 항목은 표시 배지 · 메서드 표시 · 경로만. 설명은 고른 뒤 쓰는 쪽에서 아래에 보여 준다.
+ * "API 연동" 의 Swagger API 고르기 · "상태 · 폼" 의 API 가져오기가 같이 쓴다.
+ * 상단 예시 드롭다운(SamplePicker)과 같은 형태 — 닫힌 상자는 한 줄(singleLine), 펼친 목록은 떠서(float) 자리를 차지하지 않는다 (목록 넓이도 같음: 모바일 상자 넓이, sm 이상 40rem · 최대 92vw).
+ * Section(overflow-hidden) 안에서도 잘리지 않게 Section 은 안의 드롭다운이 열려 있는 동안 overflow-visible.
  */
-export function ApiSelect<T extends string>({ options, ...props }: Omit<DropSelectProps<T>, 'options'> & { options: ApiSelectOption<T>[] }) {
+export function ApiSelect<T extends string>({ options, float = true, singleLine = true, addClass, ...props }: Omit<DropSelectProps<T>, 'options'> & { options: ApiSelectOption<T>[] }) {
   return (
     <DropSelect
       {...props}
+      float={float}
+      singleLine={singleLine}
+      addClass={addClass}
       options={options.map((o) => ({
         value: o.value,
         label: o.path,
         lead: (
-          <span className="inline-flex flex-wrap items-center gap-1">
-            <MethodPill method={o.method} />
+          <span className="flex flex-wrap items-center gap-1.5">
             {o.marks?.map((m) => (
-              <span key={m.text} className={cn('px-1.5 py-px rounded border text-3xs md:text-2xs font-semi whitespace-nowrap', MARK_TONE[m.tone])}>
+              <span key={m.text} className={cn('rounded px-1.5 py-0.5 text-2xs font-bold whitespace-nowrap', MARK_TONE[m.tone])}>
                 {m.text}
               </span>
             ))}
+            <MethodPill method={o.method} />
           </span>
         ),
       }))}
