@@ -87,6 +87,7 @@ export function RowActions({
   removeTitle,
   name,
   size,
+  moveOnDesktop,
   addClass,
   children,
 }: {
@@ -97,6 +98,8 @@ export function RowActions({
   removeTitle?: string;
   /** 읽어 주기용 이름 — "getProducts 위로" */
   name?: string;
+  /** ↑↓ 를 md 이상에서만 (모바일은 끌어서 옮기기 — useDragReorder) */
+  moveOnDesktop?: boolean;
   addClass?: string;
   children?: ReactNode;
 } & Pick<IconButtonVariant, 'size'>) {
@@ -106,8 +109,8 @@ export function RowActions({
       {children}
       {onMove && (
         <>
-          <IconButton icon="up" label={`${pre}위로`} size={size} disabled={first} onClick={() => onMove(-1)} />
-          <IconButton icon="down" label={`${pre}아래로`} size={size} disabled={last} onClick={() => onMove(1)} />
+          <IconButton icon="up" label={`${pre}위로`} size={size} addClass={cn(moveOnDesktop && 'hidden md:inline-flex')} disabled={first} onClick={() => onMove(-1)} />
+          <IconButton icon="down" label={`${pre}아래로`} size={size} addClass={cn(moveOnDesktop && 'hidden md:inline-flex')} disabled={last} onClick={() => onMove(1)} />
         </>
       )}
       {onRemove && <RemoveButton title={removeTitle ? `${pre}${removeTitle}` : `${pre}삭제`} size={size} onClick={onRemove} />}

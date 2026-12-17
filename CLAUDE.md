@@ -12,5 +12,6 @@
 - **공통 UI 모양은 cva 변형으로**: kit 컴포넌트의 크기 · 색 · 상태는 `class-variance-authority` 의 `cva` 로 변형(`xxxVariants`)을 만들고 `VariantProps` 로 속성 타입을 잡는다. 화면 파일에서 같은 클래스 묶음을 다시 적지 않는다.
 - **모바일 = md(768px) 미만**: 화면 너비로 나누는 클래스는 `md:` (기본 = 모바일, `md:` = 태블릿 · PC), JS 는 `MOBILE_QUERY`. `sm:`(480px)은 sharedUI 크기 되돌리기에만 쓴다.
 - **FSD 구조** (app › pages › widgets › features › entities › shared): 아래 계층만 import, 다른 슬라이스는 공개 API(`index.ts`)로만. `npm run check:fsd` 로 검사.
-- 생성 규칙 · 변환기를 바꾸면 `npm run verify`, 화면을 바꾸면 라이트 · 다크로 브라우저 확인.
-- **작업을 마치면 문서를 갱신한다** — `.claude/skills/update-docs/SKILL.md` 절차 (changelog · 해당 문서 · `docs/README.md` 의 문서 기준 커밋).
+- 생성 규칙 · 변환기를 바꾸면 `npm run verify`, 화면을 바꾸면 라이트 · 다크로 브라우저 확인 — 수치 점검(가로 넘침 · 콘솔 오류 · 요소 개수)을 먼저 하고, 모양을 꼭 봐야 하는 곳만 1~2장 찍어 본다.
+- **작업을 마치면 문서를 갱신한다** — `.claude/skills/update-docs/SKILL.md` 절차 (changelog · 해당 문서 · `docs/README.md` 의 문서 기준 커밋). 짧게.
+- **앱 안 사용 설명서(`src/pages/guide/model/content.ts`)와 이미지(`npm run guide:shots`)는 사용자가 요청할 때만 갱신한다** (토큰 절약). 평소에는 changelog 항목에 `설명서 반영 대기:` 한 줄(고칠 문구 · 다시 찍을 이미지 번호)만 남기고, 요청이 오면 대기 항목을 모아 한 번에 반영한다.

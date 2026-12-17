@@ -17,12 +17,12 @@ import { Card, Mini } from './parts/Display';
 import { ResultView } from './ResultView';
 import { UsagePanel } from './UsagePanel';
 import { useApiTester } from '../model/useApiTester';
+import { useDragReorder } from '@/shared/lib/useDragReorder';
 
 export function ApiTestPage() {
   const { runSeq, applyRealResponse, saveState, saveTexts, unsaveTexts, moveApi, removeApi, resultTab, setResultTab, usageFlavor, setUsageFlavor, usageDelay, setUsageDelay, lastRun, prefixNotInUrl, clearPrefix, settings, stack, level, setLevel, setSelKey, mode, setMode, scenario, setScenario, baseUrl, setBaseUrl, headersText, setHeadersText, textsByApi, setTextsByApi, history, setHistory, shown, setShown, matrix, setMatrix, running, formErrors, showCode, setShowCode, all, files, cur, texts, setText, run, runAll, current, apiFile } = useApiTester();
-  /** 쌓인 API 끌어 놓기 — 잡은 자리 · 놓을 자리 */
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dragOver, setDragOver] = useState<number | null>(null);
+  /** 쌓인 API 끌어서 순서 바꾸기 — 손잡이 ⠿ 를 마우스 · 터치로 (모바일은 ↑↓ 대신 이것) */
+  const drag = useDragReorder(moveApi);
   /** 사용 가이드 팝업 */
   const [guideOpen, setGuideOpen] = useState(false);
   const guide = useMemo(() => buildApiGuide(cur.input, cur.spec), [cur.input, cur.spec]);
@@ -60,7 +60,7 @@ export function ApiTestPage() {
               <Section step={1} tone="blue" title="테스트할 API" desc={stack.length ? `"API 연동" 에서 쌓은 API ${stack.length}개` : '쌓인 API 가 없어 "API 연동" 의 현재 입력을 씁니다.'}>
                 {stack.length > 0 && (
                   <p className="text-2xs text-gray-500">
-                    {stack.length > 1 ? '끌어 놓거나 ↑ ↓ 로 순서를 바꾸고, ' : ''}✕ 로 목록에서 뺍니다 ("API 연동" 의 쌓인 목록 · 출력 순서도 같이 바뀝니다). 책 아이콘은 사용 가이드입니다.
+                    {stack.length > 1 ? '⠿ 를 잡고 끌거나(모바일은 터치로 끌기) ↑ ↓ 로 순서를 바꾸고, ' : ''}✕ 로 목록에서 뺍니다 ("API 연동" 의 쌓인 목록 · 출력 순서도 같이 바뀝니다). 책 아이콘은 사용 가이드입니다.
                   </p>
                 )}
                 <Field label="실행할 생성 코드 레벨">
@@ -74,31 +74,11 @@ export function ApiTestPage() {
                     return (
                       <li
                         key={k}
-                        draggable={movable}
-                        onDragStart={(e) => {
-                          e.dataTransfer.effectAllowed = 'move';
-                          e.dataTransfer.setData('text/plain', String(i));
-                          setDragFrom(i);
-                        }}
-                        onDragOver={(e) => {
-                          if (dragFrom === null) return;
-                          e.preventDefault();
-                          setDragOver(i);
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          if (dragFrom !== null) moveApi(dragFrom, i);
-                          setDragFrom(null);
-                          setDragOver(null);
-                        }}
-                        onDragEnd={() => {
-                          setDragFrom(null);
-                          setDragOver(null);
-                        }}
-                        className={cn('flex items-center gap-1 rounded-lg', dragFrom === i && 'opacity-50', dragOver === i && dragFrom !== null && dragFrom !== i && 'ring-2 ring-blue-800')}
+                        {...drag.itemProps(i)}
+                        className={cn('flex items-center gap-1 rounded-lg', drag.from === i && 'opacity-50', drag.over === i && drag.dragging && drag.from !== i && 'ring-2 ring-blue-800')}
                       >
                         {movable && (
-                          <span className="hidden md:inline cursor-grab select-none px-0.5 text-gray-400" title="끌어서 순서 바꾸기" aria-hidden>
+                          <span {...drag.handleProps(i)} className={cn('flex h-8 w-6 shrink-0 select-none items-center justify-center rounded text-gray-400 hover:bg-grayBlue-100', drag.dragging ? 'cursor-grabbing' : 'cursor-grab')} title="끌어서 순서 바꾸기" aria-hidden>
                             ⠿
                           </span>
                         )}
@@ -125,6 +105,7 @@ export function ApiTestPage() {
                           onMove={movable ? (d) => moveApi(i, i + d) : undefined}
                           onRemove={stack.length > 0 ? () => removeApi(i) : undefined}
                           removeTitle="목록에서 빼기"
+                          moveOnDesktop
                         >
                           <IconButton
                             icon="book"
