@@ -1,12 +1,20 @@
 /**
- * 선 아이콘 (공통) — 24×24 viewBox 의 path 하나, 글자색(currentColor)을 따른다.
- * 헤더(설명서 · 다크 · 메뉴) · 목록 행 버튼(가이드 · 위 · 아래 · 빼기) · 맨 위로 버튼이 같이 쓴다.
- * 새 아이콘은 여기 ICON 에 path 를 더해 쓴다 (화면 파일에 svg 를 따로 그리지 않는다). 목록은 docs/architecture.md "아이콘 목록" 에도 적는다.
+ * 아이콘 (공통) — 24×24 viewBox, 글자색(currentColor)을 따른다 (라이트 · 다크 · 버튼 색 그대로).
+ * 값이 글자면 선 path 하나, 배열이면 여러 겹(IconPart — 채움 · 투명도)으로 그린다 (배지형 등 꾸민 아이콘).
+ * 헤더(설명서 · 다크 · 메뉴) · 목록 행 버튼(가이드 · 위 · 아래 · 빼기) · 맨 위로 · 진행 버튼이 같이 쓴다.
+ * 새 아이콘은 여기 ICON 에 더해 쓴다 (화면 파일에 svg 를 따로 그리지 않는다). 목록은 docs/architecture.md "아이콘 목록" 에도 적는다.
  * 버튼 글자 옆에 붙일 때는 IconLabel (글자 · 아이콘 간격 · 세로 맞춤 공통).
  */
 import type { ReactNode } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../sharedUI/common/cn';
+
+/** 여러 겹 아이콘의 한 겹 — fill 이면 채움(선 없음), 아니면 선. opacity 로 옅게 */
+export interface IconPart {
+  d: string;
+  fill?: boolean;
+  opacity?: number;
+}
 
 export const ICON = {
   menu: 'M4 6h16M4 12h16M4 18h16',
@@ -19,31 +27,39 @@ export const ICON = {
   close: 'M6 6l12 12M18 6 6 18',
   /** 맨 위로 — 위 막대 + 화살표 */
   top: 'M5 4h14M12 20V9m-6 6 6-6 6 6',
-  /** 실행 · 진행 — 글자 ▶ 대신 (연결 등) */
-  play: 'M8 5.5v13l10-6.5-10-6.5Z',
-} as const;
+  /** 실행 · 진행 (글자 ▶ 대신) — 옅은 원판 + 고리 + 모서리 둥근 채운 삼각형 (배지형) */
+  play: [
+    { d: 'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19Z', fill: true, opacity: 0.18 },
+    { d: 'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19Z', opacity: 0.55 },
+    { d: 'M10 8.3v7.4c0 .75.82 1.2 1.45.8l5.7-3.7a.95.95 0 0 0 0-1.6l-5.7-3.7c-.63-.4-1.45.05-1.45.8Z', fill: true },
+  ],
+} as const satisfies Record<string, string | readonly IconPart[]>;
+export type IconName = keyof typeof ICON;
 /** 아이콘 이름 목록 (문서 · 점검용) */
 export const ICON_NAMES = Object.keys(ICON) as IconName[];
-export type IconName = keyof typeof ICON;
 
 export const iconVariants = cva('shrink-0', {
   variants: {
-    size: { xs: 'w-3.5 h-3.5', sm: 'w-4 h-4', md: 'w-5 h-5' },
+    size: { xs: 'w-3.5 h-3.5', sm: 'w-4 h-4', md: 'w-5 h-5', lg: 'w-6 h-6' },
   },
   defaultVariants: { size: 'md' },
 });
 
 /** 아이콘 하나 (장식 — 뜻은 감싼 버튼의 aria-label 로) */
 export function Icon({ name, size, addClass }: { name: IconName; addClass?: string } & VariantProps<typeof iconVariants>) {
+  const def: string | readonly IconPart[] = ICON[name];
+  const parts: readonly IconPart[] = typeof def === 'string' ? [{ d: def }] : def;
   return (
     <svg viewBox="0 0 24 24" className={cn(iconVariants({ size }), addClass)} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={ICON[name]} />
+      {parts.map((p, i) => (
+        <path key={i} d={p.d} fill={p.fill ? 'currentColor' : undefined} stroke={p.fill ? 'none' : undefined} opacity={p.opacity} />
+      ))}
     </svg>
   );
 }
 
 /** 글자 + 아이콘 (버튼 · 링크 안) — at: 아이콘 위치(뒤 = 진행 ▶ 자리, 앞 = 종류 표시) */
-export function IconLabel({ icon, children, at = 'end', size = 'sm' }: { icon: IconName; children: ReactNode; at?: 'start' | 'end' } & VariantProps<typeof iconVariants>) {
+export function IconLabel({ icon, children, at = 'end', size = 'md' }: { icon: IconName; children: ReactNode; at?: 'start' | 'end' } & VariantProps<typeof iconVariants>) {
   const i = <Icon name={icon} size={size} />;
   return (
     <span className="inline-flex items-center gap-1.5">
