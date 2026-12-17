@@ -3,7 +3,7 @@ import { DEFAULT_TEST_SERVER, STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey, generateApiStack } from '@/features/api-codegen';
-import { type ApiInput, type ApiSettings, buildSpec, defaultApiInput, defaultApiSettings, prefixMissing } from '@/entities/api';
+import { type ApiInput, type ApiSettings, buildSpec, loadApiInput, loadApiSettings, loadApiStack, patchApiSettings, prefixMissing, saveApiInput, saveApiStack } from '@/entities/api';
 import { checkType, type PreviewOptions, type RunResult, runTest, type Scenario, SCENARIOS, type UsageFlavor } from '@/features/api-test';
 import type { Texts } from './types';
 import { initialTexts, toValues } from '../lib/values';
@@ -20,26 +20,24 @@ import { asArrayFix, fromBody } from '../lib/fixResponse';
  *   객체 → 객체 배열이면 Swagger 구조를 배열로, 그 밖은 받은 응답으로 (같은 이름 필드의 Swagger 설명 유지)
  */
 export function useApiTester() {
-  const [settings, setSettings] = useState<ApiSettings>(() => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}) }));
+  const [settings, setSettings] = useState<ApiSettings>(loadApiSettings);
   /** 남아 있는 prefix 비우기 — "API 연동" 의 프로젝트 설정에도 저장 */
   const clearPrefix = () => {
-    const next = { ...settings, stripPrefix: '' };
-    setSettings(next);
-    save(STORAGE_KEY.apiQuery.settings, next);
+    setSettings(patchApiSettings({ stripPrefix: '' }));
   };
-  const [stack, setStack] = useState<ApiInput[]>(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []));
-  const [fallback, setFallback] = useState<ApiInput>(() => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.apiQuery.input, {}) }));
+  const [stack, setStack] = useState<ApiInput[]>(loadApiStack);
+  const [fallback, setFallback] = useState<ApiInput>(loadApiInput);
   const inputs = useMemo(() => (stack.length ? stack : [fallback]), [stack, fallback]);
   /** i 번째 API 입력을 바꿔 저장 — 쌓인 API 가 있으면 api-query:stack, 없으면 api-query:input. 바뀐 입력 목록을 돌려준다 */
   const replaceInput = (i: number, next: ApiInput): ApiInput[] => {
     if (stack.length) {
       const list = stack.map((it, j) => (j === i ? next : it));
       setStack(list);
-      save(STORAGE_KEY.apiQuery.stack, list);
+      saveApiStack(list);
       return list;
     }
     setFallback(next);
-    save(STORAGE_KEY.apiQuery.input, next);
+    saveApiInput(next);
     return [next];
   };
   /** 쌓인 API 를 from 자리에서 to 자리로 (위 · 아래 버튼, 끌어 놓기) */
@@ -49,14 +47,14 @@ export function useApiTester() {
     const [it] = next.splice(from, 1);
     next.splice(to, 0, it);
     setStack(next);
-    save(STORAGE_KEY.apiQuery.stack, next);
+    saveApiStack(next);
   };
   /** i 번째 쌓인 API 를 목록에서 빼기 — "API 연동" 의 칩 ✕ 와 같다. 다 빼면 "API 연동" 의 현재 입력을 쓴다 */
   const removeApi = (i: number) => {
     if (i < 0 || i >= stack.length) return;
     const next = stack.filter((_, j) => j !== i);
     setStack(next);
-    save(STORAGE_KEY.apiQuery.stack, next);
+    saveApiStack(next);
   };
 
   const [level, setLevel] = useState<Level>(() => loadRaw(STORAGE_KEY.tester.level, loadRaw<Level>(STORAGE_KEY.apiQuery.level, 3)));

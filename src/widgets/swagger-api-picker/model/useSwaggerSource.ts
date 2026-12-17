@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { type ApiInput, defaultApiInput } from '@/entities/api';
+import { type ApiInput, defaultApiInput, loadApiStack } from '@/entities/api';
 import { type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
 import { stackNeeds } from '@/features/api-codegen';
 import { STORAGE_KEY, type SwaggerSource } from '@/shared/config/storage';
@@ -63,7 +63,7 @@ export function useSwaggerSource(value: ApiInput, onChange: (next: ApiInput) => 
   // 쌓기 목록은 작업 공간이 저장소에 저장한다 — 그릴 때마다 읽고, 저장되면 다시 그린다 (✓ · ⚠ 표시가 출력 직후 바로 맞게)
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   useEffect(() => onSaved(STORAGE_KEY.apiQuery.stack, redraw), []);
-  const stack = loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []);
+  const stack = loadApiStack();
   const stackedFrom = new Set(stack.map((s) => s.schema?.from).filter(Boolean));
   /** 쌓인 API 가 필요로 하는 API — 드롭다운에 ⚠ 표시 · 맨 위로 (API key → 필수 여부) */
   const needs = stackNeeds(stack);

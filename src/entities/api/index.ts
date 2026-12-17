@@ -8,6 +8,7 @@ export * from './model/shape';
 export * from './model/spec.types';
 export * from './model/constants';
 export * from './model/defaults';
+export * from './model/store';
 export * from './model/spec';
 // 규칙
 export * from './lib/params';

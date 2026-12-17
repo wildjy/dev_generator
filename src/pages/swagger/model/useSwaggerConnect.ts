@@ -3,7 +3,8 @@ import { API_QUERY_ID, DEFAULT_TEST_SERVER, NAVIGATE_EVENT, STORAGE_KEY, type Sw
 import { gateFetch, gateSetCookie, gateStatus, type GateStatus, hasGate } from '@/shared/api/gate';
 import { loadRaw, pickTextFile, remove, save } from '@/shared/lib/io';
 import { generateApi } from '@/features/api-codegen';
-import { type ApiInput, type ApiSettings, defaultApiInput, defaultApiSettings } from '@/entities/api';
+import { type ApiInput, defaultApiInput, loadApiSettings, loadApiStack, METHOD_PATTERN, patchApiSettings, saveApiInput, saveApiStack } from '@/entities/api';
+import { hostOf } from '@/shared/lib/url';
 import { type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
 import type { Profile } from './types';
 import { newProfile, normalizeProfile, originOf, specCandidates, withSpecUrl } from '../lib/profile';
@@ -54,7 +55,7 @@ export function useSwaggerConnect() {
   }, []);
 
   const refreshGate = () => gateStatus().then(setGate);
-  const cookieNames = gate?.cookies.find((c) => serverUrl && c.host === new URL(serverUrl).host)?.names ?? [];
+  const cookieNames = gate?.cookies.find((c) => serverUrl && c.host === hostOf(serverUrl))?.names ?? [];
 
   /* ── 프로필 */
   const saveProfile = () => {
@@ -210,7 +211,7 @@ export function useSwaggerConnect() {
     }
   };
   const runLogin = async () => {
-    const m = /^(GET|POST|PUT|PATCH|DELETE)?\s*(\S+)$/i.exec(prof.loginRequest.trim());
+    const m = new RegExp(`^(${METHOD_PATTERN})?\\s*(\\S+)$`, 'i').exec(prof.loginRequest.trim());
     if (!m || !serverUrl) return setMsg({ tone: 'error', items: ['로그인 요청을 "GET /경로?값=..." 형태로 넣고 API 서버 주소를 확인하세요.'] });
     const url = /^https?:/.test(m[2]) ? m[2] : `${serverUrl}${m[2].startsWith('/') ? '' : '/'}${m[2]}`;
     setLoading('login');
@@ -229,8 +230,7 @@ export function useSwaggerConnect() {
 
   /* ── 프로젝트 설정 반영 */
   const applySettings = () => {
-    const cur = loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {});
-    save(STORAGE_KEY.apiQuery.settings, { ...defaultApiSettings(), ...cur, stripPrefix });
+    patchApiSettings({ stripPrefix });
     if (serverUrl) save(STORAGE_KEY.tester.baseUrl, serverUrl);
     setMsg({ tone: 'info', items: [`프로젝트 설정의 prefix 를 "${stripPrefix}" 로, API 테스트의 서버 주소를 "${serverUrl}" 로 바꿨습니다.`, 'apiClient 의 prefixUrl 이 서버 주소 + prefix 를 가리키는지 확인하세요.'] });
   };
@@ -251,7 +251,7 @@ export function useSwaggerConnect() {
     });
   }, [doc, q, tag, method]);
 
-  const stack = useMemo(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []), [stackVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stack = useMemo(() => loadApiStack(), [stackVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const stackedFrom = new Set(stack.map((s) => s.schema?.from).filter(Boolean));
 
   const convert = (op: Operation) => toApiInput(doc!, op, { ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.swagger.base, {}) }, { unwrapKey: prof.unwrapKey });
@@ -259,7 +259,7 @@ export function useSwaggerConnect() {
     const op = doc?.ops.find((o) => o.key === previewKey);
     if (!op) return null;
     const conv = convert(op);
-    const settings = { ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {}), stripPrefix };
+    const settings = { ...loadApiSettings(), stripPrefix };
     const res = generateApi(conv.input, settings, 3);
     const types = res.files.find((f) => f.path.startsWith('model/'))?.code ?? '';
     return { op, ...conv, types, warnings: res.warnings };
@@ -273,7 +273,7 @@ export function useSwaggerConnect() {
   const addToStack = (keys: string[], go: boolean) => {
     if (!doc || !keys.length) return;
     const ops = doc.ops.filter((o) => keys.includes(o.key));
-    const list = [...loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, [])];
+    const list = loadApiStack();
     const notes: string[] = [];
     const fresh: ApiInput[] = [];
     let updated = 0;
@@ -288,10 +288,10 @@ export function useSwaggerConnect() {
     }
     uniqueFnNames(fresh, list.map((s) => s.fnName));
     const next = [...list, ...fresh];
-    save(STORAGE_KEY.apiQuery.stack, next);
+    saveApiStack(next);
     // 입력창에는 마지막으로 고른 API 를 띄운다
     const focus = fresh[fresh.length - 1] ?? next.find((s) => s.schema?.from === ops[ops.length - 1].key);
-    if (focus) save(STORAGE_KEY.apiQuery.input, focus);
+    if (focus) saveApiInput(focus);
     applySettingsSilently();
     // 이 문서를 API 연동 화면의 드롭다운에서도 고를 수 있게 출처를 남긴다
     const source: SwaggerSource = { profileId: prof.id, specUrl: prof.specUrl.trim(), title: doc.title, unwrapKey: prof.unwrapKey };
@@ -305,8 +305,7 @@ export function useSwaggerConnect() {
     if (go) window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: API_QUERY_ID }));
   };
   const applySettingsSilently = () => {
-    const cur = loadRaw<Partial<ApiSettings>>(STORAGE_KEY.apiQuery.settings, {});
-    if (!cur.stripPrefix && stripPrefix) save(STORAGE_KEY.apiQuery.settings, { ...defaultApiSettings(), ...cur, stripPrefix });
+    if (!loadApiSettings().stripPrefix && stripPrefix) patchApiSettings({ stripPrefix });
     // API 테스트 서버 주소가 기본값이면 이 서버로
     const cur2 = loadRaw<string>(STORAGE_KEY.tester.baseUrl, '');
     if (serverUrl && (!cur2 || cur2 === DEFAULT_TEST_SERVER)) save(STORAGE_KEY.tester.baseUrl, serverUrl);

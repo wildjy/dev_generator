@@ -11,6 +11,7 @@ export { InfoText } from '../sharedUI/Info/InfoText';
 export { Toggle } from '../sharedUI/Input/Toggle';
 export * from './buttons';
 export * from './choice';
+export * from './ApiSelect';
 export * from './inputs';
 export * from './tone';
 export * from './badges';

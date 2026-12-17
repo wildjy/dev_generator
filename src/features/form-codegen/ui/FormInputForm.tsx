@@ -1,20 +1,16 @@
 import { useMemo, useState } from 'react';
-import { type ApiInput, ApiGuideModal, type GuideOverride, buildSpec, defaultApiInput, defaultApiSettings } from '@/entities/api';
+import { type ApiInput, ApiGuideModal, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, paramInOptions } from '@/entities/api';
+import { stripOrigin } from '@/shared/lib/url';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
-import { loadRaw } from '@/shared/lib/io';
-import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
-import { ApiSelect, ChipGroup, cn, Field, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
+import { API_QUERY_ID, menuHref } from '@/shared/config/storage';
+import { ApiSelect, ChipGroup, cn, Field, RemoveButton, RowActions, Input, MethodPill, Notice, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
 
-const IN_OPTIONS = [
-  { value: 'path' as const, label: 'path' },
-  { value: 'query' as const, label: 'query' },
-  { value: 'body' as const, label: 'body' },
-];
+const IN_OPTIONS = paramInOptions();
 
 /** API 선택 목록에 보이는 주소 (메서드 · 호스트 뺀 경로) */
-const apiPath = (a: ApiInput) => a.url.replace(/^[A-Z]+\s+/, '').replace(/^https?:\/\/[^/]+/, '');
+const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
 
 /** 규칙 입력칸 — 고치는 동안은 글자 그대로, 벗어나면 규칙으로 */
 function RulesInput({ field, onChange }: { field: FormField; onChange: (p: Partial<FormField>) => void }) {
@@ -36,7 +32,7 @@ function RulesInput({ field, onChange }: { field: FormField; onChange: (p: Parti
 
 /** 상태 · 폼 입력 — ① API 가져오기 ② 종류 · 이름 ③ 입력칸 ④ 입력칸 없는 값 */
 export function FormInputForm({ value: v, onChange }: { value: FormInput; onChange: (next: FormInput) => void; settings: FormSettings }) {
-  const [stack, setStack] = useState<ApiInput[]>(() => loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })));
+  const [stack, setStack] = useState<ApiInput[]>(loadApiStack);
   const [picked, setPicked] = useState('');
   /** 사용 가이드 팝업 — 가져온 API 의 필수 · 선택 값 · 규칙 · 응답 */
   const [guideOpen, setGuideOpen] = useState(false);
@@ -78,7 +74,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         desc="1단계 API 연동에 쌓은 API 를 고릅니다"
         aside={
           <div className="flex flex-wrap items-center gap-2">
-            <ToolButton mode="tertiary" onClick={() => setStack(loadRaw<ApiInput[]>(STORAGE_KEY.apiQuery.stack, []).map((a) => ({ ...defaultApiInput(), ...a })))}>
+            <ToolButton mode="tertiary" onClick={() => setStack(loadApiStack())}>
               목록 새로 읽기
             </ToolButton>
             <ToolLink href={menuHref(API_QUERY_ID)}>1단계 API 연동 ▶</ToolLink>
@@ -172,17 +168,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
                     <Toggle size="sm" checked={f.required} disabled={f.type === 'boolean'} onChange={(e) => setField(f.id, { required: e.target.checked })} aria-label={`${f.name || '입력칸'} 필수`} />
                     필수
                   </label>
-                  <div className="flex items-center gap-0.5 text-gray-400 justify-end">
-                    <button type="button" className="row-icon" title="위로" disabled={i === 0} onClick={() => move(f.id, -1)}>
-                      ↑
-                    </button>
-                    <button type="button" className="row-icon" title="아래로" disabled={i === v.fields.length - 1} onClick={() => move(f.id, 1)}>
-                      ↓
-                    </button>
-                    <button type="button" className="row-icon hover:text-red-700" title="삭제" onClick={() => set('fields', v.fields.filter((x) => x.id !== f.id))}>
-                      ✕
-                    </button>
-                  </div>
+                  <RowActions first={i === 0} last={i === v.fields.length - 1} onMove={(d) => move(f.id, d)} onRemove={() => set('fields', v.fields.filter((x) => x.id !== f.id))} />
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-[0.9fr_1fr_0.8fr_1.3fr] gap-2">
                   <SelectBox name={`ftype-${f.id}`} value={f.type} options={TYPE_OPTIONS} onChange={(t) => setField(f.id, { type: t })} />
@@ -212,9 +198,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               <div key={x.name} className="flex items-start gap-2 text-sm">
                 <span className="font-mono font-semi shrink-0">{x.name}</span>
                 <code className="text-2xs text-gray-600 break-all">{x.json.length > 160 ? `${x.json.slice(0, 160)}…` : x.json}</code>
-                <button type="button" className="row-icon hover:text-red-700 ml-auto" title="빼기" onClick={() => set('fixed', v.fixed.filter((y) => y.name !== x.name))}>
-                  ✕
-                </button>
+                <RemoveButton title="빼기" addClass="ml-auto" onClick={() => set('fixed', v.fixed.filter((y) => y.name !== x.name))} />
               </div>
             ))}
             <span className="text-2xs text-gray-400">객체 배열 · 깊은 중첩 값은 입력칸으로 만들지 않습니다. 생성 코드의 요청 값 변환(toXxxArgs)에 예시 값으로 들어가니 화면에 맞게 바꾸세요.</span>

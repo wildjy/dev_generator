@@ -1,4 +1,5 @@
 /** 연결 정보 만들기 · Swagger 문서 주소 후보 · origin */
+import { originOf } from '@/shared/lib/url';
 import type { Profile } from '../model/types';
 
 export const newProfile = (): Profile => ({ id: `s${Date.now().toString(36)}`, name: '', specUrl: '', specUrls: [], serverUrl: '', stripPrefix: '', unwrapKey: '', loginRequest: '' });
@@ -37,10 +38,5 @@ export function specCandidates(url: string): string[] {
   return [...new Set(list.filter((x) => /^https?:\/\//.test(x)))];
 }
 
-export const originOf = (url: string) => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return '';
-  }
-};
+/** 공통(shared/lib/url) — 이 슬라이스의 다른 파일이 쓰던 이름 그대로 */
+export { originOf };

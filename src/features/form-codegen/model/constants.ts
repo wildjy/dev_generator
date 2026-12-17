@@ -1,4 +1,5 @@
 import type { Level, LevelInfo, VariantGroup } from '@/shared/lib/generator';
+import { PARAM_TYPE_OPTIONS } from '@/entities/api';
 import type { Control, FieldType, FormKind } from './form';
 
 export type FlavorKind = 'state' | 'rhf';
@@ -35,13 +36,8 @@ export const KIND_OPTIONS: { value: FormKind; label: string }[] = [
   { value: 'search', label: '검색 조건 (조회 → useQuery)' },
 ];
 
-export const TYPE_OPTIONS: { value: FieldType; label: string }[] = [
-  { value: 'string', label: 'string' },
-  { value: 'number', label: 'number' },
-  { value: 'boolean', label: 'boolean' },
-  { value: 'string[]', label: 'string[]' },
-  { value: 'number[]', label: 'number[]' },
-];
+/** 값 타입 선택지 — 공통(entities/api, FieldType 과 같은 값) */
+export const TYPE_OPTIONS: { value: FieldType; label: string }[] = PARAM_TYPE_OPTIONS;
 
 export const CONTROL_OPTIONS: { value: Control; label: string }[] = [
   { value: 'text', label: '글자' },

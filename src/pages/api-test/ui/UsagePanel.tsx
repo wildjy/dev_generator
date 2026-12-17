@@ -4,8 +4,8 @@
  */
 import { Component, type ReactNode, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ChipGroup, cn, CodeBlock, Notice, StatusBadge, ToolButton } from '@/shared/ui';
-import { copyText } from '@/shared/lib/io';
+import { ChipGroup, cn, CodeBlock, CopyButton, Notice, StatusBadge, ToolButton } from '@/shared/ui';
+import { stripOrigin } from '@/shared/lib/url';
 import { buildPreview, type PreviewOptions, SCENARIOS, type UsageFlavor } from '@/features/api-test';
 import { statusTone } from '../lib/format';
 import { Card } from './parts/Display';
@@ -54,7 +54,6 @@ export function UsagePanel({
 }) {
   const [, setTick] = useState(0);
   const [mount, setMount] = useState(0);
-  const [copied, setCopied] = useState('');
   const built = useMemo(() => {
     try {
       return { p: buildPreview({ ...run, flavor, delayMs: run.mode === 'mock' ? delayMs : 0, onChange: () => setTick((t) => t + 1) }) };
@@ -67,12 +66,6 @@ export function UsagePanel({
 
   const l1 = run.level === 1;
   const scenarioLabel = run.mode === 'mock' ? SCENARIOS.find((s) => s.id === run.scenario)?.label : '실제 서버';
-  const copy = async (path: string, code: string) => {
-    if (await copyText(code)) {
-      setCopied(path);
-      setTimeout(() => setCopied(''), 1500);
-    }
-  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -166,7 +159,7 @@ export function UsagePanel({
                   {built.p.exchanges.map((ex, i) => (
                     <li key={i} className="flex items-center gap-2 text-2xs font-mono">
                       <span className="w-14 shrink-0 text-gray-500">{ex.method}</span>
-                      <span className="flex-1 truncate text-gray-800">{ex.url.replace(/^https?:\/\/[^/]+/, '')}</span>
+                      <span className="flex-1 truncate text-gray-800">{stripOrigin(ex.url)}</span>
                       {ex.failed ? (
                         <StatusBadge tone="red" size="sm">
                           연결 실패
@@ -192,9 +185,7 @@ export function UsagePanel({
                     key={`code-${v.name}`}
                     title={`이 화면의 코드 — ${v.file.path}`}
                     aside={
-                      <ToolButton addClass="h-7 text-2xs" onClick={() => copy(v.file!.path, v.file!.code)}>
-                        {copied === v.file.path ? '복사됨 ✓' : '복사'}
-                      </ToolButton>
+                      <CopyButton text={v.file.code} />
                     }
                   >
                     <p className="text-2xs text-gray-500">

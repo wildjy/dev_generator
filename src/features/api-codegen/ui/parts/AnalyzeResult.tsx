@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn, MethodPill, PARAM_TONE, ToolButton } from '@/shared/ui';
+import { cn, MethodPill, PARAM_TONE, RemoveButton, ToolButton } from '@/shared/ui';
 import type { ParamRow } from '@/entities/api';
 import type { AnalyzeReport } from '../../model/analyze';
 
@@ -35,9 +35,7 @@ export function AnalyzeResult({ report: r, onClose, onPrune }: { report: Analyze
     <div className="flex flex-col gap-1.5 px-3 py-2.5 rounded-lg border border-blue-100 bg-[#2f6bff]/[0.04] text-2xs">
       <div className="flex items-center justify-between gap-2">
         <b className="text-blue-800 text-xs">URL 분석 결과</b>
-        <button type="button" className="row-icon text-gray-400 hover:text-gray-700" title="닫기" onClick={onClose}>
-          ✕
-        </button>
+        <RemoveButton title="닫기" addClass="text-gray-400 hover:text-gray-700" onClick={onClose} />
       </div>
       {r.empty ? (
         <span className="text-[#b45309]">주소에서 경로나 파라미터를 찾지 못했습니다. "GET /api/v1/products?page=1" 이나 curl 명령 형태인지 확인하세요.</span>

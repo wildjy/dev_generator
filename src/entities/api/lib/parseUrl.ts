@@ -1,4 +1,4 @@
-import { METHODS } from '../model/constants';
+import { METHOD_PATTERN, METHODS } from '../model/constants';
 import type { HttpMethod, ParamType } from '../model/types';
 import { camelCase, startsWithVerb } from './naming';
 
@@ -114,7 +114,7 @@ export function parseUrl(raw: string): ParsedUrl {
     text = c.url;
   } else {
     text = text.split(/\s*\n\s*/).join(' ');
-    const m = /^(GET|POST|PUT|PATCH|DELETE)\s+/i.exec(text);
+    const m = new RegExp(`^(${METHOD_PATTERN})\\s+`, 'i').exec(text);
     if (m) {
       method = m[1];
       text = text.slice(m[0].length).trim();

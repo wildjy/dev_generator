@@ -14,12 +14,10 @@ import * as RHF from 'react-hook-form';
 import * as ReactRedux from 'react-redux';
 import * as Zod from 'zod';
 import * as Zustand from 'zustand';
-import { type ApiSettings, buildSpec, defaultApiSettings } from '@/entities/api';
+import { type ApiSettings, buildSpec, loadApiSettings } from '@/entities/api';
 import { generateApi } from '@/features/api-codegen';
 import { createEnv, makeLoader, moduleOf } from '@/features/api-test';
 import type { FormInput, FormSettings } from '@/features/form-codegen';
-import { STORAGE_KEY } from '@/shared/config/storage';
-import { load } from '@/shared/lib/io';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { createNavigation, type PreviewNavigation } from './navigation';
 
@@ -65,7 +63,7 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   if (!api) throw new Error('가져온 API 가 없습니다.');
   // 1단계 코드는 "API 연동" 의 프로젝트 설정(apiClient · prefix · 경로)으로 — 쌓은 그대로
   // 2단계 폼 코드는 아직 평면 구조 경로(../queries/…)로 가져온다 — 구조를 따르게 바꿀 때까지 1단계도 평면으로
-  const apiSettings: ApiSettings = { ...load(STORAGE_KEY.apiQuery.settings, defaultApiSettings()), structure: 'flat' };
+  const apiSettings: ApiSettings = { ...loadApiSettings(), structure: 'flat' };
   const spec = buildSpec(api, apiSettings, o.level);
   const apiFiles = generateApi(api, apiSettings, o.level).files;
   const nav = createNavigation();

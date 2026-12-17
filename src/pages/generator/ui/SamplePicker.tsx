@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { cn, DropSelect, MethodPill } from '@/shared/ui';
+import { cn, DropSelect, MarkBadge, MethodPill } from '@/shared/ui';
 import type { AnyGenerator, StackNeed } from '@/shared/lib/generator';
+import { METHOD_PATTERN } from '@/entities/api';
 
 /** 예시 이름 나누기 — '필수 · 로그인 (설명)' · 'GET · 조회 │ 상품 목록 (설명)' · '입력 폼 │ 상품 등록 (설명)' */
 function parseName(name: string) {
@@ -61,7 +62,7 @@ export function SamplePicker({ samples, needs, current, onPick }: { samples: Any
     g === '필수' ? (
       <span className="sp-group rounded bg-red-30 px-1.5 py-0.5 text-2xs font-bold text-white">필수</span>
     ) : g ? (
-      <span className="sp-group rounded bg-grayBlue-100 px-1.5 py-0.5 text-2xs font-semi text-gray-700">{g.replace(/^(GET|POST|PUT|PATCH|DELETE) · /, '')}</span>
+      <span className="sp-group rounded bg-grayBlue-100 px-1.5 py-0.5 text-2xs font-semi text-gray-700">{g.replace(new RegExp(`^(${METHOD_PATTERN}) · `), '')}</span>
     ) : null;
   return (
     <DropSelect
@@ -80,9 +81,7 @@ export function SamplePicker({ samples, needs, current, onPick }: { samples: Any
         lead: (
           <span className="sp-lead flex flex-wrap items-center gap-1.5">
             {need && (
-              <span className={cn('rounded px-1.5 py-0.5 text-2xs font-bold', need.required ? 'bg-red-90 text-red-20 ring-1 ring-red-30' : 'bg-[#fff7e6] text-[#8a5a00] ring-1 ring-[#f5c46b]')}>
-                ⚠ {need.required ? '필요' : '권장'}
-              </span>
+              <MarkBadge tone={need.required ? 'required' : 'recommend'}>⚠ {need.required ? '필요' : '권장'}</MarkBadge>
             )}
             {group(p.group)}
             {c.method && <MethodPill method={c.method} />}

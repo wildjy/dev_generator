@@ -46,10 +46,5 @@ export const ERROR_TYPES = [
 ];
 
 /** 파라미터 타입 선택지 */
-export const TYPE_OPTIONS = [
-  { value: 'string' as const, label: 'string' },
-  { value: 'number' as const, label: 'number' },
-  { value: 'boolean' as const, label: 'boolean' },
-  { value: 'string[]' as const, label: 'string[]' },
-  { value: 'number[]' as const, label: 'number[]' },
-];
+/** 값 타입 선택지 — 공통(entities/api) */
+export { PARAM_TYPE_OPTIONS as TYPE_OPTIONS } from '@/entities/api';

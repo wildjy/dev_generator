@@ -1,5 +1,5 @@
-import { cn, Input, Notice, PARAM_TONE, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
-import { emptyParam } from '@/entities/api';
+import { cn, Input, Notice, PARAM_TONE, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
+import { emptyParam, paramInOptions } from '@/entities/api';
 import { TYPE_OPTIONS } from '../../model/constants';
 import type { ApiFormModel } from '../../model/useApiForm';
 import { ParamCounts } from '../parts/ParamCounts';
@@ -51,11 +51,7 @@ export function ParamsSection({ f }: { f: ApiFormModel }) {
                 <SelectBox
                   name={`in-${p.id}`}
                   value={p.in}
-                  options={[
-                    { value: 'path', label: 'path' },
-                    { value: 'query', label: 'query' },
-                    ...(v.method === 'GET' ? [] : [{ value: 'body' as const, label: 'body' }]),
-                  ]}
+                  options={paramInOptions(v.method)}
                   onChange={(where) => setParam(p.id, { in: where, required: where === 'path' ? true : p.required })}
                 />
                 {/* 모바일은 "필수" 글자와 함께 (넓은 화면은 머리글이 있어 스위치만) */}
@@ -72,17 +68,7 @@ export function ParamsSection({ f }: { f: ApiFormModel }) {
                   </span>
                 </div>
                 <Input value={p.desc} onChange={(e) => setParam(p.id, { desc: e.target.value })} placeholder="설명" />
-                <div className="flex items-center justify-end gap-0.5 text-gray-400 md:justify-start">
-                  <button type="button" className="row-icon" title="위로" disabled={i === 0} onClick={() => moveParam(p.id, -1)}>
-                    ↑
-                  </button>
-                  <button type="button" className="row-icon" title="아래로" disabled={i === v.params.length - 1} onClick={() => moveParam(p.id, 1)}>
-                    ↓
-                  </button>
-                  <button type="button" className="row-icon hover:text-red-700" title="삭제" onClick={() => set('params', v.params.filter((x) => x.id !== p.id))}>
-                    ✕
-                  </button>
-                </div>
+                <RowActions addClass="md:justify-start" first={i === 0} last={i === v.params.length - 1} onMove={(d) => moveParam(p.id, d)} onRemove={() => set('params', v.params.filter((x) => x.id !== p.id))} />
               </div>
             ))}
           </div>

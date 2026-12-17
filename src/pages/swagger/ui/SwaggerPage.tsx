@@ -5,6 +5,8 @@
  */
 import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PARAM_TONE, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
 import { apiItemKey } from '@/features/api-codegen';
+import { METHODS } from '@/entities/api';
+import { hostOf } from '@/shared/lib/url';
 import { originOf, specLabel } from '../lib/profile';
 import { useSwaggerConnect } from '../model/useSwaggerConnect';
 
@@ -101,7 +103,7 @@ export function SwaggerPage() {
         {gateOn && (
           <Section step={2} tone="rose" title="인증" desc="로그인이 필요한 API 는 게이트가 쿠키를 보관해 함께 보냅니다. 게이트를 끄면 쿠키도 사라집니다.">
             <div className="flex flex-wrap items-center gap-2 text-2xs">
-              <span className="text-gray-500">{serverUrl ? new URL(serverUrl).host : '서버 주소 없음'} 쿠키:</span>
+              <span className="text-gray-500">{hostOf(serverUrl) || '서버 주소 없음'} 쿠키:</span>
               {cookieNames.length ? cookieNames.map((n) => <StatusBadge key={n} tone="teal" size="sm">{n}</StatusBadge>) : <span className="text-gray-400">없음</span>}
               <ToolButton addClass="h-7 md:h-7 lg:h-7 text-2xs" onClick={() => void refreshGate()}>
                 새로고침
@@ -140,7 +142,7 @@ export function SwaggerPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <SelectBox value={tag} placeholder={`모든 태그 (${tags.length})`} options={tags.map(([t, n]) => ({ value: t, label: `${t} (${n})` }))} onChange={setTag} />
                 <ChipGroup
-                  options={(['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const).map((m) => ({ value: m, label: m === 'ALL' ? '전체' : m }))}
+                  options={(['ALL', ...METHODS] as const).map((m) => ({ value: m, label: m === 'ALL' ? '전체' : m }))}
                   value={method}
                   onChange={setMethod}
                 />
