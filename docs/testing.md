@@ -90,7 +90,18 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - 목 서버 시나리오는 테스트하는 API 요청에만(`scenarioOnly`), 다른 조회는 정상. 미리보기 QueryClient 는 `retry: false`. 앱 전역 CSS(sharedUI globals.css)가 적용된 모습.
 - L1 은 생성 코드의 `XxxExample` 을 그대로 그린다.
 
-## ③ 브라우저 점검 (작업할 때)
+## ③ 사용 설명서 대조 (`npm run verify:guide` · `scripts/verify-guide.mjs`)
+
+설명서(`src/pages/guide/model/content.ts`)가 지금 화면 · 코드와 맞는지. `npm run verify` 끝에서도 돌지만 거기서는 **⚠ 경고만** (설명서는 요청할 때만 고치므로 — 경고가 나오면 changelog 에 `설명서 반영 대기:`). 설명서를 고친 뒤에는 `npm run verify:guide`(실패로)로 확인한다.
+
+- 이미지: 설명서가 가리키는 `public/guide/*.webp` 가 있는지, 안 쓰는 이미지가 없는지, `guide-shots.mjs` 가 찍는지.
+- 굵은 글씨(`**…**`) = 화면 글자: 화면 코드(src, 설명서 · 패턴 가이드 · 주석 제외)에 그 글자가 있는지. 표기 변형 허용 — 끝 `… ▾ ▶`, 단계 번호 `(1)`, 끝 "버튼", `[필수]`, `A › B` · `A / B` · `A · B` · `A | B`, 레벨 탭 `L3 팀 표준`(레벨 title), `파일 N개`(N = `{…}`). 화면 글자가 아닌 강조는 `scripts/guide-terms.json` concepts 에 이유와 함께 (설명서에서 사라지면 지우라고 알림). `--list` 로 전체 목록.
+- 코드 표기: `npm run x` 가 package.json 에, `… │ …` 예시 이름이 api · form 예시 목록에.
+- 메뉴: 장의 `open.menu` 가 `shared/config/menu.ts` 에.
+- 숫자 · 이름 주장 (설명서 문장에서 읽어 코드 값과 비교): 필수 · 기본 예시 개수, 응답 시나리오 개수, 목 · 실제 서버 시간 제한, 실사용 화면 지연 3초, 무한 스크롤 흉내 페이지 수, 응답 예시 저장 배열 건수, 1100px, 게이트 · 개발 서버 포트, 상태 · 폼 · API 연동 단계 번호, 공개 Swagger 예시 이름, 폴더 구조 이름. 문장을 바꿔 정규식이 못 찾으면 그것도 실패로 알린다.
+- 한계: 화면 이름이 바뀌어도 같은 글자가 다른 화면 문장(안내 · 경고)에 남아 있으면 통과한다. 동작 흐름(누르면 무엇이 되는지)은 `npm run guide:shots` 가 화면을 조작하며 확인한다.
+
+## ④ 브라우저 점검 (작업할 때)
 
 헤드리스 Chrome 을 CDP(WebSocket)로 조작하는 일회성 스크립트를 임시 폴더에 만들어 쓴다 (저장소에 넣지 않음).
 
@@ -104,5 +115,6 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - [ ] `npm run build` (tsc 포함) 통과
 - [ ] `npm run verify` 통과 (생성 규칙 · 변환기를 건드렸다면 필수, 파일을 옮기거나 import 를 바꿨다면 최소 `npm run check:fsd`)
 - [ ] 화면을 바꿨다면 브라우저로 라이트 · 다크 확인
+- [ ] `npm run verify` 의 설명서 대조 ⚠ 가 나오면 changelog 에 `설명서 반영 대기:` (설명서를 고쳤다면 `npm run verify:guide` 통과)
 - [ ] 공개 저장소 점검: 사내 주소 · 회사명 문자열이 diff · `dist/index.html` 에 없는지
 - [ ] 문서 갱신 (docs/README.md 의 갱신 규칙)

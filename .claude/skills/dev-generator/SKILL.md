@@ -22,7 +22,8 @@ description: 개발 자동화 프레임(dev-generator) 저장소에서 기능을
 
 ```bash
 npm run build      # tsc -b + vite build → dist/index.html (dist 는 커밋한다)
-npm run verify     # FSD 규칙 → 주소 해석 → 생성 → tsc → 목 서버 실행 검사
+npm run verify     # FSD 규칙 → 주소 해석 → 생성 → tsc → 목 서버 실행 검사 → 사용 설명서 대조(⚠ 경고만)
+npm run verify:guide  # 사용 설명서 ↔ 화면 · 코드 대조 (실패로) — 설명서를 고친 뒤 · 화면 이름 · 예시 · 숫자를 바꾼 뒤
 npm run check:fsd  # FSD 의존 규칙만 검사
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]   # 실제 Swagger 전체 검사
 npm run gate       # 빌드 후 게이트 (http://127.0.0.1:5180) — pregate 가 build 를 먼저 실행

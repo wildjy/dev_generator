@@ -14,4 +14,4 @@
 - **FSD 구조** (app › pages › widgets › features › entities › shared): 아래 계층만 import, 다른 슬라이스는 공개 API(`index.ts`)로만. `npm run check:fsd` 로 검사.
 - 생성 규칙 · 변환기를 바꾸면 `npm run verify`, 화면을 바꾸면 라이트 · 다크로 브라우저 확인 — 수치 점검(가로 넘침 · 콘솔 오류 · 요소 개수)을 먼저 하고, 모양을 꼭 봐야 하는 곳만 1~2장 찍어 본다.
 - **작업을 마치면 문서를 갱신한다** — `.claude/skills/update-docs/SKILL.md` 절차 (changelog · 해당 문서 · `docs/README.md` 의 문서 기준 커밋). 짧게.
-- **앱 안 사용 설명서(`src/pages/guide/model/content.ts`)와 이미지(`npm run guide:shots`)는 사용자가 요청할 때만 갱신한다** (토큰 절약). 평소에는 changelog 항목에 `설명서 반영 대기:` 한 줄(고칠 문구 · 다시 찍을 이미지 번호)만 남기고, 요청이 오면 대기 항목을 모아 한 번에 반영한다.
+- **앱 안 사용 설명서(`src/pages/guide/model/content.ts`)와 이미지(`npm run guide:shots`)는 사용자가 요청할 때만 갱신한다** (토큰 절약). 평소에는 changelog 항목에 `설명서 반영 대기:` 한 줄(고칠 문구 · 다시 찍을 이미지 번호)만 남기고, 요청이 오면 대기 항목을 모아 한 번에 반영한다. `npm run verify` 끝의 설명서 대조 ⚠ 도 대기 항목으로 적고, 설명서를 고친 뒤에는 `npm run verify:guide` 를 통과시킨다.
