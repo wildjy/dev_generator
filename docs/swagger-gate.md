@@ -47,9 +47,10 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 
 ## Swagger 연결 페이지 (`src/pages/swagger/ui/SwaggerPage.tsx`)
 
+0. **공개 예시로 해 보기** (`model/publicSwaggers.ts`) — Petstore v3(OpenAPI 3.0, servers 상대 경로) · FakeRESTApi(.NET, prefix `/api/v1`) · Petstore v2(Swagger 2.0) 버튼. 누르면 새 연결 정보(`공개 예시 · 이름`, 같은 주소로 저장한 연결이 있으면 그것)로 바로 연결, API 목록 위에 해 볼 API · 넣을 값 · 알아 둘 점(데모 서버 500 · 404 등). 공개 예시를 쌓으면 프로젝트 prefix · API 테스트 서버 주소를 그 예시 값으로 덮어쓴다 (다른 연결 값이 남아 엉뚱한 곳으로 요청하지 않게).
 1. **연결 정보 (프로필)** — 이 PC 의 localStorage 에만 저장, 여러 개를 바꿔 가며 사용.
    - Swagger 주소: 화면 주소 그대로 넣으면 문서 위치를 차례로 찾는다 — 입력값, `…-json`(NestJS), `/swagger-json`, `/v3/api-docs`(Spring), `/swagger/v1/swagger.json`(.NET), `/openapi.json`, `/swagger.json`, `/api-docs`, `/api-json`, origin 기준 `/v3/api-docs` …
-   - API 서버 주소 (비우면 Swagger 주소의 origin), 공통 prefix (비우면 문서 경로들의 공통 앞부분), 공통 응답 래퍼 키.
+   - API 서버 주소 (비우면 Swagger 주소의 origin + 문서 `servers[0]` 의 경로 — Petstore v3 `/api/v3` → `…/api/v3`, `{변수}` 가 있으면 경로 생략, `defaultServerUrl`), 공통 prefix (비우면 문서 경로들의 공통 앞부분), 공통 응답 래퍼 키.
    - **Swagger 주소 여러 개**: 한 서버에 문서가 여러 개면(서비스 · 그룹별 `/v3/api-docs/…`) 하나씩 넣고 "주소 추가" 또는 "연결". 연결 정보의 `specUrls` 에 쌓이고 2개부터 드롭다운(문서 제목 · 주소)이 생긴다. 드롭다운에서 고르면 받아 둔 문서를 바로 보여 준다. 보이는 문서가 지금 입력한 주소의 것이면(`connected`) "연결" 자리에 "연결 끊기"(받아 둔 문서만 지움 — 주소 · 연결 정보 · 쌓은 API 는 그대로) → 다시 "연결" 으로 새로 불러온다. 주소를 새로 입력하면 다시 "연결". "+ 새 Swagger 주소" 로 입력, "목록에서 빼기" 로 삭제(받아 둔 문서도 지움).
    - 연결에 성공하면 프로필과 문서를 자동 저장 — 문서는 주소별 `swagger:doc:<id>:<주소>` (예전 저장 `swagger:doc:<id>` 도 읽는다, 파일로 불러온 문서는 주소가 없으면 이 키).
    - 게이트 없이: 문서 JSON 을 **파일로 불러오기**.
@@ -99,7 +100,8 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 | `nullable: true`, `type: [..., 'null']` | `| null` |
 | `enum` | 원시 + `enum` (리터럴 유니온), `null` 포함이면 `| null` |
 | `required` 에 없는 속성 | `?` |
-| 속성 없는 객체 · `additionalProperties` | `unknown` |
+| 속성 없이 `additionalProperties` 스키마 | `Record<string, T>` (Shape `record` — L5 검사 · 응답 화면 "키 : 값" 목록) |
+| 속성 없는 객체 · `additionalProperties: true` | `unknown` |
 | `description` | 필드 JSDoc |
 
 예시 값(`exampleFromShape`): `example` → `default` → `enum[0]` → 타입 기본값(0 · true · 키 이름, 날짜 같은 키는 ISO 문자열). 배열은 요소 1개, 유니온은 null 이 아닌 첫 선택지.

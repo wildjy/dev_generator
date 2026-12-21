@@ -2,6 +2,19 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증. 앱 설명서는 요청 때만 — 평소엔 `설명서 반영 대기:` 한 줄.
 
+## 2026-12-22 · `f362342` ~ `880f052` — 공개 Swagger(Petstore v3)로 찾은 문제 5개 + 공개 예시 3개
+
+- 왜 (사용자 요청): 공개 Swagger 로 연결 → 생성 → 실제 서버 테스트를 해 보고 찾은 문제를 고치고, 누구나 해 볼 수 있게 Swagger 연결 화면에 공개 예시를 둠.
+- 무엇:
+  - `f362342` 본문 필드가 path · query 와 이름이 같으면 L4 · L5 에서 본문을 `body` 키로 (`spec.bodyClash` + 경고, 상태 · 폼은 만들지 않고 이유 안내). 예시 'PUT · 카테고리 코드 변경' 추가.
+  - `06f7ada` API 서버 주소 기본값 = Swagger 주소 origin + 문서 `servers` 경로.
+  - `7bb5196` `additionalProperties` 스키마 → `Record<string, T>` (Shape `record`).
+  - `babcf2b` API 테스트가 `Authorization: Bearer `(토큰 없음) 같은 헤더는 보내지 않음.
+  - `4b8605f` · `15fe0b1` `npm run verify -- --openapi` 가 인자를 verify.mjs 에 넘김(예전엔 무시되고 통과), 목 서버가 고정 경로를 먼저 맞춤.
+  - `880f052` Swagger 연결 "공개 예시로 해 보기" — Petstore v3 · FakeRESTApi · Petstore v2, 누르면 바로 연결 + 해 볼 API 안내, 쌓으면 prefix · 테스트 서버 주소를 예시에 맞춤.
+- 검증: 고치기 전 코드로 새 검사가 실패함을 확인(이름 충돌 실행 46개 실패, Record 기대 불일치). `npm run verify -- --openapi` Petstore v3 · v2 · FakeRESTApi 각각 tsc · 실행 검사(약 2만 개) 통과, 상태 · 폼 1,155 조합 통과. 개발 서버(게이트)에서 예시 3개 버튼 → 연결 → 쌓기 → API 테스트(실제 서버): 200 성공 6개, Petstore v3 pet 500 · v2 order 404 → HTTPError, v2 findByStatus 는 데모 데이터 때문에 응답 타입 경고. 1440 라이트 · 390 다크 넘침 · 콘솔 오류 없음.
+- 설명서 반영 대기: 이미지 12 · 13(Swagger 연결 — 공개 예시 버튼 · 안내), 설명서 Swagger 절에 "공개 예시로 해 보기" 한 줄.
+
 ## 2026-12-21 · `cd3c657` — 폴더 구조 고르기 창 30% 넓게
 
 - 왜 (사용자 요청): 카드 4개 · 폴더 모양이 좁아 줄바꿈이 많음.

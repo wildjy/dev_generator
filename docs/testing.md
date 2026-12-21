@@ -10,6 +10,8 @@ npm run verify -- --print                                   # 생성 코드 출�
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 ```
 
+`npm run verify` = `scripts/verify-all.mjs` — FSD → `verify.mjs`(인자 그대로) → `verify-form.mjs`(`--print` 만) 차례로, 실패하면 멈춘다. 공개 문서로 해 보기: Petstore v3 · v2, FakeRESTApi (`pages/swagger/model/publicSwaggers.ts` 의 주소를 받아 `--openapi` 로).
+
 0. **FSD 의존 규칙** (`scripts/check-fsd.mjs`, `npm run check:fsd` 로 따로도 실행) — 위 계층 import · 같은 계층 다른 슬라이스 · 공개 API 우회 · 슬라이스 밖 상대경로를 잡는다. 실패하면 이후 단계를 돌리지 않는다. 규칙은 architecture.md 의 폴더 절.
 1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안) 등 24개 (`parseCases`).
 1-1. **사용 가이드 검사** — 예시 API · 예시 Swagger 26개로 `buildApiGuide`: 파라미터가 꼭 넣을 값 / 선택 값에 맞게 들어갔는지, 예시 값 62개가 자기 규칙을 지키는지(`checkGuideValue`), 요청 주소에 `{}` 가 남지 않는지, 채우기 값(파라미터 · 본문 · enabled 조건). 단위 점검 13개(규칙 문장 · 설명에 적힌 값 · 빈 값 · 범위 · 정수 · 선택지 · 개수 · 이메일 · 패턴, 덮어쓰기로 필수 · 규칙 · 라벨 바꾸기).
@@ -22,7 +24,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 3. **tsc 타입 검사** — `ky` · `@tanstack/react-query` · `@types/react` 실제 타입으로 `strict` 검사. L2 이상 케이스는 **실사용 화면 코드**(`usageView`, Tailwind · sharedUI 두 버전)도 케이스의 `ui/` 에 써서 함께 검사한다 (`@/shared/ui/sharedUI/*` · `next/link` 는 저장소 원본으로 경로 연결).
 4. **실행 검사** (`scripts/verify-runtime.mjs`) — 케이스마다 esbuild 로 묶어 실제로 실행한다.
    - `@/shared/api` → ky 스텁(목 서버 주소), `@tanstack/react-query` → 훅 옵션을 가로채는 shim (렌더 없이 진짜 `QueryClient` 로 실행)
-   - Node http 목 서버가 `responseExample` 을 돌려준다 (메서드 + 경로 정규식으로 라우팅). L1 의 상대 · 절대 주소 fetch 도 목 서버로 돌린다.
+   - Node http 목 서버가 `responseExample` 을 돌려준다 (메서드 + 경로 정규식으로 라우팅, 경로 파라미터가 적은 고정 경로부터 — `/user/login` 이 `/user/{username}` 보다 먼저). L1 의 상대 · 절대 주소 fetch 도 목 서버로 돌린다.
    - 확인 항목:
      - 요청: 메서드, 경로(파라미터 치환 · 인코딩), 쿼리 값(배열은 `getAll` 순서까지), 정의되지 않은 쿼리 없음, 본문
      - **선택 쿼리를 비우고 호출하면 쿼리스트링에서 빠지는지**
@@ -56,7 +58,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **반환값 복사**: 실행 결과의 "반환값 — 훅의 data" 카드 오른쪽 위 **복사** → `JSON.stringify(data, null, 2)` (복사됨 ✓ 1.5초).
 - **열 때 선택**: 출력 패널의 "실행 테스트 ▶" 는 지금 입력 중인 API 를 `tester:selected` 에 넣고 이동한다. 위의 "← 이전 화면" 은 직전 메뉴로 돌아간다.
 - **목 서버 시나리오 11개**: 정상 · 느린 응답(1.5초) · 구조 다름(첫 키 제거 + 숫자 → 문자열) · 빈 응답(204) · HTML · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과. "시나리오 전체" = 비교표.
-- **실제 서버**: 서버 주소 + 헤더. 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
+- **실제 서버**: 서버 주소 + 헤더 (값이 빈 줄 · `Bearer` 처럼 토큰 없이 인증 방식 이름만 있는 줄은 보내지 않음). 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
 - **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
   - 파싱 오류는 실제로 받은 본문으로 구체화 (`runTest.ts` `refineParse`): 빈 본문(예: NestJS 핸들러가 null · undefined 를 돌려 201 + 빈 본문) · HTML(로그인 · 프록시 오류 페이지) · 그 밖의 글자(앞부분 표시). 빈 본문이면 빈 본문을 null 로 읽는 처리 예시.
 - **응답 타입 검사** (`checkType`): 받은 값을 생성 타입 구조와 필드별로 비교 — 일치 · 누락 · 타입 다름 · 추가 필드.

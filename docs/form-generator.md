@@ -23,7 +23,7 @@
 
 ### 입력 검증 (`lib/validate.ts`)
 
-입력 폼은 변경 API, 검색 조건은 조회 API 만. 이름 영문 · 숫자, 입력칸 1개 이상 · 이름 중복 없음 · 중첩 한 단계. 본문이 배열인 API 는 만들지 않는다. `enabledBy` 가 있는 조회 API 는 아래 "enabled 조건 → 화면 props" 로 만든다.
+입력 폼은 변경 API, 검색 조건은 조회 API 만. 이름 영문 · 숫자, 입력칸 1개 이상 · 이름 중복 없음 · 중첩 한 단계. 본문이 배열인 API, 본문 필드가 경로 · 쿼리 파라미터와 이름이 같은 API(`spec.bodyClash` — 한 입력칸 이름이 두 값을 가리킴)는 만들지 않는다. `enabledBy` 가 있는 조회 API 는 아래 "enabled 조건 → 화면 props" 로 만든다.
 
 ## 출력 방식 탭 (`FORM_VARIANTS` — 프레임의 `Generator.variants`)
 
