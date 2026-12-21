@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "verify": "node scripts/check-fsd.mjs && node scripts/verify.mjs && node scripts/verify-form.mjs",
+    "verify": "node scripts/verify-all.mjs",
     "verify:form": "node scripts/verify-form.mjs",
     "check:fsd": "node scripts/check-fsd.mjs",
     "pregate": "npm run build",
