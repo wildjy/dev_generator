@@ -4,7 +4,7 @@
  */
 export { apiQueryGenerator } from './model/generator';
 export { ApiForm } from './ui/ApiForm';
-export type { ApiFormProps } from './model/types';
+export type { ApiFormProps, ResponseShapeOption } from './model/types';
 export { API_LEVELS } from './model/levels';
 export { API_SAMPLES } from './model/samples';
 export { analyzeApiUrl, suggestDomain, type AnalyzeReport } from './model/analyze';

@@ -21,7 +21,7 @@ export function ApiForm(props: ApiFormProps) {
       <NameSection f={f} />
       <ParamsSection f={f} />
       <OptionsSection f={f} />
-      <ResponseSection f={f} />
+      <ResponseSection f={f} shapes={props.responseShapes} />
       <BodySection f={f} />
     </div>
   );

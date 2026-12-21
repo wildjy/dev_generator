@@ -22,7 +22,7 @@ await build({
       "export { API_SAMPLES, BASIC_SAMPLES } from './features/api-codegen/model/samples';",
       "export { analyzeApiUrl, suggestDomain } from './features/api-codegen/model/analyze';",
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
-      "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
+      "export { readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
       "export { usageViews } from './features/api-test/lib/usage';",
       "export { buildApiGuide, checkGuideValue, descOptions, ruleTexts } from './entities/api/lib/guide';",
@@ -38,7 +38,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, stackNeeds } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -258,6 +258,23 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
     console.log(`   ✘ Swagger additionalProperties: 상태별 상품 수 응답 타입 ${got} (기대 Record<string, number>)`);
     process.exitCode = 1;
   } else console.log('   ✔ Swagger additionalProperties → Record<string, number>');
+}
+// 응답 정의가 빠진 API 의 "예시 모양 넣기" — 문서 스키마 추천 (태그 → 뒤쪽 경로 조각, {id} 로 끝나면 단건 먼저 · 모음 GET 은 목록 먼저). 어떤 문서든 같은 규칙
+{
+  const doc = openapiSets[0].doc;
+  const top = (p, m, tag = '') => responseSchemaSuggestions(doc, p, m, tag).filter((x) => x.recommended).map((x) => x.name + (x.list ? '[]' : '')).slice(0, 2).join(' ');
+  const sw2 = readOpenApi({ swagger: '2.0', info: { title: 't', version: '1' }, paths: {}, definitions: { Author: { type: 'object', properties: { id: { type: 'integer' } } }, Book: { type: 'object', properties: { title: { type: 'string' } } } } });
+  const cases = [
+    ['단건 (경로 파라미터로 끝남)', top('/shop/api/products/{productId}', 'GET'), 'ProductDTO ProductDTO[]'],
+    ['모음 GET → 목록 먼저', top('/shop/api/categories', 'GET'), 'CategoryDTO[] CategoryDTO'],
+    ['뒤쪽 경로 조각', top('/shop/api/users/{id}/orders/{orderId}', 'GET'), 'OrderDTO OrderDTO[]'],
+    ['Swagger 2.0 definitions · 태그 먼저', responseSchemaSuggestions(sw2, '/Authors/authors/books/{idBook}', 'GET', 'Authors').filter((x) => x.recommended).map((x) => x.name + (x.list ? '[]' : '')).join(' '), 'Author Author[] Book Book[]'],
+    ['맞는 이름 없음 → 추천 없음 · 나머지는 이름순', `${top('/shop/api/me', 'GET') || '-'} ${responseSchemaSuggestions(doc, '/shop/api/me', 'GET').length > 0}`, '- true'],
+  ];
+  const bad = cases.filter(([, got, exp]) => got !== exp);
+  console.log(bad.length ? `   ✘ 응답 모양 추천 ${cases.length}개 중 ${bad.length}개 실패` : `   ✔ 응답 모양 추천 ${cases.length}개 통과 (응답 정의가 빠진 API — 문서 스키마 · 태그 · 경로 이름 · 단건/목록 순서)`);
+  for (const [n, got, exp] of bad) console.log(`     - ${n}: ${got} (기대 ${exp})`);
+  if (bad.length) process.exitCode = 1;
 }
 // 경로 파라미터와 본문 필드 이름이 같으면 경로 쪽 이름을 current + 이름 → 겹치면 path + 이름 → 번호 (요청 주소는 같음)
 {

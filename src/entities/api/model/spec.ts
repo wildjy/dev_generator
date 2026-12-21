@@ -172,7 +172,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
       respExpr = respModel.rootExpr;
     }
   } else if (input.responseKind === 'auto' || input.responseKind === 'json') {
-    warnings.push('응답 Example Value 가 비어 있어 응답 타입이 unknown 으로 생성됩니다.');
+    warnings.push('응답 Example Value 가 비어 있어 응답 타입이 unknown 으로 생성됩니다 — ⑥ "예시 모양 넣기" 에서 Swagger 스키마나 기본 틀을 고를 수 있습니다.');
   }
 
   // ── 무한 스크롤 (커서 파라미터는 선택으로 바뀔 수 있어 위치 인자보다 먼저)

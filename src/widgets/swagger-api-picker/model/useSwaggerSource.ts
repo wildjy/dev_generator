@@ -6,7 +6,7 @@ import { STORAGE_KEY, type SwaggerSource } from '@/shared/config/storage';
 import { loadRaw, onSaved } from '@/shared/lib/io';
 
 /** 출처의 받아 둔 문서 — 주소별 저장, 없으면 예전 방식(연결 정보별 하나) */
-function loadSourceDoc(src: SwaggerSource): OpenApiDoc | null {
+export function loadSourceDoc(src: SwaggerSource): OpenApiDoc | null {
   const raw = (src.specUrl && loadRaw<unknown>(STORAGE_KEY.swagger.doc(src.profileId, src.specUrl), null)) || loadRaw<unknown>(STORAGE_KEY.swagger.doc(src.profileId), null);
   try {
     return raw ? readOpenApi(raw) : null;
