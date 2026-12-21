@@ -177,15 +177,22 @@ try {
 const { runFormRuntime } = await import('./verify-form-runtime.mjs');
 // 실행 검사: 모델 · store 코드는 구조와 무관(import 경로만 다름) — FSD 케이스로
 const rt = await runFormRuntime({ out, cases: cases.filter((c) => c.structure === 'fsd'), fieldInfos });
-// 경로 파라미터와 본문 필드 이름이 같은 API — 폼은 이유를 알려 주고 막는다 (1단계는 본문을 body 키로 따로 넘긴다)
+// 본문 필드와 이름이 같은 파라미터
+// - 경로: 경로 쪽 입력칸이 currentCategoryCode (생성 함수 인자와 같은 이름) · 오류 없음 — 생성 · 실행은 예시 '카테고리 코드 변경' 으로
+// - 쿼리: 이름(서버로 가는 키)을 바꿀 수 없어 이유를 알리고 막는다
 {
-  const base = FORM_SAMPLES[0].input().api;
-  const api = { ...base, url: 'PUT https://api.example.com/api/v1/categories/{categoryCode}', method: 'PUT', purpose: 'mutation', fnName: 'updateCategory', domain: 'category',
-    params: [{ ...base.params[0], name: 'categoryCode', type: 'string', in: 'path', required: true, desc: '지금 카테고리 코드' }],
-    bodyExample: JSON.stringify({ categoryCode: 'KEYBOARD', name: '키보드' }), responseExample: JSON.stringify({ categoryCode: 'KEYBOARD', name: '키보드' }) };
-  const errs = validateForm({ ...defaultFormInput(), ...formFromApi(api) });
-  if (!errs.some((e) => e.includes('이름이 같아(categoryCode)'))) fails.push(`이름 겹침 폼: 이유를 알리는 오류가 없음 — ${errs.join(' / ') || '(오류 없음)'}`);
-  if (errs.some((e) => e.includes('두 번 있습니다'))) fails.push('이름 겹침 폼: "두 번 있습니다" 문구가 함께 나옴');
+  const sample = FORM_SAMPLES.find((x) => x.name.includes('카테고리 코드 변경')).input();
+  const names = sample.fields.map((f) => `${f.in}:${f.name}`).join(', ');
+  if (names !== 'path:currentCategoryCode, body:categoryCode, body:name') fails.push(`이름 겹침 폼(경로): 입력칸 ${names}`);
+  const errs = validateForm(sample);
+  if (errs.length) fails.push(`이름 겹침 폼(경로): 오류 ${errs.join(' / ')}`);
+  const base = sample.api;
+  const api = { ...base, url: 'POST https://api.example.com/api/v1/categories?version={version}', method: 'POST', fnName: 'createCategory',
+    params: [{ ...base.params[0], name: 'version', type: 'number', in: 'query', required: true, desc: '버전' }],
+    bodyExample: JSON.stringify({ version: 2, name: '키보드' }) };
+  const qerrs = validateForm({ ...defaultFormInput(), ...formFromApi(api) });
+  if (!qerrs.some((e) => e.includes('쿼리 파라미터와 본문 필드의 이름이 같아(version)'))) fails.push(`이름 겹침 폼(쿼리): 이유를 알리는 오류가 없음 — ${qerrs.join(' / ') || '(오류 없음)'}`);
+  if (qerrs.some((e) => e.includes('두 번 있습니다'))) fails.push('이름 겹침 폼(쿼리): "두 번 있습니다" 문구가 함께 나옴');
 }
 fails.push(...rt.failures);
 if (fails.length) {

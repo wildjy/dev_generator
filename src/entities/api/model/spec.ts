@@ -32,7 +32,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
         : `enabled 조건 "${sameAsParam.name}" 은(는) 파라미터 이름과 같아 무시했습니다 — 이 값이 있을 때만 요청하려면 파라미터를 필수로 바꾸세요.`,
     );
   for (const r of rows) if (!isIdent(r.name)) warnings.push(`파라미터 이름 "${r.name}" 은(는) 식별자로 쓸 수 없습니다.`);
-  const pathParams = rows.filter((r) => r.in === 'path').map((r) => ({ ...r, required: true }));
+  let pathParams = rows.filter((r) => r.in === 'path').map((r) => ({ ...r, required: true }));
   const queryParams = rows.filter((r) => r.in === 'query');
   const bodyRows = rows.filter((r) => r.in === 'body');
 
@@ -52,6 +52,8 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   const paramsTypeName = uniqName(`${P}Params`);
   let bodyMode: BodyMode = 'none';
   let bodyClash: string[] | undefined;
+  /** 본문 예시 객체의 필드 이름 (경로 파라미터 이름 바꾸기에 씀) */
+  let bodyKeys: string[] = [];
   let bodyModel: TypeModel | undefined;
   if (input.method !== 'GET' && input.bodyExample.trim()) {
     const pr = parseExample(input.bodyExample);
@@ -65,22 +67,49 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
       });
       bodyMode = isObj ? 'exampleFields' : 'exampleWhole';
       if (bodyRows.length) warnings.push('Body 예시가 있어 body 위치 파라미터 행은 무시합니다.');
-      // 본문 필드가 경로 · 쿼리 파라미터와 이름이 같으면 (예: PUT /user/{username} + 본문 username) 펼치지 않고 body 키로 따로
-      const pq = new Set([...pathParams, ...queryParams].map((r) => r.name));
-      const clash = shape.kind === 'object' ? shape.fields.map((f) => f.key).filter((k) => pq.has(k)) : [];
+      bodyKeys = shape.kind === 'object' ? shape.fields.map((f) => f.key) : [];
+      // 본문 필드가 쿼리 파라미터와 이름이 같으면 펼치지 않고 body 키로 따로 (쿼리 이름은 서버로 가는 키라 바꿀 수 없다).
+      // 경로 파라미터와 같으면 아래에서 경로 쪽 이름을 바꾼다
+      const qn = new Set(queryParams.map((r) => r.name));
+      const clash = bodyKeys.filter((k) => qn.has(k));
       if (clash.length) {
         bodyMode = 'exampleWhole';
         bodyClash = clash;
-        warnings.push(`본문 필드 ${clash.join(', ')} 이(가) 경로 · 쿼리 파라미터와 이름이 같아, 파라미터 객체(L4 · L5)에서는 본문을 body 키로 따로 넘깁니다.`);
+        warnings.push(`본문 필드 ${clash.join(', ')} 이(가) 쿼리 파라미터와 이름이 같아, 파라미터 객체(L4 · L5)에서는 본문을 body 키로 따로 넘깁니다.`);
       }
     } else warnings.push(`Body 예시 JSON 파싱 실패: ${pr.error}`);
   }
   if (bodyMode === 'none' && bodyRows.length) {
     if (input.method === 'GET') warnings.push('GET 요청에는 body 를 보낼 수 없습니다. body 파라미터를 query 로 바꾸세요.');
     else bodyMode = 'rows';
-    const same = bodyRows.filter((b) => pathParams.some((r) => r.name === b.name) || queryParams.some((r) => r.name === b.name));
-    if (same.length) warnings.push(`body 행 ${same.map((r) => r.name).join(', ')} 이(가) 경로 · 쿼리 파라미터와 이름이 같습니다 — 이름을 바꾸거나 Body 예시로 넣으세요.`);
+    const same = bodyRows.filter((b) => queryParams.some((r) => r.name === b.name));
+    if (same.length) warnings.push(`body 행 ${same.map((r) => r.name).join(', ')} 이(가) 쿼리 파라미터와 이름이 같습니다 — 이름을 바꾸거나 Body 예시로 넣으세요.`);
   }
+
+  // ── 경로 파라미터와 본문 필드 이름이 같으면 (PUT /categories/{categoryCode} + 본문 categoryCode) 경로 쪽 이름을 바꾼다.
+  // 경로 이름은 서버로 가지 않으므로(주소 자리 표시 · 인자 이름뿐) 바꿔도 요청은 같다. current + 이름 → 겹치면 path + 이름 → 번호
+  const spread = bodyMode === 'exampleFields' ? bodyKeys : bodyMode === 'rows' ? bodyRows.map((r) => r.name) : [];
+  const pathRenamed: Record<string, string> = {};
+  if (spread.length) {
+    const used = new Set([...pathParams, ...queryParams].map((r) => r.name).concat(spread));
+    for (const r of pathParams) {
+      if (!spread.includes(r.name)) continue;
+      const base = pascalCase(r.name);
+      let next = `current${base}`;
+      if (used.has(next)) next = `path${base}`;
+      for (let i = 2; used.has(next); i++) next = `path${base}${i}`;
+      used.add(next);
+      pathRenamed[r.name] = next;
+    }
+    const names = Object.entries(pathRenamed);
+    if (names.length) {
+      pathParams = pathParams.map((r) => (pathRenamed[r.name] ? { ...r, name: pathRenamed[r.name] } : r));
+      warnings.push(`경로 파라미터 ${names.map(([a, b]) => `${a} → ${b}`).join(', ')} — 본문 필드와 이름이 같아 경로 쪽 인자 이름을 바꿨습니다 (요청 주소는 같음).`);
+    }
+  }
+  const hasRename = Object.keys(pathRenamed).length > 0;
+  /** 주소 자리 표시도 바꾼 이름으로 ({x} · :x 모두) */
+  const renamePath = (p: string) => (hasRename ? p.replace(/\{([A-Za-z_$][\w$]*)\}|:([A-Za-z_$][\w$]*)/g, (m, a, b) => (pathRenamed[a ?? b] ? `{${pathRenamed[a ?? b]}}` : m)) : p);
 
   // ── 응답
   const typeName = pascalCase(input.typeName) || pascalCase(fnName.replace(/^(get|fetch)(?=[A-Z])/, '')) || `${P}Response`;
@@ -187,9 +216,10 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     fnName,
     hookName: camelCase(input.hookName) || toHookName(fnName, isMutation),
     desc: input.description.trim(),
-    rawPath: parsed.path,
-    fullPath: parsed.fullPath || parsed.path,
-    relPath: toRelativePath(parsed.path, settings.stripPrefix),
+    rawPath: renamePath(parsed.path),
+    fullPath: renamePath(parsed.fullPath || parsed.path),
+    relPath: renamePath(toRelativePath(parsed.path, settings.stripPrefix)),
+    pathRenamed: hasRename ? pathRenamed : undefined,
     pathParams,
     queryParams,
     bodyRows,

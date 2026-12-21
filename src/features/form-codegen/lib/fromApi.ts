@@ -3,7 +3,7 @@
  * 경로 · 쿼리 파라미터, 요청 본문(예시 · Swagger 스키마)의 원시 값 · 원시 값 배열 · 한 단계 중첩 객체가 입력칸이 되고,
  * 그 밖의 본문 값(객체 배열 · 깊은 중첩 · 모르는 값)은 예시 값 그대로 보내는 고정 값이 된다.
  */
-import { type ApiInput, infer, parseExample, pascalCase, schemaShape, type Shape, type ValueRules } from '@/entities/api';
+import { type ApiInput, buildSpec, defaultApiSettings, infer, parseExample, pascalCase, schemaShape, type Shape, type ValueRules } from '@/entities/api';
 import { emptyField } from '../model/defaults';
 import type { Control, FieldType, FixedValue, FormField, FormInput, FormKind } from '../model/types';
 
@@ -87,12 +87,14 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
   const kind: FormKind = api.purpose === 'query' ? 'search' : 'form';
   const fields: FormField[] = [];
   const fixed: FixedValue[] = [];
+  // 본문 필드와 이름이 같은 경로 파라미터는 생성 함수가 바꾼 이름(currentXxx)으로 받는다 — 입력칸 이름도 그것으로
+  const renamed = buildSpec(api, defaultApiSettings(), 4).pathRenamed ?? {};
   for (const p of api.params) {
     if (!p.name.trim()) continue;
     const options = (p.enum ?? []).map(String);
     fields.push(
       emptyField({
-        name: p.name,
+        name: (p.in === 'path' && renamed[p.name.trim()]) || p.name,
         label: cleanLabel(p.desc, p.name),
         type: p.type,
         control: controlFor(p.type, p.name, options, p.rules ?? {}),

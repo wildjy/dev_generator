@@ -259,6 +259,26 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
     process.exitCode = 1;
   } else console.log('   ✔ Swagger additionalProperties → Record<string, number>');
 }
+// 경로 파라미터와 본문 필드 이름이 같으면 경로 쪽 이름을 current + 이름 → 겹치면 path + 이름 → 번호 (요청 주소는 같음)
+{
+  const base = API_SAMPLES.find((x) => x.name.includes('카테고리 코드 변경')).input();
+  const sp = (body, url = base.url) => buildSpec({ ...base, url, bodyExample: JSON.stringify(body) }, { ...settings, stripPrefix: '/api/v1' }, 4);
+  const one = sp({ categoryCode: 'K', name: 'n' });
+  const two = sp({ categoryCode: 'K', currentCategoryCode: 'x', name: 'n' });
+  const three = sp({ categoryCode: 'K', currentCategoryCode: 'x', pathCategoryCode: 'y' });
+  const colon = sp({ categoryCode: 'K' }, 'PUT /api/v1/categories/:categoryCode');
+  const cases = [
+    ['기본', `${one.pathParams[0].name} ${one.relPath} ${one.bodyMode}`, 'currentCategoryCode categories/{currentCategoryCode} exampleFields'],
+    ['current 도 겹침', two.pathParams[0].name, 'pathCategoryCode'],
+    ['path 도 겹침', three.pathParams[0].name, 'pathCategoryCode2'],
+    [':x 주소', `${colon.pathParams[0].name} ${colon.relPath}`, 'currentCategoryCode categories/{currentCategoryCode}'],
+    ['겹침 없음', sp({ name: 'n' }).pathParams[0].name, 'categoryCode'],
+  ];
+  const bad = cases.filter(([, got, exp]) => got !== exp);
+  console.log(bad.length ? `   ✘ 경로 · 본문 이름 겹침 ${cases.length}개 중 ${bad.length}개 실패` : `   ✔ 경로 · 본문 이름 겹침 ${cases.length}개 통과 (경로 쪽 current → path → 번호로 바꿈, 본문은 펼침)`);
+  for (const [n, got, exp] of bad) console.log(`     - ${n}: ${got} (기대 ${exp})`);
+  if (bad.length) process.exitCode = 1;
+}
 // 값 제약(검증 키워드) → Shape.rules · ParamRow.rules · enum — 상태 · 폼 단계의 검증 규칙이 쓴다
 {
   const conv = openapiSets[0].conv.map((c) => c.input);

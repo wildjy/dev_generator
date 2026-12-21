@@ -329,7 +329,7 @@ export const BASIC_SAMPLES: { name: string; input: () => ApiInput }[] = [
   },
   {
     // 경로 {categoryCode} = 지금 코드, 본문 categoryCode = 새 코드 — L4 · L5 에서 한 객체로 펼치면 본문 값이 빠지므로 body 키로 따로
-    name: 'PUT · 변경 │ 카테고리 코드 변경 (path 와 이름이 같은 body 필드 → body 키)',
+    name: 'PUT · 변경 │ 카테고리 코드 변경 (path 와 이름이 같은 body 필드 → 경로 인자 currentCategoryCode)',
     input: () => ({
       ...base(),
       url: 'PUT /api/v1/categories/{categoryCode}',

@@ -95,10 +95,13 @@ export function cachePlan(s: Spec, queries: Spec[]): CachePlan | string {
   let keyExpr = `${t.keysObj}.${t.fnName}()`;
   if (t.paramsArgType) {
     const have = new Set(varFields(s));
+    // 이름을 바꾼 경로 파라미터(categoryCode → currentCategoryCode)는 원래 이름으로도 찾는다 — 본문의 같은 이름(새 값)보다 경로 값(바꾸기 전 데이터를 가리킴)을 먼저
+    const from = (n: string) => s.pathRenamed?.[n] ?? n;
+    for (const n of Object.keys(s.pathRenamed ?? {})) have.add(n);
     const need = [...t.pathParams, ...t.queryParams];
     const missing = need.filter((r) => r.required && !have.has(r.name)).map((r) => r.name);
     if (missing.length) return `${t.fnName} 의 키에 필요한 ${missing.join(', ')} 이(가) ${s.fnName} 의 요청 값에 없습니다.`;
-    keyExpr = `${t.keysObj}.${t.fnName}({ ${need.filter((r) => have.has(r.name)).map((r) => `${r.name}: params.${r.name}`).join(', ')} })`;
+    keyExpr = `${t.keysObj}.${t.fnName}({ ${need.filter((r) => have.has(r.name)).map((r) => `${r.name}: params.${from(r.name)}`).join(', ')} })`;
   }
   let field: string | undefined;
   if (s.cacheMode === 'setData' && s.respExpr !== t.respExpr) {

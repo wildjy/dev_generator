@@ -13,8 +13,8 @@ export function validateForm(input: FormInput): string[] {
   // 검색 조건은 입력칸 없이도 된다 — 조건 없는 조회는 목록 화면(고르기)만 만든다
   if (!fields.length && input.kind === 'form') errs.push('③ 입력칸이 하나 이상 있어야 합니다.');
   const spec = buildSpec(api, defaultApiSettings(), 2);
-  // 경로 · 쿼리 파라미터와 본문 필드 이름이 같으면 입력칸 이름(= 요청 키)도 겹친다 — 아직 폼으로 나눠 받지 못한다
-  if (spec.bodyClash) errs.push(`경로 · 쿼리 파라미터와 본문 필드의 이름이 같아(${spec.bodyClash.join(', ')}) 폼으로 만들 수 없습니다 — 한 입력칸 이름이 두 값을 가리키게 됩니다.`);
+  // 쿼리 파라미터와 본문 필드 이름이 같으면 입력칸 이름(= 요청 키)도 겹친다 — 쿼리 이름은 서버로 가는 키라 바꿀 수 없다 (경로와 겹치면 경로 쪽을 currentXxx 로 바꿔 만든다)
+  if (spec.bodyClash) errs.push(`쿼리 파라미터와 본문 필드의 이름이 같아(${spec.bodyClash.join(', ')}) 폼으로 만들 수 없습니다 — 한 입력칸 이름이 두 값을 가리키게 됩니다.`);
   const seen = new Set<string>();
   for (const f of fields) {
     const k = f.name.trim();

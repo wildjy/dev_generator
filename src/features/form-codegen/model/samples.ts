@@ -84,6 +84,20 @@ const updateProduct = api({
   bodyExample: json({ name: '무선 마우스', price: 27000, onSale: true, address: { city: '서울', zipCode: '04524' } }),
 });
 
+/** 경로 파라미터와 본문 필드 이름이 같은 변경 — 경로 쪽은 currentCategoryCode(화면 props), 본문 categoryCode 는 새 값 입력칸 */
+const updateCategory = api({
+  url: 'PUT https://api.example.com/api/v1/categories/{categoryCode}',
+  method: 'PUT',
+  purpose: 'mutation',
+  domain: 'category',
+  fnName: 'updateCategory',
+  description: '카테고리 코드 · 이름 변경',
+  typeName: 'Category',
+  responseExample: json({ categoryCode: 'KEYBOARD', name: '키보드' }),
+  params: [emptyParam({ name: 'categoryCode', type: 'string', in: 'path', required: true, desc: '지금 카테고리 코드' })],
+  bodyExample: json({ categoryCode: 'KEYBOARD', name: '키보드' }),
+});
+
 const getCategories = api({
   url: 'GET https://api.example.com/api/v1/categories',
   method: 'GET',
@@ -167,5 +181,9 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   {
     name: '입력 폼 │ 상품 수정 (경로 + 본문 · 체크박스 · 중첩)',
     input: () => tune(from(updateProduct), { name: { label: '상품명', rules: { maxLength: 50 } }, price: { label: '가격', rules: { integer: true, min: 0 } }, onSale: { label: '판매 중' } }),
+  },
+  {
+    name: '입력 폼 │ 카테고리 코드 변경 (경로와 본문 이름이 같음 → 경로는 currentCategoryCode)',
+    input: () => tune(from(updateCategory), { categoryCode: { label: '새 카테고리 코드', required: true }, name: { label: '이름', required: true } }),
   },
 ];
