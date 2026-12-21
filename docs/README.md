@@ -17,6 +17,7 @@
 | [changelog.md](changelog.md) | 커밋 단위 변경 이력 |
 | [next-steps.md](next-steps.md) | **다음 작업 (이어서 할 일)** — C단계 · D단계 순서 |
 | [roadmap.md](roadmap.md) | 남은 일 · 알려진 한계 |
+| [conditional-branch-patterns.md](conditional-branch-patterns.md) | 조건 분기 · 예외 처리 패턴 조사 (원본 그대로) — 자동화 단계 참고 자료 |
 
 Claude 작업용 절차서는 [`.claude/skills/`](../.claude/skills) 에 있습니다.
 
