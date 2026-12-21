@@ -134,11 +134,16 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
     const exportsAll = Object.assign({}, ...Object.values(mod));
 
     const specs = c.inputs.map((input) => ({ input, s: buildSpec(input, settings, c.level) }));
-    routes = specs.map(({ input, s }) => ({
-      method: s.method,
-      re: new RegExp(`^${s.rawPath.replace(/\{[^}]+\}/g, '[^/]+')}$`),
-      response: mockResponse(input, s),
-    }));
+    // 고정 경로를 먼저 (실제 서버처럼 /user/login 이 /user/{username} 보다 앞) — 경로 파라미터가 적은 순, 같으면 원래 순서
+    routes = specs
+      .map(({ input, s }, i) => ({
+        method: s.method,
+        re: new RegExp(`^${s.rawPath.replace(/\{[^}]+\}/g, '[^/]+')}$`),
+        response: mockResponse(input, s),
+        vars: (s.rawPath.match(/\{[^}]+\}/g) ?? []).length,
+        i,
+      }))
+      .sort((a, b) => a.vars - b.vars || a.i - b.i);
 
     const fail = (what, msg) => failures.push(`${c.name} / ${what}: ${msg}`);
     const check = (what, cond, msg) => {
