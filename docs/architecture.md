@@ -131,7 +131,7 @@ interface Generator<Input, Settings> {
 
 - **출력 방식 탭**(`variants`): 같은 입력 · 레벨을 다른 방식으로 만든다 (상태 · 폼의 폼 방식 · 화면 상태). 출력 패널 레벨 탭 아래에 묶음마다 칩 한 줄, `levels` 밖 레벨에서는 `hiddenNote` 안내. 고른 값은 `{genId}:variants` 에 저장되어 `generate(…, variants)` 로 넘어간다.
 - **생성 파일**: `OutputFile.path` = 넣을 경로 (출력 패널 폴더 트리), `items` = 그 파일에 든 쌓기 항목 키. API 연동 · 상태 · 폼의 경로는 폴더 구조 규칙표 `shared/config/structure.ts`(`paths` · 폼은 `form` · `formSlice`), import 는 `shared/lib/modulePath.ts` 가 계산 (자세히: api-generator.md "폴더 구조").
-- **폴더 구조 = 프레임 공통 설정** (`shared/lib/project` — `loadStructure` · `saveStructure` · `useStructure`): 작업 화면(`useGeneratorWorkspace`)이 구독해 `generate(…, project)` 로 넘기고, 바뀌면 바로 다시 생성. 처음 열 때(`project:structureChosen` 없음) `App` 이 `widgets/structure-chooser` 의 `StructureDialog` 를 띄우고, 헤더 "구조" 버튼도 같은 창. 칩 `StructurePicker`(`shared/ui`)는 공통 값을 직접 읽고 쓴다.
+- **폴더 구조 = 프레임 공통 설정** (`shared/lib/project` — `loadStructure` · `saveStructure` · `useStructure`): 작업 화면(`useGeneratorWorkspace`)이 구독해 `generate(…, project)` 로 넘기고, 바뀌면 바로 다시 생성. 처음 열 때(`project:structureChosen` 없음) `App` 이 `widgets/structure-chooser` 의 `StructureDialog` 를 띄우고, 헤더 "구조" 버튼도 같은 창. 칩 `StructurePicker`(`shared/ui`)는 공통 값을 직접 읽고 쓴다. 구조 문구는 `STRUCTURES` 의 `tagline`(핵심 한 줄 — 칩 밑 설명도 이것) · `points`(특징) · `tag`(배지) · `when`(이런 팀에), 창의 폴더 모양은 `structureSample` 경로를 폴더별 한 줄로.
 - **빈 화면 안내**(`emptyGuide`): 출력 전 출력 패널에 보일 순서 (비우면 API 연동 안내).
 - **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. 상태 · 폼은 `app/registry.ts` 에서 `widgets/form-preview` 의 `FormPreview` 를 끼운다.
 
@@ -221,7 +221,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 |---|---|---|
 | 드롭다운 `DropSelect` (`float` · `singleLine`) | `shared/ui/kit/choice.tsx` | 상단 예시 고르기 · 아래 `ApiSelect` |
 | API 고르기 드롭다운 `ApiSelect` (메서드 · 경로 · 표시 배지) | `shared/ui/kit/ApiSelect.tsx` | 상태 · 폼 API 가져오기, Swagger API 고르기 |
-| 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated) | `shared/ui/kit/badges.tsx` | 상단 예시 드롭다운 · `ApiSelect` |
+| 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated · info 파랑) | `shared/ui/kit/badges.tsx` | 상단 예시 드롭다운 · `ApiSelect` · 폴더 구조 고르기 창(기본 · 예전 방식 · 지금 구조) |
 | 아이콘 `Icon` · `ICON` · `ICON_NAMES` (아래 "아이콘 목록") | `shared/ui/kit/icons.tsx` | 헤더 · 아이콘 버튼 |
 | 글자 + 아이콘 `IconLabel` (at start · end, 간격 · 세로 맞춤) | `shared/ui/kit/icons.tsx` | 버튼 · 링크 글자 옆 아이콘 (▶ 글자 대신) |
 | 아이콘 버튼 `IconButton` (`iconButtonVariants` — size sm 28px · md 32px, tone plain · danger · outline) | `shared/ui/kit/buttons.tsx` | 행 버튼 · API 테스트 목록 가이드 |
@@ -230,7 +230,8 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 맨 위로 `ScrollTopButton` | `shared/ui/kit/buttons.tsx` | App (모든 화면, 한 화면 넘게 내려가면) |
 | 변형(cva) `pillVariants`(배지 tone · weight · mono) · `sectionVariants` · `sectionHeadVariants` · `stepBadgeVariants` · `noticeVariants` · `noticeTextVariants` · `segmentTabVariants` · `inputVariants` · `textAreaVariants` | `shared/ui/kit/*` | 새 모양은 변형을 더해 쓴다 |
 | 복사 버튼 `CopyButton` (잠깐 "복사됨 ✓") | `shared/ui/kit/buttons.tsx` | API 테스트 반환값 · 이 화면의 코드 |
-| 카드형 단일 선택 `ChoiceCard` (`choiceCardVariants` · `choiceCardTitleVariants` — on 이면 파란 테두리 · 바탕) | `shared/ui/kit/choice.tsx` | queryKey 방식 카드 · 폴더 구조 고르기 창 |
+| 카드형 단일 선택 `ChoiceCard` (`choiceCardVariants` · `choiceCardTitleVariants` — on 이면 파란 테두리 · 바탕, 제목 `size: lg` = 크고 굵게) | `shared/ui/kit/choice.tsx` | queryKey 방식 카드 · 폴더 구조 고르기 창 |
+| 경로 → 폴더 트리 `buildPathTree` · `compactPathTree` · `baseName` | `shared/lib/pathTree.ts` | 출력 패널 `FileTree` · 폴더 구조 고르기 창 폴더 모양 |
 | 폴더 구조 칩 `StructurePicker` · `StructurePickerCompact` (공통 값 읽기 · 쓰기) · 공통 설정 `useStructure` | `shared/ui/StructurePicker.tsx` · `shared/lib/project.ts` | 1 · 2단계 출력 패널 · 1단계 ⚙ · 헤더 창 |
 | 화면 나누기 `SplitPanes` · 섹션 `Section` | `shared/ui/kit/swipe.tsx` · `layout.tsx` | 각 작업 화면 |
 | 아래 고정 실행 줄 `StickyActions` (notice = 위 안내) + 버튼 `scale="lg"` (`buttonScaleVariants` — 모바일 40px · text-md, PC 는 sharedUI 크기) | `shared/ui/kit/layout.tsx` · `buttons.tsx` | 생성기 출력 ▶ · API 테스트 실행 ▶ |
