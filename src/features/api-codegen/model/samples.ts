@@ -328,6 +328,22 @@ export const BASIC_SAMPLES: { name: string; input: () => ApiInput }[] = [
     }),
   },
   {
+    // 경로 {categoryCode} = 지금 코드, 본문 categoryCode = 새 코드 — L4 · L5 에서 한 객체로 펼치면 본문 값이 빠지므로 body 키로 따로
+    name: 'PUT · 변경 │ 카테고리 코드 변경 (path 와 이름이 같은 body 필드 → body 키)',
+    input: () => ({
+      ...base(),
+      url: 'PUT /api/v1/categories/{categoryCode}',
+      method: 'PUT',
+      purpose: 'mutation',
+      fnName: 'updateCategory',
+      domain: 'category',
+      description: '카테고리 코드 · 이름 변경',
+      params: [emptyParam({ name: 'categoryCode', in: 'path', desc: '지금 카테고리 코드' })],
+      bodyExample: json({ categoryCode: 'KEYBOARD', name: '키보드' }),
+      responseExample: json({ categoryCode: 'KEYBOARD', name: '키보드' }),
+    }),
+  },
+  {
     name: 'PATCH · 변경 │ 재고 일부 수정 (path + body 행)',
     input: () => ({
       ...base(),

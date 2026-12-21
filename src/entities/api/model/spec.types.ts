@@ -29,7 +29,12 @@ export interface Spec {
   bodyRows: ParamRow[];
   /** 위치 인자 순서 (path+query, 필수 먼저) */
   posArgs: ParamRow[];
+  /**
+   * exampleWhole = 본문을 body 키로 따로 넘김 — 본문이 배열일 때, 또는 본문 객체 필드가 경로 · 쿼리 파라미터와 이름이 겹칠 때.
+   * 겹친 경우 bodyClash 에 그 이름들 (L4 · L5 처럼 한 객체로 펼치면 같은 키가 둘이 되어 본문 값이 빠지므로)
+   */
   bodyMode: BodyMode;
+  bodyClash?: string[];
   bodyTypeName: string;
   bodyModel?: TypeModel;
   paramsTypeName: string;

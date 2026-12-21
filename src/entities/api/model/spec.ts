@@ -51,6 +51,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   const bodyTypeName = uniqName(`${P}Request`);
   const paramsTypeName = uniqName(`${P}Params`);
   let bodyMode: BodyMode = 'none';
+  let bodyClash: string[] | undefined;
   let bodyModel: TypeModel | undefined;
   if (input.method !== 'GET' && input.bodyExample.trim()) {
     const pr = parseExample(input.bodyExample);
@@ -64,11 +65,21 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
       });
       bodyMode = isObj ? 'exampleFields' : 'exampleWhole';
       if (bodyRows.length) warnings.push('Body 예시가 있어 body 위치 파라미터 행은 무시합니다.');
+      // 본문 필드가 경로 · 쿼리 파라미터와 이름이 같으면 (예: PUT /user/{username} + 본문 username) 펼치지 않고 body 키로 따로
+      const pq = new Set([...pathParams, ...queryParams].map((r) => r.name));
+      const clash = shape.kind === 'object' ? shape.fields.map((f) => f.key).filter((k) => pq.has(k)) : [];
+      if (clash.length) {
+        bodyMode = 'exampleWhole';
+        bodyClash = clash;
+        warnings.push(`본문 필드 ${clash.join(', ')} 이(가) 경로 · 쿼리 파라미터와 이름이 같아, 파라미터 객체(L4 · L5)에서는 본문을 body 키로 따로 넘깁니다.`);
+      }
     } else warnings.push(`Body 예시 JSON 파싱 실패: ${pr.error}`);
   }
   if (bodyMode === 'none' && bodyRows.length) {
     if (input.method === 'GET') warnings.push('GET 요청에는 body 를 보낼 수 없습니다. body 파라미터를 query 로 바꾸세요.');
     else bodyMode = 'rows';
+    const same = bodyRows.filter((b) => pathParams.some((r) => r.name === b.name) || queryParams.some((r) => r.name === b.name));
+    if (same.length) warnings.push(`body 행 ${same.map((r) => r.name).join(', ')} 이(가) 경로 · 쿼리 파라미터와 이름이 같습니다 — 이름을 바꾸거나 Body 예시로 넣으세요.`);
   }
 
   // ── 응답
@@ -184,6 +195,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     bodyRows,
     posArgs,
     bodyMode,
+    bodyClash,
     bodyTypeName,
     bodyModel,
     paramsTypeName,
