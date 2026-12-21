@@ -132,9 +132,16 @@ try {
   await viewport(900);
   await send('Page.navigate', { url: `http://127.0.0.1:${GATE_PORT}/` });
   await sleep(1500);
-  await ev(`localStorage.clear(); localStorage.setItem('dev-generator:theme', JSON.stringify('light')); localStorage.setItem('dev-generator:menu', JSON.stringify('api-query')); localStorage.setItem('dev-generator:project:structureChosen', 'true'); location.reload(); true`);
+  await ev(`localStorage.clear(); localStorage.setItem('dev-generator:theme', JSON.stringify('light')); localStorage.setItem('dev-generator:menu', JSON.stringify('api-query')); location.reload(); true`);
   await sleep(1500);
   await installHelpers();
+
+  /* ── 처음 열면 뜨는 폴더 구조 고르기 창 → "나중에" (FSD) */
+  await waitFor(`!!document.querySelector('[role=radiogroup][aria-label="폴더 구조"]')`);
+  await sleep(400);
+  await shot('02b-structure.webp', `window.__g.rect([document.querySelector('[role=radiogroup][aria-label="폴더 구조"]').closest('[class*="w-[92vw]"]')], 8)`);
+  await click('나중에');
+  await sleep(400);
 
   /* ── API 연동: 예시 2개 쌓고 다시 첫 예시 */
   const sample = async (name) => { await ev(`window.__g.pickSample(${JSON.stringify(name)})`); await sleep(300); await click('출력'); await sleep(500); };

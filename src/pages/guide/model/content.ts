@@ -32,7 +32,7 @@ export const GUIDE: GuideChapter[] = [
         rows: [
           ['폐쇄망 PC (Node.js 없음)', '`dist/` 폴더를 통째로 복사 → `index.html` 더블클릭', 'API 연동 · API 테스트(목 서버) · Swagger 문서 파일 불러오기'],
           ['개발 PC', '`npm install` 후 `npm run gate` → 자동으로 열리는 `http://127.0.0.1:5180`', '전부 (Swagger 주소로 연결 · 실제 서버 테스트 · 로그인 쿠키)'],
-          ['프레임을 고칠 때', '`npm run dev` → `http://127.0.0.1:5173`', '전부 + 화면 수정 즉시 반영 (게이트 중계도 붙어 있음)'],
+          ['프레임을 고칠 때', '`npm run dev` → `http://127.0.0.1:5181`', '전부 + 화면 수정 즉시 반영 (게이트 중계도 붙어 있음 · `npm run gate`(5180) 와 같이 띄울 수 있음)'],
         ],
       },
       {
@@ -48,13 +48,24 @@ export const GUIDE: GuideChapter[] = [
         type: 'figure',
         src: '01-overview.webp',
         caption: 'API 연동 화면 — 왼쪽에 입력, 오른쪽에 결과 코드',
-        marks: ['**헤더**: 왼쪽 위 **개발 자동화 프레임** 을 누르면 어디서든 API 연동으로, 지금 화면 이름, 다크 · 라이트 전환, 메뉴', '**툴바**: 예시 불러오기 · 프리셋 · 가져오기/내보내기 · 프로젝트 설정 · 초기화 (스크롤해도 위에 붙어 있음)', '**왼쪽**: (1)~(7) 단계별 입력, 맨 아래 **출력** 버튼', '**오른쪽**: 레벨(L1~L5) 탭, 쌓인 API 목록, 생성 파일 폴더 트리 · 코드'],
+        marks: ['**헤더**: 왼쪽 위 **개발 자동화 프레임** 을 누르면 어디서든 API 연동으로, 지금 화면 이름, **구조**(지금 폴더 구조 — 누르면 고르기 창), 다크 · 라이트 전환, 메뉴', '**툴바**: 예시 불러오기 · 프리셋 · 가져오기/내보내기 · 프로젝트 설정 · 초기화 (스크롤해도 위에 붙어 있음)', '**왼쪽**: (1)~(7) 단계별 입력, 맨 아래 **출력** 버튼', '**오른쪽**: 레벨(L1~L5) 탭, 쌓인 API 목록, 생성 파일 폴더 트리 · 코드'],
       },
       {
         type: 'figure',
         src: '02-menu.webp',
         caption: '우상단 "메뉴" — 화면 이동',
         marks: ['**페이지 생성 단계**: 1단계 API 연동 · 2단계 상태 · 폼이 준비되어 있고, 3~5단계는 "준비 중"', '**연결**: Swagger 연결 · **검증**: API 테스트 · **도구**: 아이콘 목록', '이 설명서도 메뉴의 **안내 › 사용 설명서** 또는 헤더의 **설명서** 버튼으로 엽니다.'],
+      },
+      { type: 'h', text: '폴더 구조 고르기 (처음 한 번)' },
+      {
+        type: 'p',
+        text: '처음 열면 **폴더 구조 고르기** 창이 뜹니다. 생성 파일을 넣을 경로와 파일끼리의 import 가 이 구조를 따르고, **모든 단계(API 연동 · 상태 · 폼 · 이후 단계)가 같은 구조**를 씁니다. 카드마다 설명과 함께 상품 API(1단계)와 상품 등록 폼(2단계)이 놓일 경로가 보입니다.',
+      },
+      {
+        type: 'figure',
+        src: '02b-structure.webp',
+        caption: '폴더 구조 고르기 — 처음 한 번 (이후에는 헤더 "구조" 버튼)',
+        marks: ['**FSD (기본)** · **도메인 폴더형** · **레이어형** · **평면 (예전 방식)** 중 팀 구조에 맞는 카드를 고르고 **이 구조로 시작**', '**나중에** 를 누르면 지금 구조(처음이면 FSD)로 시작합니다 — 창은 다시 뜨지 않습니다.', '바꾸는 곳: 헤더 **구조** 버튼(같은 창) · 각 단계 출력 패널 **생성 파일** 위 칩 · API 연동 **⚙ 프로젝트 설정**. 어디서 바꿔도 모든 단계 결과가 바로 바뀝니다.'],
       },
     ],
   },
@@ -268,7 +279,7 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
       {
         type: 'steps',
         items: [
-          '**생성 파일** 위 **폴더 구조** 를 고릅니다 — **FSD (기본)** `src/entities/product/{api · model · config · lib}` + `index.ts`, **도메인 폴더형** `src/features/product/{api · types · hooks}`, **레이어형** `src/apis · src/types · src/hooks/queries`, **평면 (예전 방식)** `model · api · queries`. 바꾸면 경로와 파일끼리의 import 가 바로 바뀝니다 (같은 도메인 폴더 안은 상대경로, 다른 도메인은 공개 API `@/entities/product`, 공통 파일은 `@/shared/…`).',
+          '**생성 파일** 위 **폴더 구조** 를 고릅니다 (모든 단계 공통 — 헤더 **구조** 버튼과 같은 값) — **FSD (기본)** `src/entities/product/{api · model · config · lib}` + `index.ts`, **도메인 폴더형** `src/features/product/{api · types · hooks}`, **레이어형** `src/apis · src/types · src/hooks/queries`, **평면 (예전 방식)** `model · api · queries`. 바꾸면 경로와 파일끼리의 import 가 바로 바뀝니다 (같은 도메인 폴더 안은 상대경로, 다른 도메인은 공개 API `@/entities/product`, 공통 파일은 `@/shared/…`).',
           '**생성 파일** 폴더 트리에서 파일을 고르고 **복사** — 트리의 폴더 · 파일 이름이 넣을 경로입니다. 줄마다 줄 수와 그 파일에 들어 있는 API 가 보이고, 코드 위 **넣을 경로** 옆 **경로 복사** 로 경로만 복사합니다. 맨 위 **전체 합본** 은 모든 파일을 한 번에, 옆 **파일 N개 ▾** 를 누르면 트리를 접습니다 (고른 파일은 접혀도 전체 경로로 한 줄).',
           '또는 **파일 저장 / 모두 저장** 으로 파일을 받습니다.',
           'import 경로 · apiClient 이름이 프로젝트와 다르면 **⚙ 프로젝트 설정** 에서 한 번 맞춰 두면 다음부터 그대로 나옵니다.',
@@ -339,7 +350,7 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
         items: [
           '**apiClient import 문**: 예) `import apiClient from \'@/shared/api\';` — 프로젝트의 공통 ky 인스턴스.',
           '**ky 인스턴스 호출식**: 생성 코드에서 요청할 때 쓰는 이름.',
-          '**폴더 구조**: 생성 파일을 넣을 경로 (FSD 기본 · 도메인 폴더형 · 레이어형 · 평면). 출력 패널의 생성 파일 위에서도 바꿉니다.',
+          '**폴더 구조**: 생성 파일을 넣을 경로 (FSD 기본 · 도메인 폴더형 · 레이어형 · 평면). 모든 단계 공통 값이라 헤더 **구조** 버튼 · 출력 패널의 생성 파일 위에서 바꿔도 같습니다.',
           '**타입 파일 · api 파일 import 경로** (평면 구조만): 생성 파일끼리 서로 import 하는 경로. 다른 구조는 파일 경로에서 계산합니다.',
           '**URL 에서 제거할 prefix**: apiClient 의 `prefixUrl` 에 이미 들어 있는 공통 경로 (예: `/shop/api`). 주소에서 이 부분을 빼고 코드를 만듭니다.',
           '**sharedUI 경로**: API 테스트 › 실사용 화면의 sharedUI 버전 코드가 가져올 경로 (기본 `@/shared/ui/sharedUI` → `@/shared/ui/sharedUI/Button`).',
@@ -550,7 +561,11 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
           '객체 배열처럼 입력칸으로 만들 수 없는 본문 값은 (4) 에 모이고, 예시 값 그대로 요청에 들어갑니다 (경고로 알려 줌).',
         ],
       },
-      { type: 'figure', src: '20-state-output.webp', caption: '레벨 탭 아래 출력 방식 — 폼 방식 · 화면 상태' },
+      { type: 'figure', src: '20-state-output.webp', caption: '레벨 탭 아래 출력 방식 — 폼 방식 · 화면 상태, 생성 파일 위 폴더 구조' },
+      {
+        type: 'p',
+        text: '파일 위치는 1단계와 같은 **폴더 구조** 를 따릅니다 — FSD 는 폼마다 `src/features/create-product/{model · ui}` + `index.ts`, 도메인 폴더형은 `src/features/product/{forms · hooks · components}`, 레이어형은 `src/forms · src/hooks/forms · src/components/product`, 평면은 `model · ui`. 1단계 훅 import 도 그 경로에서 계산합니다. 출력 패널 **생성 파일** 위 칩이나 헤더 **구조** 버튼으로 바꾸면 1 · 2단계가 같이 바뀝니다.',
+      },
       {
         type: 'table',
         head: ['출력 방식', '선택'],
@@ -590,7 +605,7 @@ curl -X 'GET' 'https://api.example.com/api/v1/products?ids=1&ids=2' -H 'accept: 
         tone: 'warn',
         items: [
           '요청 값 타입은 **1단계 훅의 타입에서 꺼냅니다**. 같은 레벨로 만든 1단계 코드(`queries/…`)와 함께 넣어야 타입이 맞습니다.',
-          '서버 검증 오류 모양(`{ errors: [{ field, message }] }`)과 1단계 파일 import 경로는 **⚙ 프로젝트 설정** 에서 바꿉니다.',
+          '서버 검증 오류 모양(`{ errors: [{ field, message }] }`)과 1단계 파일 import 경로(평면 구조만)는 **⚙ 프로젝트 설정** 에서 바꿉니다 — 설정 맨 위에 따르는 폴더 구조가 보입니다.',
         ],
       },
     ],
