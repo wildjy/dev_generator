@@ -1,24 +1,21 @@
 # 다음 작업 (이어서 할 일)
 
-> 기록: 2026-12-21 · 기준 커밋 `c0c8535`. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
+> 기록: 2026-12-21 · 기준 커밋 `a4e1b69`. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
 > 작업 규칙은 `CLAUDE.md` · `.claude/skills/dev-generator/SKILL.md` (한국어로만, push 는 승인 후, FSD, 작업 뒤 문서 갱신).
 
 ## 지금까지 (최근 마친 것)
 
+- **설명서 반영** (`a4e1b69`): 대기 항목 없음.
 - **D단계 완료** (`c0c8535`): 처음 열 때 폴더 구조 고르기 창, 헤더 "구조" 버튼 · 단계 칩 · 1단계 ⚙ 이 공통 값(`project:structure`, `shared/lib/project`)을 읽고 쓴다.
 - **C단계 완료** (`63d3259`): 상태 · 폼이 1단계 폴더 구조(FSD · 도메인 폴더형 · 레이어형 · 평면)를 따른다 — 경로 규칙 `shared/config/structure.ts` 의 `form`, 자세히 [form-generator.md](form-generator.md) "폴더 구조".
 - 개발 서버 `127.0.0.1:5181` 고정 (gate 5180 과 동시 실행).
 - 자세한 내역은 [changelog.md](changelog.md).
 
-## 1. 앱 설명서 반영 (요청할 때)
-
-changelog 의 `설명서 반영 대기:` 줄(5181 포트 · C단계 폴더 구조 · D단계 고르기 창 · 헤더 버튼)을 모아 한 번에 반영 — 사용자가 요청할 때만.
-
-## 2. 남은 메뉴 ("준비 중") — [roadmap.md](roadmap.md)
+## 1. 남은 메뉴 ("준비 중") — [roadmap.md](roadmap.md)
 
 UI 컴포넌트 → 페이지 조립 → 목 데이터 · 테스트. 새 단계는 `.claude/skills/add-generator` 절차. 새 생성기도 경로는 `Generator.generate` 의 `project.structure` 로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact`.
 
-## 3. 조건 분기 · 예외 처리 자동화 (구상 — 추후)
+## 2. 조건 분기 · 예외 처리 자동화 (구상 — 추후)
 
 코드값 · 상태 · null 에 따라 **문구 · 값 표기 · 색 · 노출 · 동작**을 바꾸는 코드를 "탐지 → 판정 → 리팩토링 제안 / 생성" 하는 단계. 참고 자료: [conditional-branch-patterns.md](conditional-branch-patterns.md) (조사 원본을 그대로 복사, 고치지 않음). 생성 예시는 상품 · 주문으로 다시 쓴다.
 
