@@ -7,6 +7,7 @@ import { type ApiInput, defaultApiInput, loadApiSettings, loadApiStack, METHOD_P
 import { hostOf } from '@/shared/lib/url';
 import { type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
 import type { Profile } from './types';
+import { PUBLIC_SWAGGERS, publicSwaggerOf } from './publicSwaggers';
 import { defaultServerUrl, newProfile, normalizeProfile, specCandidates, withSpecUrl } from '../lib/profile';
 
 /** 받아 둔 문서 읽기 — 주소별 저장, 없으면 예전 방식(연결 정보별 하나)으로 저장된 문서 */
@@ -137,7 +138,8 @@ export function useSwaggerConnect() {
   };
 
   /* ── 문서 불러오기 */
-  const accept = (raw: unknown, from: string) => {
+  const accept = (raw: unknown, from: string, cur: Profile = prof) => {
+    const prof = cur;
     const d = readOpenApi(raw);
     const spec = prof.specUrl.trim();
     setDoc(d, spec);
@@ -161,7 +163,8 @@ export function useSwaggerConnect() {
     });
   };
 
-  const connect = async () => {
+  const connect = async (cur: Profile = prof) => {
+    const prof = cur;
     if (!prof.specUrl.trim()) return setMsg({ tone: 'error', items: ['Swagger 주소를 입력하세요.'] });
     if (!hasGate()) return setMsg({ tone: 'error', items: ['게이트로 연 페이지에서만 서버에 연결할 수 있습니다. 터미널에서 npm run gate 를 실행하고 열린 주소(http://127.0.0.1:5180)에서 다시 시도하세요. 프레임을 고치는 중이면 npm run dev 주소에서도 됩니다.', '게이트 없이 쓰려면 문서(JSON) 파일을 받아 "파일로 불러오기"를 쓰세요.'] });
     setLoading('connect');
@@ -181,7 +184,7 @@ export function useSwaggerConnect() {
             continue; // Swagger 화면(HTML) 등
           }
           if (raw && typeof raw === 'object' && 'paths' in raw) {
-            accept(raw, url);
+            accept(raw, url, prof);
             return;
           }
         } catch (e) {
@@ -193,6 +196,21 @@ export function useSwaggerConnect() {
     } finally {
       setLoading('');
     }
+  };
+
+  /** 공개 예시 연결 — 이미 저장한 연결이 있으면 그것으로, 없으면 새 연결 정보로 바로 연결 */
+  const openPublic = (id: string) => {
+    const ex = PUBLIC_SWAGGERS.find((x) => x.id === id);
+    if (!ex) return;
+    const saved = profiles.find((x) => x.specUrl.trim() === ex.specUrl || (x.specUrls ?? []).includes(ex.specUrl));
+    const p = saved ? { ...saved, specUrl: ex.specUrl } : { ...newProfile(), name: `공개 예시 · ${ex.name}`, specUrl: ex.specUrl };
+    setProf(p);
+    setSelected([]);
+    setPreviewKey('');
+    const d = loadDoc(p, p.specUrl);
+    setDoc(d, p.specUrl);
+    if (d) setMsg({ tone: 'info', items: [`공개 예시 "${ex.name}" — 받아 둔 문서(API ${d.ops.length}개)를 보여 줍니다. 새로 받으려면 "연결 끊기" 후 "연결".`] });
+    else void connect(p);
   };
 
   /** 연결 끊기 — 받아 둔 문서만 지운다 (주소 · 연결 정보 · 쌓은 API 는 그대로, "연결" 으로 다시 불러옴). API 연동의 Swagger API 드롭다운도 문서가 없으면 숨는다 */
@@ -321,10 +339,12 @@ export function useSwaggerConnect() {
     if (go) window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: API_QUERY_ID }));
   };
   const applySettingsSilently = () => {
-    if (!loadApiSettings().stripPrefix && stripPrefix) patchApiSettings({ stripPrefix });
+    // 공개 예시는 이 예시에 맞춘다 (사내 서버 · 다른 예시의 prefix · 서버 주소가 남아 엉뚱한 곳으로 요청하지 않게)
+    const isPublic = !!publicSwaggerOf(prof.specUrl);
+    if (isPublic ? loadApiSettings().stripPrefix !== stripPrefix : !loadApiSettings().stripPrefix && stripPrefix) patchApiSettings({ stripPrefix });
     // API 테스트 서버 주소가 기본값이면 이 서버로
     const cur2 = loadRaw<string>(STORAGE_KEY.tester.baseUrl, '');
-    if (serverUrl && (!cur2 || cur2 === DEFAULT_TEST_SERVER)) save(STORAGE_KEY.tester.baseUrl, serverUrl);
+    if (serverUrl && (isPublic || !cur2 || cur2 === DEFAULT_TEST_SERVER)) save(STORAGE_KEY.tester.baseUrl, serverUrl);
   };
 
   const gateOn = hasGate();
@@ -332,5 +352,5 @@ export function useSwaggerConnect() {
   /** 이 연결에 등록한 Swagger 주소 (2개 이상이면 드롭다운) */
   const specList = prof.specUrls ?? [];
 
-  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn };
+  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn, openPublic };
 }

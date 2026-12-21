@@ -9,9 +9,12 @@ import { METHODS } from '@/entities/api';
 import { hostOf } from '@/shared/lib/url';
 import { defaultServerUrl, specLabel } from '../lib/profile';
 import { useSwaggerConnect } from '../model/useSwaggerConnect';
+import { PUBLIC_SWAGGERS, publicSwaggerOf } from '../model/publicSwaggers';
 
 export function SwaggerPage() {
-  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn } = useSwaggerConnect();
+  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn, openPublic } = useSwaggerConnect();
+  /** 지금 연결이 공개 예시면 그 안내 (해 볼 API · 넣을 값) */
+  const publicEx = publicSwaggerOf(prof.specUrl);
 
   return (
     <div className="split">
@@ -34,6 +37,16 @@ export function SwaggerPage() {
               ]}
             />
           )}
+          <Field label="공개 예시로 해 보기" hint="사내 서버 없이 공개 데모 Swagger 로 연결 → 쌓기 → API 테스트(실제 서버). 누르면 바로 연결합니다 (게이트 필요)">
+            <div className="flex flex-wrap gap-2">
+              {PUBLIC_SWAGGERS.map((x) => (
+                <ToolButton key={x.id} title={x.specUrl} onClick={() => openPublic(x.id)} disabled={loading === 'connect'} addClass={cn(publicEx?.id === x.id && 'border-blue-800 text-blue-800')}>
+                  {x.name}
+                  <span className="ml-1.5 text-2xs text-gray-500">{x.format}</span>
+                </ToolButton>
+              ))}
+            </div>
+          </Field>
           <div className="flex gap-2 items-end">
             <Field label="저장한 연결" addClass="flex-1">
               <SelectBox
@@ -96,7 +109,7 @@ export function SwaggerPage() {
                 연결 끊기
               </PrimaryButton>
             ) : (
-              <PrimaryButton onClick={connect} disabled={loading === 'connect'}>
+              <PrimaryButton onClick={() => connect()} disabled={loading === 'connect'}>
                 {loading === 'connect' ? '불러오는 중…' : <IconLabel icon="arrow">연결</IconLabel>}
               </PrimaryButton>
             )}
@@ -145,6 +158,16 @@ export function SwaggerPage() {
             desc="고른 API 를 쌓으면 주소 · 파라미터 · 요청/응답 구조가 자동으로 채워집니다. 타입은 Swagger 스키마 그대로 만듭니다 (nullable · 선택 필드 · enum · 설명)."
           >
             <div className="flex flex-col gap-2">
+              {publicEx && (
+                <Notice
+                  tone="info"
+                  items={[
+                    `공개 예시 ${publicEx.name} (${publicEx.format}) — ${publicEx.note}`,
+                    ...publicEx.tryThis.map((t) => `해 보기: ${t.api}${t.values ? ` · ${t.values}` : ''} — ${t.what}`),
+                    '고른 API 를 쌓고 API 테스트에서 서버를 "실제 서버" 로 바꿔 실행하세요 — 쌓을 때 프로젝트 prefix 와 API 테스트 서버 주소를 이 예시에 맞춥니다.',
+                  ]}
+                />
+              )}
               <Input value={q} placeholder="검색: 경로 · 요약 · operationId (띄어쓰기로 여러 단어)" onChange={(e) => setQ(e.target.value)} />
               <div className="flex flex-wrap items-center gap-2">
                 <SelectBox value={tag} placeholder={`모든 태그 (${tags.length})`} options={tags.map(([t, n]) => ({ value: t, label: `${t} (${n})` }))} onChange={setTag} />
