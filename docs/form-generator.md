@@ -51,7 +51,7 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 ## 폴더 구조 (1단계와 같은 구조)
 
-1단계 "API 연동" 의 ⚙ 폴더 구조(`ApiSettings.structure`)를 그대로 따른다 — `generateForm(…, structure?)`, 주지 않으면 저장된 설정(`loadApiSettings`)을 읽는다. 경로 규칙은 `shared/config/structure.ts` 의 `form` · `formSlice`(`formPathOf`), import 는 `shared/lib/modulePath` `importSpec` 이 경로에서 계산 (`lib/ctx.ts` 의 `files` · `imp` · `hookFrom` · `apiFrom`). 예: 상품 등록 폼(`createProduct`, 도메인 `product`).
+프레임 공통 폴더 구조(`project:structure`)를 따른다 — 작업 화면이 `generateForm(…, project.structure)` 로 넘기고, 주지 않으면 `loadStructure()` 를 읽는다. 출력 패널 "생성 파일" 위 칩 · 헤더 "구조" 버튼에서 바꾼다. 경로 규칙은 `shared/config/structure.ts` 의 `form` · `formSlice`(`formPathOf`), import 는 `shared/lib/modulePath` `importSpec` 이 경로에서 계산 (`lib/ctx.ts` 의 `files` · `imp` · `hookFrom` · `apiFrom`). 예: 상품 등록 폼(`createProduct`, 도메인 `product`).
 
 | 구조 | 폼 모델 · 폼 훅 · 화면 상태 | 화면 | 공개 API | 1단계 훅 import |
 |---|---|---|---|---|

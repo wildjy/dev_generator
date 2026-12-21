@@ -14,7 +14,9 @@ ApiInput (폼 입력 · Swagger 변환 결과)
        └─ 폴더 구조(settings.structure)가 평면이 아니면 splitFiles() — 도메인마다 파일, 경로는 shared/config/structure.ts, import 는 shared/lib/modulePath.ts
 ```
 
-### 폴더 구조 (`shared/config/structure.ts` · `ApiSettings.structure`, 기본 `fsd`)
+### 폴더 구조 (`shared/config/structure.ts` · 프레임 공통 `project:structure`, 기본 `fsd`)
+
+고르는 곳: 처음 열 때 창 · 헤더 "구조" 버튼 · 출력 패널 칩 · ⚙. 생성 함수는 `settings.structure` 를 보며, 작업 화면이 공통 값을 넣어 넘긴다 (`model/generator.ts` 의 `withStructure`).
 
 | 파일 종류 | FSD (기본) | 도메인 폴더형 | 레이어형 | 평면 (예전) |
 |---|---|---|---|---|
@@ -74,7 +76,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `bodyExample` | 요청 본문 예시 JSON |
 | `schema?` | Swagger 에서 온 구조 `{ response?, body?, from? }` — 아래 "타입 생성" 참고 |
 
-`ApiSettings`(⚙ 프로젝트 설정): `structure`(폴더 구조), `apiClientImport`, `apiClientCall`(예: `apiClient()`), `typesImportPath`(`{domain}` 치환, 평면 구조만), `apiImportPath`(평면 구조만), `stripPrefix`(apiClient prefixUrl 에 포함된 경로 → 상대경로에서 뺀다).
+`ApiSettings`(⚙ 프로젝트 설정): `structure`(폴더 구조 — 공통 값으로 채워 넘김, 저장된 값은 예전 것), `apiClientImport`, `apiClientCall`(예: `apiClient()`), `typesImportPath`(`{domain}` 치환, 평면 구조만), `apiImportPath`(평면 구조만), `stripPrefix`(apiClient prefixUrl 에 포함된 경로 → 상대경로에서 뺀다).
 
 ## 주소 해석 (`parseUrl`)
 

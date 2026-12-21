@@ -10,6 +10,7 @@ description: dev-generator 프레임에 새 코드 생성기(메뉴의 "준비 �
 ## 1. 설계 먼저
 
 - 입력(Input)과 설정(Settings) 모델을 정한다. 1단계(API 연동)의 결과를 이어받을지 결정 — 예: 상태 · 폼(`features/form-codegen`)은 `api-query:stack` 의 `ApiInput` 을 가져와 입력에 복사해 두고, 레벨별 훅 이름 · 인자 모양은 `entities/api` 의 `buildSpec` 으로 다시 계산한다.
+- 파일 경로는 프레임 공통 폴더 구조를 따른다 — `generate(…, project)` 의 `project.structure` 와 `shared/config/structure.ts` 규칙표로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact` (`@/shared/ui`).
 - 같은 레벨을 다른 방식(라이브러리 등)으로도 만들어야 하면 `Generator.variants`(출력 방식 탭)를 쓴다 — 고른 값이 `generate(…, variants)` 로 온다. 예: 상태 · 폼의 폼 방식 · 화면 상태.
 - 레벨 1~5 의 차이를 표로 정한다 (L3 = 팀 표준, L5 = 고급). `docs/api-generator.md` 의 레벨 표 참고.
 - 사용자에게 레벨 3 의 팀 관례(파일 위치 · 이름 규칙)를 확인한다.

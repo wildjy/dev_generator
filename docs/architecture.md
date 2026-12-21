@@ -115,7 +115,7 @@ interface Generator<Input, Settings> {
   Form;          // 입력 패널 (value, onChange, settings, onSettingsChange? — 입력 화면에서 설정을 바꿀 때)
   SettingsForm;  // ⚙ 프로젝트 설정 팝업
   levels: Record<Level, { title; summary }>;
-  generate(input, settings, level, variants): { files: OutputFile[]; warnings: string[] };
+  generate(input, settings, level, variants, project?): { files: OutputFile[]; warnings: string[] };   // project = { structure } 프레임 공통 설정
   validate(input): string[];
   samples: { name; input() }[];      // "예시 불러오기"
   // 선택: 쌓기
@@ -125,12 +125,13 @@ interface Generator<Input, Settings> {
   variants?: { key; label; options; levels?; hiddenNote? }[];
   emptyGuide?: string[];
   Preview?: FC<{ input; settings; level; variants; result }>;   // 미리 보기
-  FilesAside?: FC<{ settings; onSettingsChange }>;             // 출력 패널 "생성 파일" 위 설정 고르기 (API 연동 = 폴더 구조)
+  FilesAside?: FC<{ settings; onSettingsChange }>;             // 출력 패널 "생성 파일" 위 설정 고르기 (API 연동 · 상태 · 폼 = StructurePickerCompact)
 }
 ```
 
 - **출력 방식 탭**(`variants`): 같은 입력 · 레벨을 다른 방식으로 만든다 (상태 · 폼의 폼 방식 · 화면 상태). 출력 패널 레벨 탭 아래에 묶음마다 칩 한 줄, `levels` 밖 레벨에서는 `hiddenNote` 안내. 고른 값은 `{genId}:variants` 에 저장되어 `generate(…, variants)` 로 넘어간다.
 - **생성 파일**: `OutputFile.path` = 넣을 경로 (출력 패널 폴더 트리), `items` = 그 파일에 든 쌓기 항목 키. API 연동 · 상태 · 폼의 경로는 폴더 구조 규칙표 `shared/config/structure.ts`(`paths` · 폼은 `form` · `formSlice`), import 는 `shared/lib/modulePath.ts` 가 계산 (자세히: api-generator.md "폴더 구조").
+- **폴더 구조 = 프레임 공통 설정** (`shared/lib/project` — `loadStructure` · `saveStructure` · `useStructure`): 작업 화면(`useGeneratorWorkspace`)이 구독해 `generate(…, project)` 로 넘기고, 바뀌면 바로 다시 생성. 처음 열 때(`project:structureChosen` 없음) `App` 이 `widgets/structure-chooser` 의 `StructureDialog` 를 띄우고, 헤더 "구조" 버튼도 같은 창. 칩 `StructurePicker`(`shared/ui`)는 공통 값을 직접 읽고 쓴다.
 - **빈 화면 안내**(`emptyGuide`): 출력 전 출력 패널에 보일 순서 (비우면 API 연동 안내).
 - **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. 상태 · 폼은 `app/registry.ts` 에서 `widgets/form-preview` 의 `FormPreview` 를 끼운다.
 
@@ -148,6 +149,8 @@ interface Generator<Input, Settings> {
 |---|---|
 | `menu` | 마지막으로 연 메뉴 id |
 | `theme` | `light` / `dark` |
+| `project:structure` | 폴더 구조 (`StructureId`, 모든 단계 공통). 없으면 예전 `api-query:settings.structure` → `fsd` |
+| `project:structureChosen` | 처음 고르기 창을 거쳤는지 (없으면 앱이 처음 열 때 창을 띄움) |
 | `api-query:input` / `:settings` / `:level` / `:presets` / `:stack` | API 연동 생성기 상태 (쌓기 목록 = `ApiInput[]`) |
 | `state-form:input` / `:settings` / `:level` / `:presets` / `:variants` | 상태 · 폼 생성기 상태 (`:variants` = 고른 폼 방식 · 화면 상태) |
 | `swagger:profiles` | Swagger 연결 프로필 목록 |
@@ -227,6 +230,8 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 맨 위로 `ScrollTopButton` | `shared/ui/kit/buttons.tsx` | App (모든 화면, 한 화면 넘게 내려가면) |
 | 변형(cva) `pillVariants`(배지 tone · weight · mono) · `sectionVariants` · `sectionHeadVariants` · `stepBadgeVariants` · `noticeVariants` · `noticeTextVariants` · `segmentTabVariants` · `inputVariants` · `textAreaVariants` | `shared/ui/kit/*` | 새 모양은 변형을 더해 쓴다 |
 | 복사 버튼 `CopyButton` (잠깐 "복사됨 ✓") | `shared/ui/kit/buttons.tsx` | API 테스트 반환값 · 이 화면의 코드 |
+| 카드형 단일 선택 `ChoiceCard` (`choiceCardVariants` · `choiceCardTitleVariants` — on 이면 파란 테두리 · 바탕) | `shared/ui/kit/choice.tsx` | queryKey 방식 카드 · 폴더 구조 고르기 창 |
+| 폴더 구조 칩 `StructurePicker` · `StructurePickerCompact` (공통 값 읽기 · 쓰기) · 공통 설정 `useStructure` | `shared/ui/StructurePicker.tsx` · `shared/lib/project.ts` | 1 · 2단계 출력 패널 · 1단계 ⚙ · 헤더 창 |
 | 화면 나누기 `SplitPanes` · 섹션 `Section` | `shared/ui/kit/swipe.tsx` · `layout.tsx` | 각 작업 화면 |
 | 아래 고정 실행 줄 `StickyActions` (notice = 위 안내) + 버튼 `scale="lg"` (`buttonScaleVariants` — 모바일 40px · text-md, PC 는 sharedUI 크기) | `shared/ui/kit/layout.tsx` · `buttons.tsx` | 생성기 출력 ▶ · API 테스트 실행 ▶ |
 | 모바일 화면 이름 줄 (STEP · 제목 · 설명, md 미만 헤더 둘째 줄) | `app/App.tsx` | 모든 화면 |
