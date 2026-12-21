@@ -100,7 +100,10 @@ const waitFor = async (expr, ms = 15000) => {
 const installHelpers = () => ev(`window.__g = {
   section: (title) => [...document.querySelectorAll('section')].find((s) => [...(s.firstElementChild?.querySelectorAll('*') ?? [])].some((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim().startsWith(title))),
   smallest: (must) => [...document.querySelectorAll('body *')].filter((e) => must.every((m) => e.innerText?.includes(m))).sort((a, b) => a.innerText.length - b.innerText.length)[0],
-  button: (text) => [...document.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(text) && !b.disabled),
+  /** 화면에 보이는 요소인가 — 서랍 · 팝업은 늘 그려 두고 투명(opacity 0) · hidden 으로 숨기므로 조상까지 본다 */
+  visible: (el) => { if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') return false; for (let e = el; e; e = e.parentElement) { const st = getComputedStyle(e); if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) return false; } return true; },
+  /** 글자로 시작하는 버튼 — 숨겨 둔 서랍 · 팝업 안의 같은 이름 버튼(예: 메뉴 서랍 "닫기 ✕")은 건너뛴다 */
+  button: (text) => [...document.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(text) && !b.disabled && window.__g.visible(b)),
   click: (text) => { const b = window.__g.button(text); if (!b) throw new Error('버튼 없음: ' + text); b.click(); return true; },
   setValue: (el, v) => { const p = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; },
   /** 툴바 "예시 불러오기" 드롭다운 — 펼치고 글자가 들어 있는 항목을 누른다 */
@@ -199,6 +202,8 @@ try {
   await sleep(700);
   await shot('14b-test-guide.webp', `window.__g.rect([[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('사용 가이드')).closest('[class*="w-[92vw]"]')], 8)`);
   await click('닫기');
+  // 팝업이 닫혀야 다음 이미지(16 · 17)가 어두운 배경 없이 찍힌다
+  await waitFor(`![...document.querySelectorAll('h2')].some((h) => h.textContent.startsWith('사용 가이드') && window.__g.visible(h))`);
   await sleep(400);
   await click('시나리오 전체');
   await waitFor(`!document.body.innerText.includes('실행 중…') && document.body.innerText.includes('시나리오 전체 —')`, 60000);
