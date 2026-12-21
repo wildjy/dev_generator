@@ -272,6 +272,8 @@ export function shapeLabel(s: Shape): string {
       return `${shapeLabel(s.item)}[]`;
     case 'object':
       return '객체';
+    case 'record':
+      return `객체 (키 자유 · 값 ${shapeLabel(s.value)})`;
     case 'union':
       return s.options.map(shapeLabel).join(' | ');
   }

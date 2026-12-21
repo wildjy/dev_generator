@@ -145,12 +145,29 @@ export function objectBlock(fields: Field[], obj: string, depth: number): string
   return out;
 }
 
+/** 키가 자유로운 객체(Record) — 값이 단순하면 "키 : 값" 줄 목록, 아니면 JSON */
+function recordBlock(value: Shape, expr: string, depth: number): string[] {
+  if (!isSimple(value)) return [jsonPre(expr)];
+  const v = itemVar(depth);
+  return [
+    '<ul className="flex flex-col gap-1 text-sm">',
+    `  {Object.entries(${expr}).map(([${v}Key, ${v}]) => (`,
+    `    <li key={${v}Key} className="flex gap-3">`,
+    `      <span className="min-w-24 text-gray-500 break-all">{${v}Key}</span>`,
+    `      <span className="break-all">{${v} == null ? '-' : String(${v})}</span>`,
+    '    </li>',
+    '  ))}',
+    '</ul>',
+  ];
+}
+
 /** 중첩 값 하나 (요소 하나로) — 너무 깊거나 모양을 모르면 JSON */
 export function nestedBlock(sh: Shape, expr: string, depth: number): string[] {
   if (depth >= MAX_DEPTH) return [jsonPre(expr)];
   if (sh.kind === 'object' && sh.fields.length)
     return ['<div className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3">', ...ind(objectBlock(sh.fields, expr, depth + 1), 2), '</div>'];
   if (sh.kind === 'array') return listBlock(sh.item, expr, depth);
+  if (sh.kind === 'record') return recordBlock(sh.value, expr, depth);
   return [jsonPre(expr)];
 }
 
@@ -207,5 +224,6 @@ export function responseView(root: Shape | undefined, expr: string, empty = '항
     ];
   }
   if (root.kind === 'object' && root.fields.length) return ['<div className="flex flex-col gap-3">', ...ind(objectBlock(root.fields, expr, 0), 2), '</div>'];
+  if (root.kind === 'record') return recordBlock(root.value, expr, 0);
   return [jsonPre(expr)];
 }

@@ -62,6 +62,9 @@ export function buildModel(root: Shape, rootName: string, opts: BuildOptions): T
       case 'union':
         s.options.forEach((o) => visit(o, suggestion, parent));
         return;
+      case 'record':
+        visit(s.value, `${suggestion}Value`, parent);
+        return;
       default:
         return;
     }
@@ -103,6 +106,8 @@ export function typeExpr(model: TypeModel, s: Shape, inline: boolean, indent: st
         if (n) return n;
       }
       return objectBody(model, s.fields, inline, indent, docs);
+    case 'record':
+      return `Record<string, ${typeExpr(model, s.value, inline, indent, docs)}>`;
   }
 }
 
@@ -167,6 +172,13 @@ export function checkExpr(model: TypeModel, s: Shape, acc: string, depth = 0): s
       const n = model.nameOf.get(s);
       if (n) return `is${n}(${acc})`;
       return `isRecord(${acc})`;
+    }
+    case 'record': {
+      // isRecord 는 이름 붙은 객체가 있을 때만 선언되므로 여기서는 직접 검사한다
+      const obj = `typeof ${acc} === 'object' && ${acc} !== null && !Array.isArray(${acc})`;
+      if (s.value.kind === 'unknown') return obj;
+      const x = `x${depth}`;
+      return `${obj} && Object.values(${acc}).every((${x}) => ${checkExpr(model, s.value, x, depth + 1)})`;
     }
   }
 }

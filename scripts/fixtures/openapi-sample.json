@@ -69,6 +69,23 @@
         }
       }
     },
+    "/shop/api/product-status-counts": {
+      "get": {
+        "operationId": "ProductController_countByStatus",
+        "summary": "판매 상태별 상품 수 (키 = 상태, 값 = 개수 — additionalProperties)",
+        "tags": ["상품"],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": { "type": "integer", "example": 12 } }
+              }
+            }
+          }
+        }
+      }
+    },
     "/shop/api/categories": {
       "get": {
         "operationId": "CategoryController_getTree",

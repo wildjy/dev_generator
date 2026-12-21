@@ -76,6 +76,8 @@ const shapeKey = (s: Shape): string => {
       return `{${[...s.fields].sort((a, b) => a.key.localeCompare(b.key)).map((f) => `${f.key}${f.optional ? '?' : ''}:${shapeKey(f.shape)}`).join(',')}}`;
     case 'union':
       return s.options.map(shapeKey).sort().join('|');
+    case 'record':
+      return `Record<${shapeKey(s.value)}>`;
     default:
       return s.kind;
   }

@@ -249,6 +249,16 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
   for (const [name, got, exp] of exFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
   if (exFails.length) process.exitCode = 1;
 }
+// 키가 자유로운 객체 (additionalProperties: { 스키마 }) → Record<string, T>, additionalProperties: true 는 unknown 그대로
+{
+  const conv = openapiSets[0].conv.map((c) => c.input);
+  const count = conv.find((i) => /product-status-counts/.test(i.url));
+  const got = count ? buildSpec(count, openapiSets[0].settings, 3).respExpr : '(API 없음)';
+  if (got !== 'Record<string, number>') {
+    console.log(`   ✘ Swagger additionalProperties: 상태별 상품 수 응답 타입 ${got} (기대 Record<string, number>)`);
+    process.exitCode = 1;
+  } else console.log('   ✔ Swagger additionalProperties → Record<string, number>');
+}
 // 값 제약(검증 키워드) → Shape.rules · ParamRow.rules · enum — 상태 · 폼 단계의 검증 규칙이 쓴다
 {
   const conv = openapiSets[0].conv.map((c) => c.input);

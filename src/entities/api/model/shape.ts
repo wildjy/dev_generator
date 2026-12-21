@@ -28,6 +28,8 @@ export type Shape =
   | { kind: 'null' }
   | { kind: 'unknown' }
   | { kind: 'array'; item: Shape; rules?: ValueRules }
+  /** 키가 정해지지 않은 객체 — 값 모양만 같다 (Swagger additionalProperties: { 스키마 } → Record<string, T>) */
+  | { kind: 'record'; value: Shape }
   | { kind: 'object'; fields: Field[]; name?: string }
   | { kind: 'union'; options: Shape[] };
 

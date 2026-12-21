@@ -80,6 +80,8 @@ export function signature(s: Shape): string {
       return s.options.map(signature).sort().join('|');
     case 'object':
       return `{${s.fields.map((f) => `${f.key}${f.optional ? '?' : ''}:${signature(f.shape)}`).join(',')}}`;
+    case 'record':
+      return `Record<${signature(s.value)}>`;
   }
 }
 

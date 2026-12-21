@@ -65,6 +65,10 @@ export function fillFromExample(s: Shape, ex: unknown): Shape {
       return Array.isArray(ex) && ex.length ? { ...s, item: fillFromExample(s.item, ex[0]) } : s;
     case 'object':
       return isObj(ex) ? { ...s, fields: s.fields.map((f) => ({ ...f, shape: fillFromExample(f.shape, ex[f.key]) })) } : s;
+    case 'record': {
+      const first = isObj(ex) ? Object.values(ex)[0] : undefined;
+      return first === undefined ? s : { ...s, value: fillFromExample(s.value, first) };
+    }
     case 'union':
       return { kind: 'union', options: s.options.map((o) => (o.kind === 'null' || o.kind === 'unknown' ? o : fillFromExample(o, ex))) };
     default:
@@ -114,8 +118,13 @@ export function shapeOf(doc: Json, s: Json, seen: string[], depth: number, name?
     return { kind: 'array', item: items ? schemaToShape(doc, items, seen, depth + 1) : { kind: 'unknown' }, ...(rules ? { rules } : {}) };
   }
   if (t === 'object') {
-    // 속성이 정의되지 않은 객체 (additionalProperties · 데코레이터 누락 DTO 등) → 구조를 알 수 없음
-    if (!s.properties || !Object.keys(s.properties).length) return { kind: 'unknown' };
+    if (!s.properties || !Object.keys(s.properties).length) {
+      // 키는 자유, 값 모양만 정해진 객체 (additionalProperties: { type: integer }) → Record<string, number>
+      const ap = s.additionalProperties;
+      if (ap && typeof ap === 'object' && Object.keys(ap).length) return { kind: 'record', value: schemaToShape(doc, ap, seen, depth + 1) };
+      // 속성이 정의되지 않은 객체 (additionalProperties: true · 데코레이터 누락 DTO 등) → 구조를 알 수 없음
+      return { kind: 'unknown' };
+    }
     const required: string[] = s.required ?? [];
     const fields: Field[] = Object.entries<Json>(s.properties).map(([key, p]) => {
       const desc = typeof p?.description === 'string' ? p.description : undefined;
@@ -202,5 +211,7 @@ export function exampleFromShape(s: Shape, key = ''): unknown {
     }
     case 'object':
       return Object.fromEntries(s.fields.map((f) => [f.key, exampleFromShape(f.shape, f.key)]));
+    case 'record':
+      return { key: exampleFromShape(s.value, 'value') };
   }
 }

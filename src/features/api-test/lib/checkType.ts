@@ -14,6 +14,8 @@ export const describeShape = (s: Shape): string => {
       return `${s.item.kind === 'union' ? `(${describeShape(s.item)})` : describeShape(s.item)}[]`;
     case 'object':
       return 'object';
+    case 'record':
+      return `Record<string, ${describeShape(s.value)}>`;
     case 'union':
       return s.options.map(describeShape).join(' | ');
   }
@@ -48,7 +50,7 @@ export function walk(s: Shape, v: unknown, path: string, rows: TypeRow[], record
     case 'union': {
       const hit = s.options.find((o) => matches(o, v));
       if (!hit) add('type');
-      else if (hit.kind === 'object' || hit.kind === 'array') walk(hit, v, path, rows, record);
+      else if (hit.kind === 'object' || hit.kind === 'array' || hit.kind === 'record') walk(hit, v, path, rows, record);
       else add('ok');
       return;
     }
@@ -82,6 +84,20 @@ export function walk(s: Shape, v: unknown, path: string, rows: TypeRow[], record
       }
       for (const k of Object.keys(o))
         if (!s.fields.some((f) => f.key === k)) rows.push({ path: path ? `${path}.${k}` : k, expected: '(타입에 없음)', actual: describeValue(o[k]), status: 'extra' });
+      return;
+    }
+    case 'record': {
+      // 키는 자유 — 값마다 같은 모양인지 (첫 값은 결과에 남기고, 나머지는 틀린 것만)
+      if (!v || typeof v !== 'object' || Array.isArray(v)) {
+        add('type');
+        return;
+      }
+      if (record) add('ok');
+      Object.entries(v as Record<string, unknown>).forEach(([k, val], i) => {
+        const sub: TypeRow[] = [];
+        walk(s.value, val, path ? `${path}.${k}` : k, sub, record && i === 0);
+        rows.push(...(i === 0 ? sub : sub.filter((r) => r.status !== 'ok')));
+      });
       return;
     }
   }
