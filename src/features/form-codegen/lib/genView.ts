@@ -7,10 +7,19 @@ const q = (s: string) => `'${s.replace(/'/g, "\\'")}'`;
 /** JSX 속성 값 */
 const attr = (s: string) => JSON.stringify(s);
 const SUBMIT: Record<string, string> = { POST: '등록', PUT: '저장', PATCH: '저장', DELETE: '삭제' };
-const INPUT = 'rounded border border-gray-300 px-3 py-2';
+/** 입력칸 · 선택 상자 · 버튼 높이를 h-9 로 맞춰 한 줄에 놓일 때 어긋나지 않게 한다 (여러 줄 입력은 py-2) */
+const INPUT = 'h-9 rounded border border-gray-300 px-3';
+const TEXTAREA = 'rounded border border-gray-300 px-3 py-2';
+/** 칸 제목 글자 (legend 는 flex gap 이 안 붙으므로 mb-1 을 더해 span + gap-1 과 같은 높이로) */
+const TITLE = 'text-sm font-semibold';
 
-/** 입력칸 하나 (JSX 줄) */
+/**
+ * 입력칸 하나 (JSX 줄)
+ * 모든 칸 = [제목 줄 · 입력 줄(h-9) · 에러 줄] — 검색 폼처럼 칸이 가로로 놓여도 입력 줄 높이가 같고,
+ * 에러 줄은 아래로만 늘어나 다른 칸을 밀지 않는다 (폼은 items-start).
+ */
 function fieldJsx(c: Ctx, i: FieldInfo): string[] {
+  const inRow = c.kind === 'search';
   const rhf = c.flavor === 'rhf';
   const key = i.key;
   const v = at('values', i.path);
@@ -22,6 +31,17 @@ function fieldJsx(c: Ctx, i: FieldInfo): string[] {
   const errLine = `  {${err} && <span role="alert" className="text-xs text-red-600">{${err}}</span>}`;
   const opts = i.opts.map(String);
   const control = (i.f.control === 'select' || i.f.control === 'radio' || i.f.control === 'checks') && !opts.length ? (i.isArr ? 'list' : 'text') : i.f.control;
+  // 가로 배치(검색)는 다른 칸처럼 제목 줄 + 입력 줄, 세로 배치(입력 폼)는 체크박스 옆에 글자
+  if (control === 'checkbox' && inRow)
+    return [
+      `<label className="flex flex-col gap-1">`,
+      `  <span className="${TITLE}">${i.label}</span>`,
+      `  <span className="flex h-9 items-center">`,
+      `    <input type="checkbox" ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`,
+      `  </span>`,
+      errLine,
+      `</label>`,
+    ];
   if (control === 'checkbox')
     return [`<label className="flex items-center gap-2">`, `  <input type="checkbox" ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`, `  <span>${i.label}</span>`, `</label>`];
   if (control === 'radio' || control === 'checks') {
@@ -32,8 +52,8 @@ function fieldJsx(c: Ctx, i: FieldInfo): string[] {
     );
     return [
       `<fieldset className="flex flex-col gap-1">`,
-      `  <legend className="text-sm font-semibold">${label}</legend>`,
-      `  <div className="flex flex-wrap gap-3">`,
+      `  <legend className="mb-1 ${TITLE}">${label}</legend>`,
+      `  <div className="flex min-h-9 flex-wrap items-center gap-x-3">`,
       ...opts.flatMap((o, k) => [`  <label className="flex items-center gap-1">`, each[k], `    ${o}`, `  </label>`]).map((l) => `  ${l}`),
       `  </div>`,
       errLine,
@@ -48,13 +68,13 @@ function fieldJsx(c: Ctx, i: FieldInfo): string[] {
       ...opts.map((o) => `    <option value=${attr(o)}>${o}</option>`),
       `  </select>`,
     ];
-  else if (control === 'textarea') input = [`  <textarea rows={3} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} className="${INPUT}" />`];
+  else if (control === 'textarea') input = [`  <textarea rows={3} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} className="${TEXTAREA}" />`];
   else {
     const type = control === 'date' ? 'date' : control === 'number' ? 'number' : 'text';
     const ph = control === 'list' ? ` placeholder="쉼표로 구분"` : '';
     input = [`  <input type="${type}"${ph} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} className="${INPUT}" />`];
   }
-  return [`<label className="flex flex-col gap-1">`, `  <span className="text-sm font-semibold">${label}</span>`, ...input, errLine, `</label>`];
+  return [`<label className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</label>`];
 }
 
 export interface ViewParts {
@@ -138,10 +158,15 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
       '',
       `  return (`,
       `    <section className="flex flex-col gap-4">`,
-      `      <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-3">`,
-      ...ind(fields, 8),
-      `        <button type="submit" className="rounded bg-blue-700 px-4 py-2 text-white">검색</button>`,
-      `        <button type="button" onClick={reset} className="rounded border px-4 py-2">초기화</button>`,
+      // 칸은 위 맞춤 — 에러 줄이 생겨도 다른 칸 · 버튼이 따라 내려가지 않게. 버튼은 칸 아래 줄에
+      `      <form onSubmit={submit} noValidate className="flex flex-col gap-3">`,
+      `        <div className="flex flex-wrap items-start gap-3">`,
+      ...ind(fields, 10),
+      `        </div>`,
+      `        <div className="flex gap-2">`,
+      `          <button type="submit" className="h-9 rounded bg-blue-700 px-4 text-white">검색</button>`,
+      `          <button type="button" onClick={reset} className="h-9 rounded border px-4">초기화</button>`,
+      `        </div>`,
       `      </form>`,
       `      {${applied} ? <${n.result} data={${applied}}${gp.pass} /> : <p className="text-sm text-gray-500">조건을 넣고 검색하세요.</p>}`,
       `    </section>`,
@@ -159,7 +184,7 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
     `<form onSubmit={submit} noValidate className="flex flex-col gap-3">`,
     ...ind(fields, 2),
     `  {error && <p role="alert" className="text-sm text-red-600">{error.message}</p>}`,
-    `  <button type="submit" disabled={isPending${c.level >= 4 ? ' || !isDirty' : ''}} className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">`,
+    `  <button type="submit" disabled={isPending${c.level >= 4 ? ' || !isDirty' : ''}} className="h-9 rounded bg-blue-700 px-4 text-white disabled:opacity-50">`,
     `    {isPending ? '처리 중…' : '${label}'}`,
     `  </button>`,
     `</form>`,
@@ -177,7 +202,7 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
       : [
           `    <section className="flex flex-col gap-4">`,
           `      <div className="flex items-center gap-3">`,
-          `        <button type="button" onClick={screen.isOpen ? screen.close : screen.open} className="rounded border px-4 py-2">`,
+          `        <button type="button" onClick={screen.isOpen ? screen.close : screen.open} className="h-9 rounded border px-4">`,
           `          {screen.isOpen ? '닫기' : '입력 열기'}`,
           `        </button>`,
           `        <span className="text-sm text-gray-500">저장 {screen.savedCount}번</span>`,
