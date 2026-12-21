@@ -17,7 +17,7 @@ Swagger 문서 · 실제 API 서버
 ```bash
 npm run gate                       # 빌드(pregate) 후 게이트 시작 · 브라우저 자동 열기 (--open) — 실사용
 GATE_PORT=5190 npm run gate        # 포트 변경
-npm run dev                        # 개발 서버(http://127.0.0.1:5180 고정, gate 와 동시 실행 불가)에도 같은 중계가 붙음 — 프레임 개발용, 저장하면 바로 반영(HMR)
+npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정, gate(5180) 와 동시 실행 가능)에도 같은 중계가 붙음 — 프레임 개발용, 저장하면 바로 반영(HMR)
 ```
 
 | 상황 | 쓰는 것 | 반영 |

@@ -26,7 +26,7 @@ npm run verify     # FSD 규칙 → 주소 해석 → 생성 → tsc → 목 서
 npm run check:fsd  # FSD 의존 규칙만 검사
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]   # 실제 Swagger 전체 검사
 npm run gate       # 빌드 후 게이트 (http://127.0.0.1:5180) — pregate 가 build 를 먼저 실행
-npm run dev        # 빌드 후 vite 개발 서버 (127.0.0.1:5180 고정, gate 와 동시 실행 불가) — 게이트 중계도 붙어 있어 프레임 개발은 이걸로 (바로 반영 + 실제 서버). 실사용은 gate
+npm run dev        # 빌드 후 vite 개발 서버 (127.0.0.1:5181 고정, gate(5180) 와 동시 실행 가능) — 게이트 중계도 붙어 있어 프레임 개발은 이걸로 (바로 반영 + 실제 서버). 실사용은 gate
 npm run icons      # public/icons 아이콘 다시 그리기
 npm run guide:shots  # 사용 설명서 이미지 다시 찍기 — 사용자가 설명서 갱신을 요청할 때만 (평소엔 changelog 에 "설명서 반영 대기" 기록) — public/guide
 npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (생성 규칙 · 가이드 내용을 바꿨을 때, verify 가 확인)

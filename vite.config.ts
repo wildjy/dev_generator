@@ -42,7 +42,7 @@ export default defineConfig({
     ],
   },
   build: { outDir: 'dist', assetsInlineLimit: 100_000_000 },
-  // 개발 서버는 이 PC 에서만, 5180 고정으로 연다 (게이트 중계가 붙어 있으므로).
-  // 포트가 쓰이는 중이면 다른 포트로 옮기지 않고 멈춘다 — npm run gate 와 같은 포트라 둘 중 하나만 띄운다.
-  server: { host: '127.0.0.1', port: 5180, strictPort: true },
+  // 개발 서버는 이 PC 에서만, 5181 고정으로 연다 (게이트 중계가 붙어 있으므로).
+  // 포트가 쓰이는 중이면 다른 포트로 옮기지 않고 멈춘다. npm run gate(5180) 와 동시에 띄울 수 있다.
+  server: { host: '127.0.0.1', port: 5181, strictPort: true },
 });
