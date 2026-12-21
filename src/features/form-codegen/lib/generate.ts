@@ -1,7 +1,8 @@
 /** 상태 · 폼 생성 — 레벨 · 출력 방식(폼 방식 · 화면 상태)별 파일 묶음 */
 import type { FormInput, FormSettings } from '../model/form';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
-import { argShape, type Ctx, fromUi, local, makeCtx } from './ctx';
+import { pathOf, type StructureId } from '@/shared/config/structure';
+import { argShape, type Ctx, makeCtx } from './ctx';
 import { hookBody, hookLibImports, hookModelNames } from './genHook';
 import { modelBody, modelImports } from './genModel';
 import { storeFiles } from './genStore';
@@ -43,7 +44,7 @@ function level1(c: Ctx): OutputFile[] {
       ...hookLib.lines,
       ...rq,
       ...modelImports(c),
-      `import { ${c.spec.fnName} } from '${c.apiFrom}';`,
+      `import { ${c.spec.fnName} } from '${c.apiFrom(c.files.view)}';`,
       '',
       ...modelBody(c),
       '',
@@ -62,43 +63,61 @@ function split(c: Ctx): OutputFile[] {
   const hook = file(c.files.hook, [
     ...reactImport(hookLib.react, hookLib.reactTypes),
     ...hookLib.lines,
-    ...(c.kind === 'form' ? [`import { ${c.spec.hookName} } from '${c.hookFrom}';`] : []),
-    ...named(hm.values, hm.types, local(c.files.model)),
+    ...(c.kind === 'form' ? [`import { ${c.spec.hookName} } from '${c.hookFrom(c.files.hook)}';`] : []),
+    ...named(hm.values, hm.types, c.imp(c.files.hook, c.files.model)),
     '',
     ...hookBody(c),
   ]);
   const st = storeFiles(c);
   const view = viewParts(c, st.provider);
-  const viewModel = c.kind === 'search' ? named([n.toArgs, ...(c.level >= 3 ? [n.toValues] : [])], [n.data], fromUi(c.files.model)) : [];
+  const viewModel = c.kind === 'search' ? named([n.toArgs, ...(c.level >= 3 ? [n.toValues] : [])], [n.data], c.imp(c.files.view, c.files.model)) : [];
   const viewFile = file(c.files.view, [
     `'use client';`,
     '',
     ...reactImport(view.react, []),
-    ...(c.kind === 'search' ? [`import { ${c.spec.hookName} } from '${c.hookFrom}';`] : []),
-    `import { ${n.hook} } from '${fromUi(c.files.hook)}';`,
+    ...(c.kind === 'search' ? [`import { ${c.spec.hookName} } from '${c.hookFrom(c.files.view)}';`] : []),
+    `import { ${n.hook} } from '${c.imp(c.files.view, c.files.hook)}';`,
     ...viewModel,
-    `import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${fromUi(st.screenPath)}';`,
+    `import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${c.imp(c.files.view, st.screenPath)}';`,
     '',
     ...view.body,
   ]);
   return [model, hook, ...st.files, viewFile];
 }
 
-export function generateForm(input: FormInput, settings: FormSettings, level: Level, variants: Variants = {}): GenerateResult {
+/**
+ * 폼 슬라이스 공개 API (FSD — features/{폼}/index.ts) — 생성 파일 전부를 export * (app/store.ts 는 앱 쪽이라 빼고).
+ * 폼 슬라이스가 없는 구조에서 1단계 도메인 폴더에 공개 API 가 있으면(도메인 폴더형) 화면을 내보낼 줄을 안내한다
+ */
+function publicApi(c: Ctx, files: OutputFile[]): { files: OutputFile[]; warnings: string[] } {
+  const own = files.filter((f) => f.path !== c.files.appStore);
+  if (c.files.index) {
+    const index = c.files.index;
+    return { files: [...files, file(index, [`/** ${c.input.description || c.n.view} — 폼 슬라이스 공개 API (밖에서는 이 파일로만 가져온다) */`, ...own.map((f) => `export * from '${c.imp(index, f.path)}';`)])], warnings: [] };
+  }
+  const domainIndex = pathOf(c.rule, 'index', { d: c.spec.domain });
+  if (!domainIndex) return { files, warnings: [] };
+  return { files, warnings: [`밖(페이지 등)에서 화면을 쓰려면 1단계 공개 API ${domainIndex} 에 export * from '${c.imp(domainIndex, c.files.view)}'; 을 더하세요.`] };
+}
+
+/** structure 를 주지 않으면 1단계 "API 연동" 의 저장된 폴더 구조를 따른다 */
+export function generateForm(input: FormInput, settings: FormSettings, level: Level, variants: Variants = {}, structure?: StructureId): GenerateResult {
   if (!input.api) return { files: [], warnings: ['가져올 API 가 없습니다.'] };
-  const c = makeCtx(input, settings, level, variants);
+  const c = makeCtx(input, settings, level, variants, structure);
   if (c.list) {
     const info = listInfo(c);
+    const pub = publicApi(c, generateList(c));
     return {
-      files: generateList(c),
+      files: pub.files,
       warnings: [
         '조건이 없는 조회 — 목록 화면(불러와 하나 고르기)만 만듭니다. 폼 방식(useState / react-hook-form)은 쓰지 않습니다.',
         ...(info ? [] : ['응답에서 목록(배열)을 찾지 못해 응답을 그대로 보여 줍니다. 1단계 "응답 예시" 를 넣으면 목록으로 그립니다.']),
+        ...pub.warnings,
       ],
     };
   }
-  const files = level === 1 ? level1(c) : split(c);
-  return { files, warnings: warningsOf(c) };
+  const pub = publicApi(c, level === 1 ? level1(c) : split(c));
+  return { files: pub.files, warnings: [...warningsOf(c), ...pub.warnings] };
 }
 
 export { makeCtx };

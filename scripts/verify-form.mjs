@@ -1,5 +1,6 @@
-// 상태 · 폼(2단계) 생성기 검증: 예시 × 레벨(1~5) × 폼 방식(useState · react-hook-form + zod) × 화면 상태(5가지)
-//   1) 1단계(API 연동) 생성 코드와 함께 실제 라이브러리 타입으로 tsc 컴파일
+// 상태 · 폼(2단계) 생성기 검증: 예시 × 레벨(1~5) × 폼 방식(useState · react-hook-form + zod) × 화면 상태(5가지) × 폴더 구조
+//   1) 1단계(API 연동) 생성 코드와 함께 실제 라이브러리 타입으로 tsc 컴파일 — FSD(기본)는 전부, 나머지 세 구조는 레벨마다 폼 방식 하나씩
+//      FSD 는 생성 코드의 계층 규칙도 (features 가 app 을 가져오지 않음, 다른 슬라이스는 공개 API 로만, 폼 슬라이스 index.ts)
 //   2) 검증 함수 · 요청 값 변환 · URL 쿼리 · 서버 오류 · store 를 실제로 실행
 //   node scripts/verify-form.mjs [--print]   (npm run verify 가 마지막에 함께 실행)
 import { build } from 'esbuild';
@@ -25,6 +26,8 @@ await build({
       "export { formFromApi, defaultFormInput, defaultFormSettings } from './features/form-codegen/model/form';",
       "export { generateApi } from './features/api-codegen/lib/generate';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
+      "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
+      "export { STRUCTURES } from './shared/config/structure';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -35,7 +38,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateForm, fieldInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateForm, fieldInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const apiSettings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -43,13 +46,33 @@ const apiSettings = {
   typesImportPath: '../model/{domain}.types',
   apiImportPath: '../api',
   stripPrefix: '/api/v1',
-  // 2단계 폼은 아직 평면 구조 경로(../queries/…)로 가져온다 — C단계에서 구조를 따르게 바꾼다
-  structure: 'flat',
 };
 const formSettings = defaultFormSettings();
 const write = (p, c) => {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, c);
+};
+/** 케이스 폴더마다 src/ 가 따로라 케이스 안 파일을 가리키는 '@/…' 별칭은 상대경로로 바꿔 쓴다 (verify.mjs 와 같음 — '@/shared/api' 는 tsconfig paths) */
+const localize = (file, files) => {
+  const has = (p) => files.some((f) => f.path === p);
+  return file.code.replace(/from '(@\/[^']+)'/g, (m, spec) => {
+    const t = resolveSpec(file.path, spec, has);
+    return t ? `from '${relativeSpec(file.path, t)}'` : m;
+  });
+};
+/** FSD 생성 코드의 계층 규칙 — features/{폼} 은 app 을 가져오지 않고, 다른 슬라이스는 공개 API(@/entities/x)로만 */
+const fsdFails = (files, name) => {
+  const out = [];
+  for (const f of files) {
+    const m = /^src\/features\/([^/]+)\//.exec(f.path);
+    if (!m) continue;
+    for (const [, spec] of f.code.matchAll(/from '([^']+)'/g)) {
+      if (spec.startsWith('@/app')) out.push(`${name} · ${f.path}: features 가 app 을 가져옴 (${spec})`);
+      if (/^@\/(entities|features)\/[^/]+\//.test(spec)) out.push(`${name} · ${f.path}: 공개 API 를 거치지 않고 가져옴 (${spec})`);
+    }
+    if (!files.some((x) => x.path === `src/features/${m[1]}/index.ts`)) out.push(`${name}: 폼 슬라이스 공개 API src/features/${m[1]}/index.ts 가 없음`);
+  }
+  return out;
 };
 
 // 예시 + Swagger 예시 문서의 API (값 제약 · 선택지가 Swagger 에서 오는 경우)
@@ -92,19 +115,26 @@ write(join(out, 'cases/shared/api/index.ts'), "import ky, { type KyInstance } fr
 
 const cases = [];
 let n = 0;
-for (const it of inputs) {
-  for (const level of [1, 2, 3, 4, 5]) {
-    const api = generateApi(it.input.api, apiSettings, level);
-    for (const flavor of FLAVORS.map((f) => f.value)) {
-      for (const store of level === 1 ? ['query'] : STORES.map((s) => s.value)) {
-        const dir = join(out, 'cases', `f${String(n++).padStart(3, '0')}`);
-        const res = generateForm(it.input, formSettings, level, { flavor, store });
-        for (const f of api.files) write(join(dir, f.path), f.code);
-        for (const f of res.files) {
-          write(join(dir, f.path), f.code);
-          if (print) console.log(`\n===== ${it.name} / L${level} / ${flavor} / ${store} / ${f.path} =====\n${f.code}`);
+const flavors = FLAVORS.map((f) => f.value);
+for (const rule of STRUCTURES) {
+  const settings = { ...apiSettings, structure: rule.id };
+  for (const it of inputs) {
+    for (const level of [1, 2, 3, 4, 5]) {
+      const api = generateApi(it.input.api, settings, level);
+      // FSD(기본)는 폼 방식 전부, 나머지 구조는 레벨마다 하나씩 번갈아 (import 경로 · 파일 위치 검사가 목적)
+      for (const flavor of rule.id === 'fsd' ? flavors : [flavors[level % flavors.length]]) {
+        for (const store of level === 1 ? ['query'] : STORES.map((s) => s.value)) {
+          const dir = join(out, 'cases', `f${String(n++).padStart(4, '0')}`);
+          const res = generateForm(it.input, formSettings, level, { flavor, store }, rule.id);
+          const name = `${rule.id} │ ${it.name} / L${level} / ${flavor}${level > 1 ? ` / ${store}` : ''}`;
+          const all = [...api.files, ...res.files];
+          const paths = new Set(api.files.map((f) => f.path));
+          for (const f of res.files) if (paths.has(f.path)) fails.push(`${name}: 1단계 파일과 경로가 겹침 — ${f.path}`);
+          if (rule.id === 'fsd') fails.push(...fsdFails(res.files, name));
+          for (const f of all) write(join(dir, f.path), localize(f, all));
+          if (print) for (const f of res.files) console.log(`\n===== ${name} / ${f.path} =====\n${f.code}`);
+          cases.push({ name, structure: rule.id, dir, level, flavor, store, input: it.input, files: res.files.map((f) => f.path) });
         }
-        cases.push({ name: `${it.name} / L${level} / ${flavor}${level > 1 ? ` / ${store}` : ''}`, dir, level, flavor, store, input: it.input, files: res.files.map((f) => f.path) });
       }
     }
   }
@@ -135,7 +165,7 @@ write(
   ),
 );
 
-console.log(`   · 상태 · 폼: 예시 ${inputs.length}개 × 레벨 · 폼 방식 · 화면 상태 → ${cases.length}개 조합`);
+console.log(`   · 상태 · 폼: 예시 ${inputs.length}개 × 레벨 · 폼 방식 · 화면 상태 × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
 try {
   execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
   console.log('   ✔ 상태 · 폼 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · react-hook-form · zod · Redux Toolkit · zustand · Next.js 타입).');
@@ -145,7 +175,8 @@ try {
 }
 
 const { runFormRuntime } = await import('./verify-form-runtime.mjs');
-const rt = await runFormRuntime({ out, cases, fieldInfos });
+// 실행 검사: 모델 · store 코드는 구조와 무관(import 경로만 다름) — FSD 케이스로
+const rt = await runFormRuntime({ out, cases: cases.filter((c) => c.structure === 'fsd'), fieldInfos });
 fails.push(...rt.failures);
 if (fails.length) {
   console.error(`   ✘ 상태 · 폼 실행 검사 ${rt.checks}개 중 ${fails.length}개 실패:`);

@@ -3,7 +3,8 @@
  * 생성기는 이 표로 파일 경로를 정하고, import 는 경로에서 계산한다 (shared/lib/modulePath).
  * 나중에 프레임 전체의 "처음 구조 고르기" 도 이 표를 쓴다.
  *
- * 템플릿 자리: {d} = 도메인(product), {kind} = queries · mutations, {name} = 컴포넌트 이름
+ * 템플릿 자리: {d} = 도메인(product), {kind} = queries · mutations, {name} = 컴포넌트 이름 (폼 파일은 확장자까지 — createProduct.form.ts)
+ * {f} = 폼 슬라이스(create-product — 2단계 상태 · 폼의 이름을 케밥으로)
  * null = 그 구조에서는 따로 파일을 만들지 않는다 (평면: 한 파일 안에 둔다)
  */
 export type StructureId = 'fsd' | 'domain' | 'layer' | 'flat';
@@ -32,6 +33,21 @@ export type FileKind =
   /** 실사용 화면 (API 테스트) */
   | 'view';
 
+/** 2단계 상태 · 폼 파일 종류 */
+export type FormFileKind =
+  /** 폼 모델 (값 · 기본값 · 검증 · 요청 값 변환) */
+  | 'model'
+  /** 폼 훅 · 화면 상태 훅 (use…Form · use…Screen) */
+  | 'hook'
+  /** 화면 상태 store (createSlice · zustand · createContext) */
+  | 'store'
+  /** 화면 예시 (…View.tsx) */
+  | 'view'
+  /** 폼 슬라이스 공개 API (export *) — 폼마다 슬라이스를 따로 두는 구조만 */
+  | 'index'
+  /** createSlice 방식의 store 구성 (makeStore · 타입 훅) */
+  | 'appStore';
+
 export interface StructureRule {
   id: StructureId;
   label: string;
@@ -42,6 +58,10 @@ export interface StructureRule {
   /** 도메인 폴더(공개 API index.ts 가 있는 곳) — 이 폴더 밖에서는 '@/…' 로 가져온다. 없으면 도메인 폴더 없음 */
   slice: string | null;
   paths: Record<FileKind, string | null>;
+  /** 2단계 폼 슬라이스 폴더 (폼마다 따로 — 공개 API index.ts 가 있는 곳). 없으면 1단계 도메인 폴더 안이나 종류별 폴더에 둔다 */
+  formSlice: string | null;
+  /** 2단계 상태 · 폼 파일 경로 */
+  form: Record<FormFileKind, string | null>;
 }
 
 export const STRUCTURES: StructureRule[] = [
@@ -64,6 +84,15 @@ export const STRUCTURES: StructureRule[] = [
       warn: 'src/shared/lib/warnShape.ts',
       view: 'src/entities/{d}/ui/{name}.tsx',
     },
+    formSlice: 'src/features/{f}',
+    form: {
+      model: 'src/features/{f}/model/{name}',
+      hook: 'src/features/{f}/model/{name}',
+      store: 'src/features/{f}/model/{name}',
+      view: 'src/features/{f}/ui/{name}',
+      index: 'src/features/{f}/index.ts',
+      appStore: 'src/app/store.ts',
+    },
   },
   {
     id: 'domain',
@@ -83,6 +112,15 @@ export const STRUCTURES: StructureRule[] = [
       response: 'src/types/api.ts',
       warn: 'src/utils/warnShape.ts',
       view: 'src/features/{d}/components/{name}.tsx',
+    },
+    formSlice: null,
+    form: {
+      model: 'src/features/{d}/forms/{name}',
+      hook: 'src/features/{d}/hooks/{name}',
+      store: 'src/features/{d}/stores/{name}',
+      view: 'src/features/{d}/components/{name}',
+      index: null,
+      appStore: 'src/app/store.ts',
     },
   },
   {
@@ -104,6 +142,15 @@ export const STRUCTURES: StructureRule[] = [
       warn: 'src/utils/warnShape.ts',
       view: 'src/components/{d}/{name}.tsx',
     },
+    formSlice: null,
+    form: {
+      model: 'src/forms/{name}',
+      hook: 'src/hooks/forms/{name}',
+      store: 'src/stores/{name}',
+      view: 'src/components/{d}/{name}',
+      index: null,
+      appStore: 'src/app/store.ts',
+    },
   },
   {
     id: 'flat',
@@ -124,12 +171,28 @@ export const STRUCTURES: StructureRule[] = [
       warn: null,
       view: 'ui/{name}.tsx',
     },
+    formSlice: null,
+    form: {
+      model: 'model/{name}',
+      hook: 'model/{name}',
+      store: 'model/{name}',
+      view: 'ui/{name}',
+      index: null,
+      appStore: 'app/store.ts',
+    },
   },
 ];
 
 export const DEFAULT_STRUCTURE: StructureId = 'fsd';
 
 export const structureOf = (id: string | undefined): StructureRule => STRUCTURES.find((s) => s.id === id) ?? STRUCTURES[0];
+
+/** 2단계 폼 파일 경로 — {f} 폼 슬라이스 · {d} 도메인 · {name} 파일 이름(확장자까지). 그 구조에 없는 파일이면 null */
+export function formPathOf(rule: StructureRule, kind: FormFileKind, vars: { f: string; d: string; name?: string }): string | null {
+  const t = rule.form[kind];
+  if (!t) return null;
+  return t.replace(/\{f\}/g, vars.f).replace(/\{d\}/g, vars.d).replace(/\{name\}/g, vars.name ?? '');
+}
 
 /** 템플릿 → 경로 (도메인 · 종류 · 이름 채우기). 그 구조에 없는 파일이면 null */
 export function pathOf(rule: StructureRule, kind: FileKind, vars: { d?: string; kind?: string; name?: string } = {}): string | null {

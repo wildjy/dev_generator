@@ -343,7 +343,7 @@ export function modelBody(c: Ctx): string[] {
 export function modelImports(c: Ctx): string[] {
   return [
     ...(c.flavor === 'rhf' ? ["import { z } from 'zod';"] : []),
-    ...(c.level === 1 ? [] : [`import type { ${c.spec.hookName} } from '${c.hookFrom}';`]),
+    ...(c.level === 1 ? [] : [`import type { ${c.spec.hookName} } from '${c.hookFrom(c.files.model)}';`]),
   ];
 }
 

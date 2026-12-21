@@ -61,9 +61,9 @@ const esm = (m: object) => ({ __esModule: true, ...m });
 export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   const api = o.input.api;
   if (!api) throw new Error('가져온 API 가 없습니다.');
-  // 1단계 코드는 "API 연동" 의 프로젝트 설정(apiClient · prefix · 경로)으로 — 쌓은 그대로
-  // 2단계 폼 코드는 아직 평면 구조 경로(../queries/…)로 가져온다 — 구조를 따르게 바꿀 때까지 1단계도 평면으로
-  const apiSettings: ApiSettings = { ...loadApiSettings(), structure: 'flat' };
+  // 1단계 코드는 "API 연동" 의 프로젝트 설정(apiClient · prefix · 폴더 구조)으로 — 쌓은 그대로.
+  // 2단계 폼 코드(o.files)도 같은 폴더 구조로 만들어져 있다 (generateForm 이 같은 설정을 읽음)
+  const apiSettings: ApiSettings = loadApiSettings();
   const spec = buildSpec(api, apiSettings, o.level);
   const apiFiles = generateApi(api, apiSettings, o.level).files;
   const nav = createNavigation();
@@ -109,17 +109,19 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
     { fetch: env.tracedFetch as typeof fetch, console, alert: (m?: unknown) => o.onAlert(String(m)) },
   );
 
-  const viewFile = o.files.find((f) => f.path.startsWith('ui/') && f.path.endsWith('View.tsx'));
-  if (!viewFile) throw new Error('생성 코드에서 화면(ui/…View.tsx)을 찾지 못했습니다.');
+  const viewFile = o.files.find((f) => f.path.endsWith('View.tsx'));
+  if (!viewFile) throw new Error('생성 코드에서 화면(…View.tsx)을 찾지 못했습니다.');
   const name = viewFile.path.split('/').pop()!.replace(/\.tsx$/, '');
   const View = loader.load(viewFile.path)[name] as ComponentType<Record<string, string>> | undefined;
   if (typeof View !== 'function') throw new Error(`${viewFile.path} 에 ${name} 이(가) 없습니다.`);
 
-  // Redux 방식은 store 를 만들어 Provider 로 감싼다 (createSlice 는 생성된 app/store.ts 의 makeStore)
+  // Redux 방식은 store 를 만들어 Provider 로 감싼다 (createSlice 는 생성된 app/store.ts 의 makeStore — 구조마다 경로가 다름)
   let store: RTK.EnhancedStore | undefined;
   const st = o.level >= 2 ? o.variants.store : undefined;
   if (st === 'slice') {
-    const makeStore = loader.load('app/store.ts').makeStore as () => RTK.EnhancedStore;
+    const appStore = o.files.find((f) => /(^|\/)app\/store\.ts$/.test(f.path));
+    if (!appStore) throw new Error('생성 코드에서 app/store.ts 를 찾지 못했습니다.');
+    const makeStore = loader.load(appStore.path).makeStore as () => RTK.EnhancedStore;
     store = makeStore();
   } else if (st === 'rtkQuery') {
     const sliceFile = o.files.find((f) => f.path.endsWith('.slice.ts'));

@@ -1,7 +1,7 @@
 /**
  * 파일 경로 → import 경로 계산 (생성 코드가 서로를 가져올 때).
  *   같은 도메인 폴더 · 같은 폴더 안 = 상대경로 (./x, ../api/x)
- *   다른 도메인 폴더 = 그 폴더의 공개 API (@/entities/product)
+ *   다른 도메인 폴더 = 그 폴더의 공개 API (@/entities/product) — 2단계 폼 슬라이스(@/features/create-product)도 같다
  *   그 밖의 src/ 파일 = 별칭 (@/shared/api/response)
  *   src/ 밖(평면 구조) = 상대경로
  */
@@ -30,19 +30,38 @@ export function relativeSpec(from: string, to: string): string {
   return up ? `${'../'.repeat(up)}${rest}` : `./${rest}`;
 }
 
+const slicePattern = (tpl: string) => new RegExp(`^(${tpl.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{[df]\\?\}/g, '[^/]+')})/`);
+
+/** 경로가 들어 있는 도메인 폴더 · 폼 슬라이스 폴더와 그 폴더에 공개 API(index.ts)가 있는지 (밖이면 null) */
+function sliceInfo(rule: StructureRule, path: string): { dir: string; index: boolean } | null {
+  const pairs: [string | null, boolean][] = [
+    [rule.slice, !!rule.paths.index],
+    [rule.formSlice, !!rule.form.index],
+  ];
+  for (const [tpl, index] of pairs) {
+    const dir = tpl ? slicePattern(tpl).exec(path)?.[1] : undefined;
+    if (dir) return { dir, index };
+  }
+  return null;
+}
+
 /** 경로가 들어 있는 도메인 폴더 (구조에 도메인 폴더가 없거나 밖이면 null) */
 export function sliceOf(rule: StructureRule, path: string): string | null {
-  if (!rule.slice) return null;
-  const re = new RegExp(`^(${rule.slice.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('\\{d\\}', '[^/]+').replace('{d}', '[^/]+')})/`);
-  return re.exec(path)?.[1] ?? null;
+  return sliceInfo(rule, path)?.dir ?? null;
 }
 
 /** from 파일이 to 파일을 가져올 import 경로 */
 export function importSpec(rule: StructureRule, from: string, to: string): string {
   const fs = sliceOf(rule, from);
-  const ts = sliceOf(rule, to);
+  const t = sliceInfo(rule, to);
+  const ts = t?.dir ?? null;
   if (ts && fs === ts) return relativeSpec(from, to);
-  if (ts && rule.paths.index) return `@/${ts.replace(/^src\//, '')}`;
+  if (t?.index) return `@/${t.dir.replace(/^src\//, '')}`;
+  return directSpec(from, to);
+}
+
+/** 공개 API 를 거치지 않고 그 파일을 바로 가리키는 import 경로 (같은 폴더 · src/ 밖은 상대경로, 그 밖은 '@/…') */
+export function directSpec(from: string, to: string): string {
   if (dirOf(from) === dirOf(to) || !to.startsWith('src/') || !from.startsWith('src/')) return relativeSpec(from, to);
   return `@/${noExt(to).replace(/^src\//, '')}`;
 }

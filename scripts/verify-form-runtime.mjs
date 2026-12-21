@@ -110,7 +110,7 @@ export async function runFormRuntime({ out, cases, fieldInfos }) {
   // 입력칸 없는 검색 조건(목록) — 폼 모델 없이 화면 상태 + 목록 화면만
   for (const c of cases.filter((x) => x.input.kind === 'search' && !fieldInfos(x.input).length)) {
     ok(!c.files.some((f) => f.endsWith('.form.ts') || /use\w+Form\.ts$/.test(f)), `${c.name}: 목록 모드인데 폼 모델 · 폼 훅을 만듦`);
-    ok(c.files.some((f) => /^ui\/\w+View\.tsx$/.test(f)), `${c.name}: 목록 화면 파일이 없음`);
+    ok(c.files.some((f) => /(^|\/)\w+View\.tsx$/.test(f)), `${c.name}: 목록 화면 파일이 없음`);
   }
   let k = 0;
   for (const c of modelCases) {

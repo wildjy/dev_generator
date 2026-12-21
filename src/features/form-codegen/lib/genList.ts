@@ -5,7 +5,7 @@
  */
 import { type Field, ind, isIdent, objectBlock, type Shape } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
-import { type Ctx, fromUi, gateProps } from './ctx';
+import { type Ctx, gateProps } from './ctx';
 import { storeFiles } from './genStore';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });
@@ -136,7 +136,7 @@ export function generateList(c: Ctx): OutputFile[] {
         '',
         `import { useQuery } from '@tanstack/react-query';`,
         `import { useState } from 'react';`,
-        `import { ${c.spec.fnName} } from '${c.apiFrom}';`,
+        `import { ${c.spec.fnName} } from '${c.apiFrom(c.files.view)}';`,
         '',
         ...gp.decl,
         ...head,
@@ -179,8 +179,8 @@ export function generateList(c: Ctx): OutputFile[] {
     `'use client';`,
     '',
     ...(L5 ? [`import { useEffect } from 'react';`] : []),
-    `import { ${c.spec.hookName} } from '${c.hookFrom}';`,
-    `import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${fromUi(st.screenPath)}';`,
+    `import { ${c.spec.hookName} } from '${c.hookFrom(c.files.view)}';`,
+    `import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${c.imp(c.files.view, st.screenPath)}';`,
     '',
     ...(L5 ? [`/** 고른 항목을 이 탭에 보관하는 키 */`, `const SELECTED_KEY = '${SEL_KEY(c)}';`, ''] : []),
     ...gp.decl,

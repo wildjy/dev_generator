@@ -1,5 +1,7 @@
 /** 생성 문맥 — 입력 · 레벨 · 출력 방식 · 1단계 명세(Spec) · 이름 · 파일 경로 */
-import { buildSpec, defaultApiSettings, lowerFirst, pascalCase, positionalArgs, type Spec } from '@/entities/api';
+import { buildSpec, defaultApiSettings, loadApiSettings, lowerFirst, pascalCase, positionalArgs, type Spec } from '@/entities/api';
+import { formPathOf, pathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
+import { directSpec, importSpec } from '@/shared/lib/modulePath';
 import type { FormInput, FormSettings } from '../model/form';
 import type { Level, Variants } from '@/shared/lib/generator';
 import { type FlavorKind, type StoreKind, FLAVORS, STORES } from '../model/constants';
@@ -46,12 +48,21 @@ export interface Ctx {
   gate: string;
   n: Names;
   fields: FieldInfo[];
-  /** 훅 · 함수 import 경로 */
-  hookFrom: string;
-  apiFrom: string;
-  /** 폼 모델 파일 (model/ 기준 상대 import) */
-  files: { model: string; hook: string; screen: string; slice: string; store: string; context: string; view: string; appStore: string };
+  /** 폴더 구조 (1단계 API 연동의 구조를 따른다) */
+  rule: StructureRule;
+  /** 1단계 훅(입력 폼 = 변경 훅, 검색 = 조회 훅) · L1 API 함수를 from 파일에서 가져올 import 경로 */
+  hookFrom: (from: string) => string;
+  apiFrom: (from: string) => string;
+  /** 생성 파일끼리의 import 경로 (from 파일 → to 파일) */
+  imp: (from: string, to: string) => string;
+  /** 생성 파일 경로 (구조 규칙표 shared/config/structure 의 form) */
+  files: { model: string; hook: string; screen: string; slice: string; store: string; context: string; view: string; appStore: string; index: string | null };
+  /** 폼 슬라이스 이름 (create-product) */
+  slug: string;
 }
+
+/** CreateProduct → create-product */
+export const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2').toLowerCase();
 
 export function makeNames(base0: string): Names {
   const base = pascalCase(base0) || 'Api';
@@ -83,7 +94,11 @@ export function makeNames(base0: string): Names {
   };
 }
 
-export function makeCtx(input: FormInput, settings: FormSettings, level: Level, variants: Variants = {}): Ctx {
+/**
+ * structure 를 주지 않으면 1단계 "API 연동" 의 저장된 설정(폴더 구조)을 따른다.
+ * 평면은 ⚙ 설정의 import 경로, 나머지는 파일 경로에서 import 를 계산한다 (shared/lib/modulePath).
+ */
+export function makeCtx(input: FormInput, settings: FormSettings, level: Level, variants: Variants = {}, structure?: StructureId): Ctx {
   const api = input.api!;
   const spec = buildSpec(api, defaultApiSettings(), level);
   const n = makeNames(input.name);
@@ -91,6 +106,12 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
   const store = (STORES.some((s) => s.value === variants.store) ? variants.store : STORES[0].value) as StoreKind;
   const domain = spec.domain;
   const fill = (p: string) => p.replace(/\{domain\}/g, domain);
+  const rule = structureOf(structure ?? loadApiSettings().structure);
+  const slug = kebab(n.base);
+  const at = (kind: Parameters<typeof formPathOf>[1], name = '') => formPathOf(rule, kind, { f: slug, d: domain, name });
+  const flat = rule.id === 'flat';
+  const hookFile = pathOf(rule, input.kind === 'search' ? 'queries' : 'mutations', { d: domain })!;
+  const apiFile = pathOf(rule, 'api', { d: domain })!;
   return {
     input,
     settings,
@@ -103,25 +124,36 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
     gate: input.kind === 'search' ? spec.enabledBy : '',
     n,
     fields: fieldInfos(input),
-    hookFrom: fill(input.kind === 'search' ? settings.queriesImportPath : settings.mutationsImportPath),
-    apiFrom: fill(settings.apiImportPath),
+    rule,
+    slug,
+    hookFrom: (from) => (flat ? fill(input.kind === 'search' ? settings.queriesImportPath : settings.mutationsImportPath) : importSpec(rule, from, hookFile)),
+    apiFrom: (from) => (flat ? fill(settings.apiImportPath) : importSpec(rule, from, apiFile)),
+    imp: (from, to) => importSpec(rule, from, to),
     files: {
-      model: `model/${n.camel}.form.ts`,
-      hook: `model/${n.hook}.ts`,
-      screen: `model/${n.screen}.ts`,
-      slice: `model/${n.camel}.slice.ts`,
-      store: `model/${n.camel}.store.ts`,
-      context: `model/${n.camel}.context.tsx`,
-      view: `ui/${n.view}.tsx`,
-      appStore: `app/store.ts`,
+      model: at('model', `${n.camel}.form.ts`)!,
+      hook: at('hook', `${n.hook}.ts`)!,
+      screen: at('hook', `${n.screen}.ts`)!,
+      slice: at('store', `${n.camel}.slice.ts`)!,
+      store: at('store', `${n.camel}.store.ts`)!,
+      context: at('store', `${n.camel}.context.tsx`)!,
+      view: at('view', `${n.view}.tsx`)!,
+      appStore: at('appStore')!,
+      index: at('index'),
     },
   };
 }
 
-/** 같은 폴더(model/) 안 파일 import 경로 */
-export const local = (path: string) => `./${path.replace(/^model\//, '').replace(/\.tsx?$/, '')}`;
-/** ui/ 에서 model/ 파일 import 경로 */
-export const fromUi = (path: string) => `../${path.replace(/\.tsx?$/, '')}`;
+/**
+ * app/store.ts 가 화면 상태 슬라이스를 가져올 경로 — 폼 슬라이스에 공개 API 가 있으면 그것(@/features/create-product),
+ * 없으면 슬라이스 파일을 바로 (1단계 도메인 폴더의 index.ts 에는 슬라이스가 없으므로)
+ */
+export const appSliceSpec = (c: Ctx) => (c.files.index ? c.imp(c.files.appStore, c.files.slice) : directSpec(c.files.appStore, c.files.slice));
+
+/**
+ * 화면 상태 훅이 createSlice 방식의 타입 훅(useAppDispatch · useAppSelector)을 app/store.ts 에서 가져오는지.
+ * FSD 는 features 가 app 을 가져올 수 없어(위 계층) react-redux 훅을 쓴다 — 슬라이스 selectors 가 타입을 갖고 있어 타입은 그대로 맞는다
+ */
+export const typedReduxHooks = (c: Ctx) => c.store === 'slice' && c.rule.id !== 'fsd';
 
 /**
  * 1단계 훅 · 함수 인자 모양
