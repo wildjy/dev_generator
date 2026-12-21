@@ -2,6 +2,13 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증. 앱 설명서는 요청 때만 — 평소엔 `설명서 반영 대기:` 한 줄.
 
+## 2026-12-21 · `63d3259` — 상태 · 폼이 1단계 폴더 구조를 따름 (C단계)
+
+- 왜 (사용자 요청 · 계획표 승인): 2단계 상태 · 폼 코드가 늘 평면(`model/` · `ui/`)으로만 나와 1단계에서 고른 구조(FSD 기본)와 맞지 않았음.
+- 무엇: `structure.ts` 에 구조마다 폼 경로(`form` · `formSlice`, `formPathOf`) — FSD `src/features/{폼}/model · ui · index.ts`, 도메인 폴더형 `features/{도메인}/forms · hooks · stores · components`, 레이어형 `src/forms · hooks/forms · stores · components/{도메인}`, 평면은 그대로. `modulePath` 가 폼 슬라이스도 공개 API 로 가져오고 `directSpec` 분리. `form-codegen` `ctx` 가 경로 · import(`imp` · `hookFrom` · `apiFrom`)를 구조에서 계산, FSD 는 폼 슬라이스 `index.ts` + 화면 훅이 react-redux 훅(features → app 금지), 도메인 폴더형은 1단계 `index.ts` 에 더할 줄을 경고. 미리 보기 · verify-form 의 평면 고정 제거. ⚙ 설정: 따르는 구조 안내, import 경로 칸은 평면일 때만.
+- 검증: `npm run verify` 전체 통과 — 상태 · 폼 1,155 조합(FSD 462 + 세 구조 231씩) tsc · 실행 2,810, 새 FSD 계층 검사는 규칙을 일부러 깨면 88건 잡음. 브라우저(dist): 구조 4 × 예시 5 × 레벨 · 폼 방식 · 화면 상태 840 조합 미리 보기가 오류 · 콘솔 오류 · 가로 넘침 없이 그려짐(라이트), FSD 다크에서 생성 파일 트리 · 등록 · 검증 문구 · ⚙ 안내 확인.
+- 설명서 반영 대기: 상태 · 폼 "출력" 설명에 폴더 구조를 따른다는 문구 · ⚙ 설정 안내, 이미지 20(출력 — 생성 파일 트리가 FSD 경로로 바뀜).
+
 ## 2026-12-21 · `b675eca` — 개발 서버 5181 (gate 와 동시 실행)
 
 - 왜 (사용자 요청): gate(5180) 와 개발 서버를 같이 띄우고 싶음 — 바로 앞 8160acc 는 둘이 같은 5180 이라 하나만 뜸.

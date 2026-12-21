@@ -47,6 +47,23 @@
 
 L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API 함수를 부르는 `useMutation` / `useQuery`.
 
+위 경로는 평면 구조 기준이다. 실제 경로는 아래 "폴더 구조" 를 따른다.
+
+## 폴더 구조 (1단계와 같은 구조)
+
+1단계 "API 연동" 의 ⚙ 폴더 구조(`ApiSettings.structure`)를 그대로 따른다 — `generateForm(…, structure?)`, 주지 않으면 저장된 설정(`loadApiSettings`)을 읽는다. 경로 규칙은 `shared/config/structure.ts` 의 `form` · `formSlice`(`formPathOf`), import 는 `shared/lib/modulePath` `importSpec` 이 경로에서 계산 (`lib/ctx.ts` 의 `files` · `imp` · `hookFrom` · `apiFrom`). 예: 상품 등록 폼(`createProduct`, 도메인 `product`).
+
+| 구조 | 폼 모델 · 폼 훅 · 화면 상태 | 화면 | 공개 API | 1단계 훅 import |
+|---|---|---|---|---|
+| FSD (기본) | `src/features/create-product/model/` | `…/ui/CreateProductView.tsx` | `src/features/create-product/index.ts` 새로 (생성 파일 전부 `export *`) | `@/entities/product` |
+| 도메인 폴더형 | `src/features/product/forms/` · `hooks/`(폼 훅 · 화면 훅) · `stores/` | `…/components/` | 만들지 않음 — 1단계 `index.ts` 에 더할 줄을 경고로 안내 | `../hooks/product.mutations` |
+| 레이어형 | `src/forms/` · `src/hooks/forms/` · `src/stores/` | `src/components/product/` | 없음 | `@/hooks/queries/product.mutations` |
+| 평면 | `model/` | `ui/` | 없음 | ⚙ 설정의 import 경로 (설정 칸은 평면일 때만 보임) |
+
+- 폼 슬라이스 이름은 이름 바탕의 케밥(`kebab` — CreateProduct → create-product, 목록 CategoryList → category-list).
+- `app/store.ts` 는 모든 구조에서 `src/app/store.ts`(평면 `app/store.ts`). FSD 는 폼 슬라이스 공개 API 로(`@/features/create-product`), 다른 구조는 슬라이스 파일을 바로 가져온다(`appSliceSpec` — 1단계 도메인 `index.ts` 에는 슬라이스가 없으므로).
+- FSD 의 createSlice 화면 훅은 `useAppDispatch` · `useAppSelector`(app) 대신 react-redux `useDispatch` · `useSelector` — features 가 app 을 가져오면 계층 위반 · 순환 import 가 되므로 (`typedReduxHooks`). 슬라이스 `selectors` 가 타입을 갖고 있어 타입은 그대로 맞는다.
+
 ### 요청 값 타입은 1단계에서 꺼낸다
 
 `{Name}Args` 는 1단계 훅 · 함수의 타입에서 꺼낸다 — 레벨마다 인자 모양(위치 인자 · Params 객체 · 본문 하나)이 달라도 맞는다.
@@ -111,14 +128,15 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 ① API 가져오기(쌓기 목록 선택 — `ApiSelect`(공통, 상단 예시 드롭다운과 같은 형태): 메서드 · 주소만, 길면 줄바꿈. 가져오면 아래 "가져온 API" 에 주소 · 설명(작게) · enabled 조건 안내. 머리 오른쪽에 목록 새로 읽기 · **1단계 API 연동 ▶** 링크(`ToolLink` + `menuHref(API_QUERY_ID)`, 늘 보임). "가져온 API" 옆 **사용 가이드** — `entities/api` `ApiGuideModal`(context `state-form`)에 ③ 입력칸의 필수 · 규칙 · 선택지 · 라벨, ④ 값('입력칸 없음')을 `overrides` 로 넘긴다) ② 종류 · 이름 · 설명 · 저장 후 비우기 ③ 입력칸 표(요청 키 · 라벨 · 필수 / 값 타입 · 입력칸 종류 · 위치 · 선택지 / 기본값 · 규칙 · 오류 문구) ④ 입력칸이 없는 값. 규칙은 한 줄 글자(`min=0 max=100 int pattern=…`, `model/rulesText.ts`).
 
-설정(`FormSettings`): 변경 훅 · 조회 훅 · API 함수 import 경로(`{domain}` 치환), 서버 검증 오류 응답의 키 이름.
+설정(`FormSettings`): 변경 훅 · 조회 훅 · API 함수 import 경로(`{domain}` 치환 — 평면 구조에서만 쓰고 보임), 서버 검증 오류 응답의 키 이름. 설정 팝업 맨 위에 따르는 폴더 구조 안내.
 
 ## 검증 (`npm run verify` 마지막 단계 — `scripts/verify-form.mjs`)
 
-- 예시(`FORM_SAMPLES` 8개 — 목록 3개 · enabled 조건 2개(내 주문 검색 · 내 쿠폰 목록) 포함 + 예시 Swagger 문서에서 3개) × L1~5 × 폼 방식 2 × 화면 상태 5 = 462 조합을 1단계 생성 코드와 같은 폴더에 쓰고 실제 라이브러리 타입으로 tsc. Next.js 는 설치하지 않고 `next/navigation` 타입만 stub.
-- 실행 검사(`scripts/verify-form-runtime.mjs`): 모델 파일을 묶어 node 에서 — 빈 필수 · 숫자 아님 · 범위 · 길이 · 형식 · 선택지 · 개수 위반은 그 칸에만 오류, 올바른 값은 통과 · 타입 변환, 비운 선택 칸은 undefined(null), 요청 값에 모든 값 · 고정 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice reducer · zustand store 동작.
+- 예시(`FORM_SAMPLES` 8개 — 목록 3개 · enabled 조건 2개(내 주문 검색 · 내 쿠폰 목록) 포함 + 예시 Swagger 문서에서 3개) × L1~5 × 폼 방식 2 × 화면 상태 5 = 462 조합(FSD) + 나머지 세 구조는 레벨마다 폼 방식 하나씩 231 조합씩 = **1,155 조합**을 1단계 생성 코드(같은 구조)와 같은 폴더에 쓰고 실제 라이브러리 타입으로 tsc. 케이스 안 파일을 가리키는 `@/…` 는 상대경로로 바꿔 쓴다(`localize`). Next.js 는 설치하지 않고 `next/navigation` 타입만 stub.
+- 구조 검사: 1단계 파일과 경로가 겹치지 않는지, FSD 는 features/{폼} 이 app 을 가져오지 않고 다른 슬라이스는 공개 API 로만 가져오는지 · 폼 슬라이스 `index.ts` 가 있는지 (`fsdFails`).
+- 실행 검사(`scripts/verify-form-runtime.mjs`, FSD 케이스로 — 모델 · store 코드는 구조와 무관): 모델 파일을 묶어 node 에서 — 빈 필수 · 숫자 아님 · 범위 · 길이 · 형식 · 선택지 · 개수 위반은 그 칸에만 오류, 올바른 값은 통과 · 타입 변환, 비운 선택 칸은 undefined(null), 요청 값에 모든 값 · 고정 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice reducer · zustand store 동작.
 - 목록 모드는 폼 모델 · 폼 훅 파일이 없는지, 화면 파일이 있는지, createSlice · zustand 의 select · reset 을 실행 검사.
-- 미리 보기는 브라우저 점검으로 — 예시 6개 × 레벨 · 폼 방식 · 화면 상태 252 조합이 오류 없이 그려지는지, 입력 → 검증 오류 → 등록 요청 → 저장 횟수, 서버 검증 오류가 입력칸 아래에, L5 복원, 검색 URL · 뒤로, 목록 행 고르기 · L5 고른 항목 복원.
+- 미리 보기는 브라우저 점검으로 — 예시 6개 × 레벨 · 폼 방식 · 화면 상태 252 조합이 오류 없이 그려지는지(C단계: 구조 4가지 × 예시 5개 840 조합), 입력 → 검증 오류 → 등록 요청 → 저장 횟수, 서버 검증 오류가 입력칸 아래에, L5 복원, 검색 URL · 뒤로, 목록 행 고르기 · L5 고른 항목 복원.
 - `.verify-out/form/index.txt` 에 케이스 폴더 목록, `node scripts/verify-form.mjs --print` 로 코드 보기.
 
 ## API 테스트 저장값 채우기

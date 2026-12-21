@@ -130,7 +130,7 @@ interface Generator<Input, Settings> {
 ```
 
 - **출력 방식 탭**(`variants`): 같은 입력 · 레벨을 다른 방식으로 만든다 (상태 · 폼의 폼 방식 · 화면 상태). 출력 패널 레벨 탭 아래에 묶음마다 칩 한 줄, `levels` 밖 레벨에서는 `hiddenNote` 안내. 고른 값은 `{genId}:variants` 에 저장되어 `generate(…, variants)` 로 넘어간다.
-- **생성 파일**: `OutputFile.path` = 넣을 경로 (출력 패널 폴더 트리), `items` = 그 파일에 든 쌓기 항목 키. API 연동의 경로는 폴더 구조 규칙표 `shared/config/structure.ts`, import 는 `shared/lib/modulePath.ts` 가 계산 (자세히: api-generator.md "폴더 구조").
+- **생성 파일**: `OutputFile.path` = 넣을 경로 (출력 패널 폴더 트리), `items` = 그 파일에 든 쌓기 항목 키. API 연동 · 상태 · 폼의 경로는 폴더 구조 규칙표 `shared/config/structure.ts`(`paths` · 폼은 `form` · `formSlice`), import 는 `shared/lib/modulePath.ts` 가 계산 (자세히: api-generator.md "폴더 구조").
 - **빈 화면 안내**(`emptyGuide`): 출력 전 출력 패널에 보일 순서 (비우면 API 연동 안내).
 - **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. 상태 · 폼은 `app/registry.ts` 에서 `widgets/form-preview` 의 `FormPreview` 를 끼운다.
 
