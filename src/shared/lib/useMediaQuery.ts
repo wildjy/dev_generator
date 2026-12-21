@@ -7,6 +7,8 @@ export const STACKED_QUERY = '(max-width: 1100px)';
  * 화면 너비로 나누는 클래스는 `md:` 로 쓴다 (기본 = 모바일, `md:` = 태블릿 · PC). `sm:`(480px)은 sharedUI 크기 되돌리기에만.
  */
 export const MOBILE_QUERY = '(max-width: 767px)';
+/** 문서 화면(설명서 · 패턴 가이드)의 왼쪽 목차가 위로 쌓이는 넓이 — Tailwind lg(1024px) 미만 */
+export const DOC_STACKED_QUERY = '(max-width: 1023px)';
 
 /** CSS 미디어 쿼리가 맞는지 — 창 크기가 바뀌면 다시 그린다 */
 export function useMediaQuery(query: string): boolean {

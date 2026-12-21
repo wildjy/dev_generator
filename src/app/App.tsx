@@ -124,7 +124,7 @@ export default function App() {
 
   return (
     <div className="app min-h-screen flex flex-col">
-      <header ref={headerRef} className="sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 md:px-5 py-2 md:py-2.5 bg-[#151a26] text-white">
+      <header ref={headerRef} className="app-header sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 md:px-5 py-2 md:py-2.5 bg-[#151a26] text-white">
         <ButtonLink tag="a" href={menuHref(API_QUERY_ID)} mode="text" title="API 연동으로 이동" addClass={headerLogo}>
           <b className="text-md text-white whitespace-nowrap group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
           {/* 부제는 모바일에서 숨김 — 헤더를 한 줄로 */}

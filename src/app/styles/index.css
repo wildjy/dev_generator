@@ -6,9 +6,20 @@ html {
   scrollbar-gutter: stable; /* 모달이 스크롤을 막아도 화면이 옆으로 밀리지 않게 */
 }
 :root {
+  /* 보이는 헤더 높이 — 스크롤로 헤더를 숨기면 0 (shared/lib/useHideOnScroll). 헤더 아래 sticky · fixed 요소의 top */
+  --app-header-shown: var(--app-header-h, 59px);
   --bg: #f4f5f7;
   --code-bg: #1e2230;
   --code-text: #d7dbe6;
+}
+:root[data-header-hidden] {
+  --app-header-shown: 0px;
+}
+.app-header {
+  transition: transform 0.2s ease;
+}
+:root[data-header-hidden] .app-header {
+  transform: translateY(-100%);
 }
 /* 다크모드 — 색상 규칙은 scripts/dark-mode.cjs 가 자동 생성, 여기엔 변수만 */
 .dark {
