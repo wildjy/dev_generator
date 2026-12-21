@@ -7,7 +7,7 @@ import { type ApiInput, defaultApiInput, loadApiSettings, loadApiStack, METHOD_P
 import { hostOf } from '@/shared/lib/url';
 import { type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
 import type { Profile } from './types';
-import { newProfile, normalizeProfile, originOf, specCandidates, withSpecUrl } from '../lib/profile';
+import { defaultServerUrl, newProfile, normalizeProfile, specCandidates, withSpecUrl } from '../lib/profile';
 
 /** 받아 둔 문서 읽기 — 주소별 저장, 없으면 예전 방식(연결 정보별 하나)으로 저장된 문서 */
 function loadDoc(p: Profile, url: string): OpenApiDoc | null {
@@ -53,7 +53,7 @@ export function useSwaggerConnect() {
   const [stackVer, setStackVer] = useState(0);
 
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setProf((p) => ({ ...p, [k]: v }));
-  const serverUrl = prof.serverUrl.trim() || originOf(prof.specUrl) || (doc?.serverUrl && /^https?:/.test(doc.serverUrl) ? originOf(doc.serverUrl) : '');
+  const serverUrl = prof.serverUrl.trim() || defaultServerUrl(prof.specUrl, doc?.serverUrl);
   const stripPrefix = prof.stripPrefix.trim() || doc?.commonPrefix || '';
 
   useEffect(() => save(STORAGE_KEY.swagger.current, prof.id), [prof.id]);

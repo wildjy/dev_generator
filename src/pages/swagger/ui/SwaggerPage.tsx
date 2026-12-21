@@ -7,7 +7,7 @@ import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PA
 import { apiItemKey } from '@/features/api-codegen';
 import { METHODS } from '@/entities/api';
 import { hostOf } from '@/shared/lib/url';
-import { originOf, specLabel } from '../lib/profile';
+import { defaultServerUrl, specLabel } from '../lib/profile';
 import { useSwaggerConnect } from '../model/useSwaggerConnect';
 
 export function SwaggerPage() {
@@ -79,8 +79,8 @@ export function SwaggerPage() {
                 </ToolButton>
               </div>
             </Field>
-            <Field label="API 서버 주소" hint={`비우면 ${originOf(prof.specUrl) || 'Swagger 주소의 origin'}`}>
-              <Input mono value={prof.serverUrl} placeholder={originOf(prof.specUrl) || 'https://api.example.com'} onChange={(e) => set('serverUrl', e.target.value)} />
+            <Field label="API 서버 주소" hint={`비우면 ${defaultServerUrl(prof.specUrl, doc?.serverUrl) || 'Swagger 주소의 origin'}${doc?.serverUrl && !/^https?:/.test(doc.serverUrl) ? ` (문서 servers "${doc.serverUrl}" 포함)` : ''}`}>
+              <Input mono value={prof.serverUrl} placeholder={defaultServerUrl(prof.specUrl, doc?.serverUrl) || 'https://api.example.com'} onChange={(e) => set('serverUrl', e.target.value)} />
             </Field>
             <Field label="공통 prefix" hint={`apiClient prefixUrl 에 포함된 경로. 비우면 ${doc?.commonPrefix ? `"${doc.commonPrefix}"` : '문서의 공통 경로'}`}>
               <Input mono value={prof.stripPrefix} placeholder={doc?.commonPrefix || '/api/v1'} onChange={(e) => set('stripPrefix', e.target.value)} />

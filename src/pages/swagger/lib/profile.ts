@@ -1,5 +1,5 @@
 /** 연결 정보 만들기 · Swagger 문서 주소 후보 · origin */
-import { originOf } from '@/shared/lib/url';
+import { originOf, stripOrigin } from '@/shared/lib/url';
 import type { Profile } from '../model/types';
 
 export const newProfile = (): Profile => ({ id: `s${Date.now().toString(36)}`, name: '', specUrl: '', specUrls: [], serverUrl: '', stripPrefix: '', unwrapKey: '', loginRequest: '' });
@@ -40,3 +40,16 @@ export function specCandidates(url: string): string[] {
 
 /** 공통(shared/lib/url) — 이 슬라이스의 다른 파일이 쓰던 이름 그대로 */
 export { originOf };
+
+/**
+ * API 서버 주소 기본값 — 호스트는 Swagger 주소의 origin (문서 servers 의 호스트는 localhost 등 실제와 다른 경우가 많다),
+ * 경로는 문서 servers[0] 의 경로 부분 (예: Petstore "/api/v3" → https://petstore3.swagger.io/api/v3).
+ * Swagger 주소가 없으면(파일로 불러옴) 문서 서버 주소가 절대 주소일 때 그대로. 변수({scheme} 등)가 든 주소는 경로를 쓰지 않는다.
+ */
+export function defaultServerUrl(specUrl: string, docServerUrl = ''): string {
+  const doc = docServerUrl.trim();
+  const path = doc && !doc.includes('{') ? stripOrigin(doc).replace(/[?#].*$/, '').replace(/\/+$/, '') : '';
+  const origin = originOf(specUrl);
+  if (origin) return origin + (path.startsWith('/') ? path : path ? `/${path}` : '');
+  return /^https?:\/\//.test(doc) && !doc.includes('{') ? doc.replace(/\/+$/, '') : '';
+}
