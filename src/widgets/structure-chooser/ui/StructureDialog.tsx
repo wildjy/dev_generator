@@ -51,7 +51,7 @@ export function StructureDialog({ open, first, onClose }: { open: boolean; first
     <Modal
       open={open}
       onClose={onClose}
-      width="md:w-[880px]"
+      width="md:w-[min(1144px,92vw)]"
       title={first ? '폴더 구조 고르기 — 처음 한 번' : '폴더 구조'}
       desc="생성 파일을 넣을 경로와 import 가 이 구조를 따릅니다. 모든 단계(API 연동 · 상태 · 폼 · 이후 단계)가 같은 구조를 쓰고, 헤더의 '구조' 버튼에서 언제든 바꿀 수 있습니다."
       footer={
