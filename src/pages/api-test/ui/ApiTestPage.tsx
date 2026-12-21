@@ -248,7 +248,7 @@ export function ApiTestPage() {
                     <Field label="서버 주소 (origin)" hint={`요청 주소 = 서버 주소 + ${settings.stripPrefix || ''}/ + 경로`}>
                       <Input mono value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={DEFAULT_TEST_SERVER} />
                     </Field>
-                    <Field label="요청 헤더 (한 줄에 하나, 이름: 값)" hint="값이 빈 줄은 보내지 않습니다">
+                    <Field label="요청 헤더 (한 줄에 하나, 이름: 값)" hint="값이 빈 줄 · 토큰 없이 Bearer 만 있는 줄은 보내지 않습니다">
                       <TextArea mono rows={3} value={headersText} onChange={(e) => setHeadersText(e.target.value)} />
                     </Field>
                     <Notice

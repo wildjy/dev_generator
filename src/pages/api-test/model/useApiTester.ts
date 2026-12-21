@@ -20,6 +20,9 @@ import { asArrayFix, fromBody } from '../lib/fixResponse';
  *   조회를 실제 서버로 실행했는데 응답이 타입과 다르면(누락 · 타입 다름 · 타입에 없는 필드) 실행할 때 자동으로 고치고 다시 실행한다 —
  *   객체 → 객체 배열이면 Swagger 구조를 배열로, 그 밖은 받은 응답으로 (같은 이름 필드의 Swagger 설명 유지)
  */
+/** 토큰 없이 인증 방식 이름만 있는 헤더 값 — 보내지 않는다 */
+const EMPTY_AUTH = /^(bearer|basic|token|digest)$/i;
+
 export function useApiTester() {
   const [savedSettings, setSettings] = useState<ApiSettings>(loadApiSettings);
   // 폴더 구조는 프레임 공통 값 — 헤더에서 바꾸면 이 화면의 생성 코드 · 실사용 화면도 바로 따라간다
@@ -120,7 +123,8 @@ export function useApiTester() {
     const h: Record<string, string> = {};
     for (const line of headersText.split('\n')) {
       const m = line.match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/);
-      if (m && m[2]) h[m[1]] = m[2];
+      // 값이 없거나 인증 방식 이름만 있으면(기본값 "Authorization: Bearer " 처럼 토큰을 아직 안 넣음) 보내지 않는다
+      if (m && m[2] && !EMPTY_AUTH.test(m[2])) h[m[1]] = m[2];
     }
     return h;
   }, [headersText]);
