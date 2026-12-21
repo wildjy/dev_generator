@@ -103,7 +103,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 ## 인자 규칙
 
 - **L1~L3 위치 인자** (`positionalArgs`): path + query(필수 먼저) → body 행 또는 `body` → 필수 뒤에 `enabledBy` → 선택 인자.
-- **L4~L5 단일 객체** (`objectArgs`): `params: XxxParams`(path · query · body 를 한 객체로). body 예시만 있고 path/query 가 없으면 `params: XxxRequest`. 본문 필드가 path · query 와 이름이 같으면(`PUT /categories/{categoryCode}` + 본문 `categoryCode`) 본문을 `body` 키로 따로 넘긴다 (`spec.bodyClash` · `bodyMode = 'exampleWhole'` + 경고) — 한 키에 섞여 경로 값을 본문이 덮어쓰던 문제.
+- **L4~L5 단일 객체** (`objectArgs`): `params: XxxParams`(path · query · body 를 한 객체로). body 예시만 있고 path/query 가 없으면 `params: XxxRequest`. 본문 필드(예시 필드 · body 행)가 **경로** 파라미터와 이름이 같으면(`PUT /categories/{categoryCode}` + 본문 `categoryCode`) 경로 쪽 이름을 바꾼다 — `current` + 이름 → 겹치면 `path` + 이름 → 번호 (`spec.pathRenamed`, `pathParams` · `rawPath` · `relPath` · `fullPath` 자리 표시까지, 경고로 알림). 경로 이름은 서버로 가지 않아 요청은 같다. 캐시 직접 갱신의 대상 키는 경로 값(바꾸기 전 데이터)을 먼저 쓴다. **쿼리** 파라미터와 같으면(쿼리 이름은 서버로 가는 키) 본문을 `body` 키로 따로 넘긴다 (`spec.bodyClash` · `bodyMode = 'exampleWhole'`).
 - **mutation 변수**: L4+ 는 params 객체. 그 외 인자 0개 → `void`, 1개 → 그 값, 여럿 → 객체.
 - **enabled**: 필수 원시 파라미터가 있으면 자동 (`number` → `!= null`, 배열 → `.length > 0`, 그 외 `!!x`) + `enabledBy`.
 
