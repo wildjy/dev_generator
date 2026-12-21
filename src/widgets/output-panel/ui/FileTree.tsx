@@ -1,41 +1,9 @@
 import { type ReactNode, useState } from 'react';
 import { cn } from '@/shared/ui';
 import type { OutputFile } from '@/shared/lib/generator';
+import { buildPathTree, compactPathTree, type PathFolder } from '@/shared/lib/pathTree';
 
-interface Folder {
-  name: string;
-  folders: Folder[];
-  files: OutputFile[];
-}
-
-/** 경로들 → 폴더 트리 (폴더 먼저, 이름순은 생성 순서 유지) */
-function buildTree(files: OutputFile[]): Folder {
-  const root: Folder = { name: '', folders: [], files: [] };
-  for (const f of files) {
-    const parts = f.path.split('/');
-    let cur = root;
-    for (const dir of parts.slice(0, -1)) {
-      let next = cur.folders.find((x) => x.name === dir);
-      if (!next) {
-        next = { name: dir, folders: [], files: [] };
-        cur.folders.push(next);
-      }
-      cur = next;
-    }
-    cur.files.push(f);
-  }
-  return root;
-}
-
-/** 자식이 폴더 하나뿐인 폴더는 한 줄로 합친다 (src/entities/product/) */
-function compact(f: Folder): Folder {
-  let cur = f;
-  while (cur.files.length === 0 && cur.folders.length === 1) {
-    const only = cur.folders[0];
-    cur = { name: cur.name ? `${cur.name}/${only.name}` : only.name, folders: only.folders, files: only.files };
-  }
-  return { ...cur, folders: cur.folders.map(compact) };
-}
+type Folder = PathFolder<OutputFile>;
 
 const lines = (code: string) => code.split('\n').length;
 
@@ -55,7 +23,7 @@ export function FileTree({
   /** 쌓기 항목 키 → 보일 이름 (파일마다 들어 있는 API 표시) */
   itemLabels?: Record<string, string>;
 }) {
-  const root = compact(buildTree(files));
+  const root = compactPathTree(buildPathTree(files, (f) => f.path));
   /** 트리 접기 — "파일 N개" 를 누르면 접고 편다 (고른 파일은 접혀도 한 줄로 보인다) */
   const [folded, setFolded] = useState(false);
   const pickedFile = selected ? files.find((f) => f.path === selected) : undefined;

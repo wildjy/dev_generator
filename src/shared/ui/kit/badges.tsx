@@ -7,13 +7,14 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../sharedUI/common/cn';
 import { METHOD_TONE, PARAM_TONE, type ParamIn } from './tone';
 
-/** 표시 배지 색 — ⚠ 필요(required) · ⚠ 권장(recommend) · ✓ 쌓임(ok) · deprecated(muted) */
-export type MarkTone = 'required' | 'recommend' | 'ok' | 'muted';
+/** 표시 배지 색 — ⚠ 필요(required) · ⚠ 권장(recommend) · ✓ 쌓임(ok) · deprecated(muted) · 기본값 안내(info) */
+export type MarkTone = 'required' | 'recommend' | 'ok' | 'muted' | 'info';
 const MARK_TONE: Record<MarkTone, string> = {
   required: 'bg-red-90 text-red-20 ring-1 ring-red-30',
   recommend: 'bg-[#fff7e6] text-[#8a5a00] ring-1 ring-[#f5c46b]',
   ok: 'bg-teal-50 text-teal-700 ring-1 ring-teal-200',
   muted: 'bg-gray-100 text-gray-500 ring-1 ring-gray-200',
+  info: 'bg-blue-50 text-blue-800 ring-1 ring-blue-200',
 };
 
 export const pillVariants = cva('inline-block rounded px-1.5 py-0.5 text-2xs whitespace-nowrap', {

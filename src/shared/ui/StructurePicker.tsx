@@ -16,7 +16,7 @@ export function StructurePicker({ compact }: { compact?: boolean }) {
         <ChipGroup<StructureId> options={STRUCTURES.map((s) => ({ value: s.id, label: s.label }))} value={rule.id} onChange={setId} />
       </div>
       <p className="text-2xs text-gray-500">
-        {rule.desc}
+        {rule.tagline}
         {!compact && <span className="block text-gray-400">{rule.when}</span>}
       </p>
     </div>

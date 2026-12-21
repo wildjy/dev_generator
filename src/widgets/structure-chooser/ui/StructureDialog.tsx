@@ -1,11 +1,41 @@
-import { useEffect, useState } from 'react';
-import { STRUCTURES, structureSample, type StructureId } from '@/shared/config/structure';
+import { type ReactNode, useEffect, useState } from 'react';
+import { STRUCTURES, structureSample, type StructureId, type StructureRule } from '@/shared/config/structure';
 import { useStructure } from '@/shared/lib/project';
-import { ChoiceCard, cn, Modal, ToolButton } from '@/shared/ui';
+import { baseName, buildPathTree, compactPathTree, type PathFolder } from '@/shared/lib/pathTree';
+import { ChoiceCard, cn, MarkBadge, Modal, ToolButton } from '@/shared/ui';
+
+type Sample = ReturnType<typeof structureSample>[number];
+
+/** 단계 색 — 1단계 API · 2단계 폼 (범례와 같은 색) */
+const STEP_TONE = { 1: 'text-blue-800', 2: 'text-teal-700' } as const;
+
+/**
+ * 폴더 모양 — 상품 API(1단계) + 상품 등록 폼(2단계)이 놓일 곳을 폴더별 한 줄로.
+ * 폴더 이름은 진하게, 그 폴더에 바로 든 파일은 같은 줄에 작게 (단계 색). 하위 폴더 하나뿐이면 한 줄로 합친다.
+ */
+function StructureShape({ rule }: { rule: StructureRule }) {
+  const root = compactPathTree(buildPathTree(structureSample(rule), (p) => p.path));
+  const files = (list: Sample[]) => list.map((f) => <span key={f.path} className={cn('break-all', STEP_TONE[f.step])}>{baseName(f.path)}</span>);
+  const folder = (d: PathFolder<Sample>, depth: number): ReactNode => (
+    <li key={d.name}>
+      {/* 파일이 넘치면 폴더 이름 오른쪽 칸 안에서 줄을 바꾼다 (폴더 이름 밑으로 내려가지 않게) */}
+      <div className="flex items-baseline gap-x-2" style={{ paddingLeft: `${depth * 0.875}rem` }}>
+        <span className="shrink-0 font-semi text-gray-900">{d.name}/</span>
+        {d.files.length > 0 && <span className="flex min-w-0 flex-wrap gap-x-2">{files(d.files)}</span>}
+      </div>
+      {d.folders.length > 0 && <ul>{d.folders.map((x) => folder(x, depth + 1))}</ul>}
+    </li>
+  );
+  return (
+    <ul className="flex flex-col gap-0.5 rounded-md bg-gray-50 px-2.5 py-2 font-mono text-[11px] leading-snug">
+      {root.name ? folder(root, 0) : root.folders.map((x) => folder(x, 0))}
+    </ul>
+  );
+}
 
 /**
  * 폴더 구조 고르기 창 — 처음 열 때(first) 한 번, 이후 헤더 "구조" 버튼으로.
- * 카드마다 설명 · 어떤 팀에 · 상품 API(1단계) + 상품 등록 폼(2단계)이 놓일 경로. 고른 뒤 버튼을 눌러야 바뀐다.
+ * 카드마다 이름(강조) · 핵심 한 줄 · 특징 · 폴더 모양 · 이런 팀에. 고른 뒤 버튼을 눌러야 바뀐다.
  */
 export function StructureDialog({ open, first, onClose }: { open: boolean; first?: boolean; onClose: () => void }) {
   const [current, setCurrent] = useStructure();
@@ -23,7 +53,7 @@ export function StructureDialog({ open, first, onClose }: { open: boolean; first
       onClose={onClose}
       width="md:w-[880px]"
       title={first ? '폴더 구조 고르기 — 처음 한 번' : '폴더 구조'}
-      desc="생성 파일을 넣을 경로와 파일끼리의 import 가 이 구조를 따릅니다. 모든 단계(API 연동 · 상태 · 폼 · 이후 단계)가 같은 구조를 씁니다. 언제든 헤더의 '구조' 버튼에서 바꿀 수 있습니다."
+      desc="생성 파일을 넣을 경로와 import 가 이 구조를 따릅니다. 모든 단계(API 연동 · 상태 · 폼 · 이후 단계)가 같은 구조를 쓰고, 헤더의 '구조' 버튼에서 언제든 바꿀 수 있습니다."
       footer={
         <>
           <ToolButton onClick={onClose}>{first ? '나중에 (지금 구조로 시작)' : '닫기'}</ToolButton>
@@ -33,24 +63,42 @@ export function StructureDialog({ open, first, onClose }: { open: boolean; first
         </>
       }
     >
+      <p className="mb-2 flex flex-wrap items-center gap-x-3 text-2xs text-gray-500">
+        예: 상품 API · 상품 등록 폼이 놓이는 곳
+        <span className={STEP_TONE[1]}>■ 1단계 API</span>
+        <span className={STEP_TONE[2]}>■ 2단계 폼</span>
+      </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2" role="radiogroup" aria-label="폴더 구조">
-        {STRUCTURES.map((r) => {
-          const on = sel === r.id;
-          return (
-            <ChoiceCard key={r.id} on={on} title={<>{r.label}{r.id === current && <span className="ml-2 text-2xs font-normal text-gray-400">지금 구조</span>}</>} onClick={() => setSel(r.id)} addClass="flex flex-col gap-1 min-w-0">
-              <span className="text-2xs text-gray-600 break-keep">{r.desc}</span>
-              <span className="text-2xs text-gray-400 break-keep">{r.when}</span>
-              <span className="mt-1 flex flex-col gap-0.5 rounded-md bg-gray-50 px-2 py-1.5">
-                {structureSample(r).map((p) => (
-                  <span key={p.path} className="flex items-baseline gap-1.5 min-w-0">
-                    <span className={cn('shrink-0 text-3xs font-semi', p.step === 1 ? 'text-blue-800' : 'text-teal-700')}>{p.step}단계</span>
-                    <code className="min-w-0 break-all font-mono text-[11px] text-gray-700">{p.path}</code>
-                  </span>
-                ))}
+        {STRUCTURES.map((r) => (
+          <ChoiceCard
+            key={r.id}
+            on={sel === r.id}
+            size="lg"
+            title={
+              <span className="flex flex-wrap items-center gap-1.5">
+                {r.short}
+                {r.tag && <MarkBadge tone={r.id === 'fsd' ? 'info' : 'muted'}>{r.tag}</MarkBadge>}
+                {r.id === current && <MarkBadge tone="ok">✓ 지금 구조</MarkBadge>}
               </span>
-            </ChoiceCard>
-          );
-        })}
+            }
+            onClick={() => setSel(r.id)}
+            addClass="flex flex-col gap-2 min-w-0 px-4 py-3"
+          >
+            <span className="text-sm font-semi text-gray-800 break-keep">{r.tagline}</span>
+            <ul className="flex flex-col gap-0.5 text-2xs text-gray-600 break-keep">
+              {r.points.map((p) => (
+                <li key={p} className="flex gap-1.5">
+                  <span aria-hidden className="text-gray-400">·</span>
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <StructureShape rule={r} />
+            <span className="mt-auto text-2xs text-gray-500 break-keep">
+              <span className="font-semi text-gray-700">이런 팀에</span> {r.when}
+            </span>
+          </ChoiceCard>
+        ))}
       </div>
     </Modal>
   );

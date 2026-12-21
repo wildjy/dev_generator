@@ -53,9 +53,13 @@ export interface StructureRule {
   label: string;
   /** 짧은 이름 (헤더 버튼 · 칩) */
   short: string;
-  /** 한 줄 설명 */
-  desc: string;
-  /** 예: 이런 팀에 */
+  /** 이름 옆 배지 (기본 · 예전 방식) */
+  tag?: string;
+  /** 핵심 한 줄 — 이 구조가 무엇으로 폴더를 나누는가 */
+  tagline: string;
+  /** 특징 2~3개 (짧게) */
+  points: string[];
+  /** 이런 팀에 */
   when: string;
   /** 도메인 폴더(공개 API index.ts 가 있는 곳) — 이 폴더 밖에서는 '@/…' 로 가져온다. 없으면 도메인 폴더 없음 */
   slice: string | null;
@@ -71,8 +75,10 @@ export const STRUCTURES: StructureRule[] = [
     id: 'fsd',
     label: 'FSD (기본)',
     short: 'FSD',
-    desc: 'entities/{도메인}/ 아래 api · model · config · lib — 요청 함수는 api, 타입 · 훅은 model, 상수는 config, 도우미는 lib, 밖에서는 index.ts 로',
-    when: 'Feature-Sliced Design 을 쓰거나 도입하려는 팀 (이 프레임의 기본)',
+    tag: '기본',
+    tagline: '계층으로 나눔 — API 는 entities, 폼은 features',
+    points: ['상품 타입 · API · 조회 훅은 entities/product 한 곳에', '폼 · 화면은 기능마다 따로 — features/create-product', '다른 폴더에서는 index.ts(공개 API)로만 가져옴'],
+    when: 'Feature-Sliced Design 을 쓰거나 도입하려는 팀',
     slice: 'src/entities/{d}',
     paths: {
       types: 'src/entities/{d}/model/{d}.types.ts',
@@ -101,7 +107,8 @@ export const STRUCTURES: StructureRule[] = [
     id: 'domain',
     label: '도메인 폴더형',
     short: '도메인 폴더형',
-    desc: 'features/{도메인}/ 아래 api · types · hooks · components (bulletproof-react 방식) — 도메인 하나가 한 폴더',
+    tagline: '도메인 하나 = 폴더 하나',
+    points: ['상품의 API · 훅 · 폼 · 화면이 모두 features/product 안에', '그 안에서 api · types · hooks · forms · components 로 나눔 (bulletproof-react 방식)'],
     when: '기능(도메인)별로 폴더를 나누는 팀 — 실무에서 흔한 방식',
     slice: 'src/features/{d}',
     paths: {
@@ -131,7 +138,8 @@ export const STRUCTURES: StructureRule[] = [
     id: 'layer',
     label: '레이어형',
     short: '레이어형',
-    desc: 'src/apis · src/types · src/hooks/queries 처럼 종류별 폴더에 도메인 파일 — 도메인 폴더 없음',
+    tagline: '종류별 폴더 — 도메인은 파일 이름으로 구분',
+    points: ['types · apis · hooks · forms · components 아래에 product 파일', '도메인 폴더 · index.ts 없이 파일을 바로 가져옴'],
     when: '작은 프로젝트 · 종류별 폴더에 익숙한 팀 — 가장 흔한 방식',
     slice: null,
     paths: {
@@ -161,7 +169,9 @@ export const STRUCTURES: StructureRule[] = [
     id: 'flat',
     label: '평면 (예전 방식)',
     short: '평면',
-    desc: 'model · api · queries 세 폴더 — api 는 모든 도메인을 api/index.ts 한 파일에, 상수 · 가드 · 래퍼도 각 파일 안에. import 경로는 ⚙ 설정값',
+    tag: '예전 방식',
+    tagline: 'model · api · queries 세 폴더만 (src 없이)',
+    points: ['API 함수는 모든 도메인을 api/index.ts 한 파일에', '상수 · 가드도 각 파일 안에, import 경로는 ⚙ 설정에서 직접'],
     when: '예전 출력과 같게 쓰거나 경로를 직접 정할 때',
     slice: null,
     paths: {
