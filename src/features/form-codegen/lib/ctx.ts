@@ -1,7 +1,8 @@
 /** 생성 문맥 — 입력 · 레벨 · 출력 방식 · 1단계 명세(Spec) · 이름 · 파일 경로 */
-import { buildSpec, defaultApiSettings, loadApiSettings, lowerFirst, pascalCase, positionalArgs, type Spec } from '@/entities/api';
+import { buildSpec, defaultApiSettings, lowerFirst, pascalCase, positionalArgs, type Spec } from '@/entities/api';
 import { formPathOf, pathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
+import { loadStructure } from '@/shared/lib/project';
 import type { FormInput, FormSettings } from '../model/form';
 import type { Level, Variants } from '@/shared/lib/generator';
 import { type FlavorKind, type StoreKind, FLAVORS, STORES } from '../model/constants';
@@ -106,7 +107,7 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
   const store = (STORES.some((s) => s.value === variants.store) ? variants.store : STORES[0].value) as StoreKind;
   const domain = spec.domain;
   const fill = (p: string) => p.replace(/\{domain\}/g, domain);
-  const rule = structureOf(structure ?? loadApiSettings().structure);
+  const rule = structureOf(structure ?? loadStructure());
   const slug = kebab(n.base);
   const at = (kind: Parameters<typeof formPathOf>[1], name = '') => formPathOf(rule, kind, { f: slug, d: domain, name });
   const flat = rule.id === 'flat';

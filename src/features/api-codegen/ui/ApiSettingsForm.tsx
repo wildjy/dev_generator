@@ -1,10 +1,11 @@
-import { Field, Input, SelectBox } from '@/shared/ui';
+import { Field, Input, SelectBox, StructurePicker } from '@/shared/ui';
+import { useStructure } from '@/shared/lib/project';
 import type { ApiSettings } from '@/entities/api';
 import { ERROR_TYPES } from '../model/constants';
-import { StructurePicker } from './StructurePicker';
 
 /** ⚙ 프로젝트 설정 팝업 — apiClient · import 경로 · prefix · 오류 타입 · sharedUI 경로 */
 export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; onChange: (n: ApiSettings) => void }) {
+  const [structure] = useStructure();
   const set = <K extends keyof ApiSettings>(k: K, val: ApiSettings[K]) => onChange({ ...s, [k]: val });
   const err = s.errorType?.trim() || 'Error';
   const preset = ERROR_TYPES.find((t) => t.value === err && t.value !== '__custom');
@@ -14,8 +15,8 @@ export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; on
   };
   return (
     <div className="flex flex-col gap-4">
-      <Field label="폴더 구조" hint="생성 파일을 넣을 경로와 파일끼리의 import 가 이 구조를 따릅니다 (출력 패널 '생성 파일' 위에서도 바꿀 수 있음)">
-        <StructurePicker settings={s} onSettingsChange={onChange} />
+      <Field label="폴더 구조" hint="모든 단계 공통 — 생성 파일을 넣을 경로와 파일끼리의 import 가 이 구조를 따릅니다 (헤더 '구조' 버튼 · 출력 패널 '생성 파일' 위에서도 바꿀 수 있음)">
+        <StructurePicker />
       </Field>
       <Field label="apiClient import 문">
         <Input mono value={s.apiClientImport} onChange={(e) => set('apiClientImport', e.target.value)} />
@@ -23,7 +24,7 @@ export function ApiSettingsForm({ value: s, onChange }: { value: ApiSettings; on
       <Field label="ky 인스턴스 호출식" hint="예: apiClient() / apiClientFor(process.env.NEXT_PUBLIC_API_URL)">
         <Input mono value={s.apiClientCall} onChange={(e) => set('apiClientCall', e.target.value)} />
       </Field>
-      {s.structure === 'flat' && (
+      {structure === 'flat' && (
         <>
           <Field label="타입 파일 import 경로 (평면 구조)" hint="{domain} 은 도메인명으로 치환. 다른 구조는 파일 경로에서 계산합니다">
             <Input mono value={s.typesImportPath} onChange={(e) => set('typesImportPath', e.target.value)} />

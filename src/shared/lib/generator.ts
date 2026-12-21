@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import type { StructureId } from '@/shared/config/structure';
 
 export type Level = 1 | 2 | 3 | 4 | 5;
 export const LEVELS: Level[] = [1, 2, 3, 4, 5];
@@ -64,6 +65,12 @@ export interface StackNeed {
   why: string;
 }
 
+/** 프레임 공통 설정 — 작업 화면이 생성 함수에 넘긴다 (shared/lib/project) */
+export interface ProjectInfo {
+  /** 폴더 구조 — 생성 파일 경로 · import 를 정한다 */
+  structure: StructureId;
+}
+
 export interface Generator<Input, Settings> {
   id: string;
   name: string;
@@ -75,7 +82,8 @@ export interface Generator<Input, Settings> {
   /** 설정 패널 (프로젝트 관례: import 경로 등) */
   SettingsForm: FC<{ value: Settings; onChange: (next: Settings) => void }>;
   levels: Record<Level, LevelInfo>;
-  generate: (input: Input, settings: Settings, level: Level, variants: Variants) => GenerateResult;
+  /** project: 프레임 공통 설정 (작업 화면이 항상 넘긴다 · 검사 스크립트는 생략할 수 있음) */
+  generate: (input: Input, settings: Settings, level: Level, variants: Variants, project?: ProjectInfo) => GenerateResult;
   /** 입력 검증. 오류 메시지 배열 (비면 통과) */
   validate: (input: Input) => string[];
   /** 예시 입력들 */
@@ -84,7 +92,7 @@ export interface Generator<Input, Settings> {
    * (선택) 쌓기 — 여러 입력을 한 번에 생성해 같은 파일로 합친다.
    * 구현하면 "출력" 때마다 입력이 목록에 쌓이고 결과가 누적된다.
    */
-  generateMany?: (inputs: Input[], settings: Settings, level: Level, variants: Variants) => GenerateResult;
+  generateMany?: (inputs: Input[], settings: Settings, level: Level, variants: Variants, project?: ProjectInfo) => GenerateResult;
   /** 쌓기 목록에서 같은 항목으로 볼 기준 (같으면 새로 쌓지 않고 갱신) */
   itemKey?: (input: Input) => string;
   /** 쌓기 목록에 보일 이름 */

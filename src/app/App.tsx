@@ -8,10 +8,13 @@ import { PlannedPage } from '@/pages/planned';
 import { SwaggerPage } from '@/pages/swagger';
 import { MENU_ITEMS, type MenuItem } from '@/shared/config/menu';
 import { loadRaw, save } from '@/shared/lib/io';
+import { isStructureChosen, markStructureChosen, useStructure } from '@/shared/lib/project';
+import { structureOf } from '@/shared/config/structure';
 import { cn, Icon, ScrollTopButton } from '@/shared/ui';
 import { ButtonLink } from '@/shared/ui/sharedUI/Button';
 import { MenuDrawer } from '@/widgets/app-menu';
 import { IconGallery } from '@/widgets/icon-gallery';
+import { StructureDialog } from '@/widgets/structure-chooser';
 import { GENERATORS } from './registry';
 
 
@@ -35,6 +38,17 @@ export default function App() {
   const [active, setActive] = useState(() => menuFromHash() ?? loadRaw(STORAGE_KEY.menu, MENU_ITEMS[0].id));
   const [menuOpen, setMenuOpen] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
+  // 폴더 구조 (모든 단계 공통) — 고른 적이 없으면 처음 열 때 고르기 창을 띄운다
+  const [structure] = useStructure();
+  const [firstRun, setFirstRun] = useState(() => !isStructureChosen());
+  const [structOpen, setStructOpen] = useState(firstRun);
+  const closeStructure = () => {
+    setStructOpen(false);
+    if (firstRun) {
+      markStructureChosen();
+      setFirstRun(false);
+    }
+  };
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   useEffect(() => save(STORAGE_KEY.menu, active), [active]);
   useEffect(() => {
@@ -128,6 +142,11 @@ export default function App() {
             <Icon name="book" size="sm" />
             <span className="hidden md:inline">설명서</span>
           </ButtonLink>
+          <button type="button" className={headerBtn} onClick={() => setStructOpen(true)} title="폴더 구조 — 모든 단계 공통" aria-label={`폴더 구조: ${structureOf(structure).label} (바꾸기)`}>
+            <Icon name="folder" size="sm" />
+            <span className="hidden md:inline">구조 ·</span>
+            {structureOf(structure).short}
+          </button>
           <button type="button" className={headerBtn} onClick={() => setDark(!dark)} aria-label={dark ? '라이트 모드로' : '다크 모드로'}>
             <Icon name={dark ? 'sun' : 'moon'} size="sm" />
             <span className="hidden md:inline">{dark ? '라이트' : '다크'}</span>
@@ -146,6 +165,7 @@ export default function App() {
       </header>
       <MenuDrawer open={menuOpen} active={item.id} onSelect={select} onClose={() => setMenuOpen(false)} />
       <IconGallery open={iconsOpen} onClose={() => setIconsOpen(false)} />
+      <StructureDialog open={structOpen} first={firstRun} onClose={closeStructure} />
       {page}
       <ScrollTopButton />
     </div>

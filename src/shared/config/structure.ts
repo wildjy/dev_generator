@@ -1,7 +1,7 @@
 /**
  * 폴더 구조 규칙표 — 생성 파일을 어디에 넣을지 (구조마다 경로 템플릿).
  * 생성기는 이 표로 파일 경로를 정하고, import 는 경로에서 계산한다 (shared/lib/modulePath).
- * 나중에 프레임 전체의 "처음 구조 고르기" 도 이 표를 쓴다.
+ * 고른 구조는 프레임 공통 설정(shared/lib/project — project:structure)에 두고, 모든 단계가 같은 값을 따른다.
  *
  * 템플릿 자리: {d} = 도메인(product), {kind} = queries · mutations, {name} = 컴포넌트 이름 (폼 파일은 확장자까지 — createProduct.form.ts)
  * {f} = 폼 슬라이스(create-product — 2단계 상태 · 폼의 이름을 케밥으로)
@@ -51,6 +51,8 @@ export type FormFileKind =
 export interface StructureRule {
   id: StructureId;
   label: string;
+  /** 짧은 이름 (헤더 버튼 · 칩) */
+  short: string;
   /** 한 줄 설명 */
   desc: string;
   /** 예: 이런 팀에 */
@@ -68,6 +70,7 @@ export const STRUCTURES: StructureRule[] = [
   {
     id: 'fsd',
     label: 'FSD (기본)',
+    short: 'FSD',
     desc: 'entities/{도메인}/ 아래 api · model · config · lib — 요청 함수는 api, 타입 · 훅은 model, 상수는 config, 도우미는 lib, 밖에서는 index.ts 로',
     when: 'Feature-Sliced Design 을 쓰거나 도입하려는 팀 (이 프레임의 기본)',
     slice: 'src/entities/{d}',
@@ -97,6 +100,7 @@ export const STRUCTURES: StructureRule[] = [
   {
     id: 'domain',
     label: '도메인 폴더형',
+    short: '도메인 폴더형',
     desc: 'features/{도메인}/ 아래 api · types · hooks · components (bulletproof-react 방식) — 도메인 하나가 한 폴더',
     when: '기능(도메인)별로 폴더를 나누는 팀 — 실무에서 흔한 방식',
     slice: 'src/features/{d}',
@@ -126,6 +130,7 @@ export const STRUCTURES: StructureRule[] = [
   {
     id: 'layer',
     label: '레이어형',
+    short: '레이어형',
     desc: 'src/apis · src/types · src/hooks/queries 처럼 종류별 폴더에 도메인 파일 — 도메인 폴더 없음',
     when: '작은 프로젝트 · 종류별 폴더에 익숙한 팀 — 가장 흔한 방식',
     slice: null,
@@ -155,6 +160,7 @@ export const STRUCTURES: StructureRule[] = [
   {
     id: 'flat',
     label: '평면 (예전 방식)',
+    short: '평면',
     desc: 'model · api · queries 세 폴더 — api 는 모든 도메인을 api/index.ts 한 파일에, 상수 · 가드 · 래퍼도 각 파일 안에. import 경로는 ⚙ 설정값',
     when: '예전 출력과 같게 쓰거나 경로를 직접 정할 때',
     slice: null,
@@ -199,4 +205,17 @@ export function pathOf(rule: StructureRule, kind: FileKind, vars: { d?: string; 
   const t = rule.paths[kind];
   if (!t) return null;
   return t.replace(/\{d\}/g, vars.d ?? '').replace(/\{kind\}/g, vars.kind ?? '').replace(/\{name\}/g, vars.name ?? '');
+}
+
+/**
+ * 구조 미리 보기 — 상품 API(1단계: 타입 · 요청 함수 · 훅 · 공개 API)와 상품 등록 폼(2단계: 폼 모델 · 폼 훅 · 화면)이 놓일 경로.
+ * 처음 고르기 창 · 헤더 "구조" 창의 카드에 보인다. 그 구조에 없는 파일은 뺀다.
+ */
+export function structureSample(rule: StructureRule): { step: 1 | 2; path: string }[] {
+  const d = 'product';
+  const api = (['types', 'api', 'queries', 'mutations', 'index'] as const).map((k) => pathOf(rule, k, { d }));
+  const vars = { f: 'create-product', d };
+  const form = [formPathOf(rule, 'model', { ...vars, name: 'createProduct.form.ts' }), formPathOf(rule, 'hook', { ...vars, name: 'useCreateProductForm.ts' }), formPathOf(rule, 'view', { ...vars, name: 'CreateProductView.tsx' }), formPathOf(rule, 'index', vars)];
+  const pick = (step: 1 | 2, list: (string | null)[]) => [...new Set(list.filter((p): p is string => !!p))].map((path) => ({ step, path }));
+  return [...pick(1, api), ...pick(2, form)];
 }

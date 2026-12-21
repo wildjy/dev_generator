@@ -6,6 +6,7 @@
  */
 import { STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
+import { loadStructure } from '@/shared/lib/project';
 import { apiItemKey } from '../lib/item';
 import { defaultApiInput, defaultApiSettings } from './defaults';
 import type { ApiInput, ApiSettings } from './types';
@@ -20,8 +21,8 @@ export const saveApiStack = (list: ApiInput[]) => save(KEY.stack, list);
 export const loadApiInput = (): ApiInput => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(KEY.input, {}) });
 export const saveApiInput = (input: ApiInput) => save(KEY.input, input);
 
-/** 프로젝트 설정 (api-query:settings) */
-export const loadApiSettings = (): ApiSettings => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(KEY.settings, {}) });
+/** 프로젝트 설정 (api-query:settings) — 폴더 구조는 프레임 공통 값(project:structure)으로 채운다 */
+export const loadApiSettings = (): ApiSettings => ({ ...defaultApiSettings(), ...loadRaw<Partial<ApiSettings>>(KEY.settings, {}), structure: loadStructure() });
 export const saveApiSettings = (settings: ApiSettings) => save(KEY.settings, settings);
 /** 설정 일부만 바꿔 저장 — 저장된 나머지 값은 그대로. 바뀐 설정 전체를 돌려준다 */
 export const patchApiSettings = (patch: Partial<ApiSettings>): ApiSettings => {

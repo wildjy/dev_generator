@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { workspaceKeys } from '@/shared/config/storage';
 import { downloadText, load, loadRaw, pickTextFile, save } from '@/shared/lib/io';
-import type { AnyGenerator, GenerateResult, Level, Variants } from '@/shared/lib/generator';
+import { useStructure } from '@/shared/lib/project';
+import type { AnyGenerator, GenerateResult, Level, ProjectInfo, Variants } from '@/shared/lib/generator';
 import type { Dialog, Preset } from './types';
 
 /**
@@ -14,6 +15,9 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const [input, setInput] = useState(() => load(keys.input, gen.defaultInput()));
   const [settings, setSettings] = useState(() => load(keys.settings, gen.defaultSettings()));
   const [level, setLevel] = useState<Level>(() => loadRaw<Level>(keys.level, 3));
+  /** 프레임 공통 설정 (폴더 구조) — 헤더 · 다른 단계에서 바꿔도 바로 다시 생성 */
+  const [structure] = useStructure();
+  const project: ProjectInfo = useMemo(() => ({ structure }), [structure]);
   /** 출력 방식 탭 — 저장값이 없거나 없는 선택지면 각 묶음의 첫 선택지 */
   const [variants, setVariants] = useState<Variants>(() => {
     const saved = loadRaw<Variants>(keys.variants, {});
@@ -49,13 +53,13 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   //   쌓기 지원 생성기는 쌓인 목록 전체로 생성 (출력할 때마다 목록에 추가/갱신)
   const result: GenerateResult | null = useMemo(() => {
     try {
-      if (canStack) return stack.length ? gen.generateMany!(stack, settings, level, variants) : null;
+      if (canStack) return stack.length ? gen.generateMany!(stack, settings, level, variants, project) : null;
       if (!snapshot) return null;
-      return gen.generate(JSON.parse(snapshot), settings, level, variants);
+      return gen.generate(JSON.parse(snapshot), settings, level, variants, project);
     } catch (e) {
       return { files: [], warnings: [`생성 중 오류: ${(e as Error).message}`] };
     }
-  }, [gen, canStack, stack, snapshot, settings, level, variants]);
+  }, [gen, canStack, stack, snapshot, settings, level, variants, project]);
 
   const keyOf = (v: unknown) => (gen.itemKey ? gen.itemKey(v) : '');
   /** 고른 항목 하나만 생성한 결과 ("이 API 코드만") — 목록에 없는 키면 null */
@@ -63,11 +67,11 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const focusResult: GenerateResult | null = useMemo(() => {
     if (!focusItem) return null;
     try {
-      return gen.generate(focusItem, settings, level, variants);
+      return gen.generate(focusItem, settings, level, variants, project);
     } catch (e) {
       return { files: [], warnings: [`생성 중 오류: ${(e as Error).message}`] };
     }
-  }, [gen, focusItem, settings, level, variants]);
+  }, [gen, focusItem, settings, level, variants, project]);
   const labelOf = (v: unknown) => (gen.itemLabel ? gen.itemLabel(v) : keyOf(v));
   const currentIndex = canStack ? stack.findIndex((it) => keyOf(it) === keyOf(input)) : -1;
   const currentChanged = currentIndex >= 0 && JSON.stringify(stack[currentIndex]) !== JSON.stringify(input);

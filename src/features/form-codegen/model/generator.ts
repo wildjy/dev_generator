@@ -1,4 +1,5 @@
 import type { Generator } from '@/shared/lib/generator';
+import { StructurePickerCompact } from '@/shared/ui';
 import { type FormInput, type FormSettings, defaultFormInput, defaultFormSettings } from './form';
 import { generateForm } from '../lib/generate';
 import { validateForm } from '../lib/validate';
@@ -19,10 +20,12 @@ export const stateFormGenerator: Generator<FormInput, FormSettings> = {
   Form: FormInputForm,
   SettingsForm: FormSettingsForm,
   levels: FORM_LEVELS,
-  generate: generateForm,
+  // 폴더 구조는 프레임 공통 값(project) — 1단계와 같은 구조로 파일 경로 · import 를 정한다
+  generate: (input, settings, level, variants, project) => generateForm(input, settings, level, variants, project?.structure),
   validate: validateForm,
   samples: FORM_SAMPLES,
   variants: FORM_VARIANTS,
+  FilesAside: StructurePickerCompact,
   emptyGuide: [
     '1단계 "API 연동" 에서 API 를 출력해 쌓습니다 (또는 위 "예시" 를 불러옵니다).',
     '① 에서 그 API 를 골라 "가져오기" — 입력칸 · 규칙 · 선택지가 채워집니다.',

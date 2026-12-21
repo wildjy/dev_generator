@@ -89,7 +89,8 @@ export interface SchemaSource {
 }
 
 export interface ApiSettings {
-  /** 폴더 구조 (shared/config/structure) — 생성 파일 경로 · import 를 정한다. 없으면 FSD */
+  /** 폴더 구조 (shared/config/structure) — 생성 파일 경로 · import 를 정한다. 없으면 FSD.
+   *  화면에서는 프레임 공통 값(shared/lib/project)을 넣어 넘긴다 (loadApiSettings · 작업 화면) — 여기 저장된 값은 예전 버전 것 */
   structure?: StructureId;
   /** apiClient import 문 */
   apiClientImport: string;

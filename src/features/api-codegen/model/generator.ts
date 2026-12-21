@@ -1,8 +1,8 @@
 import { API_QUERY_ID } from '@/shared/config/storage';
-import type { Generator } from '@/shared/lib/generator';
+import type { Generator, ProjectInfo } from '@/shared/lib/generator';
+import { StructurePickerCompact } from '@/shared/ui';
 import { ApiForm } from '../ui/ApiForm';
 import { ApiSettingsForm } from '../ui/ApiSettingsForm';
-import { StructurePickerCompact } from '../ui/StructurePicker';
 import { generateApi, generateApiStack } from '../lib/generate';
 import { apiItemKey, apiItemLabel } from '@/entities/api';
 import { validateApi } from '../lib/validate';
@@ -10,6 +10,8 @@ import { stackNeeds } from '../lib/related';
 import { API_LEVELS } from './levels';
 import { API_SAMPLES } from './samples';
 import { type ApiInput, type ApiSettings, defaultApiInput, defaultApiSettings } from '@/entities/api';
+
+const withStructure = (s: ApiSettings, project?: ProjectInfo): ApiSettings => (project ? { ...s, structure: project.structure } : s);
 
 export const apiQueryGenerator: Generator<ApiInput, ApiSettings> = {
   id: API_QUERY_ID,
@@ -20,10 +22,11 @@ export const apiQueryGenerator: Generator<ApiInput, ApiSettings> = {
   Form: ApiForm,
   SettingsForm: ApiSettingsForm,
   levels: API_LEVELS,
-  generate: generateApi,
+  // 폴더 구조는 프레임 공통 값(project) — 설정에 넣어 생성 함수에 넘긴다 (생성 함수는 settings.structure 만 본다)
+  generate: (input, settings, level, _v, project) => generateApi(input, withStructure(settings, project), level),
   validate: validateApi,
   samples: API_SAMPLES,
-  generateMany: generateApiStack,
+  generateMany: (inputs, settings, level, _v, project) => generateApiStack(inputs, withStructure(settings, project), level),
   itemKey: apiItemKey,
   itemLabel: apiItemLabel,
   FilesAside: StructurePickerCompact,

@@ -19,6 +19,13 @@ export const API_QUERY_ID = 'api-query';
 
 export const STORAGE_KEY = {
   theme: 'theme',
+  /** 프레임 공통 설정 — 모든 단계가 같이 따른다 (shared/lib/project) */
+  project: {
+    /** 폴더 구조 (StructureId) */
+    structure: 'project:structure',
+    /** 처음 고르기 창을 거쳤는지 — 없으면 앱이 처음 열 때 창을 띄운다 */
+    structureChosen: 'project:structureChosen',
+  },
   /** 마지막으로 연 메뉴 */
   menu: 'menu',
   /** "API 연동" 작업 공간 — API 테스트 · Swagger 화면도 읽고 쓴다 */

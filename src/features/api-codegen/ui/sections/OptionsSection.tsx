@@ -1,4 +1,4 @@
-import { ChipGroup, cn, Field, Input, Notice, Section, SelectBox } from '@/shared/ui';
+import { ChipGroup, ChoiceCard, Field, Input, Notice, Section, SelectBox } from '@/shared/ui';
 import type { ApiInput } from '@/entities/api';
 import { CACHE_MODES, INFINITE_MODES, KEY_STYLES, STALE_PRESETS } from '../../model/constants';
 import type { ApiFormModel } from '../../model/useApiForm';
@@ -14,26 +14,11 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
       {!isMutation ? (
         <Section step={5} tone="teal" title="queryKey · useQuery 옵션" desc="queryKey 는 캐시 주소입니다. 파라미터가 바뀌면 키도 달라져야 합니다.">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2" role="radiogroup">
-            {KEY_STYLES.map((k) => {
-              const on = v.keyStyle === k.value;
-              return (
-                <button
-                  key={k.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => set('keyStyle', k.value)}
-                  className={cn(
-                    'text-left px-3 py-2 rounded-lg border transition-colors',
-                    on ? 'border-blue-800 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-400',
-                  )}
-                >
-                  <span className={cn('text-sm', on ? 'text-blue-800 font-semi' : 'text-gray-800')}>{k.label}</span>
-                  <span className="ml-2 text-2xs text-gray-400">{k.hint}</span>
-                  <code className="block mt-1 text-[12px] text-gray-600 break-all font-mono">{keyPreview(v, k.value)}</code>
-                </button>
-              );
-            })}
+            {KEY_STYLES.map((k) => (
+              <ChoiceCard key={k.value} on={v.keyStyle === k.value} title={k.label} hint={k.hint} onClick={() => set('keyStyle', k.value)}>
+                <code className="block mt-1 text-[12px] text-gray-600 break-all font-mono">{keyPreview(v, k.value)}</code>
+              </ChoiceCard>
+            ))}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <Field label="staleTime" hint={!staleIsPreset && v.staleTime ? 'ms 단위 식을 그대로 입력' : undefined}>

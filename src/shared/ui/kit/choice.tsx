@@ -1,4 +1,5 @@
 /** 선택 — 칩 그룹 · 선택 상자 */
+import { cva } from 'class-variance-authority';
 import Select from '../sharedUI/Input/Select';
 import type { ChangeEvent, ReactNode } from 'react';
 import { DropDown } from '../sharedUI/DropDown/DropDown';
@@ -32,6 +33,30 @@ export function ChipGroup<T extends string | number>({
         />
       ))}
     </ChipSwiper>
+  );
+}
+
+/** 카드형 단일 선택 — 고른 카드는 파란 테두리 · 바탕 */
+export const choiceCardVariants = cva('text-left px-3 py-2 rounded-lg border transition-colors', {
+  variants: { on: { true: 'border-blue-800 bg-blue-50', false: 'border-gray-200 bg-white hover:border-gray-400' } },
+  defaultVariants: { on: false },
+});
+export const choiceCardTitleVariants = cva('text-sm', {
+  variants: { on: { true: 'text-blue-800 font-semi', false: 'text-gray-800' } },
+  defaultVariants: { on: false },
+});
+
+/**
+ * 카드형 단일 선택 항목 (role=radio) — 부모에 role="radiogroup" 을 둔다.
+ * title 옆에 hint(흐린 글씨), 아래에 children(미리 보기 등).
+ */
+export function ChoiceCard({ on, title, hint, onClick, children, addClass }: { on: boolean; title: ReactNode; hint?: ReactNode; onClick: () => void; children?: ReactNode; addClass?: string }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cn(choiceCardVariants({ on }), addClass)}>
+      <span className={choiceCardTitleVariants({ on })}>{title}</span>
+      {hint && <span className="ml-2 text-2xs text-gray-400">{hint}</span>}
+      {children}
+    </button>
   );
 }
 

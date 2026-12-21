@@ -100,7 +100,7 @@ function publicApi(c: Ctx, files: OutputFile[]): { files: OutputFile[]; warnings
   return { files, warnings: [`밖(페이지 등)에서 화면을 쓰려면 1단계 공개 API ${domainIndex} 에 export * from '${c.imp(domainIndex, c.files.view)}'; 을 더하세요.`] };
 }
 
-/** structure 를 주지 않으면 1단계 "API 연동" 의 저장된 폴더 구조를 따른다 */
+/** structure 를 주지 않으면 프레임 공통 폴더 구조(shared/lib/project)를 따른다 */
 export function generateForm(input: FormInput, settings: FormSettings, level: Level, variants: Variants = {}, structure?: StructureId): GenerateResult {
   if (!input.api) return { files: [], warnings: ['가져올 API 가 없습니다.'] };
   const c = makeCtx(input, settings, level, variants, structure);

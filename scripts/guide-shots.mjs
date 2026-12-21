@@ -132,7 +132,7 @@ try {
   await viewport(900);
   await send('Page.navigate', { url: `http://127.0.0.1:${GATE_PORT}/` });
   await sleep(1500);
-  await ev(`localStorage.clear(); localStorage.setItem('dev-generator:theme', JSON.stringify('light')); localStorage.setItem('dev-generator:menu', JSON.stringify('api-query')); location.reload(); true`);
+  await ev(`localStorage.clear(); localStorage.setItem('dev-generator:theme', JSON.stringify('light')); localStorage.setItem('dev-generator:menu', JSON.stringify('api-query')); localStorage.setItem('dev-generator:project:structureChosen', 'true'); location.reload(); true`);
   await sleep(1500);
   await installHelpers();
 

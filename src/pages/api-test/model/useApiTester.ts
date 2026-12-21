@@ -1,3 +1,4 @@
+import { useStructure } from '@/shared/lib/project';
 import { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_TEST_SERVER, STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
@@ -20,7 +21,10 @@ import { asArrayFix, fromBody } from '../lib/fixResponse';
  *   객체 → 객체 배열이면 Swagger 구조를 배열로, 그 밖은 받은 응답으로 (같은 이름 필드의 Swagger 설명 유지)
  */
 export function useApiTester() {
-  const [settings, setSettings] = useState<ApiSettings>(loadApiSettings);
+  const [savedSettings, setSettings] = useState<ApiSettings>(loadApiSettings);
+  // 폴더 구조는 프레임 공통 값 — 헤더에서 바꾸면 이 화면의 생성 코드 · 실사용 화면도 바로 따라간다
+  const [structure] = useStructure();
+  const settings = useMemo(() => ({ ...savedSettings, structure }), [savedSettings, structure]);
   /** 남아 있는 prefix 비우기 — "API 연동" 의 프로젝트 설정에도 저장 */
   const clearPrefix = () => {
     setSettings(patchApiSettings({ stripPrefix: '' }));
