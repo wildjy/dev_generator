@@ -187,7 +187,8 @@ interface Generator<Input, Settings> {
 
 - 메뉴 › 안내 › 사용 설명서, 또는 헤더의 **설명서** 버튼. 장(chapter) 9개: 시작하기 · 5분 따라 하기 · API 연동 입력 · 출력/레벨/쌓기 · 툴바/설정 · Swagger 연결 · API 테스트 · 상태 · 폼 · 자주 묻는 질문.
 - 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`ToolLink` · `menuHref`).
-- 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix)` — ids 는 메모이즈해서 넘긴다), 이미지는 눌러 크게(Esc 닫기).
+- 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix, offsets)` — ids 는 메모이즈해서 넘긴다. 장 이동은 lazy 이미지로 목표가 밀리면 멈춘 뒤 다시 맞춘다), 이미지는 눌러 크게(Esc 닫기).
+- 좁은 화면: lg 미만(`DOC_STACKED_QUERY`)은 목차 목록이 화면 위로 지나가면 목차 드롭다운(`DropSelect`)이 헤더 아래(`--app-header-shown`)에 고정. 모바일은 `shared/lib/useHideOnScroll(…, { controlHeader: true })` 로 내리면 앱 헤더를 숨기고(`html[data-header-hidden]`, `--app-header-shown: 0`) 올리면 보인다. 장 이동 중에는 `holdHideOnScroll` 로 헤더 상태 고정.
 - 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
 - **화면을 바꾸면 `npm run guide:shots`** — 빌드 → `scripts/guide-shots.mjs` 가 게이트(5197) · 예시 Swagger 문서 서버(5198) · 헤드리스 Chrome 을 띄워 예시 데이터로 화면을 조작하며 22장을 찍고 → 다시 빌드. 끝나면 띄운 것을 모두 끈다. Chrome 경로는 자동 탐색, 없으면 `CHROME_PATH`. 버튼 · 섹션 이름을 바꾸면 스크립트의 선택자와 `content.ts` 설명도 함께 고친다.
 
