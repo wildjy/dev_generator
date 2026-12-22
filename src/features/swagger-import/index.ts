@@ -7,5 +7,5 @@ export type { ConvertOptions, ConvertResult, Json, OpenApiDoc, Operation } from 
 export { commonPrefix, readOpenApi } from './lib/readDoc';
 export { exampleFromShape, schemaToShape, typeNameOf } from './lib/schema';
 export { namedSchemas, responseSchemaSuggestions, type SchemaSuggestion } from './lib/catalog';
-export { toApiInput } from './lib/convert';
+export { isInputOf, toApiInput } from './lib/convert';
 export { uniqueFnNames } from './lib/uniqueNames';

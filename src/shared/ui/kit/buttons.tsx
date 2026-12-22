@@ -1,6 +1,7 @@
 /** 버튼 — sharedUI Button 을 이 도구 크기(size auto)로 맞춘 얇은 래퍼. 아이콘 · 행 · 복사 버튼은 sharedUI/Button */
 import type { ComponentProps } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { API_QUERY_ID, menuHref, NAVIGATE_BACK_EVENT } from '@/shared/config/storage';
 import { Button, ButtonLink } from '../sharedUI/Button';
 import { cn } from '../sharedUI/common/cn';
 
@@ -30,6 +31,23 @@ export function ToolButton({ addClass, mode = 'quarter', scale, ...props }: BtnP
 /** 화면 이동 링크 — 보조 버튼 모양의 `<a>` (sharedUI ButtonLink · tag a). 이동만 하는 버튼은 이것으로 */
 export function ToolLink({ addClass, mode = 'quarter', ...props }: ComponentProps<typeof ButtonLink>) {
   return <ButtonLink tag="a" size="auto" mode={mode} addClass={cn('w-auto grow-0 bg-white', addClass)} {...props} />;
+}
+
+/** "← 이전 화면" — 그냥 누르면 지나온 기록의 직전 화면으로 (App 이 기억), 새 탭 · 기록이 없을 때는 API 연동으로 */
+export function BackLink({ addClass }: { addClass?: string }) {
+  return (
+    <ToolLink
+      href={menuHref(API_QUERY_ID)}
+      addClass={cn('shrink-0 whitespace-nowrap', addClass)}
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent(NAVIGATE_BACK_EVENT));
+      }}
+    >
+      ← 이전 화면
+    </ToolLink>
+  );
 }
 
 /** 주요 실행 버튼 (sharedUI Button · size auto) */

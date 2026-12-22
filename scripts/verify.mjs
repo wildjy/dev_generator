@@ -20,14 +20,17 @@ await build({
     contents: [
       "export * from './features/api-codegen/lib/generate';",
       "export { API_SAMPLES, BASIC_SAMPLES } from './features/api-codegen/model/samples';",
-      "export { analyzeApiUrl, suggestDomain } from './features/api-codegen/model/analyze';",
-      "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput } from './entities/api';",
-      "export { readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
+      "export { analyzeApiUrl, changeMethod, suggestDomain } from './features/api-codegen/model/analyze';",
+      "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput, allowedPurposes, fixPurpose, suggestPurpose } from './entities/api';",
+      "export { isInputOf, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
       "export { usageViews } from './features/api-test/lib/usage';",
       "export { buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts } from './entities/api/lib/guide';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
       "export { stackNeeds } from './features/api-codegen/lib/related';",
+      "export { findRoute, routeRegExp } from './features/api-test/lib/mock';",
+      "export { withTestValues } from './features/form-codegen/model/testValues';",
+      "export { joinExpr, textOf } from './entities/api/lib/respView';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -38,7 +41,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, withTestValues, joinExpr, textOf } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -75,7 +78,8 @@ const variants = [];
 for (const sample of API_SAMPLES) {
   const base = sample.input();
   variants.push({ name: sample.name, input: base });
-  if (base.method !== 'GET') variants.push({ name: `${sample.name} [purpose 반전]`, input: { ...base, purpose: base.purpose === 'query' ? 'mutation' : 'query' } });
+  // 둘 다 고를 수 있는 메서드(POST)만 반전
+  if (allowedPurposes(base.method).length > 1) variants.push({ name: `${sample.name} [purpose 반전]`, input: { ...base, purpose: base.purpose === 'query' ? 'mutation' : 'query' } });
   for (const keyStyle of ['fnName', 'domainPrefix', 'paramsObject', 'static', 'hierarchical'])
     if (keyStyle !== base.keyStyle && base.method === 'GET') variants.push({ name: `${sample.name} [${keyStyle}]`, input: { ...base, keyStyle } });
 }
@@ -177,6 +181,71 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
   parseCases.push(['분석: curl 본문 채움', String(analyzeApiUrl(defaultApiInput(), CURL_POST).report.bodyFilled), 'true']);
   parseCases.push(['도메인 제안: prefix 제거', suggestDomain('/shop/api/v2/carts/{id}', '/shop'), 'carts']);
 }
+// allOf 에 제약만 적은 조각이 섞인 본문 · 응답 (본문이 {} 로 비던 문제)
+{
+  const Base = { type: 'object', properties: { title: { type: 'string', example: '제목' }, userId: { type: 'integer', example: 5 } } };
+  const ref = { $ref: '#/components/schemas/Base' };
+  const conv = (schema, v2) => {
+    const op = v2
+      ? { operationId: 'addPost', parameters: [{ in: 'body', name: 'body', schema: JSON.parse(JSON.stringify(schema).replaceAll('#/components/schemas/', '#/definitions/')) }], responses: { 200: { description: 'ok' } } }
+      : { operationId: 'addPost', requestBody: { content: { 'application/json': { schema } } }, responses: { 200: { description: 'ok' } } };
+    const doc = readOpenApi({ ...(v2 ? { swagger: '2.0', definitions: { Base } } : { openapi: '3.0.3', components: { schemas: { Base, Req: { required: ['title'] } } } }), info: { title: 't', version: '1' }, paths: { '/posts/add': { post: op } } });
+    const f = toApiInput(doc, doc.ops[0]).input.schema.body?.shape;
+    return f?.kind === 'object' ? f.fields.map((x) => x.key + (x.optional ? '?' : '')).join() : f?.kind;
+  };
+  const A = (name, schema, exp) => { for (const v2 of [false, true]) parseCases.push([`allOf ${v2 ? '2.0' : '3.x'}: ${name}`, conv(schema, v2), exp]); };
+  A('$ref + required', { allOf: [ref, { required: ['userId'] }] }, 'title?,userId');
+  A('required 가 먼저', { allOf: [{ required: ['userId'] }, ref] }, 'title?,userId');
+  A('type: object + required', { allOf: [ref, { type: 'object', required: ['title', 'userId'] }] }, 'title,userId');
+  A('설명만 있는 조각', { allOf: [ref, { description: '안내' }] }, 'title?,userId?');
+  A('다른 조각의 필드를 필수로', { allOf: [ref, { type: 'object', properties: { memo: { type: 'string' } }, required: ['memo', 'title'] }] }, 'title,userId?,memo');
+  A('배열 항목 안', { type: 'object', properties: { rows: { type: 'array', items: { allOf: [ref, { required: ['title'] }] } } } }, 'rows?');
+  A('제약뿐이면 구조 모름', { allOf: [{ required: ['a'] }] }, 'unknown');
+  parseCases.push(['allOf 3.x: 제약이 $ref', conv({ allOf: [ref, { $ref: '#/components/schemas/Req' }] }), 'title,userId?']);
+}
+// 메서드 ↔ 용도 규칙 (entities/api/lib/purpose.ts)
+{
+  const P = (name, got, exp) => parseCases.push([`용도: ${name}`, got, exp]);
+  const api = (patch) => ({ ...defaultApiInput(), ...patch });
+  P('메서드별 선택지', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => allowedPurposes(m).join('+')).join(' '), 'query query+mutation mutation mutation mutation');
+  for (const [m, exp] of [['GET', 'query'], ['PUT', 'mutation'], ['PATCH', 'mutation'], ['DELETE', 'mutation']])
+    for (const purpose of ['query', 'mutation']) {
+      P(`저장된 ${m} + ${purpose}`, fixPurpose(api({ method: m, purpose })).purpose, exp);
+      P(`생성 ${m} + ${purpose}`, String(buildSpec(api({ url: `${m} /api/v1/products/{id}`, method: m, purpose, fnName: 'callProduct' }), settings, 3).isMutation), String(exp === 'mutation'));
+    }
+  P('저장된 POST 는 그대로', ['query', 'mutation'].map((purpose) => fixPurpose(api({ method: 'POST', purpose })).purpose).join(), 'query,mutation');
+  // POST 제안: 주소 · 함수명 · 설명 (단서가 없으면 변경)
+  for (const [path, exp] of [['/orders', 'mutation'], ['', 'mutation'], ['/products/search', 'query'], ['/products/search/{type}', 'query'], ['/orders/list', 'query'], ['/selectOrderList.do', 'query'], ['/orders/saveList.do', 'mutation'], ['/wishlist', 'mutation'], ['/wish-list', 'mutation'], ['/research', 'mutation'], ['/search-history', 'query']])
+    P(`POST 주소 ${path || '(없음)'}`, suggestPurpose('POST', { path }), exp);
+  for (const [fnName, exp] of [['searchProducts', 'query'], ['getMyOrders', 'query'], ['createUsersWithListInput', 'mutation'], ['saveSearchHistory', 'mutation'], ['login', 'mutation']])
+    P(`POST 함수명 ${fnName}`, suggestPurpose('POST', { path: '/x', fnName }), exp);
+  for (const [description, exp] of [['상품 검색 (조회)', 'query'], ['변경 이력 조회', 'query'], ['등록일 기준 목록', 'query'], ['상품 목록 조회, 등록일순', 'query'], ['검색어 저장', 'mutation'], ['주문 등록 (목록에서)', 'mutation'], ['Finds products', 'query'], ['Creates list of users', 'mutation']])
+    P(`POST 설명 ${description}`, suggestPurpose('POST', { path: '/x', description }), exp);
+  for (const s of API_SAMPLES.map((x) => x.input())) P(`예시 ${s.fnName}`, suggestPurpose(s.method, { path: parseUrl(s.url).path, fnName: s.fnName, description: s.description }), s.purpose);
+  // ② 메서드 칩
+  const getOrders = analyzeApiUrl(defaultApiInput(), 'GET /api/v1/orders').next;
+  P('GET → POST 누르면 변경', changeMethod(getOrders, 'POST').purpose, 'mutation');
+  P('GET → POST 검색 주소면 조회', changeMethod(api({ url: '/api/v1/products/search' }), 'POST').purpose, 'query');
+  P('POST 다시 눌러도 고른 용도 유지', changeMethod(api({ url: '/api/v1/orders', method: 'POST', purpose: 'query' }), 'POST').purpose, 'query');
+  P('POST 조회 → PUT → GET', ['PUT', 'GET'].map((m) => changeMethod(api({ method: 'POST', purpose: 'query' }), m).purpose).join(), 'mutation,query');
+  // "URL 분석"
+  const post = analyzeApiUrl(defaultApiInput(), 'POST /api/v1/orders');
+  P('분석: 새 POST', `${post.next.purpose} ${post.next.fnName} ${post.report.purpose?.to}`, 'mutation saveOrders mutation');
+  P('분석: POST 검색', analyzeApiUrl(defaultApiInput(), 'POST /api/v1/products/search').next.purpose, 'query');
+  P('분석: 같은 주소는 고른 용도 유지', analyzeApiUrl({ ...post.next, purpose: 'query' }, post.next.url).next.purpose, 'query');
+  P('분석: 빈 주소에서 고른 조회용 유지', analyzeApiUrl(api({ method: 'POST', purpose: 'query' }), 'POST /api/v1/orders', '', ['', '']).next.purpose, 'query');
+  P('분석: 다른 주소면 이전 설명 · 이름을 단서로 쓰지 않음', analyzeApiUrl(api({ url: 'GET /api/v1/products', fnName: 'searchProducts', description: '상품 목록 조회' }), 'POST /api/v1/orders').next.purpose, 'mutation');
+  const s1 = analyzeApiUrl(defaultApiInput(), 'POST /api/v1/products/search').next;
+  P('분석: 주소 칸을 고친 뒤 (검색 → 생성)', analyzeApiUrl({ ...s1, url: 'POST /api/v1/orders' }, 'POST /api/v1/orders', '', [s1.url, 'POST /api/v1/orders']).next.purpose, 'mutation');
+  P('분석: PUT 주소', analyzeApiUrl(api({ purpose: 'query' }), 'PUT /api/v1/products/{id}').next.purpose, 'mutation');
+  P('분석: 메서드 칩을 바꾼 뒤 자동 이름 갱신', analyzeApiUrl(changeMethod(getOrders, 'POST'), getOrders.url.replace('GET', 'POST')).next.fnName, 'saveOrders');
+  // Swagger 변환 (3.x · 2.0 모두 같은 규칙)
+  for (const ver of [{ openapi: '3.0.1' }, { swagger: '2.0' }])
+    for (const [path, method, operationId, summary, exp] of [['/orders', 'post', 'OrderController_create', '주문 등록', 'mutation'], ['/users', 'post', 'createUsersWithListInput', 'Creates list of users', 'mutation'], ['/orders/search', 'post', undefined, '', 'query'], ['/orders/{id}', 'put', 'searchOrder', '주문 조회', 'mutation']]) {
+      const doc = readOpenApi({ ...ver, info: { title: 't', version: '1' }, paths: { [path]: { [method]: { operationId, summary, responses: { 200: { description: 'ok' } } } } } });
+      P(`Swagger ${Object.values(ver)[0]} ${method} ${path}`, toApiInput(doc, doc.ops[0]).input.purpose, exp);
+    }
+}
 const parseFails = parseCases.filter(([, got, exp]) => got !== exp);
 console.log(parseFails.length ? `   ✘ 주소 해석 ${parseCases.length}개 중 ${parseFails.length}개 실패` : `   ✔ 주소 해석 ${parseCases.length}개 모두 통과 (curl · 배열 쿼리 · URL 분석)`);
 for (const [name, got, exp] of parseFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
@@ -235,6 +304,24 @@ const addOpenApi = (label, file, unwrapKey, singles) => {
   console.log(`   · ${label}: API ${doc.ops.length}개 → 입력값 변환 (공통 prefix "${doc.commonPrefix}")`);
 };
 addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'), 'data', true);
+// API 고르기: 고른 API 의 값으로 모든 칸이 바뀌는지 (이전 API 값이 남지 않음) + 주소 · 메서드를 고친 입력을 원래 API 로 보지 않는지
+{
+  const { doc, conv } = openapiSets[0];
+  const noIds = (i) => JSON.stringify({ ...i, params: i.params.map(({ id: _id, ...r }) => r) });
+  const bad = [];
+  doc.ops.forEach((op, i) => {
+    const { input } = conv[i];
+    if (!isInputOf(input, op)) bad.push(`${op.key}: 불러온 입력을 그 API 로 알아보지 못함`);
+    if (doc.ops.some((o) => o !== op && isInputOf(input, o))) bad.push(`${op.key}: 다른 API 로도 알아봄`);
+    if (isInputOf({ ...input, method: op.method === 'GET' ? 'POST' : 'GET' }, op)) bad.push(`${op.key}: 메서드를 고쳤는데 그대로 봄`);
+    if (isInputOf({ ...input, url: `${op.method} /other` }, op)) bad.push(`${op.key}: 주소를 고쳤는데 그대로 봄`);
+    if (input.method !== op.method || !allowedPurposes(op.method).includes(input.purpose)) bad.push(`${op.key}: 메서드 · 용도 ${input.method} ${input.purpose}`);
+    if (noIds(input) !== noIds(toApiInput(doc, op, undefined, { unwrapKey: 'data' }).input)) bad.push(`${op.key}: 다시 변환한 값이 다름`);
+  });
+  console.log(bad.length ? `   ✘ API 고르기 ${bad.length}개 실패` : `   ✔ API 고르기 — API ${doc.ops.length}개 모두 메서드 · 용도 일치, 고친 입력 구분`);
+  for (const b of bad) console.log(`     - ${b}`);
+  if (bad.length) process.exitCode = 1;
+}
 // 스키마 example 로 구조 채우기 — 속성 없는 객체 · 항목 속성을 배열 쪽에 적은 배열 · 원시 값 배열 예시
 {
   const search = openapiSets[0].conv.find((c) => c.input.fnName === 'search')?.input;
@@ -320,6 +407,54 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
   console.log(ruleFails.length ? `   ✘ Swagger 값 제약 ${ruleCases.length}개 중 ${ruleFails.length}개 실패` : `   ✔ Swagger 값 제약 ${ruleCases.length}개 모두 통과 (길이 · 범위 · 패턴 · 형식 · 배열 개수 · 파라미터 제약 · 선택지)`);
   for (const [name, got, exp] of ruleFails) console.log(`     - ${name}: ${got} (기대 ${exp})`);
   if (ruleFails.length) process.exitCode = 1;
+}
+// 1 → 3단계 점검에서 찾은 경우들 — 목 서버 경로 고르기 · 모르는 구조 글자 · 저장값(본문) 채우기 · 검색 조건 예시 = 응답 값
+{
+  const fails = [];
+  const ok = (name, cond, got) => cond || fails.push(`${name}: ${got}`);
+  const doc = readOpenApi({
+    openapi: '3.0.1',
+    info: { title: 't', version: '1' },
+    paths: {
+      '/user/{username}': { get: { operationId: 'getUserByName', parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { username: { type: 'string' } } } } } } } } },
+      '/user/login': { get: { operationId: 'loginUser', responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'string' } } } } } } },
+      '/user/{username}/posts/{postId}': { get: { operationId: 'getPost', parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }, { name: 'postId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'ok' } } } },
+      '/user/me/posts/{postId}': { get: { operationId: 'getMyPost', parameters: [{ name: 'postId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'ok' } } } },
+      '/pet/findByTags': {
+        get: {
+          operationId: 'findPetsByTags',
+          parameters: ['tags', 'status', 'page', 'nickname'].map((name) => ({ name, in: 'query', required: name === 'tags', schema: name === 'tags' ? { type: 'array', items: { type: 'string' } } : name === 'page' ? { type: 'integer' } : { type: 'string' } })),
+          responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'array', items: { type: 'object', properties: { page: { type: 'integer', example: 9 }, status: { type: 'string', example: 'sold' }, tags: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer', example: 3 }, name: { type: 'string', example: 'friendly' } } } } } } } } } } },
+        },
+      },
+    },
+  });
+  const apis = doc.ops.map((op) => toApiInput(doc, op).input);
+  // 목 서버: 쌓인 순서와 상관없이 고정 조각이 많은 경로 (/user/login 이 /user/{username} 보다 먼저)
+  const routes = apis.slice(0, 4).map((a) => { const sp = buildSpec(a, { ...settings, stripPrefix: '' }, 3); return { method: 'GET', re: routeRegExp(sp, ''), params: (sp.rawPath.match(/\{[^}]+\}/g) ?? []).length, fn: a.fnName }; });
+  for (const order of [routes, [...routes].reverse()])
+    for (const [path, want] of [['/user/login', 'loginUser'], ['/user/kim', 'getUserByName'], ['/user/me/posts/3', 'getMyPost'], ['/user/kim/posts/3', 'getPost']])
+      ok(`목 서버 경로 ${path} (${order === routes ? '쌓인 순서' : '거꾸로'})`, findRoute(order, 'GET', path)?.fn === want, findRoute(order, 'GET', path)?.fn);
+  // 모르는 구조(재귀 · 빈 객체) 값 배열은 항목마다 JSON 글자, 원시 값 배열은 그대로 join
+  const run = (expr, v) => Function('v', `return ${expr}`)(v);
+  ok('모르는 구조 배열', run(joinExpr('v', { kind: 'unknown' }, true), [{ a: 1 }, 'x']) === '{"a":1}, x', run(joinExpr('v', { kind: 'unknown' }, true), [{ a: 1 }, 'x']));
+  ok('모르는 구조 배열 없음', run(joinExpr('v', { kind: 'unknown' }, true), undefined) === '-', run(joinExpr('v', { kind: 'unknown' }, true), undefined));
+  ok('원시 값 배열', joinExpr('v', { kind: 'prim', t: 'string' }, false) === "v.join(', ')", joinExpr('v', { kind: 'prim', t: 'string' }, false));
+  ok('모르는 구조 값', run(textOf('v'), { b: 2 }) === '{"b":2}' && run(textOf('v'), null) === '-' && run(textOf('v'), 0) === '0', run(textOf('v'), { b: 2 }));
+  // API 테스트 저장값 → 폼 입력칸: 경로 · 쿼리는 이름으로, 본문은 저장된 JSON 안의 같은 이름(점 경로) 필드 — 객체는 안 씀
+  const field = (name, where) => ({ name, in: where, defaultValue: '' });
+  const form = { fields: [field('petId', 'path'), field('q', 'query'), field('name', 'body'), field('photoUrls', 'body'), field('category.id', 'body'), field('tags', 'body'), field('missing', 'body')] };
+  const filled = withTestValues(form, { petId: '7', q: ' 검색 ', __body: JSON.stringify({ name: 'doggie', photoUrls: ['a', 'b'], category: { id: 1 }, tags: [{ id: 0 }], q: 'x' }) });
+  ok('저장값 채우기 (경로 · 쿼리 · 본문 · 점 경로)', JSON.stringify(filled.applied) === JSON.stringify([{ name: 'petId', value: '7' }, { name: 'q', value: '검색' }, { name: 'name', value: 'doggie' }, { name: 'photoUrls', value: 'a, b' }, { name: 'category.id', value: '1' }]), JSON.stringify(filled.applied));
+  ok('저장값 본문이 JSON 이 아니면 건너뜀', withTestValues(form, { __body: '{' }).applied.length === 0, 'applied');
+  // 검색 조건 예시: 문서 · 설명에 없으면 응답 예시의 같은 이름 필드 (객체 배열은 첫 객체 안 글자 값), 페이지 파라미터 · 응답에 없는 이름은 규칙대로
+  const tagsApi = apis.find((a) => a.fnName === 'findPetsByTags');
+  const g = buildApiGuide(tagsApi, buildSpec(tagsApi, { ...settings, stripPrefix: '' }, 3));
+  const from = Object.fromEntries([...g.required, ...g.optional].map((i) => [i.name, `${g.fill[i.name] ?? i.example}:${i.exampleFrom ?? '규칙'}`]));
+  ok('검색 조건 예시 = 응답 값', from.tags === 'friendly:response' && from.status === 'sold:response' && !from.page.endsWith(':response') && !from.nickname.endsWith(':response'), JSON.stringify(from));
+  console.log(fails.length ? `   ✘ 1 → 3단계 경우의 수 ${fails.length}개 실패` : '   ✔ 1 → 3단계 경우의 수 통과 (목 서버 경로 고르기 8 · 모르는 구조 글자 4 · 저장값 본문 채우기 2 · 검색 조건 예시 = 응답 값)');
+  for (const m of fails) console.log(`     - ${m}`);
+  if (fails.length) process.exitCode = 1;
 }
 // 사용 가이드 (API 테스트 · 상태 · 폼의 팝업) — 필수 · 선택 나누기, 예시 값이 자기 규칙을 지키는지, 요청 주소 · 채우기 값
 {

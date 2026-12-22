@@ -9,7 +9,7 @@ import { validateApi } from '../lib/validate';
 import { stackNeeds } from '../lib/related';
 import { API_LEVELS } from './levels';
 import { API_SAMPLES } from './samples';
-import { type ApiInput, type ApiSettings, defaultApiInput, defaultApiSettings } from '@/entities/api';
+import { type ApiInput, type ApiSettings, defaultApiInput, defaultApiSettings, fixPurpose } from '@/entities/api';
 
 const withStructure = (s: ApiSettings, project?: ProjectInfo): ApiSettings => (project ? { ...s, structure: project.structure } : s);
 
@@ -24,6 +24,7 @@ export const apiQueryGenerator: Generator<ApiInput, ApiSettings> = {
   levels: API_LEVELS,
   // 폴더 구조는 프레임 공통 값(project) — 설정에 넣어 생성 함수에 넘긴다 (생성 함수는 settings.structure 만 본다)
   generate: (input, settings, level, _v, project) => generateApi(input, withStructure(settings, project), level),
+  fixInput: fixPurpose,
   validate: validateApi,
   samples: API_SAMPLES,
   generateMany: (inputs, settings, level, _v, project) => generateApiStack(inputs, withStructure(settings, project), level),

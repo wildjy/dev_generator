@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { type ApiInput, defaultApiInput, loadApiStack } from '@/entities/api';
-import { type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
+import { isInputOf, type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
 import { stackNeeds } from '@/features/api-codegen';
 import { STORAGE_KEY, type SwaggerSource } from '@/shared/config/storage';
 import { loadRaw, onSaved } from '@/shared/lib/io';
@@ -64,7 +64,7 @@ export function useSwaggerSource(value: ApiInput, onChange: (next: ApiInput) => 
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   useEffect(() => onSaved(STORAGE_KEY.apiQuery.stack, redraw), []);
   const stack = loadApiStack();
-  const stackedFrom = new Set(stack.map((s) => s.schema?.from).filter(Boolean));
+  const stackedFrom = new Set((doc?.ops ?? []).filter((o) => stack.some((s) => isInputOf(s, o))).map((o) => o.key));
   /** 쌓인 API 가 필요로 하는 API — 드롭다운에 ⚠ 표시 · 맨 위로 (API key → 필수 여부) */
   const needs = stackNeeds(stack);
   const needOf = new Map<string, boolean>();
@@ -81,22 +81,43 @@ export function useSwaggerSource(value: ApiInput, onChange: (next: ApiInput) => 
     return (doc?.ops ?? []).filter((o) => words.every((w) => `${o.method} ${o.path} ${o.summary} ${o.operationId} ${o.tag}`.toLowerCase().includes(w)));
   }, [doc, q]);
 
-  const currentKey = value.schema?.from && doc?.ops.some((o) => o.key === value.schema?.from) ? value.schema.from : '';
+  const currentKey = doc?.ops.find((o) => isInputOf(value, o))?.key ?? '';
 
+  /** 여기서 마지막으로 불러온 값 — 그 뒤에 고쳤는지 비교한다 */
+  const loaded = useRef('');
+  /** 고르면서 덮인, 쌓지 않은 입력 — "되돌리기" 용 (key = 그때 고른 API) */
+  const [replaced, setReplaced] = useState<{ key: string; input: ApiInput } | null>(null);
+
+  const load = (key: string, next: ApiInput) => {
+    const now = JSON.stringify(value);
+    const kept = !value.url.trim() || now === loaded.current || stack.some((s) => JSON.stringify(s) === now);
+    setReplaced(kept ? null : { key, input: value });
+    loaded.current = JSON.stringify(next);
+    onChange(next);
+  };
+  const undo = () => {
+    if (!replaced) return;
+    setReplaced(null);
+    setNotes(null);
+    onChange(replaced.input);
+  };
+
+  /** 고르는 즉시 입력창(주소 · 메서드 · 용도 · 파라미터 …)을 그 API 로 바꾼다 */
   const select = (key: string) => {
     const op: Operation | undefined = doc?.ops.find((o) => o.key === key);
     if (!doc || !source || !op) return;
-    const stacked = stack.find((s) => s.schema?.from === op.key);
+    if (key === currentKey) return; // 지금 입력 중인 API 를 다시 고르면 고친 값을 그대로 둔다
+    const stacked = stack.find((s) => isInputOf(s, op));
     if (stacked) {
       setNotes(null);
-      onChange(JSON.parse(JSON.stringify(stacked)));
+      load(op.key, JSON.parse(JSON.stringify(stacked)));
       return;
     }
     const conv = convert(doc, op, source);
     uniqueFnNames([conv.input], stack.map((s) => s.fnName));
     setNotes(conv.notes.length ? { key: op.key, items: conv.notes } : null);
-    onChange(conv.input);
+    load(op.key, conv.input);
   };
 
-  return { needOf, source, doc, q, setQ, filtered, stackedFrom, currentKey, select, notes: notes && notes.key === currentKey ? notes.items : [] };
+  return { needOf, source, doc, q, setQ, filtered, stackedFrom, currentKey, select, undo: replaced && replaced.key === currentKey ? undo : undefined, notes: notes && notes.key === currentKey ? notes.items : [] };
 }

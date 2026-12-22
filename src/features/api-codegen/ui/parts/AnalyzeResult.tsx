@@ -14,6 +14,7 @@ export function AnalyzeResult({ report: r, onClose, onPrune }: { report: Analyze
   const rows: { label: string; body: ReactNode }[] = [];
   if (r.fromCurl) rows.push({ label: 'curl', body: <span>헤더 등은 빼고 "메서드 주소" 한 줄로 정리했습니다</span> });
   if (r.method) rows.push({ label: '메서드', body: <span className="flex items-center gap-1.5"><MethodPill method={r.method} />{r.methodChanged ? '로 바꿨습니다' : '(그대로)'}</span> });
+  if (r.purpose) rows.push({ label: '용도', body: <span><b className="text-gray-900">{r.purpose.to === 'query' ? '조회용 → useQuery' : '변경용 → useMutation'}</b> 로 바꿨습니다{r.method === 'POST' && ' — 다르면 ② 에서 고르세요'}</span> });
   if (r.added.length)
     rows.push({
       label: `추가 ${r.added.length}`,

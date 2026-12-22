@@ -19,6 +19,7 @@ export * from './lib/naming';
 export * from './lib/inferType';
 export * from './lib/printType';
 export * from './lib/parseUrl';
+export * from './lib/purpose';
 export * from './lib/infinite';
 export * from './lib/guide';
 export * from './lib/item';

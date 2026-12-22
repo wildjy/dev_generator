@@ -1,5 +1,5 @@
 /** API(Operation) 하나 → 입력값(ApiInput) — 파라미터 · 요청 본문 · 응답 스키마 · 이름 */
-import { type ApiInput, camelCase, defaultApiInput, emptyParam, isIdent, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName } from '@/entities/api';
+import { type ApiInput, camelCase, defaultApiInput, emptyParam, isIdent, parseUrl, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName, suggestPurpose } from '@/entities/api';
 import type { ConvertOptions, ConvertResult, Json, OpenApiDoc, Operation } from '../model/types';
 import { JS_RESERVED } from '../model/constants';
 import { deref, exampleFromShape, refName, rulesOf, schemaToShape, typeNameOf, typeOfSchema } from './schema';
@@ -72,14 +72,16 @@ function successResponse(doc: Json, op: Operation): { schema?: Json; kind: 'json
   return { kind: 'none', status: code };
 }
 
+/** 이 입력이 아직 그 API 인지 — 불러온 뒤 주소 · 메서드를 다른 API 로 고쳤으면 아니다 (출처 표시 schema.from 은 고쳐도 남는다) */
+export const isInputOf = (input: ApiInput, op: Operation): boolean => input.schema?.from === op.key && input.method === op.method && parseUrl(input.url).path === op.path;
+
 /** API 하나 → 입력값 */
 
 export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defaultApiInput(), opts: ConvertOptions = {}): ConvertResult {
   const raw = doc.raw;
   const notes: string[] = [];
   const names = namesFromOperationId(op.operationId);
-  const isQueryLike = op.method === 'GET' || (op.method === 'POST' && /조회|목록|검색|search|list|find|query/i.test(`${op.summary} ${names.fn ?? ''}`));
-  const purpose = isQueryLike ? 'query' : 'mutation';
+  const purpose = suggestPurpose(op.method, { path: op.path, fnName: names.fn, description: op.summary });
 
   let fnName = names.fn ?? suggestFnName(op.path, op.method, purpose === 'mutation');
   if (JS_RESERVED.has(fnName)) fnName = suggestFnName(op.path, op.method, purpose === 'mutation');

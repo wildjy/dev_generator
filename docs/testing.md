@@ -10,10 +10,10 @@ npm run verify -- --print                                   # 생성 코드 출�
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 ```
 
-`npm run verify` = `scripts/verify-all.mjs` — FSD → `verify.mjs`(인자 그대로) → `verify-form.mjs` → `verify-component.mjs`(둘 다 `--print` 만) 차례로, 실패하면 멈춘다. 공개 문서로 해 보기: Petstore v3 · v2, FakeRESTApi (`pages/swagger/model/publicSwaggers.ts` 의 주소를 받아 `--openapi` 로).
+`npm run verify` = `scripts/verify-all.mjs` — FSD → `verify.mjs`(인자 그대로) → `verify-form.mjs` → `verify-component.mjs`(둘 다 `--print` 만) 차례로, 실패하면 멈춘다. 공개 문서로 해 보기: DummyJSON, FakeRESTApi, Petstore v2 (`pages/swagger/model/publicSwaggers.ts` 의 주소를 받아 `--openapi` 로).
 
 0. **FSD 의존 규칙** (`scripts/check-fsd.mjs`, `npm run check:fsd` 로 따로도 실행) — 위 계층 import · 같은 계층 다른 슬라이스 · 공개 API 우회 · 슬라이스 밖 상대경로를 잡는다. 실패하면 이후 단계를 돌리지 않는다. 규칙은 architecture.md 의 폴더 절.
-1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안) 등 24개 (`parseCases`).
+1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안), 메서드 ↔ 용도 규칙(선택지 · 저장값 바로잡기 · POST 제안 · Swagger 2.0/3.x) 등 104개 (`parseCases`).
 1-1. **사용 가이드 검사** — 예시 API · 예시 Swagger 26개로 `buildApiGuide`: 파라미터가 꼭 넣을 값 / 선택 값에 맞게 들어갔는지, 예시 값 62개가 자기 규칙을 지키는지(`checkGuideValue`), 요청 주소에 `{}` 가 남지 않는지, 채우기 값(파라미터 · 본문 · enabled 조건). 단위 점검 13개(규칙 문장 · 설명에 적힌 값 · 빈 값 · 범위 · 정수 · 선택지 · 개수 · 이메일 · 패턴, 덮어쓰기로 필수 · 규칙 · 라벨 바꾸기).
 2. **케이스 생성** — `.verify-out/cases/cNNN/` 에 파일로 쓴다. 목록은 `.verify-out/index.txt`.
    - 예시 8종 × (조회/변경 반전 · keyStyle 5종) + 무한 스크롤 변형 9 (페이지 · 커서 × 판단식 자동 경우들) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST)

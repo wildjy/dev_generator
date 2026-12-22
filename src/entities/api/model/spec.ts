@@ -6,6 +6,7 @@ import type { ApiInput, ApiSettings, ParamRow } from './types';
 import { schemaShape } from '../lib/params';
 import { camelCase, isIdent, pascalCase, toHookName } from '../lib/naming';
 import { parseUrl, toRelativePath } from '../lib/parseUrl';
+import { fitPurpose } from '../lib/purpose';
 import { buildModel, type TypeModel } from '../lib/printType';
 import { buildInfinite, keyScopeOf } from '../lib/infinite';
 
@@ -18,7 +19,7 @@ const cleanRows = (rows: ParamRow[]) =>
 export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, taken: string[] = []): Spec {
   const warnings: string[] = [];
   const parsed = parseUrl(input.url);
-  const isMutation = input.method !== 'GET' && input.purpose === 'mutation';
+  const isMutation = fitPurpose(input.method, input.purpose) === 'mutation';
   const fnName = camelCase(input.fnName) || 'callApi';
   const domain = camelCase(input.domain) || 'common';
   const P = pascalCase(fnName);

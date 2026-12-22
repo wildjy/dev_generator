@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { menuHref } from '@/shared/config/storage';
-import { cn, DropSelect, IconLabel, ToolLink } from '@/shared/ui';
+import { BackLink, cn, DropSelect, IconLabel, ToolLink } from '@/shared/ui';
 import { DOC_STACKED_QUERY, MOBILE_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { headerHeightPx, headerShownPx, holdHideOnScroll, useHideOnScroll } from '@/shared/lib/useHideOnScroll';
 import type { DocChapter } from '../model/types';
@@ -72,7 +72,7 @@ export function DocViewer({
           )}
         >
           <div className="max-w-[1280px] mx-auto flex items-center gap-2">
-            <span className="shrink-0 text-2xs font-semi text-gray-500">목차</span>
+            <BackLink />
             <DropSelect addClass="flex-1 [&_.ds-label]:font-sans" float singleLine value={active} options={tocOptions} onChange={jump} />
           </div>
         </div>
@@ -81,6 +81,8 @@ export function DocViewer({
       <nav
         ref={navRef}
         className="lg:sticky lg:top-[calc(var(--app-header-h,59px)+20px)] self-start flex flex-col gap-1 p-3 rounded-xl border border-grayBlue-200 bg-white lg:max-h-[calc(100vh-var(--app-header-h,59px)-40px)] lg:overflow-y-auto scrollbar-thin" aria-label={`${tocTitle} 목차`}>
+        {/* 목차가 옆에 붙어 있는 넓은 화면은 늘 보이고, 위로 쌓이면 목차를 지난 뒤 위에 붙는 줄이 이어받는다 */}
+        <BackLink addClass="mb-2 self-start" />
         <b className="px-2 pb-1.5 text-sm text-gray-900">{tocTitle}</b>
         {chapters.map((c, i) => (
           <button

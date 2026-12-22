@@ -1,5 +1,5 @@
 /** 'order-items', 'order_items', 'order items' → ['order', 'items'] */
-const words = (s: string): string[] =>
+export const words = (s: string): string[] =>
   s
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .split(/[^A-Za-z0-9]+/)

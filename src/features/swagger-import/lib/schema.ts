@@ -82,16 +82,24 @@ export function fillFromExample(s: Shape, ex: unknown): Shape {
 export const withNull = (s: Shape): Shape =>
   s.kind === 'null' ? s : s.kind === 'union' ? (s.options.some((o) => o.kind === 'null') ? s : { kind: 'union', options: [...s.options, { kind: 'null' }] }) : { kind: 'union', options: [s, { kind: 'null' }] };
 
+/** 모양 없이 제약만 적은 allOf 조각 — { required: [...] } · { description } · { nullable } · { type: object, required } */
+const isConstraintOnly = (p: Json) =>
+  !!p && !['properties', 'items', 'allOf', 'oneOf', 'anyOf', 'enum'].some((k) => p[k]) && !(p.additionalProperties && typeof p.additionalProperties === 'object') && [undefined, 'object'].includes(typeOfSchema(p));
+
 export function shapeOf(doc: Json, s: Json, seen: string[], depth: number, name?: string): Shape {
   // allOf: 객체들을 합친다
   if (Array.isArray(s.allOf)) {
-    const parts = s.allOf.map((p: Json) => schemaToShape(doc, p, seen, depth + 1));
+    const raws = s.allOf.map((p: Json) => deref(doc, p, seen).schema);
+    // 제약만 적은 조각은 모양 합치기에서 빼고 required 만 쓴다 (모두 제약뿐이면 그대로 — 구조를 모름)
+    const shaped = s.allOf.filter((_: Json, i: number) => !isConstraintOnly(raws[i]));
+    const parts = (shaped.length ? shaped : s.allOf).map((p: Json) => schemaToShape(doc, p, seen, depth + 1));
     const own = s.properties ? shapeOf(doc, { ...s, allOf: undefined }, seen, depth) : undefined;
     const objs = [...parts, ...(own ? [own] : [])].filter((p): p is Extract<Shape, { kind: 'object' }> => p.kind === 'object');
     if (objs.length && objs.length === parts.length + (own ? 1 : 0)) {
       const fields = new Map<string, Field>();
       for (const o of objs) for (const f of o.fields) fields.set(f.key, f);
-      const required: string[] = s.required ?? [];
+      // 한 조각의 required 가 다른 조각의 필드를 가리킬 수 있다
+      const required: string[] = [s, ...raws].flatMap((p: Json) => (Array.isArray(p?.required) ? p.required : []));
       for (const k of required) if (fields.has(k)) fields.set(k, { ...fields.get(k)!, optional: false });
       return { kind: 'object', fields: [...fields.values()], name: name ? typeNameOf(name) : undefined };
     }

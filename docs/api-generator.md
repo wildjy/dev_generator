@@ -58,6 +58,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `features/api-codegen/model/useApiForm.ts` | 입력 화면 커스텀 훅 — 값 바꾸기 · URL 분석 · 파라미터 행 편집 · JSON 정렬 · 화면용 계산값 (`ApiFormModel`) |
 | `features/api-codegen/model/constants.ts` · `hints.ts` · `types.ts` | `STALE_PRESETS` · `KEY_STYLES` · `TYPE_OPTIONS` / 메서드 · 용도별 placeholder(`hintOf`) / `ApiFormProps` · `Hint` |
 | `features/api-codegen/ui/ApiForm.tsx` | 입력 화면 조립 — `useApiForm` + `ui/sections/`(`UrlSection` ① 주소 · `MethodSection` ② · `NameSection` ③ · `ParamsSection` ④ · `OptionsSection` ⑤ · `ResponseSection` ⑥ · `BodySection` ⑦) + `ui/parts/`(`UrlAnatomy` · `AnalyzeResult` · `ParamCounts` · `JsonStatus`), 설정 팝업은 `ui/ApiSettingsForm.tsx`. ① 아래 `UrlAnatomy` 가 주소를 색으로 나눠 보여 주고(경로 파라미터 보라 · 쿼리 키 청록 · 선택 쿼리 점선 밑줄 · origin/prefix 흐림), ④ 파라미터 행은 위치별 색 띠 · 배경 · 이름 색, 제목 옆에 위치별 개수. ⑥ **예시 모양 넣기**(`DropSelect`) — 이 API 의 Swagger 응답 예시(지웠을 때) · 넘겨받은 `responseShapes`(Swagger 스키마) · 기본 틀 4개(`model/responseTemplates.ts` 단건 · 목록 · 페이지 · 공통 래퍼 + 해제 키 data) |
+| `entities/api/lib/purpose.ts` | 메서드 ↔ 용도 규칙 — 선택지(`allowedPurposes`) · 바로잡기(`fitPurpose` · `fixPurpose`) · POST 제안(`suggestPurpose`). 화면 · URL 분석 · Swagger 변환 · 생성이 같이 씀 |
 | `entities/api/lib/naming.ts` | camel / Pascal, 식별자 검사, 단수형, 훅 이름 |
 
 ## 입력 (`ApiInput`)
@@ -65,7 +66,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | 필드 | 설명 |
 |---|---|
 | `url` | `GET /api/v1/products/{id}?page={page}` · 전체 URL · curl. 경로 파라미터는 `{x}` 또는 `:x` |
-| `method`, `purpose` | GET 은 조회만. POST 이상은 조회용(useQuery) / 변경용(useMutation) 선택 |
+| `method`, `purpose` | GET 은 조회만, PUT/PATCH/DELETE 는 변경만, POST 만 조회용(useQuery) / 변경용(useMutation) 선택 (`entities/api/lib/purpose.ts`). 예전에 저장한 맞지 않는 값은 불러올 때 고친다(`fixPurpose`) |
 | `domain` | 파일 · 객체 이름 단위 (`product` → `productApi`, `model/product.types.ts`) |
 | `fnName`, `hookName` | 훅 이름은 비우면 자동 (`useGetProducts`, `useUpdateProductMutation`) |
 | `params: ParamRow[]` | `name · type · in(path/query/body) · required · desc`. 타입: `string` `number` `boolean` `string[]` `number[]` |
@@ -92,7 +93,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 | 항목 | 규칙 |
 |---|---|
-| 메서드 · 용도 | 주소에 메서드가 있으면 바꾼다. GET → 조회, PUT/PATCH/DELETE → 변경, POST 는 기존 용도 유지 |
+| 메서드 · 용도 | 주소에 메서드가 있으면 바꾼다. GET → 조회, PUT/PATCH/DELETE → 변경. POST 는 `suggestPurpose` 로 제안 — 함수명 → 설명 → 주소 마지막 조각에 조회 단서(search · list · 조회 · 목록 …)가 있으면 조회, 없으면 변경. 다른 주소로 바뀌었으면 주소만 보고, 같은 주소를 다시 분석하면 고른 용도를 유지. 바뀌면 결과 박스에 "용도" 줄. ② 에서 POST 를 누를 때도 같은 제안(`changeMethod`) |
 | 새 파라미터 | 경로 `{x}` → path, 쿼리 → query (반복 키는 배열). 모두 필수 |
 | 기존 행 | 지우지 않는다. 주소에서 배열로 나오면 단일 → 배열 타입으로, 경로에 나오면 위치를 path(필수)로 맞춘다 |
 | 주소에 없는 path/query 행 | 보고만 하고 **"목록에서 정리"** 버튼으로 지운다 (body 행은 대상 아님) |

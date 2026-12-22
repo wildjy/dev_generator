@@ -8,17 +8,18 @@ import { STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
 import { loadStructure } from '@/shared/lib/project';
 import { apiItemKey } from '../lib/item';
+import { fixPurpose } from '../lib/purpose';
 import { defaultApiInput, defaultApiSettings } from './defaults';
 import type { ApiInput, ApiSettings } from './types';
 
 const KEY = STORAGE_KEY.apiQuery;
 
 /** 쌓인 API 목록 (api-query:stack) */
-export const loadApiStack = (): ApiInput[] => loadRaw<Partial<ApiInput>[]>(KEY.stack, []).map((a) => ({ ...defaultApiInput(), ...a }));
+export const loadApiStack = (): ApiInput[] => loadRaw<Partial<ApiInput>[]>(KEY.stack, []).map((a) => fixPurpose({ ...defaultApiInput(), ...a }));
 export const saveApiStack = (list: ApiInput[]) => save(KEY.stack, list);
 
 /** "API 연동" 의 현재 입력 (api-query:input) — 쌓인 API 가 없을 때 쓴다 */
-export const loadApiInput = (): ApiInput => ({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(KEY.input, {}) });
+export const loadApiInput = (): ApiInput => fixPurpose({ ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(KEY.input, {}) });
 export const saveApiInput = (input: ApiInput) => save(KEY.input, input);
 
 /** 프로젝트 설정 (api-query:settings) — 폴더 구조는 프레임 공통 값(project:structure)으로 채운다 */

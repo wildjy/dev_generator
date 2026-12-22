@@ -21,7 +21,7 @@
 | UI | `src/shared/ui/sharedUI` 공통 컴포넌트를 **그대로** 사용. 사내 전용 부분만 대체 |
 | sharedUI · kit 나누기 (2026-12-22) | 범용 컴포넌트는 `shared/ui/sharedUI` 에 두고 우리가 만든 것도 여기에 더한다. `shared/ui/kit` 에는 이 도구 전용(API 표시 · 화면 틀)과 이 도구 크기로 맞춘 얇은 래퍼만. sharedUI → kit import 금지 (`check:fsd`) |
 | 레벨 3 | 팀 표준: `import apiClient from '@/shared/api'`, 도메인 `xxxApi` 객체, `queryKeys` / `queryOptions` 객체 + 훅 |
-| POST | 조회용(useQuery) / 변경용(useMutation) 선택 가능 |
+| 메서드 · 용도 (2026-12-23) | GET 은 조회용만, PUT · PATCH · DELETE 는 변경용만, POST 만 조회용(useQuery) / 변경용(useMutation) 선택. POST 의 처음 값은 변경용, 이름 · 설명 · 주소가 검색 · 조회면 조회용 |
 | 생성 코드 대상 버전 | ky 1.14.3, @tanstack/react-query 5.90.20 |
 | 쌓기 | 출력할 때마다 누적, 도메인별 한 파일, queryKey · 타입도 같이 늘어난다 |
 | 폴더 구조 | **FSD** (app › pages › widgets › features › entities › shared). 다른 슬라이스는 공개 API(`index.ts`)로만, 규칙은 `npm run check:fsd` 로 강제 (2026-12-14) |

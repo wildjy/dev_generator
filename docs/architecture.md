@@ -104,7 +104,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 - **이동만 하는 버튼은 링크** — `<a href={menuHref('<메뉴 id>')}>` (`#/<메뉴 id>`, `shared/config/storage.ts`). sharedUI `ButtonLink`(`tag="a"`)로 만들고, 보조 버튼 모양은 래퍼 `ToolLink`. `App` 이 `hashchange` 로 해시를 읽어 `goTo` 하고 해시는 바로 지운다(`history.replaceState` — 같은 링크를 다시 눌러도 동작, 새로 고침은 저장된 메뉴로). 시작할 때 해시가 있으면 그 메뉴로 열어 Ctrl+클릭 · 새 탭도 된다. 쓰는 곳: 헤더 제목(API 연동) · 설명서, 메뉴 서랍 항목(도구 팝업은 버튼), 문서 화면의 "… 열기 ▶", 쌓인 목록의 "실행 테스트 ▶"(누를 때 지금 API 를 테스트 선택으로 저장) · "폼 만들기 ▶"(상태 · 폼), API 테스트의 "← 이전 화면"(기본 주소는 API 연동, 그냥 누르면 아래 뒤로 이벤트).
 - **다른 일을 하고 이동하는 버튼**은 버튼 + 이벤트 `window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: '<메뉴 id>' }))` (`NAVIGATE_EVENT` = `'dev-generator:navigate'`) — 예: Swagger 페이지의 "쌓고 API 연동으로 ▶".
 - 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
-뒤로: `NAVIGATE_BACK_EVENT`(`'dev-generator:navigate-back'`) — `App` 이 지나온 메뉴를 기억해(탭이 열려 있는 동안, 최대 20개) 직전 메뉴로, 기록이 없으면 "API 연동"으로. API 테스트 페이지의 "← 이전 화면" 링크가 쓴다.
+뒤로: `NAVIGATE_BACK_EVENT`(`'dev-generator:navigate-back'`) — `App` 이 지나온 메뉴를 기억해(탭이 열려 있는 동안, 최대 20개) 직전 메뉴로, 기록이 없으면 "API 연동"으로. 공통 `BackLink`("← 이전 화면", `shared/ui/kit/buttons.tsx`)가 쓴다 — API 테스트 툴바, 문서 화면 `DocViewer`(목차 위 · 좁은 화면은 위에 붙는 목차 줄). 생성기 화면은 출력 패널에서 고른 API(`lastFocus`)를 탭이 열려 있는 동안 기억한다.
 
 ## Generator 플러그인 규격 (`shared/lib/generator.ts`)
 
@@ -116,6 +116,7 @@ interface Generator<Input, Settings> {
   SettingsForm;  // ⚙ 프로젝트 설정 팝업
   levels: Record<Level, { title; summary }>;
   generate(input, settings, level, variants, project?): { files: OutputFile[]; warnings: string[] };   // project = { structure } 프레임 공통 설정
+  fixInput?(input): Input;      // 저장된 입력 바로잡기 (불러올 때)
   validate(input): string[];
   samples: { name; input() }[];      // "예시 불러오기"
   // 선택: 쌓기

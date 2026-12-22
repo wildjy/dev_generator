@@ -5,6 +5,9 @@ import { useStructure } from '@/shared/lib/project';
 import type { AnyGenerator, GenerateResult, Level, ProjectInfo, Variants } from '@/shared/lib/generator';
 import type { Dialog, Preset } from './types';
 
+/** 생성기별로 마지막에 고른 쌓기 항목 — 설명서 등에 다녀와도 보던 API 가 그대로 (탭이 열려 있는 동안만) */
+const lastFocus = new Map<string, string | null>();
+
 /**
  * 생성기 작업 화면의 상태와 동작 — 어떤 생성기(Generator 플러그인)든 같다.
  * - 입력 · 설정 · 레벨 · 쌓기 목록 저장, 코드 생성
@@ -12,7 +15,8 @@ import type { Dialog, Preset } from './types';
  */
 export function useGeneratorWorkspace(gen: AnyGenerator) {
   const keys = useMemo(() => workspaceKeys(gen.id), [gen.id]);
-  const [input, setInput] = useState(() => load(keys.input, gen.defaultInput()));
+  const fixInput = <T,>(v: T): T => (gen.fixInput ? (gen.fixInput(v) as T) : v);
+  const [input, setInput] = useState(() => fixInput(load(keys.input, gen.defaultInput())));
   const [settings, setSettings] = useState(() => load(keys.settings, gen.defaultSettings()));
   const [level, setLevel] = useState<Level>(() => loadRaw<Level>(keys.level, 3));
   /** 프레임 공통 설정 (폴더 구조) — 헤더 · 다른 단계에서 바꿔도 바로 다시 생성 */
@@ -33,10 +37,11 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   const [toastOn, setToastOn] = useState(false);
   /** 쌓기 목록 (생성기가 generateMany 를 지원할 때) */
   const canStack = !!gen.generateMany && !!gen.itemKey;
-  const [stack, setStack] = useState<unknown[]>(() => loadRaw(keys.stack, []));
+  const [stack, setStack] = useState<unknown[]>(() => loadRaw<unknown[]>(keys.stack, []).map(fixInput));
   /** 출력 패널에서 고른 쌓기 항목 키 (null = 전체) — 그 API 의 파일만 보인다 */
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(() => lastFocus.get(gen.id) ?? null);
 
+  useEffect(() => void lastFocus.set(gen.id, focus), [gen.id, focus]);
   useEffect(() => save(keys.input, input), [keys, input]);
   useEffect(() => save(keys.settings, settings), [keys, settings]);
   useEffect(() => save(keys.level, level), [keys, level]);
@@ -184,7 +189,7 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
   };
 
   const loadPreset = (p: Preset) => {
-    setInput({ ...gen.defaultInput(), ...(p.input as object) });
+    setInput(fixInput({ ...gen.defaultInput(), ...(p.input as object) }));
     setDialog(null);
     notify(`프리셋 "${p.name}" 을(를) 불러왔습니다.`);
   };

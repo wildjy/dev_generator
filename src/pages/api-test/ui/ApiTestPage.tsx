@@ -4,8 +4,8 @@
  */
 import { useMemo, useState } from 'react';
 import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
-import { ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StickyActions, TextArea, ToolButton, ToolLink } from '@/shared/ui';
-import { API_QUERY_ID, DEFAULT_TEST_SERVER, menuHref, NAVIGATE_BACK_EVENT, STATE_FORM_MENU_ID, STORAGE_KEY } from '@/shared/config/storage';
+import { BackLink, ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StickyActions, TextArea, ToolButton, ToolLink } from '@/shared/ui';
+import { DEFAULT_TEST_SERVER, menuHref, STATE_FORM_MENU_ID, STORAGE_KEY } from '@/shared/config/storage';
 import { save } from '@/shared/lib/io';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
@@ -36,17 +36,7 @@ export function ApiTestPage() {
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
       <PageToolbar>
-        {/* 이동 링크 — 기본 주소는 API 연동, 그냥 누르면 지나온 기록의 직전 화면으로 */}
-        <ToolLink
-          href={menuHref(API_QUERY_ID)}
-          onClick={(e) => {
-            if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-            e.preventDefault();
-            window.dispatchEvent(new CustomEvent(NAVIGATE_BACK_EVENT));
-          }}
-        >
-          ← 이전 화면
-        </ToolLink>
+        <BackLink />
         <span className="hidden md:inline text-2xs text-gray-500">메뉴나 "실행 테스트" 로 오기 전 화면으로 돌아갑니다</span>
         {/* 지금 고른 API 로 상태 · 폼 만들기 — 상태 · 폼이 열리며 이 API 를 가져온다 */}
         <ToolLink href={menuHref(STATE_FORM_MENU_ID)} onClick={() => save(STORAGE_KEY.form.pick, apiItemKey(cur.input))} addClass="ml-auto">

@@ -47,7 +47,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 
 ## Swagger 연결 페이지 (`src/pages/swagger/ui/SwaggerPage.tsx`)
 
-0. **공개 예시로 해 보기** (`model/publicSwaggers.ts`) — Petstore v3(OpenAPI 3.0, servers 상대 경로) · FakeRESTApi(.NET, prefix `/api/v1`) · Petstore v2(Swagger 2.0) 버튼. 누르면 새 연결 정보(`공개 예시 · 이름`, 같은 주소로 저장한 연결이 있으면 그것)로 바로 연결, API 목록 위에 해 볼 API · 넣을 값 · 알아 둘 점(데모 서버 500 · 404 등). 공개 예시를 쌓으면 프로젝트 prefix · API 테스트 서버 주소를 그 예시 값으로 덮어쓴다 (다른 연결 값이 남아 엉뚱한 곳으로 요청하지 않게).
+0. **공개 예시로 해 보기** (`model/publicSwaggers.ts`) — DummyJSON(OpenAPI 3.0, 등록 · 수정 · 삭제까지 정상 응답 — 저장은 안 함) · FakeRESTApi(.NET, prefix `/api/v1`) · Petstore v2(Swagger 2.0) 버튼. 누르면 새 연결 정보(`공개 예시 · 이름`, 같은 주소로 저장한 연결이 있으면 그것)로 바로 연결, API 목록 위에 해 볼 API · 넣을 값 · 알아 둘 점(데모 서버 500 · 404 등). 공개 예시를 쌓으면 프로젝트 prefix · API 테스트 서버 주소를 그 예시 값으로 덮어쓴다 (다른 연결 값이 남아 엉뚱한 곳으로 요청하지 않게).
 1. **연결 정보 (프로필)** — 이 PC 의 localStorage 에만 저장, 여러 개를 바꿔 가며 사용.
    - Swagger 주소: 화면 주소 그대로 넣으면 문서 위치를 차례로 찾는다 — 입력값, `…-json`(NestJS), `/swagger-json`, `/v3/api-docs`(Spring), `/swagger/v1/swagger.json`(.NET), `/openapi.json`, `/swagger.json`, `/api-docs`, `/api-json`, origin 기준 `/v3/api-docs` …
    - API 서버 주소 (비우면 Swagger 주소의 origin + 문서 `servers[0]` 의 경로 — Petstore v3 `/api/v3` → `…/api/v3`, `{변수}` 가 있으면 경로 생략, `defaultServerUrl`), 공통 prefix (비우면 문서 경로들의 공통 앞부분), 공통 응답 래퍼 키.
@@ -59,7 +59,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 3. **API 목록** — 검색(경로 · 요약 · operationId, 여러 단어), 태그 · 메서드 필터, `인증` · `쌓임` 표시, deprecated 는 취소선. 누르면 오른쪽에 변환 결과 + 생성될 L3 타입 미리보기.
 4. **쌓기** — 선택한 API 를 `api-query:stack` 에 넣는다. 같은 Swagger API(`schema.from` = `METHOD path`)는 갱신(사용자가 바꾼 함수명 · 도메인 · 타입 이름 유지). 마지막 API 를 입력창(`api-query:input`)에 띄우고, prefix · 테스트 서버 주소가 비어 있으면 채운다. "쌓고 API 연동으로 ▶" 는 페이지 이동까지.
 
-5. **API 연동 화면에서 다른 API 고르기** — 쌓을 때 출처(`swagger:source`)를 남기면 API 연동의 ① API 주소 위에 **Swagger API 에서 고르기** 가 생긴다 (`widgets/swagger-api-picker`, 조립은 `app/ApiFormWithSwagger`). 검색(경로 · 설명 · 태그) → 드롭다운(공통 `ApiSelect` — 메서드 · 경로 + 배지 ⚠ 필요/권장 · ✓ 쌓임 · deprecated, 고른 API 의 summary 는 아래) → **연동** 을 눌러야 입력창이 바뀐다(고르기만 해서는 안 바뀜). 이미 쌓인 API(✓)는 쌓인 값(고친 함수명 등)을, 아니면 Swagger 연결과 같은 변환(`toApiInput` + 함수명 중복 처리)을 불러온다. **출력 ▶** 으로 쌓기 목록에 추가 · 갱신. 변환 안내(헤더 파라미터 등)는 드롭다운 아래 표시.
+5. **API 연동 화면에서 다른 API 고르기** — 쌓을 때 출처(`swagger:source`)를 남기면 API 연동의 ① API 주소 위에 **Swagger API 에서 고르기** 가 생긴다 (`widgets/swagger-api-picker`, 조립은 `app/ApiFormWithSwagger`). 검색(경로 · 설명 · 태그) → 드롭다운(공통 `ApiSelect` — 메서드 · 경로 + 배지 ⚠ 필요/권장 · ✓ 쌓임 · deprecated, 고른 API 의 summary 는 아래) → 고르는 즉시 입력창(주소 · 메서드 · 용도 · 파라미터 …)이 그 API 로 바뀐다. 쌓지 않은 입력이 덮였으면 아래에 **이전 입력으로 되돌리기**. 이미 쌓인 API(✓)는 쌓인 값(고친 함수명 등)을, 아니면 Swagger 연결과 같은 변환(`toApiInput` + 함수명 중복 처리)을 불러온다. **출력 ▶** 으로 쌓기 목록에 추가 · 갱신. 변환 안내(헤더 파라미터 등)는 드롭다운 아래 표시.
 6. **응답 정의가 빠진 API** (문서에 `200: Success` 설명만 — FakeRESTApi 27개 중 10개 등) — API 연동 ⑥ "예시 모양 넣기" 에 연결한 문서의 이름 붙은 스키마(OpenAPI 3 `components.schemas` · 2.0 `definitions`)가 나온다 (`swagger-import/lib/catalog.ts` `responseSchemaSuggestions` → 위젯 `useResponseShapes` → `ApiForm responseShapes`). 추천 = API 태그 → 뒤쪽 경로 조각과 이름이 같은 스키마(단수 · 대소문자 · 구분자 · Dto 무시), `{id}` 로 끝나면 단건 먼저 · 모음 GET 은 목록 먼저, 나머지 객체 스키마는 이름순. 고르면 예시 + 구조(nullable · 선택 필드 반영) + 비어 있으면 타입 이름.
 
 ## 변환 규칙 (`src/features/swagger-import`)
@@ -81,7 +81,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 | 항목 | 규칙 |
 |---|---|
 | 지원 형식 | OpenAPI 3.x, Swagger 2.0 (`definitions`, `in: body`, `host + basePath`) |
-| 메서드 · 용도 | GET → 조회. POST 는 요약 · 함수명에 `조회 · 목록 · 검색 · search · list · find · query` 가 있으면 조회, 그 외 변경. PUT/PATCH/DELETE → 변경 |
+| 메서드 · 용도 | GET → 조회, PUT/PATCH/DELETE → 변경. POST 는 1단계와 같은 `suggestPurpose` — 함수명 → 요약 → 경로 순서로 조회 단서를 찾고 없으면 변경 (`createUsersWithListInput` · "검색어 저장" 은 변경) |
 | 함수명 | `operationId` 의 `_` 뒤 (`ProductController_getList` → `getList`). 없거나 JS 예약어(`delete` 등)면 경로로 제안 |
 | 도메인 | `operationId` 의 컨트롤러 이름 (`ProductController` → `product`), 없으면 prefix 뒤 첫 경로 |
 | 파라미터 | path-level + operation-level 병합. path/query 만 생성 대상 (header · cookie 는 안내). 타입: integer/number → `number`, boolean, 배열 → `number[]`/`string[]`, `oneOf` 는 함께 적힌 `type` 우선. 필수 · 설명 그대로 |
@@ -96,7 +96,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 | 스키마 | 결과 |
 |---|---|
 | `$ref` | 따라가서 변환, 객체에 스키마 이름(`name`) 부여. 같은 경로에서 다시 만나면(순환) `unknown` |
-| `allOf` | 객체 필드 합치기 + required 합치기. 하나뿐이면 그것 (nullable 래핑 패턴) |
+| `allOf` | 객체 필드 합치기 + required 합치기. 제약만 적은 조각(`{ required }` · 설명)은 모양에서 빼고 required 만 씀. 하나뿐이면 그것 (nullable 래핑 패턴) |
 | `oneOf` / `anyOf` | `type` 이 함께 있으면 그 타입, 아니면 유니온 (같은 원시 타입 중복 제거) |
 | `nullable: true`, `type: [..., 'null']` | `| null` |
 | `enum` | 원시 + `enum` (리터럴 유니온), `null` 포함이면 `| null` |
