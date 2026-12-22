@@ -4,7 +4,7 @@ import { withTestValues } from '../model/testValues';
 import { loadRaw, onSaved, remove, save } from '@/shared/lib/io';
 import { stripOrigin } from '@/shared/lib/url';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
-import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
+import { API_QUERY_ID, COMPONENT_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
 import { ApiSelect, ChipGroup, cn, Field, IconLabel, Input, MethodPill, Notice, RemoveButton, RowActions, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
@@ -148,6 +148,10 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               <ToolButton mode="tertiary" addClass="h-8 text-xs" onClick={() => setGuideOpen(true)}>
                 사용 가이드
               </ToolButton>
+              {/* 다음 단계 — 이 API 를 3단계가 가져오게 넘긴다 (입력은 이 화면이 저장해 두고 3단계가 읽는다) */}
+              <ToolLink href={menuHref(COMPONENT_ID)} onClick={() => testable && save(STORAGE_KEY.component.pick, apiItemKey(v.api!))}>
+                <IconLabel icon="arrow" size="sm">3단계 UI 컴포넌트</IconLabel>
+              </ToolLink>
             </div>
             {v.api.description && <span className="text-2xs text-gray-500 break-words">{v.api.description}</span>}
             {v.api.purpose === 'query' && v.api.enabledBy.trim() && (

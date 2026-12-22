@@ -19,6 +19,11 @@ export const API_QUERY_ID = 'api-query';
 
 /** "상태 · 폼" 생성기 id (메뉴 generatorId · 저장 키 바탕 — 3단계 UI 컴포넌트가 2단계 입력 · 출력 방식을 읽는다) */
 export const STATE_FORM_ID = 'state-form';
+/** "상태 · 폼" 메뉴 id — 메뉴 링크(menuHref)는 메뉴 id 를 받는다 (생성기 id STATE_FORM_ID 와 다르다) */
+export const STATE_FORM_MENU_ID = 'state';
+
+/** "UI 컴포넌트" 생성기 id · 메뉴 id */
+export const COMPONENT_ID = 'component';
 
 export const STORAGE_KEY = {
   theme: 'theme',
@@ -45,8 +50,12 @@ export const STORAGE_KEY = {
     values: 'tester:values',
   },
   form: {
-    /** API 테스트의 "이 API 로 상태 · 폼" 이 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
+    /** API 테스트의 "이 API 로 상태 · 폼" · 1단계 "폼 만들기" · 3단계 "2단계에서 다듬기" 가 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
     pick: 'form:pick',
+  },
+  component: {
+    /** 2단계 상태 · 폼의 "3단계 UI 컴포넌트" 가 넘긴 API 키(apiItemKey) — UI 컴포넌트가 열리며 그 API 를 가져오고 지운다 */
+    pick: 'component:pick',
   },
   swagger: {
     profiles: 'swagger:profiles',

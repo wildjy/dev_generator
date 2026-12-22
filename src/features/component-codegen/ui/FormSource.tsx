@@ -1,5 +1,7 @@
-import { CONTROL_OPTIONS, FLAVORS, type FormInput, STORES } from '@/entities/api';
-import { menuHref, STATE_FORM_ID } from '@/shared/config/storage';
+import { useState } from 'react';
+import { apiItemKey, CONTROL_OPTIONS, FLAVORS, type FormInput, STORES } from '@/entities/api';
+import { menuHref, STATE_FORM_MENU_ID, STORAGE_KEY } from '@/shared/config/storage';
+import { save } from '@/shared/lib/io';
 import { Field, IconLabel, Notice, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import type { ComponentInput } from '../model/types';
 
@@ -22,8 +24,11 @@ export function FormSource({
   /** 목록 화면 — 검색 조건으로 쓸 입력칸이 있는지 (null = 입력 화면) */
   canSearch: boolean | null;
   listName: string;
-  onReload: () => void;
+  /** 2단계 입력을 다시 읽는다 — 이 API 의 저장 입력이 있었는지 돌려준다 */
+  onReload: () => boolean;
 }) {
+  /** 다시 읽기 결과 안내 (null = 아직 안 누름) */
+  const [reloaded, setReloaded] = useState<boolean | null>(null);
   const form: FormInput | null = v.form;
   const isList = canSearch !== null;
   const on = !isList || v.withSearch;
@@ -40,14 +45,20 @@ export function FormSource({
           <span className="text-sm font-semi">입력칸 (2단계 상태 · 폼)</span>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <ToolButton mode="tertiary" onClick={onReload}>
+          <ToolButton mode="tertiary" onClick={() => setReloaded(onReload())}>
             2단계 입력 다시 읽기
           </ToolButton>
-          <ToolLink href={menuHref(STATE_FORM_ID)}>
+          {/* 2단계가 이 API 를 가져온 채로 열린다 (1단계에 쌓인 API 일 때) */}
+          <ToolLink href={menuHref(STATE_FORM_MENU_ID)} onClick={() => v.api && save(STORAGE_KEY.form.pick, apiItemKey(v.api))}>
             <IconLabel icon="arrow" size="sm">2단계에서 다듬기</IconLabel>
           </ToolLink>
         </div>
       </div>
+      {reloaded !== null && (
+        <span role="status" className={reloaded ? 'text-2xs text-blue-800' : 'text-2xs text-[#8a5a00]'}>
+          {reloaded ? '2단계 입력을 다시 읽었습니다.' : '2단계에 이 API 의 입력이 없어 처음 분석대로 채웠습니다 — "2단계에서 다듬기" 로 가서 이 API 를 가져오면 생깁니다.'}
+        </span>
+      )}
       {isList && !canSearch && <span className="text-2xs text-gray-500">이 조회 API 는 페이지 · 크기 말고 받을 조건이 없어 검색 조건을 만들지 않습니다.</span>}
       {on && form && (
         <>

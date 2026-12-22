@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/shared/ui/sharedUI/common/cn';
-import { menuHref, STORAGE_KEY } from '@/shared/config/storage';
+import { menuHref, STATE_FORM_MENU_ID, STORAGE_KEY } from '@/shared/config/storage';
 import { ButtonLink } from '@/shared/ui/sharedUI/Button';
 import { save } from '@/shared/lib/io';
 import { MOBILE_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
@@ -17,6 +17,11 @@ export function StackBar({ stack }: { stack: StackProps }) {
   /** API 테스트 링크를 누를 때 — 지금 입력 중인 API 를 선택해 둔다 (전에 고른 API 가 남아 엉뚱한 API 가 실행되지 않게). 이동은 링크(#/api-test)가 한다 */
   const pickCurrent = () => {
     if (currentIndex >= 0) save(STORAGE_KEY.tester.selected, items[currentIndex].key);
+  };
+  /** 2단계 링크 — 고른 칩(없으면 지금 입력 중인) API 를 2단계가 가져오게 넘긴다 */
+  const formPick = () => {
+    const key = focusKey ?? (currentIndex >= 0 ? items[currentIndex].key : null);
+    if (key) save(STORAGE_KEY.form.pick, key);
   };
   return (
     <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-grayBlue-200 bg-grayBlue-50">
@@ -39,8 +44,9 @@ export function StackBar({ stack }: { stack: StackProps }) {
             </ButtonLink>
             <ButtonLink
               tag="a"
-              href={menuHref('state')}
+              href={menuHref(STATE_FORM_MENU_ID)}
               mode="text"
+              onClick={formPick}
               addClass="w-auto h-auto min-w-0 grow-0 sm:h-auto sm:text-2xs md:w-auto md:h-auto md:min-w-0 p-0 border-0 rounded-none leading-normal text-2xs md:text-2xs lg:text-2xs font-semi text-blue-800"
             >
               <IconLabel icon="arrow" size="xs">폼 만들기</IconLabel>

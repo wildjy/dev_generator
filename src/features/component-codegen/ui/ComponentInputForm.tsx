@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, loadApiStack, mergeColumns, STORES, TONES, type Tone } from '@/entities/api';
 import { API_QUERY_ID, menuHref, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import type { Variants } from '@/shared/lib/generator';
-import { loadRaw, onSaved } from '@/shared/lib/io';
+import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { stripOrigin } from '@/shared/lib/url';
 import { ApiSelect, cn, Field, IconLabel, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
@@ -26,6 +26,23 @@ const fromSaved = (v: ComponentInput) => {
   const s = savedForm();
   return !!(s?.api && v.form?.api && apiItemKey(s.api) === apiItemKey(v.form.api) && s.kind === v.form.kind);
 };
+/** 2단계에 이 API(같은 종류)의 입력이 저장돼 있는지 — formFor 가 저장 입력을 쓰는 조건과 같다 */
+const hasSavedFor = (api: ApiInput) => {
+  const s = savedForm();
+  return !!(s?.api && apiItemKey(s.api) === apiItemKey(api) && s.kind === (api.purpose === 'query' ? 'search' : 'form'));
+};
+/** 2단계 저장 입력 · 출력 방식으로 입력칸을 다시 채운다 (저장된 것이 이 API 것이 아니면 처음 분석대로) */
+function withSavedForm(v: ComponentInput): ComponentInput {
+  if (!v.api) return v;
+  const form = formFor(v.api, savedForm());
+  return { ...v, form, withSearch: v.api.purpose === 'query' ? v.withSearch && hasSearchFields(v.api, form) : false, ...savedVariants() };
+}
+/** 2단계 입력을 따라간다 — 입력칸은 여기서 고치지 않으므로, 2단계에 이 API 입력이 있으면 늘 그 값으로 (바뀐 것이 없으면 그대로) */
+function followSaved(v: ComponentInput): ComponentInput {
+  if (!v.api || !v.form || !hasSavedFor(v.api)) return v;
+  const next = withSavedForm(v);
+  return JSON.stringify(next) === JSON.stringify(v) ? v : next;
+}
 
 /** 선택지 라벨 · 배지 색 (상태 · 코드 열) */
 function OptionsEditor({ col, onChange }: { col: ColumnPlan; onChange: (options: ColumnPlan['options']) => void }) {
@@ -67,19 +84,46 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
   };
 
   // 쌓기 목록의 같은 API 가 바뀌면 (응답 예시를 고치는 등) 그 최신 정보로 — 설계표는 지키고 새 필드만 숨김으로 더한다
+  // 2단계 상태 · 폼의 입력 · 출력 방식이 바뀌면 입력칸도 따라간다. 2단계의 "3단계 UI 컴포넌트" 로 왔으면 그 API 를 가져온다
   const latest = useRef({ v, onChange });
   latest.current = { v, onChange };
   useEffect(() => {
-    const sync = () => {
+    const refresh = () => {
       const list = loadApiStack();
       setStack(list);
       const { v: cur, onChange: change } = latest.current;
       if (!cur.api) return;
+      let next = cur;
       const fresh = list.find((a) => apiItemKey(a) === apiItemKey(cur.api!));
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api)) change({ ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns), form: cur.form ? { ...cur.form, api: fresh } : null });
+      if (fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api)) next = { ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns), form: cur.form ? { ...cur.form, api: fresh } : null };
+      next = followSaved(next);
+      if (next !== cur) change(next);
     };
-    sync();
-    return onSaved(STORAGE_KEY.apiQuery.stack, sync);
+    const take = () => {
+      const key = loadRaw<string>(STORAGE_KEY.component.pick, '');
+      if (!key) return;
+      remove(STORAGE_KEY.component.pick);
+      const list = loadApiStack();
+      const i = list.findIndex((a) => apiItemKey(a) === key);
+      const { v: cur, onChange: change } = latest.current;
+      if (i < 0 || (cur.api && apiItemKey(cur.api) === key)) {
+        if (i >= 0) setPicked(String(i));
+        refresh();
+        return;
+      }
+      setStack(list);
+      setPicked(String(i));
+      change({ ...cur, ...componentFromApi(list[i], list, savedForm()), ...savedVariants() });
+    };
+    if (loadRaw<string>(STORAGE_KEY.component.pick, '')) take();
+    else refresh();
+    const offs = [
+      onSaved(STORAGE_KEY.component.pick, take),
+      onSaved(STORAGE_KEY.apiQuery.stack, refresh),
+      onSaved(workspaceKeys(STATE_FORM_ID).input, refresh),
+      onSaved(workspaceKeys(STATE_FORM_ID).variants, refresh),
+    ];
+    return () => offs.forEach((off) => off());
   }, []);
 
   const shown = v.columns.filter((c) => c.show).length;
@@ -159,8 +203,8 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
                 canSearch={kind === 'list' ? hasSearchFields(v.api, v.form) : null}
                 listName={v.name || screenName(v.api, 'list')}
                 onReload={() => {
-                  const form = formFor(v.api!, savedForm());
-                  onChange({ ...v, form, withSearch: kind === 'list' ? v.withSearch && hasSearchFields(v.api!, form) : false, ...savedVariants() });
+                  onChange(withSavedForm(v));
+                  return hasSavedFor(v.api!);
                 }}
               />
             )}
