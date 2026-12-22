@@ -1,105 +1,6 @@
-/** 선택 — 칩 그룹 · 선택 상자 */
-import { cva, type VariantProps } from 'class-variance-authority';
-import Select from '../sharedUI/Input/Select';
-import type { ChangeEvent, ReactNode } from 'react';
-import { DropDown } from '../sharedUI/DropDown/DropDown';
-import { Chip } from '../sharedUI/Chip/Chip';
-import { cn } from '../sharedUI/common/cn';
-import { ChipSwiper } from './swipe';
-
-/** 단일 선택 칩 그룹 (sharedUI Chip · filter) — 모바일은 아래로 쌓지 않고 좌우로 넘긴다 (ChipSwiper) */
-export function ChipGroup<T extends string | number>({
-  options,
-  value,
-  onChange,
-}: {
-  options: { value: T; label: string; disabled?: boolean }[];
-  value: T;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <ChipSwiper role="radiogroup">
-      {options.map((o) => (
-        <Chip
-          key={String(o.value)}
-          type="filter"
-          role="radio"
-          aria-checked={value === o.value}
-          isActive={value === o.value}
-          disabled={o.disabled}
-          addClass={cn('px-2.5 py-1 border text-xs sm:text-xs md:text-xs lg:text-xs', o.disabled && 'opacity-40 cursor-not-allowed', value === o.value && 'font-semi')}
-          onClick={() => !o.disabled && onChange(o.value)}
-          title={o.label}
-        />
-      ))}
-    </ChipSwiper>
-  );
-}
-
-/** 카드형 단일 선택 — 고른 카드는 파란 테두리 · 바탕 */
-export const choiceCardVariants = cva('text-left px-3 py-2 rounded-lg border transition-colors', {
-  variants: { on: { true: 'border-blue-800 bg-blue-50', false: 'border-gray-200 bg-white hover:border-gray-400' } },
-  defaultVariants: { on: false },
-});
-export const choiceCardTitleVariants = cva('', {
-  variants: {
-    on: { true: 'text-blue-800 font-semi', false: 'text-gray-800' },
-    /** lg = 카드 이름을 강조 (고르지 않아도 굵게) — 폴더 구조 고르기 */
-    size: { md: 'text-sm', lg: 'text-md font-semi' },
-  },
-  compoundVariants: [{ on: false, size: 'lg', class: 'text-gray-900' }],
-  defaultVariants: { on: false, size: 'md' },
-});
-
-/**
- * 카드형 단일 선택 항목 (role=radio) — 부모에 role="radiogroup" 을 둔다.
- * title 옆에 hint(흐린 글씨), 아래에 children(미리 보기 등).
- */
-export function ChoiceCard({ on, title, hint, onClick, children, addClass, size }: { on: boolean; title: ReactNode; hint?: ReactNode; onClick: () => void; children?: ReactNode; addClass?: string } & Pick<VariantProps<typeof choiceCardTitleVariants>, 'size'>) {
-  return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cn(choiceCardVariants({ on }), addClass)}>
-      <span className={choiceCardTitleVariants({ on, size })}>{title}</span>
-      {hint && <span className="ml-2 text-2xs text-gray-400">{hint}</span>}
-      {children}
-    </button>
-  );
-}
-
-/**
- * sharedUI Select 래퍼. placeholder 를 주면 첫 항목(빈 값)으로 노출되고,
- * 주지 않으면 빈 값 선택을 무시한다 (sharedUI Select 는 항상 빈 option 을 만든다).
- */
-export function SelectBox<T extends string>({
-  value,
-  options,
-  onChange,
-  placeholder,
-  addClass,
-  name,
-  disabled,
-}: {
-  value: T | '';
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-  placeholder?: string;
-  addClass?: string;
-  name?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <Select
-      name={name}
-      value={value}
-      label={placeholder ?? '선택'}
-      disabled={disabled}
-      options={options}
-      addClass={cn('select-arrow w-full md:w-full h-10 px-3 py-0 pr-8 text-sm leading-10 border-gray-300 bg-white', addClass)}
-      onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-        if (e.target.value !== '' || placeholder) onChange(e.target.value as T);
-      }}
-    />
-  );
-}
+import type { ReactNode } from 'react';
+import { cn } from '../common/cn';
+import { DropDown } from './DropDown';
 
 /** DropSelect 항목 — label 은 한 줄(고정폭 글꼴), desc 는 그 밑에 작은 설명, lead 는 label 앞 (메서드 표시 등) */
 export interface DropSelectOption<T extends string> {
@@ -123,7 +24,7 @@ function DropSelectLabel({ lead, label, desc }: Omit<DropSelectOption<string>, '
 }
 
 /**
- * sharedUI DropDown 래퍼 — 긴 항목을 고를 때. native select 는 긴 option 이 화면 밖으로 넘치고 설명을 따로 보여 줄 수 없어서,
+ * DropDown 래퍼 — 긴 항목을 고를 때. native select 는 긴 option 이 화면 밖으로 넘치고 설명을 따로 보여 줄 수 없어서,
  * 항목마다 label + 그 밑에 작은 desc 로 그리고 넘치면 줄바꿈한다 (닫힌 상자 · 펼친 목록 모두).
  * 펼친 목록은 떠 있지 않고 자리를 차지한다 — Section 같은 overflow-hidden 상자 안에서도 잘리지 않게.
  * float = 펼친 목록을 띄운다 (툴바처럼 자리를 차지하면 안 되는 곳 — 모바일은 상자 넓이, md 이상은 40rem · 최대 92vw).
@@ -166,4 +67,3 @@ export function DropSelect<T extends string>({ value, options, onChange, placeho
     </div>
   );
 }
-

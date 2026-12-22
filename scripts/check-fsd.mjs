@@ -5,7 +5,7 @@
 //   2) 같은 계층의 다른 슬라이스는 가져오지 않는다 (app · shared 는 슬라이스 없음)
 //   3) 다른 슬라이스는 공개 API 로만: '@/features/api-codegen' (O) / '@/features/api-codegen/lib/x' (X)
 //   4) 상대경로(./ ../)는 자기 슬라이스 안에서만
-//   shared/ui/sharedUI (외부에서 가져온 공통 UI 원본)는 검사하지 않는다.
+//   5) shared/ui/sharedUI(범용 UI)는 shared/ui/kit(이 도구 전용)을 가져오지 않는다 — kit 이 sharedUI 를 쓴다
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ const SLICED = new Set(['entities', 'features', 'widgets', 'pages']);
 const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 const files = walk(src)
   .map((f) => relative(src, f).split('\\').join('/'))
-  .filter((f) => /\.(ts|tsx)$/.test(f) && !f.startsWith('shared/ui/sharedUI/'));
+  .filter((f) => /\.(ts|tsx)$/.test(f));
 
 /** 'features/api-codegen/lib/x.ts' → { layer, slice } */
 const where = (p) => {
@@ -44,6 +44,11 @@ for (const f of files) {
     const to = where(target);
     if (!to) {
       errors.push(`${f}: '${spec}' — 계층 밖 경로`);
+      continue;
+    }
+    // '@/shared/ui' 입구는 kit 도 내보내므로 같이 막는다 (스토리 도우미 storybook/ 은 괜찮다)
+    if (f.startsWith('shared/ui/sharedUI/') && /^shared\/ui(\/(index|kit(\/.*)?))?$/.test(target)) {
+      errors.push(`${f}: '${spec}' — sharedUI 는 kit 을 가져오지 않는다 (범용이면 sharedUI 로 옮기세요)`);
       continue;
     }
     const same = to.layer === me.layer && (to.slice === me.slice || to.layer === 'app');

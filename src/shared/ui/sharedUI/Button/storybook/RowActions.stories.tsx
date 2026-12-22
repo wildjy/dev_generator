@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 import { opts, Stack } from '@/shared/ui/storybook/story';
-import { IconButton, RowActions } from '../buttons';
+import { IconButton } from '../IconButton';
+import { RowActions } from '../RowActions';
 
 /** 편집 행의 순서 · 삭제 버튼 묶음 (↑ ↓ ✕) */
 const meta = {
-  title: 'kit/버튼/RowActions',
+  title: 'sharedUI/Button/RowActions',
   component: RowActions,
   args: { first: false, last: false, name: '상품 이름', onMove: fn(), onRemove: fn() },
   argTypes: { size: opts('sm', 'md') },

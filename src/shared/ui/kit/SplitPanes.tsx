@@ -1,90 +1,8 @@
-/** 모바일 좌우 넘기기 — 칩 줄 (swiper) · 좌우 분할 화면 전환 */
-import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
-import { Swiper, SwiperSlide } from 'swiper/react';
-import { FreeMode } from 'swiper/modules';
-import type { Swiper as SwiperClass } from 'swiper';
-import 'swiper/css';
-import 'swiper/css/free-mode';
+import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { cn } from '../sharedUI/common/cn';
-import { MOBILE_QUERY, STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 
-/**
- * 칩 줄 — 넓은 화면은 줄바꿈(flex-wrap), 모바일(md 미만)은 아래로 쌓지 않고 좌우로 넘긴다 (swiper freeMode).
- * role · aria 는 바깥 상자에 (예: radiogroup).
- */
-export function ChipSwiper({
-  children,
-  addClass,
-  gap = 8,
-  active,
-  ...aria
-}: {
-  children: ReactNode;
-  addClass?: string;
-  gap?: number;
-  /** 이 순번의 칩이 보이게 넘긴다 (고른 칩이 화면 밖일 때) */
-  active?: number;
-  role?: string;
-  'aria-label'?: string;
-}) {
-  const mobile = useMediaQuery(MOBILE_QUERY);
-  const items = Children.toArray(children);
-  const swiper = useRef<SwiperClass | null>(null);
-  /** 넘길 칩이 남은 쪽 — 그 가장자리를 흐리게 (더 있다는 표시) */
-  const [edge, setEdge] = useState({ start: false, end: false });
-  const syncEdge = (sw: SwiperClass) => setEdge({ start: !sw.isBeginning, end: !sw.isEnd && !sw.isLocked });
-  useEffect(() => {
-    if (mobile && active !== undefined && active >= 0) swiper.current?.slideTo(Math.max(0, active - 1));
-  }, [mobile, active]);
-  if (!mobile) {
-    return (
-      <div className={cn('flex flex-wrap items-center', addClass)} style={{ gap }} {...aria}>
-        {items}
-      </div>
-    );
-  }
-  return (
-    <div
-      className={cn('min-w-0 w-full', addClass)}
-      style={
-        edge.start || edge.end
-          ? { maskImage: `linear-gradient(to right, ${edge.start ? 'transparent, black 20px' : 'black'}, ${edge.end ? 'black calc(100% - 28px), transparent' : 'black'})` }
-          : undefined
-      }
-      {...aria}
-    >
-      <Swiper
-        modules={[FreeMode]}
-        freeMode
-        slidesPerView="auto"
-        spaceBetween={gap}
-        onSwiper={(sw) => {
-          swiper.current = sw;
-          syncEdge(sw);
-        }}
-        onProgress={syncEdge}
-        onResize={syncEdge}
-        onUpdate={syncEdge}
-        className="!mx-0 !overflow-hidden"
-        data-chip-swiper
-      >
-        {items.map((c, i) => (
-          <SwiperSlide key={i} className="!w-auto !flex items-center">
-            {c}
-          </SwiperSlide>
-        ))}
-      </Swiper>
-    </div>
-  );
-}
-
-/**
- * 좌우 분할 화면 (입력 | 결과).
- * 넓은 화면은 그대로 두 칸(.split). 한 줄로 쌓이는 넓이(1100px 이하)에서는 한 번에 한 쪽만 보이고,
- * 위에 붙은 "입력 | 결과" 전환 줄로 바꾼다. showRightKey 가 바뀌면(출력 · 테스트 실행) 결과 쪽이 오른쪽에서 밀려 들어오며 맨 위로.
- * 입력으로 돌아가면 보던 위치로 되돌린다.
- */
 /** 입력 | 결과 같은 전환 탭 하나 — 고른 탭은 파란 바탕, 아닌 탭은 흰 바탕 테두리 (툴바 · 내용과 구분되는 띠 위에 놓인다) */
 export const segmentTabVariants = cva('flex-1 rounded-lg px-3 py-2 text-sm transition-colors', {
   variants: {
@@ -96,6 +14,12 @@ export const segmentTabVariants = cva('flex-1 rounded-lg px-3 py-2 text-sm trans
   defaultVariants: { active: false },
 });
 
+/**
+ * 좌우 분할 화면 (입력 | 결과).
+ * 넓은 화면은 그대로 두 칸(.split). 한 줄로 쌓이는 넓이(1100px 이하)에서는 한 번에 한 쪽만 보이고,
+ * 위에 붙은 "입력 | 결과" 전환 줄로 바꾼다. showRightKey 가 바뀌면(출력 · 테스트 실행) 결과 쪽이 오른쪽에서 밀려 들어오며 맨 위로.
+ * 입력으로 돌아가면 보던 위치로 되돌린다.
+ */
 export function SplitPanes({
   left,
   right,

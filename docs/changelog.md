@@ -2,6 +2,14 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증. 앱 설명서는 요청 때만 — 평소엔 `설명서 반영 대기:` 한 줄.
 
+## 2026-12-22 · 범용 UI 를 kit → sharedUI 로 옮김
+
+- 왜 (사용자 결정): 범용 컴포넌트와 이 도구 전용이 `kit` 에 섞여 있어 어디 것을 쓸지 헷갈림.
+- 옮긴 것: `Icon` · `IconLabel` (Icon), `IconButton` · `RemoveButton` · `RowActions` · `CopyButton` · `ScrollTopButton` (Button), `MarkBadge` (Badge), `ChipGroup` (Chip), `ChipSwiper` (Swiper), `ChoiceCard` · `TextArea` · `Field` (Input), `DropSelect` (DropDown), `Notice` (Info), `Section` (Layout). 스토리도 함께.
+- kit 에 남은 것: `ApiSelect` · `MethodPill` · `InBadge` · 색 규칙, `SplitPanes` · `PageToolbar` · `StickyActions`, 크기 맞춤 래퍼 `ToolButton` · `ToolLink` · `PrimaryButton` · `Input` · `SelectBox` · `Modal` (sharedUI 에 원본이 있어 옮기면 중복).
+- 화면 코드는 그대로 (`@/shared/ui` 가 둘을 함께 내보냄). `check:fsd` 가 sharedUI 도 검사하고 sharedUI → kit import 를 막는다.
+- 검증: 옮기기 전 · 후 빌드의 메뉴 10곳을 1440 라이트 · 390 다크로 열어 모든 요소의 위치 · 크기 · 색 · 글자가 같음. `npm run verify` 통과, 전체 스토리 오류 0.
+
 ## 2026-12-22 · `5b5b4a4` — sharedUI 오류 수정 (SwiperGroup 화살표 · Error 경고)
 
 - 왜 (사용자 요청): 스토리북을 만들며 찾은 원본 오류 두 가지.

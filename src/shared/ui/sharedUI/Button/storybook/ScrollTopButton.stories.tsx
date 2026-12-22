@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Box, framed } from '@/shared/ui/storybook/story';
-import { ScrollTopButton } from '../buttons';
+import { ScrollTopButton } from '../ScrollTopButton';
 
 /** 맨 위로 버튼 — 한 화면 가까이(80%) 내려가면 오른쪽 아래에 뜬다 */
 const meta = {
-  title: 'kit/버튼/ScrollTopButton',
+  title: 'sharedUI/Button/ScrollTopButton',
   component: ScrollTopButton,
   parameters: framed(320),
 } satisfies Meta<typeof ScrollTopButton>;

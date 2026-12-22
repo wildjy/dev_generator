@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Box, framed, Stateful } from '@/shared/ui/storybook/story';
+import { SplitPanes } from '../SplitPanes';
 import { PrimaryButton } from '../buttons';
-import { SplitPanes } from '../swipe';
 
 /** 좌우 분할 화면 (입력 | 결과). 1100px 이하는 한 쪽씩 보이고 위의 전환 줄로 바꾼다 */
 const meta = {

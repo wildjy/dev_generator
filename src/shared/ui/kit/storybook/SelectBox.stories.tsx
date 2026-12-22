@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { Stateful } from '@/shared/ui/storybook/story';
-import { SelectBox } from '../choice';
+import { SelectBox } from '../SelectBox';
 
 /** 선택 상자 (sharedUI Select 래퍼). placeholder 를 주면 빈 값을 고를 수 있고, 없으면 빈 값 선택을 무시한다 */
 const meta = {

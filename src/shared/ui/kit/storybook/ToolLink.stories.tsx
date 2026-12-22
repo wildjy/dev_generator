@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { opts } from '@/shared/ui/storybook/story';
+import { IconLabel } from '../../sharedUI/Icon/Icon';
 import { ToolLink } from '../buttons';
-import { IconLabel } from '../icons';
 
 /** 보조 버튼 모양의 화면 이동 링크 (`<a>`). 이동만 하는 버튼은 이것으로 만든다 */
 const meta = {

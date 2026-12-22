@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { Icon } from '../../../kit/icons';
+import { Icon } from '../../Icon/Icon';
 import { opts, Row } from '@/shared/ui/storybook/story';
 import { WrButton } from '../WrButton';
 

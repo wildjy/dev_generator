@@ -8,8 +8,8 @@
   - 대화가 길어져 요약 · 이어 하기를 한 뒤에도 같다 (요약본이 영어여도 출력은 한국어).
 - **공개 저장소**: 사내 주소 · 회사명 · 업무 전용 코드 · 사내 도메인 예시를 어디에도 넣지 않는다 (예시는 `example.com`, 상품 · 주문).
 - **push 는 사용자 승인 후에만** (`main`). 로컬 백업 브랜치는 push 금지.
-- **공통 요소 먼저 · 중복 만들지 않기**: UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 공통 요소(`@/shared/ui` 의 kit, `@/shared/lib` · `@/shared/config` · `@/shared/api`, 각 슬라이스 공개 API)에 같은 기능 · 형태가 있는지 먼저 찾아 그대로 쓴다. 없으면 한 화면 전용으로 만들지 말고 공통 자리(FSD 상 가장 낮은 알맞은 계층, 보통 `shared`)에 만들어 여러 곳이 같이 쓰게 한다 (예: API 고르기 드롭다운 `ApiSelect`). 같은 것을 두 곳에서 따로 만들었으면 합친다.
-- **공통 UI 모양은 cva 변형으로**: kit 컴포넌트의 크기 · 색 · 상태는 `class-variance-authority` 의 `cva` 로 변형(`xxxVariants`)을 만들고 `VariantProps` 로 속성 타입을 잡는다. 화면 파일에서 같은 클래스 묶음을 다시 적지 않는다.
+- **공통 요소 먼저 · 중복 만들지 않기**: UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 공통 요소(`@/shared/ui` — 범용 `sharedUI` · 이 도구 전용 `kit`, `@/shared/lib` · `@/shared/config` · `@/shared/api`, 각 슬라이스 공개 API)에 같은 기능 · 형태가 있는지 먼저 찾아 그대로 쓴다. 없으면 한 화면 전용으로 만들지 말고 공통 자리(FSD 상 가장 낮은 알맞은 계층, 보통 `shared`)에 만들어 여러 곳이 같이 쓰게 한다 (예: API 고르기 드롭다운 `ApiSelect`). 같은 것을 두 곳에서 따로 만들었으면 합친다.
+- **공통 UI 모양은 cva 변형으로**: 공통 컴포넌트의 크기 · 색 · 상태는 `class-variance-authority` 의 `cva` 로 변형(`xxxVariants`)을 만들고 `VariantProps` 로 속성 타입을 잡는다. 화면 파일에서 같은 클래스 묶음을 다시 적지 않는다.
 - **모바일 = md(768px) 미만**: 화면 너비로 나누는 클래스는 `md:` (기본 = 모바일, `md:` = 태블릿 · PC), JS 는 `MOBILE_QUERY`. `sm:`(480px)은 sharedUI 크기 되돌리기에만 쓴다.
 - **FSD 구조** (app › pages › widgets › features › entities › shared): 아래 계층만 import, 다른 슬라이스는 공개 API(`index.ts`)로만. `npm run check:fsd` 로 검사.
 - 생성 규칙 · 변환기를 바꾸면 `npm run verify`, 화면을 바꾸면 라이트 · 다크로 브라우저 확인 — 수치 점검(가로 넘침 · 콘솔 오류 · 요소 개수)을 먼저 하고, 모양을 꼭 봐야 하는 곳만 1~2장 찍어 본다.

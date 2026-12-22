@@ -1,20 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { Stateful } from '@/shared/ui/storybook/story';
-import { MethodPill } from '../badges';
-import { DropSelect } from '../choice';
+import { MarkBadge } from '../../Badge/MarkBadge';
+import { DropSelect } from '../DropSelect';
 
 /** 긴 항목용 드롭다운 — 항목마다 이름 + 작은 설명. 기본은 펼친 목록이 자리를 차지하고, float 이면 띄운다 */
 const meta = {
-  title: 'kit/선택/DropSelect',
+  title: 'sharedUI/DropDown/DropSelect',
   component: DropSelect<string>,
   args: {
     value: 'list',
     onChange: fn(),
     options: [
-      { value: 'list', label: '/v1/products', desc: '상품 목록 조회', lead: <MethodPill method="GET" /> },
-      { value: 'create', label: '/v1/products', desc: '상품 등록', lead: <MethodPill method="POST" /> },
-      { value: 'cancel', label: '/v1/orders/{orderId}/items/{itemId}/cancel', desc: '주문 항목 취소', lead: <MethodPill method="PATCH" /> },
+      { value: 'list', label: '/v1/products', desc: '상품 목록 조회', lead: <MarkBadge tone="info">GET</MarkBadge> },
+      { value: 'create', label: '/v1/products', desc: '상품 등록', lead: <MarkBadge tone="info">POST</MarkBadge> },
+      { value: 'cancel', label: '/v1/orders/{orderId}/items/{itemId}/cancel', desc: '주문 항목 취소', lead: <MarkBadge tone="info">PATCH</MarkBadge> },
     ],
   },
   decorators: [

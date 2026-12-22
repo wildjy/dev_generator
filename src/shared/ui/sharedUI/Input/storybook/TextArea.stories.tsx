@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { TextArea } from '../inputs';
+import { TextArea } from '../TextArea';
 
 /** 여러 줄 입력 — 세로로 크기를 바꿀 수 있다 */
 const meta = {
-  title: 'kit/입력/TextArea',
+  title: 'sharedUI/Input/TextArea',
   component: TextArea,
   args: { rows: 4, placeholder: '설명을 적으세요', 'aria-label': '설명' },
 } satisfies Meta<typeof TextArea>;

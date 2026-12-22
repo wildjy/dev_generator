@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '../sharedUI/common/cn';
+import { cn } from '../common/cn';
 
 /** 여러 겹 아이콘의 한 겹 — fill 이면 채움(선 없음), 아니면 선. opacity 로 옅게 */
 export interface IconPart {

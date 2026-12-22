@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { CopyButton } from '../buttons';
+import { CopyButton } from '../CopyButton';
 
 /** 복사 버튼 — 누르면 1.5초 동안 "복사됨 ✓"(실패하면 "복사 실패")을 보인다 */
 const meta = {
-  title: 'kit/버튼/CopyButton',
+  title: 'sharedUI/Button/CopyButton',
   component: CopyButton,
   args: { text: 'GET https://api.example.com/v1/products' },
 } satisfies Meta<typeof CopyButton>;

@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { opts, Row } from '@/shared/ui/storybook/story';
-import { IconButton } from '../buttons';
-import { ICON_NAMES } from '../icons';
+import { ICON_NAMES } from '../../Icon/Icon';
+import { IconButton } from '../IconButton';
 
 /** 아이콘만 있는 버튼. label 이 title · aria-label 이 되므로 꼭 준다 */
 const meta = {
-  title: 'kit/버튼/IconButton',
+  title: 'sharedUI/Button/IconButton',
   component: IconButton,
   args: { icon: 'book', label: '사용 가이드', onClick: fn() },
   argTypes: { icon: opts(...ICON_NAMES), size: opts('sm', 'md'), tone: opts('plain', 'danger', 'outline') },

@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { opts, Row, Stateful } from '@/shared/ui/storybook/story';
-import { ChoiceCard } from '../choice';
+import { ChoiceCard } from '../ChoiceCard';
 
 /** 카드형 단일 선택 항목 — 부모에 role="radiogroup" 을 둔다 */
 const meta = {
-  title: 'kit/선택/ChoiceCard',
+  title: 'sharedUI/Input/ChoiceCard',
   component: ChoiceCard,
   args: { on: false, title: '배열', hint: '기본', onClick: fn() },
   argTypes: { size: opts('md', 'lg'), title: { control: 'text' }, hint: { control: 'text' } },

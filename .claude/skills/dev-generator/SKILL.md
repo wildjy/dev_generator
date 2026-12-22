@@ -40,9 +40,9 @@ npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (�
 
 1. **공개 저장소** — 사내 주소 · 회사명 · 업무 전용 코드 · 사내 도메인 예시를 코드 · 주석 · 문서 · 테스트 픽스처에 넣지 않는다. 예시는 상품 · 주문, 주소는 `example.com`. 커밋 전에 diff 와 `dist/index.html` 을 검색해 확인한다.
 2. **push 는 사용자 승인 후에만**, `main` 만. 로컬 백업 브랜치는 절대 push 하지 않는다.
-3. **UI 는 sharedUI 래퍼**(`@/shared/ui`, 파일 `src/shared/ui/kit/`, 색 규칙 `kit/tone.ts`)로 만든다. 표는 `plain-table` 클래스. 화면 이동만 하는 버튼은 `Button onClick` 대신 sharedUI `ButtonLink` `tag="a"`(보조 버튼 모양은 `ToolLink`) + `menuHref`. 스크롤 영역(`overflow-auto` · `overflow-y-auto` 등)에는 `scrollbar-thin` 을 함께 붙인다.
-4. **공통 요소 먼저 · 중복 금지**: 새 UI · 레이아웃 · 훅 · 쿼리 · 상수를 만들기 전에 `@/shared/ui`(kit) · `@/shared/lib` · `@/shared/config` · `@/shared/api` · 슬라이스 공개 API 를 먼저 찾아 같은 기능 · 형태면 그대로 쓴다. 없으면 공통 자리(FSD 상 가장 낮은 알맞은 계층)에 만들어 여러 곳이 같이 쓰게 한다. 목록: `docs/architecture.md` 의 "공통 요소" 절.
-   - 공통 UI 의 크기 · 색 · 상태는 `cva` 변형(`iconButtonVariants` · `pillVariants` · `sectionVariants` · `noticeVariants` · `segmentTabVariants` · `inputVariants`)으로 — 새 모양은 변형을 더한다. 아이콘은 `kit/icons.tsx` 의 `ICON` 에 path 를 더해 `Icon` · `IconButton` 으로.
+3. **UI 는 `@/shared/ui`** 로 만든다 — 범용은 `src/shared/ui/sharedUI/`, 이 도구 전용(API 표시 · 화면 틀 · 크기 맞춤 래퍼 · 색 규칙 `tone.ts`)은 `src/shared/ui/kit/`. sharedUI 는 kit 을 가져오지 않는다. 표는 `plain-table` 클래스. 화면 이동만 하는 버튼은 `Button onClick` 대신 sharedUI `ButtonLink` `tag="a"`(보조 버튼 모양은 `ToolLink`) + `menuHref`. 스크롤 영역(`overflow-auto` · `overflow-y-auto` 등)에는 `scrollbar-thin` 을 함께 붙인다.
+4. **공통 요소 먼저 · 중복 금지**: 새 UI · 레이아웃 · 훅 · 쿼리 · 상수를 만들기 전에 `@/shared/ui`(sharedUI · kit) · `@/shared/lib` · `@/shared/config` · `@/shared/api` · 슬라이스 공개 API 를 먼저 찾아 같은 기능 · 형태면 그대로 쓴다. 없으면 공통 자리(FSD 상 가장 낮은 알맞은 계층)에 만들어 여러 곳이 같이 쓰게 한다. 목록: `docs/architecture.md` 의 "공통 요소" 절.
+   - 공통 UI 의 크기 · 색 · 상태는 `cva` 변형(`iconButtonVariants` · `pillVariants` · `sectionVariants` · `noticeVariants` · `segmentTabVariants` · `inputVariants`)으로 — 새 모양은 변형을 더한다. 아이콘은 `sharedUI/Icon/Icon.tsx` 의 `ICON` 에 path 를 더해 `Icon` · `IconButton` 으로.
    - 모바일 = md(768px) 미만: 너비로 나누는 클래스는 `md:`, JS 는 `MOBILE_QUERY`. `sm:` 은 sharedUI 크기 되돌리기에만.
 5. **FSD 구조**: app › pages › widgets › features › entities › shared. 아래 계층만 import, 같은 계층 다른 슬라이스 금지, 다른 슬라이스는 공개 API(`@/entities/api`)로만, 자기 슬라이스 안은 상대경로. 새 파일은 알맞은 슬라이스의 `ui/` · `model/` · `lib/` 에 두고 필요한 것만 `index.ts` 로 내보낸다.
 6. **다크모드**: 새 색은 Tailwind 클래스(임의 색 `text-[#…]` 포함)로 쓰면 PostCSS 가 `.dark` 버전을 만든다. 인라인 style 색은 자동 변환되지 않는다. 화면을 바꾸면 라이트 · 다크 둘 다 확인하고, **사용 설명서**(`src/pages/guide/model/content.ts`) 설명과 이미지(`npm run guide:shots`)도 맞춘다.

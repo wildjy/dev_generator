@@ -1,8 +1,9 @@
-/** API 고르기 드롭다운 (공통) — DropSelect(choice.tsx) 위에 배지 · 메서드 표시 · 경로 */
-import { MarkBadge, type MarkTone, MethodPill } from './badges';
-import { DropSelect, type DropSelectProps } from './choice';
+/** API 고르기 드롭다운 (공통) — sharedUI DropSelect 위에 배지 · 메서드 표시 · 경로 */
+import { MarkBadge, type MarkTone } from '../sharedUI/Badge/MarkBadge';
+import { DropSelect, type DropSelectProps } from '../sharedUI/DropDown/DropSelect';
+import { MethodPill } from './badges';
 
-/** ApiSelect 항목 표시 — MarkBadge(badges.tsx, 상단 예시 드롭다운과 같은 배지) */
+/** ApiSelect 항목 표시 — MarkBadge(상단 예시 드롭다운과 같은 배지) */
 export interface ApiSelectMark {
   text: string;
   tone: MarkTone;

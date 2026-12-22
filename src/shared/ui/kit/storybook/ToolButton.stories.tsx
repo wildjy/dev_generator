@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { opts, Row } from '@/shared/ui/storybook/story';
+import { IconLabel } from '../../sharedUI/Icon/Icon';
 import { ToolButton } from '../buttons';
-import { IconLabel } from '../icons';
 
 /** 보조 버튼 (sharedUI Button · size auto). 화면 이동만 하는 버튼은 ToolLink 를 쓴다 */
 const meta = {

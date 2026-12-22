@@ -26,7 +26,7 @@ scripts/
 
 - **기술 스택**: Vite 7 · React 19 · TypeScript 5.9 · Tailwind 3.4 · `vite-plugin-singlefile`.
 - **생성 코드의 대상**: `ky` 1.14.3 · `@tanstack/react-query` 5.90.20 (실행 검사도 이 버전으로 돌린다).
-- **UI**: `src/shared/ui/sharedUI` 공통 컴포넌트를 래퍼 `src/shared/ui/kit/` 로 감싸 `@/shared/ui` 로 쓴다 — 무엇이 어디 있는지는 아래 **공통 요소** 표 (`ToolButton`, `ToolLink`, `PrimaryButton`, `CopyButton`, `RowActions` · `RemoveButton`, `ChipGroup`, `SelectBox`, `ApiSelect`(`kit/ApiSelect.tsx`, API 고르기 공통 — `DropSelect` 위에 배지 · 메서드 · 경로, 상단 예시 드롭다운과 같은 형태: 닫힌 상자 한 줄 · 펼친 목록은 떠 있음. API 연동 Swagger 고르기 · 상태 · 폼 API 가져오기가 같이 씀. `Section` 은 안의 드롭다운이 열려 있는 동안 overflow-visible), `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, 좁으면 label 이 lead 다음 줄로 통째로, `float` 이면 띄움(모바일은 상자 넓이) — 툴바 예시 불러오기 `SamplePicker` — 지금 입력의 API 를 선택 상태로), `Input`, `TextArea`, `Field`, `Section`(머리는 격자 — 제목 | aside, 설명은 모바일에서 아래 한 줄 전체), `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`, `MarkBadge`).
+- **UI**: 범용은 `src/shared/ui/sharedUI`, 이 도구 전용은 `src/shared/ui/kit/`, 화면은 둘을 함께 내보내는 `@/shared/ui` 로 쓴다 — 무엇이 어디 있는지는 아래 **공통 요소** 표 (`ToolButton`, `ToolLink`, `PrimaryButton`, `CopyButton`, `RowActions` · `RemoveButton`, `ChipGroup`, `SelectBox`, `ApiSelect`(`kit/ApiSelect.tsx`, API 고르기 공통 — `DropSelect` 위에 배지 · 메서드 · 경로, 상단 예시 드롭다운과 같은 형태: 닫힌 상자 한 줄 · 펼친 목록은 떠 있음. API 연동 Swagger 고르기 · 상태 · 폼 API 가져오기가 같이 씀. `Section` 은 안의 드롭다운이 열려 있는 동안 overflow-visible), `DropSelect`(sharedUI DropDown — 긴 항목을 주소 + 밑에 작은 설명 두 줄로, 펼친 목록은 자리를 차지해 overflow-hidden 상자 안에서도 안 잘림, 좁으면 label 이 lead 다음 줄로 통째로, `float` 이면 띄움(모바일은 상자 넓이) — 툴바 예시 불러오기 `SamplePicker` — 지금 입력의 API 를 선택 상태로), `Input`, `TextArea`, `Field`, `Section`(머리는 격자 — 제목 | aside, 설명은 모바일에서 아래 한 줄 전체), `Notice`, `Modal`, `StatusBadge`, `MethodPill`, `InBadge`, `MarkBadge`).
 
 ## 폴더 (FSD · Feature-Sliced Design)
 
@@ -57,7 +57,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 ├─ entities/
 │  └─ api/                   # API 정의(ApiInput) · 생성용 명세(Spec) · 주소 해석 · 이름 규칙 · 타입 추론/출력 · 사용 가이드(lib/guide · ui/ApiGuideModal — API 테스트 · 상태 · 폼이 함께 씀)
 └─ shared/                   # 업무 무관 공통
-   ├─ ui/                    # kit/(sharedUI 래퍼: buttons · choice · inputs · layout · Modal · badges, 색 규칙 tone.ts) · CodeBlock · sharedUI/(공통 UI 원본)
+   ├─ ui/                    # sharedUI/(범용 UI) · kit/(이 도구 전용: ApiSelect · 메서드 배지 · SplitPanes · 툴바 · 크기 맞춤 래퍼, 색 규칙 tone.ts) · CodeBlock
    ├─ api/gate.ts            # 게이트 연결 (hasGate · gateFetch · gateStatus · gateSetCookie)
    ├─ lib/                   # io.ts(클립보드 · 파일 · localStorage) · generator.ts(Generator 규격) · next-link.tsx(shim)
    └─ config/                # menu.ts(메뉴 구성) · storage.ts(저장 키 · 공통값) · icons.ts(아이콘 목록, npm run icons 가 생성)
@@ -84,7 +84,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
   | 순수 함수 | `lib/<주제>.ts` | `features/api-test/lib/classify.ts` |
   | 화면 조각 | `ui/sections/`(단계별 섹션) · `ui/parts/`(작은 부품) | `features/api-codegen/ui/sections/UrlSection.tsx` |
   | 여러 슬라이스 · 화면이 같이 쓰는 값 | `shared/config` | `shared/config/storage.ts` (저장 키 · 이벤트 이름) |
-- `shared/ui/sharedUI` 는 가져온 공통 UI 원본이라 검사에서 뺀다. 직접 쓸 때는 `@/shared/ui/sharedUI/…`.
+- `shared/ui/sharedUI`(범용)는 `shared/ui/kit`(이 도구 전용)을 가져오지 않는다 — 반대 방향만 (스토리 포함, 검사함). 직접 쓸 때는 `@/shared/ui/sharedUI/…`.
 - `scripts/verify.mjs` 는 화면 없이 생성 규칙만 묶기 위해 슬라이스 index 대신 `features/api-codegen/lib/generate` 등을 직접 가리킨다 (Node 검증용 예외).
 
 ## 메뉴와 페이지
@@ -137,7 +137,7 @@ interface Generator<Input, Settings> {
 
 `GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다. `lead`(예시 드롭다운)를 주면 모바일(md 미만)에서 나머지 버튼을 "도구 ▾" 토글로 접고, 펼친 뒤 스크롤하면 자동으로 접는다.
 
-**좁은 화면 · 모바일** — `SplitPanes`(`shared/ui/kit/swipe.tsx`): 1100px 이하는 입력 | 결과를 한 쪽씩 + 전환 줄, 출력 · 실행 신호(`outputSeq` · `runSeq`)가 **지난번 값과 달라졌을 때만** 결과 쪽으로 슬라이드 · 맨 위 (처음 그릴 때 — StrictMode 의 효과 두 번 실행 포함 — 는 입력 쪽 그대로: 다른 화면에서 "실행 테스트 ▶" 로 오면 설정부터), 입력은 보던 위치 복원. 넓은 · 좁은 화면이 같은 구조(`.split` 안 두 칸, 좁을 때만 전환 줄 · 숨김)라 1100px 경계를 넘어도 입력 · 결과가 다시 만들어지지 않는다 (화면 상태 유지). `ChipSwiper`: 모바일 칩 줄은 swiper 로 좌우 넘김(`ChipGroup` · 쌓인 API 칩).
+**좁은 화면 · 모바일** — `SplitPanes`(`shared/ui/kit/SplitPanes.tsx`): 1100px 이하는 입력 | 결과를 한 쪽씩 + 전환 줄, 출력 · 실행 신호(`outputSeq` · `runSeq`)가 **지난번 값과 달라졌을 때만** 결과 쪽으로 슬라이드 · 맨 위 (처음 그릴 때 — StrictMode 의 효과 두 번 실행 포함 — 는 입력 쪽 그대로: 다른 화면에서 "실행 테스트 ▶" 로 오면 설정부터), 입력은 보던 위치 복원. 넓은 · 좁은 화면이 같은 구조(`.split` 안 두 칸, 좁을 때만 전환 줄 · 숨김)라 1100px 경계를 넘어도 입력 · 결과가 다시 만들어지지 않는다 (화면 상태 유지). `ChipSwiper`: 모바일 칩 줄은 swiper 로 좌우 넘김(`ChipGroup` · 쌓인 API 칩).
 
 **모바일(md 미만 — 768px. 폴더블 · 큰 휴대폰도 모바일로 본다. 너비로 나누는 클래스는 `md:`, JS 는 `MOBILE_QUERY`, `sm:`(480px)은 sharedUI 크기 되돌리기에만) 원칙** — 글자가 글자 단위로 쪼개지지 않게: 버튼 묶음 · 꼬리 글은 `flex-wrap` 으로 다음 줄, 부가 설명(헤더 부제 · 쌓인 API 설명 · API 테스트 목록 설명)은 숨김, 문장이 긴 표(설명서 · 패턴 가이드)는 행마다 카드, 데이터 표(시나리오 · 응답 타입 검사)는 가로 스크롤.
 
@@ -224,25 +224,26 @@ interface Generator<Input, Settings> {
 
 ## 공통 요소 (먼저 찾아 쓰기 · 중복 만들지 않기)
 
-UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래에서 같은 기능 · 형태를 찾아 그대로 쓴다. 없으면 한 화면 전용으로 두지 말고, FSD 에서 가장 낮은 알맞은 계층(보통 `shared`, API 도메인이면 `entities/api`)에 만들어 여러 곳이 같이 쓴다. 같은 것을 두 곳에서 따로 만들었으면 합친다.
+UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래에서 같은 기능 · 형태를 찾아 그대로 쓴다. 새 UI 는 다른 도구에서도 쓸 수 있으면 `sharedUI/<폴더>/`, API · 이 화면 틀에 묶이면 `kit/`. 없으면 한 화면 전용으로 두지 말고, FSD 에서 가장 낮은 알맞은 계층(보통 `shared`, API 도메인이면 `entities/api`)에 만들어 여러 곳이 같이 쓴다. 같은 것을 두 곳에서 따로 만들었으면 합친다.
 
 | 무엇 | 어디 | 쓰는 곳 |
 |---|---|---|
-| 드롭다운 `DropSelect` (`float` · `singleLine`) | `shared/ui/kit/choice.tsx` | 상단 예시 고르기 · 아래 `ApiSelect` |
+| 드롭다운 `DropSelect` (`float` · `singleLine`) | `shared/ui/sharedUI/DropDown/DropSelect.tsx` | 상단 예시 고르기 · 아래 `ApiSelect` |
 | API 고르기 드롭다운 `ApiSelect` (메서드 · 경로 · 표시 배지) | `shared/ui/kit/ApiSelect.tsx` | 상태 · 폼 API 가져오기, Swagger API 고르기 |
-| 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated · info 파랑) | `shared/ui/kit/badges.tsx` | 상단 예시 드롭다운 · `ApiSelect` · 폴더 구조 고르기 창(기본 · 예전 방식 · 지금 구조) |
-| 아이콘 `Icon` · `ICON` · `ICON_NAMES` (아래 "아이콘 목록") | `shared/ui/kit/icons.tsx` | 헤더 · 아이콘 버튼 |
-| 글자 + 아이콘 `IconLabel` (at start · end, 간격 · 세로 맞춤) | `shared/ui/kit/icons.tsx` | 버튼 · 링크 글자 옆 아이콘 (▶ 글자 대신) |
-| 아이콘 버튼 `IconButton` (`iconButtonVariants` — size sm 28px · md 32px, tone plain · danger · outline) | `shared/ui/kit/buttons.tsx` | 행 버튼 · API 테스트 목록 가이드 |
-| 행 버튼 `RowActions` (↑ ↓ ✕, onMove · onRemove 없으면 그 버튼 없음, children = 앞에 둘 버튼) · `RemoveButton` (✕) | `shared/ui/kit/buttons.tsx` | API 연동 파라미터 표, 상태 · 폼 입력칸 · 고정 값, URL 분석 닫기, API 테스트 목록(md) |
+| 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated · info 파랑) | `shared/ui/sharedUI/Badge/MarkBadge.tsx` | 상단 예시 드롭다운 · `ApiSelect` · 폴더 구조 고르기 창(기본 · 예전 방식 · 지금 구조) |
+| 아이콘 `Icon` · `ICON` · `ICON_NAMES` (아래 "아이콘 목록") | `shared/ui/sharedUI/Icon/Icon.tsx` | 헤더 · 아이콘 버튼 |
+| 글자 + 아이콘 `IconLabel` (at start · end, 간격 · 세로 맞춤) | `shared/ui/sharedUI/Icon/Icon.tsx` | 버튼 · 링크 글자 옆 아이콘 (▶ 글자 대신) |
+| 아이콘 버튼 `IconButton` (`iconButtonVariants` — size sm 28px · md 32px, tone plain · danger · outline) | `shared/ui/sharedUI/Button/IconButton.tsx` | 행 버튼 · API 테스트 목록 가이드 |
+| 행 버튼 `RowActions` (↑ ↓ ✕, onMove · onRemove 없으면 그 버튼 없음, children = 앞에 둘 버튼) · `RemoveButton` (✕) | `shared/ui/sharedUI/Button/RowActions.tsx` | API 연동 파라미터 표, 상태 · 폼 입력칸 · 고정 값, URL 분석 닫기, API 테스트 목록(md) |
 | 끌어서 순서 바꾸기 `useDragReorder` (handleProps · itemProps, 마우스 · 터치) | `shared/lib/useDragReorder.ts` | API 테스트 목록 |
-| 맨 위로 `ScrollTopButton` | `shared/ui/kit/buttons.tsx` | App (모든 화면, 한 화면 넘게 내려가면) |
-| 변형(cva) `pillVariants`(배지 tone · weight · mono) · `sectionVariants` · `sectionHeadVariants` · `stepBadgeVariants` · `noticeVariants` · `noticeTextVariants` · `segmentTabVariants` · `inputVariants` · `textAreaVariants` | `shared/ui/kit/*` | 새 모양은 변형을 더해 쓴다 |
-| 복사 버튼 `CopyButton` (잠깐 "복사됨 ✓") | `shared/ui/kit/buttons.tsx` | API 테스트 반환값 · 이 화면의 코드 |
-| 카드형 단일 선택 `ChoiceCard` (`choiceCardVariants` · `choiceCardTitleVariants` — on 이면 파란 테두리 · 바탕, 제목 `size: lg` = 크고 굵게) | `shared/ui/kit/choice.tsx` | queryKey 방식 카드 · 폴더 구조 고르기 창 |
+| 맨 위로 `ScrollTopButton` | `shared/ui/sharedUI/Button/ScrollTopButton.tsx` | App (모든 화면, 한 화면 넘게 내려가면) |
+| 변형(cva) `pillVariants`(배지 tone · weight · mono) · `sectionVariants` · `sectionHeadVariants` · `stepBadgeVariants` · `noticeVariants` · `noticeTextVariants` · `segmentTabVariants` · `inputVariants` · `textAreaVariants` | `shared/ui/sharedUI/` 의 같은 컴포넌트 파일 (`segmentTabVariants` · `inputVariants` 는 `kit/`) | 새 모양은 변형을 더해 쓴다 |
+| 복사 버튼 `CopyButton` (잠깐 "복사됨 ✓") | `shared/ui/sharedUI/Button/CopyButton.tsx` | API 테스트 반환값 · 이 화면의 코드 |
+| 카드형 단일 선택 `ChoiceCard` (`choiceCardVariants` · `choiceCardTitleVariants` — on 이면 파란 테두리 · 바탕, 제목 `size: lg` = 크고 굵게) | `shared/ui/sharedUI/Input/ChoiceCard.tsx` | queryKey 방식 카드 · 폴더 구조 고르기 창 |
 | 경로 → 폴더 트리 `buildPathTree` · `compactPathTree` · `baseName` | `shared/lib/pathTree.ts` | 출력 패널 `FileTree` · 폴더 구조 고르기 창 폴더 모양 |
 | 폴더 구조 칩 `StructurePicker` · `StructurePickerCompact` (공통 값 읽기 · 쓰기) · 공통 설정 `useStructure` | `shared/ui/StructurePicker.tsx` · `shared/lib/project.ts` | 1 · 2단계 출력 패널 · 1단계 ⚙ · 헤더 창 |
-| 화면 나누기 `SplitPanes` · 섹션 `Section` | `shared/ui/kit/swipe.tsx` · `layout.tsx` | 각 작업 화면 |
+| 화면 나누기 `SplitPanes` | `shared/ui/kit/SplitPanes.tsx` | 각 작업 화면 |
+| 섹션 `Section` · 알림 `Notice` · 라벨 묶음 `Field` · 여러 줄 입력 `TextArea` · 칩 `ChipGroup` · `ChipSwiper` | `shared/ui/sharedUI/` 의 `Layout` · `Info` · `Input` · `Chip` · `Swiper` | 각 작업 화면 |
 | 아래 고정 실행 줄 `StickyActions` (notice = 위 안내) + 버튼 `scale="lg"` (`buttonScaleVariants` — 모바일 40px · text-md, PC 는 sharedUI 크기) | `shared/ui/kit/layout.tsx` · `buttons.tsx` | 생성기 출력 ▶ · API 테스트 실행 ▶ |
 | 모바일 화면 이름 줄 (STEP · 제목 · 설명, md 미만 헤더 둘째 줄) | `app/App.tsx` | 모든 화면 |
 | 주소 도우미 `originOf` · `hostOf` · `stripOrigin` | `shared/lib/url.ts` | Swagger 연결 · API 테스트 · 상태 · 폼 |

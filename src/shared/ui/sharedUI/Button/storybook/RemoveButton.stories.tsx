@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { opts } from '@/shared/ui/storybook/story';
-import { RemoveButton } from '../buttons';
+import { RemoveButton } from '../IconButton';
 
 /** 행 ✕ 버튼 (빼기 · 삭제 · 닫기) */
 const meta = {
-  title: 'kit/버튼/RemoveButton',
+  title: 'sharedUI/Button/RemoveButton',
   component: RemoveButton,
   args: { title: '삭제', onClick: fn() },
   argTypes: { size: opts('sm', 'md') },

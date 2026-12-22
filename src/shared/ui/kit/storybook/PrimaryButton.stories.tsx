@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { opts } from '@/shared/ui/storybook/story';
+import { IconLabel } from '../../sharedUI/Icon/Icon';
 import { PrimaryButton } from '../buttons';
-import { IconLabel } from '../icons';
 
 /** 주요 실행 버튼 — 부모 넓이를 가득 채운다 */
 const meta = {

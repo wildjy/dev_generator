@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { Stateful } from '@/shared/ui/storybook/story';
-import { ChipGroup } from '../choice';
+import { ChipGroup } from '../ChipGroup';
 
 /** 단일 선택 칩 그룹 — 넓은 화면은 줄바꿈, 모바일은 좌우로 넘긴다 */
 const meta = {
-  title: 'kit/선택/ChipGroup',
+  title: 'sharedUI/Chip/ChipGroup',
   component: ChipGroup<string>,
   args: {
     value: 'list',

@@ -1,4 +1,23 @@
-/** shared/ui — sharedUI 래퍼 · 색 규칙 · 코드 블록. sharedUI 원본은 ./sharedUI */
+/** shared/ui 입구 — 화면은 여기서 가져온다. 범용 = sharedUI, 이 도구 전용 = kit */
+export { cn } from './sharedUI/common/cn';
+export { StatusBadge } from './sharedUI/Badge';
+export * from './sharedUI/Badge/MarkBadge';
+export { ButtonBox } from './sharedUI/Button';
+export * from './sharedUI/Button/CopyButton';
+export * from './sharedUI/Button/IconButton';
+export * from './sharedUI/Button/RowActions';
+export * from './sharedUI/Button/ScrollTopButton';
+export * from './sharedUI/Chip/ChipGroup';
+export * from './sharedUI/DropDown/DropSelect';
+export * from './sharedUI/Icon/Icon';
+export { InfoText } from './sharedUI/Info/InfoText';
+export * from './sharedUI/Info/Notice';
+export * from './sharedUI/Input/ChoiceCard';
+export * from './sharedUI/Input/Field';
+export * from './sharedUI/Input/TextArea';
+export { Toggle } from './sharedUI/Input/Toggle';
+export * from './sharedUI/Layout/Section';
+export * from './sharedUI/Swiper/ChipSwiper';
 export * from './kit';
 export { CodeBlock } from './CodeBlock';
 export { StructurePicker, StructurePickerCompact } from './StructurePicker';

@@ -18,7 +18,8 @@
 | 모바일 기준 (2026-12-17) | md(768px) 미만을 모바일로 본다 — 폴더블 · 큰 휴대폰 대응 (전: sm 480px) |
 | 실사용 화면 모양 (2026-12-17) | 조회 화면은 값이 많아도 표 대신 카드("항목 : 값", JSON 을 읽듯). 다음 단계(UI 컴포넌트 · 페이지 조립)의 실사용 화면도 이것을 따른다 |
 | 사내 코드 | 넣지 않는다. 사내 주소 · 회사명 · 업무 전용 컴포넌트 · 사내 도메인 예시 금지. 예시는 상품 · 주문, 주소는 `example.com` |
-| UI | `src/shared/ui/sharedUI` 공통 컴포넌트를 **그대로** 사용 (래퍼 `shared/ui/kit/`). 사내 전용 부분만 대체 |
+| UI | `src/shared/ui/sharedUI` 공통 컴포넌트를 **그대로** 사용. 사내 전용 부분만 대체 |
+| sharedUI · kit 나누기 (2026-12-22) | 범용 컴포넌트는 `shared/ui/sharedUI` 에 두고 우리가 만든 것도 여기에 더한다. `shared/ui/kit` 에는 이 도구 전용(API 표시 · 화면 틀)과 이 도구 크기로 맞춘 얇은 래퍼만. sharedUI → kit import 금지 (`check:fsd`) |
 | 레벨 3 | 팀 표준: `import apiClient from '@/shared/api'`, 도메인 `xxxApi` 객체, `queryKeys` / `queryOptions` 객체 + 훅 |
 | POST | 조회용(useQuery) / 변경용(useMutation) 선택 가능 |
 | 생성 코드 대상 버전 | ky 1.14.3, @tanstack/react-query 5.90.20 |

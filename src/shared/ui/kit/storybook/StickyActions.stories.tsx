@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Box, framed } from '@/shared/ui/storybook/story';
+import { Notice } from '../../sharedUI/Info/Notice';
 import { PrimaryButton } from '../buttons';
-import { Notice, StickyActions } from '../layout';
+import { StickyActions } from '../layout';
 
 /** 화면 아래 고정 실행 줄 — 버튼은 scale="lg" 로 */
 const meta = {

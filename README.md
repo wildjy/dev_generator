@@ -205,7 +205,7 @@ src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 
 │  └─ swagger-import/    # OpenAPI → 입력값 변환 (lib/readDoc · schema · convert)
 ├─ entities/api/         # ApiInput 모델 · Spec(입력 정규화) · parseUrl · naming · inferType(JSON → 구조) · printType(구조 → interface)
 └─ shared/
-   ├─ ui/                # kit/(sharedUI 래퍼 · 색 규칙 tone.ts) · CodeBlock · sharedUI/(공통 UI 컴포넌트)
+   ├─ ui/                # sharedUI/(범용 UI 컴포넌트) · kit/(이 도구 전용 · 색 규칙 tone.ts) · CodeBlock
    ├─ api/gate.ts        # 게이트 연결 (gateFetch · 쿠키)
    ├─ lib/               # io(클립보드 · 파일 · localStorage) · generator(Generator 규격) · next-link(shim)
    └─ config/            # menu(우상단 메뉴) · storage(저장 키 · 공통값) · icons(아이콘 목록, npm run icons 가 생성)
@@ -217,7 +217,7 @@ src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 
 
 ## sharedUI (공통 UI 컴포넌트)
 
-- 화면은 `src/shared/ui/sharedUI` 의 공통 UI 컴포넌트를 그대로 사용합니다. 화면 코드에서는 래퍼 `src/shared/ui/kit/` 를 `@/shared/ui` 로 가져옵니다.
+- 화면은 `src/shared/ui/sharedUI` 의 공통 UI 컴포넌트를 그대로 사용합니다. 이 도구 전용 부품은 `src/shared/ui/kit/` 에 있고, 화면 코드는 둘을 함께 내보내는 `@/shared/ui` 에서 가져옵니다.
 
   | 화면 요소 | sharedUI 컴포넌트 |
   |---|---|

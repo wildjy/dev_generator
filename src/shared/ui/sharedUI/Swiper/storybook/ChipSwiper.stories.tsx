@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ToolButton } from '../buttons';
-import { ChipSwiper } from '../swipe';
+import { Button } from '../../Button/Button';
+import { ChipSwiper } from '../ChipSwiper';
 
 /** 칩 줄 — 넓은 화면은 줄바꿈, 모바일(768px 미만)은 좌우로 넘긴다 */
 const meta = {
-  title: 'kit/레이아웃/ChipSwiper',
+  title: 'sharedUI/Swiper/ChipSwiper',
   component: ChipSwiper,
-  args: { children: Array.from({ length: 12 }, (_, i) => <ToolButton key={i}>항목 {i + 1}</ToolButton>) },
+  args: { children: Array.from({ length: 12 }, (_, i) => <Button key={i} size="auto" mode="quarter" addClass="w-auto">항목 {i + 1}</Button>) },
   argTypes: { children: { control: false } },
 } satisfies Meta<typeof ChipSwiper>;
 type Story = StoryObj<typeof meta>;

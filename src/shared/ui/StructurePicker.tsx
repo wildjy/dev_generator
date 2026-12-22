@@ -1,6 +1,6 @@
 import { useStructure } from '@/shared/lib/project';
 import { STRUCTURES, structureOf, type StructureId } from '@/shared/config/structure';
-import { ChipGroup } from './kit';
+import { ChipGroup } from './sharedUI/Chip/ChipGroup';
 
 /**
  * 폴더 구조 고르기 칩 — 프레임 공통 값(shared/lib/project)을 읽고 쓴다.

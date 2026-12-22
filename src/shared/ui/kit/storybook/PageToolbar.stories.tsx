@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Box, framed } from '@/shared/ui/storybook/story';
+import { SelectBox } from '../SelectBox';
 import { ToolButton } from '../buttons';
-import { SelectBox } from '../choice';
 import { PageToolbar } from '../layout';
 
 const buttons = (

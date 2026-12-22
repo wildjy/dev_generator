@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { opts, Row } from '@/shared/ui/storybook/story';
-import { Icon, ICON_NAMES } from '../icons';
+import { Icon, ICON_NAMES } from '../Icon';
 
-/** 공통 아이콘 — 글자색을 따른다. 새 아이콘은 icons.tsx 의 ICON 에 더한다 */
+/** 공통 아이콘 — 글자색을 따른다. 새 아이콘은 Icon.tsx 의 ICON 에 더한다 */
 const meta = {
-  title: 'kit/아이콘/Icon',
+  title: 'sharedUI/Icon/Icon',
   component: Icon,
   args: { name: 'arrow' },
   argTypes: { name: opts(...ICON_NAMES), size: opts('xs', 'sm', 'md', 'lg') },
