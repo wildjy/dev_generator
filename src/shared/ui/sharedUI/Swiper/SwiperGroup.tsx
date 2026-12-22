@@ -44,19 +44,18 @@ export const SwiperGroup: React.FC<swiperProps> = ({
   id = 'swiper-default',
   arrow = true,
   allowTouchMove = true,
-  pager,
+  pager = false,
   onSlideChange,
 }) => {
   const [contentWidth, setContentWidth] = useState<number>(0);
   const swiperRef = useRef<SwiperClass | null>(null);
-  const paginationRef = useRef(null);
   const pagination = {
-    el: paginationRef.current,
+    el: `.swiper-${id}-pagination`,
     clickable: true,
     renderBullet: function (index: number, className?: string) {
       return `
       <span class="!w-[0.375rem] !h-[0.375rem] md:!w-[0.625rem] md:!h-[0.625rem] ${className}" style="background-color: #272727">
-        <span class="sr-only">' + (index + 1) + '</span>
+        <span class="sr-only">${index + 1}</span>
       </span>`;
     },
   };
@@ -174,8 +173,8 @@ export const SwiperGroup: React.FC<swiperProps> = ({
       </Swiper>
 
       <SwiperController
-        ref={paginationRef}
         id={id}
+        controller={{ show: true, type: 'default' }}
         pager={pager}
         arrow={arrow}
       />

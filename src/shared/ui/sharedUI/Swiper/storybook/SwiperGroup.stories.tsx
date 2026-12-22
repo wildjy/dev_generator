@@ -10,16 +10,25 @@ const slides = Array.from({ length: 8 }, (_, i) => (
   </SwiperSlide>
 ));
 
-/** 카드 묶음 넘기기 — 끌어서 넘긴다. 화살표 · 쪽 표시는 SwiperController 에 controller 를 넘기지 않아 그려지지 않는다 (필요하면 SwiperSlider) */
+/** 카드 묶음 넘기기 — 끌거나 양옆 화살표로 넘긴다. 쪽 표시는 pager. id 는 화면 안에서 겹치지 않게 준다 */
 const meta = {
   title: 'sharedUI/Swiper/SwiperGroup',
   component: SwiperGroup,
   args: { id: 'group', children: slides, onSlideChange: fn() },
   argTypes: { children: { control: false } },
+  decorators: [
+    (Story) => (
+      <div style={{ paddingBottom: 48 }}>
+        <Story />
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof SwiperGroup>;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: '기본' };
+export const Pager: Story = { name: '쪽 표시', args: { id: 'group-pager', slidesPerView: 1, freeMode: false, pager: true } };
+export const NoArrow: Story = { name: '화살표 없이', args: { id: 'group-no-arrow', arrow: false } };
 export const PerView: Story = { name: '한 번에 3개', args: { id: 'group-3', slidesPerView: 3 } };
 
 export default meta;
