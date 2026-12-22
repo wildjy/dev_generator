@@ -96,9 +96,9 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 | `generatorId` | `app/registry.ts` 의 생성기를 `GeneratorPage` 로 연다 | `api-query` |
 | `page` | 전용 페이지 | `'swagger'`, `'api-test'` |
 | `tool` | 헤더 도구 (팝업) | `'icons'` |
-| `status: 'planned'` | "준비 중" 페이지 | UI 컴포넌트, 페이지 조립, 목 데이터 · 테스트 |
+| `status: 'planned'` | "준비 중" 페이지 | 페이지 조립, 목 데이터 · 테스트 |
 
-현재 그룹: **페이지 생성 단계**(1 API 연동 · 2 상태 · 폼(`state-form`) + 3~5 준비 중) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
+현재 그룹: **페이지 생성 단계**(1 API 연동 · 2 상태 · 폼(`state-form`) · 3 UI 컴포넌트(`component`) + 4~5 준비 중) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
 
 페이지 이동:
 - **이동만 하는 버튼은 링크** — `<a href={menuHref('<메뉴 id>')}>` (`#/<메뉴 id>`, `shared/config/storage.ts`). sharedUI `ButtonLink`(`tag="a"`)로 만들고, 보조 버튼 모양은 래퍼 `ToolLink`. `App` 이 `hashchange` 로 해시를 읽어 `goTo` 하고 해시는 바로 지운다(`history.replaceState` — 같은 링크를 다시 눌러도 동작, 새로 고침은 저장된 메뉴로). 시작할 때 해시가 있으면 그 메뉴로 열어 Ctrl+클릭 · 새 탭도 된다. 쓰는 곳: 헤더 제목(API 연동) · 설명서, 메뉴 서랍 항목(도구 팝업은 버튼), 문서 화면의 "… 열기 ▶", 쌓인 목록의 "실행 테스트 ▶"(누를 때 지금 API 를 테스트 선택으로 저장) · "폼 만들기 ▶"(상태 · 폼), API 테스트의 "← 이전 화면"(기본 주소는 API 연동, 그냥 누르면 아래 뒤로 이벤트).
@@ -251,6 +251,8 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 메서드 `METHODS` · `METHOD_PATTERN` (정규식 원본) | `entities/api/model/constants.ts` | 주소 해석 · Swagger 연결 · 예시 드롭다운 |
 | 값 타입 · 위치 선택지 `PARAM_TYPE_OPTIONS` · `paramInOptions(method)` | `entities/api/model/constants.ts` | API 연동 파라미터 표 · 상태 · 폼 입력칸 |
 | 저장소 읽기 · 쓰기 `loadApiStack` · `loadApiInput` · `loadApiSettings` · `patchApiSettings` · `save…` (기본값 합치기 포함) | `entities/api/model/store.ts` | API 테스트 · Swagger 연결 · 상태 · 폼 · 미리 보기 |
+| 생성 화면 부품 (로딩 · 오류 · 배지 · 페이지 넘김 — sharedUI / Tailwind) `kitOf` · `sharedUiImports` | `entities/api/lib/viewKit.ts` | API 테스트 실사용 화면 · UI 컴포넌트 |
+| 화면 분석 `analyzeScreen` · 필드 역할 `roleOf` · 설계표 맞추기 `mergeColumns` | `entities/api/lib/uiPlan.ts` | UI 컴포넌트 (3-B 입력 · 검색 화면도 쓸 예정) |
 
 ### 아이콘 목록 (`ICON` — 24×24, 글자색 따름)
 

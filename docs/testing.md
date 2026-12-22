@@ -10,7 +10,7 @@ npm run verify -- --print                                   # 생성 코드 출�
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 ```
 
-`npm run verify` = `scripts/verify-all.mjs` — FSD → `verify.mjs`(인자 그대로) → `verify-form.mjs`(`--print` 만) 차례로, 실패하면 멈춘다. 공개 문서로 해 보기: Petstore v3 · v2, FakeRESTApi (`pages/swagger/model/publicSwaggers.ts` 의 주소를 받아 `--openapi` 로).
+`npm run verify` = `scripts/verify-all.mjs` — FSD → `verify.mjs`(인자 그대로) → `verify-form.mjs` → `verify-component.mjs`(둘 다 `--print` 만) 차례로, 실패하면 멈춘다. 공개 문서로 해 보기: Petstore v3 · v2, FakeRESTApi (`pages/swagger/model/publicSwaggers.ts` 의 주소를 받아 `--openapi` 로).
 
 0. **FSD 의존 규칙** (`scripts/check-fsd.mjs`, `npm run check:fsd` 로 따로도 실행) — 위 계층 import · 같은 계층 다른 슬라이스 · 공개 API 우회 · 슬라이스 밖 상대경로를 잡는다. 실패하면 이후 단계를 돌리지 않는다. 규칙은 architecture.md 의 폴더 절.
 1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안) 등 24개 (`parseCases`).
@@ -39,6 +39,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 결과 예 (문서 기준 커밋): 515 케이스(단일 76 + 쌓기 16, 실사용 화면 코드 1,704개 포함), 실행 검사 14,161개 통과. 예시는 필수 · 기본 17개가 모두 케이스가 되고, 위치로 고르는 변형 · 쌓기 케이스는 `BASIC_SAMPLES`, 필수 쌓기(로그인 → 내 정보 · 주문 목록 · 상세 · 품목 + 상태 변경 · 필수 전부 · 필수 + 기본 전부)는 함수명으로 찾는다. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
 
 5. **상태 · 폼** (`scripts/verify-form.mjs` · `verify-form-runtime.mjs`, `npm run verify:form` 로 따로도) — 예시 11개(`FORM_SAMPLES` 8 — 입력칸 없는 목록 3 · enabled 조건(화면 props) 2 포함 + 예시 Swagger 문서 3) × L1~5 × 폼 방식 2 × 화면 상태 5 = 462 조합(FSD) + 도메인 폴더형 · 레이어형 · 평면 각 231 조합 = **1,155 조합**을 1단계 생성 코드와 같은 폴더(`.verify-out/form/cases/fNNNN/`)에 써서 tsc + FSD 계층 규칙 · 경로 겹침 검사 (react-hook-form · zod · @hookform/resolvers · @reduxjs/toolkit · react-redux · zustand 실제 타입, `next/navigation` 은 stub). 이어서 FSD 케이스의 모델 · store 파일을 묶어 **실행 검사 2,810개** — 규칙 위반은 그 칸에만 오류 문구, 올바른 값 통과 · 타입 변환, 비운 선택 칸, 요청 값에 모든 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice · zustand, 목록 모드(폼 파일 없음 · select · reset). 자세한 내용 form-generator.md.
+
+6. **UI 컴포넌트** (`scripts/verify-component.mjs`, `npm run verify:component` 로 따로도) — 화면 분석 기대값(주문 · 상품 목록, 상품 상세, 종속 조회 · 변경 API), 입력 15개(3단계 예시 3 · 1단계 예시의 조회 API · 예시 Swagger 문서의 상품 목록 · 상세) × L1~5 × UI 키트 2 × 목록 모양 2(FSD 전부, 나머지 구조는 레벨마다 하나) = **465 조합**을 1단계 코드와 같은 폴더(`.verify-out/component/cases/kNNNN/`)에 써서 tsc(sharedUI 실제 타입) + FSD 계층(widgets) · 경로 겹침 · 경고 없음. 이어서 L4 뷰모델 실행 11개. 자세한 내용 component-generator.md.
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 
@@ -77,12 +79,12 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 
 | 부분 | 파일 | 하는 일 |
 |---|---|---|
-| 화면 코드 생성 | `features/api-test/lib/usage/` (`views.ts` · `kit.ts`, 응답 값 블록 · 필드 도우미는 공통 `entities/api/lib/respView.ts` — 상태 · 폼 결과 화면도 씀) | `usageViews(spec, flavor, files, settings)` → `ui/XxxView.tsx`(테스트한 훅 useXxx) + 무한 스크롤이면 `XxxInfiniteList`(useXxxInfinite), 변경은 `XxxForm` (sharedUI 는 `.sharedui.tsx`). L2 이상. 카드 제목에 컴포넌트 · 훅 이름 |
+| 화면 코드 생성 | `features/api-test/lib/usage/views.ts` (화면 부품은 공통 `entities/api/lib/viewKit.ts` — 3단계 UI 컴포넌트도 씀, 응답 값 블록 · 필드 도우미는 공통 `entities/api/lib/respView.ts` — 상태 · 폼 결과 화면도 씀) | `usageViews(spec, flavor, files, settings)` → `ui/XxxView.tsx`(테스트한 훅 useXxx) + 무한 스크롤이면 `XxxInfiniteList`(useXxxInfinite), 변경은 `XxxForm` (sharedUI 는 `.sharedui.tsx`). L2 이상. 카드 제목에 컴포넌트 · 훅 이름 |
 | 미리보기 실행 | `features/api-test/model/usagePreview.ts` | `buildPreview`: 생성 파일 + 화면 코드를 sucrase 로 불러 실제 `@tanstack/react-query` · sharedUI 모듈에 연결, props 는 실행기 규칙(`queryHookArgs` · `paramsObj` · `mutationVars`) |
 | 화면 | `pages/api-test/ui/UsagePanel.tsx` | 화면 버전 · 응답 지연(0 · 1 · 3초) · 처음부터 다시, 화면 오류 경계, 요청 기록, 코드 복사 |
 
 - 화면 코드: 조회 = 로딩 · 오류(다시 시도) · 데이터 없음 · 데이터 · 새로 고침. 무한 스크롤 = 모든 페이지 항목을 이은 카드 + 더 보기 · 마지막 안내. **표는 쓰지 않는다** — 다음 단계(UI 컴포넌트 · 페이지 조립)의 실사용 화면도 이 카드 모양을 쓴다.
-- **응답 값은 빠짐없이 그린다** (`views.ts` 의 `objectBlock` · `nestedBlock` · `listBlock`, 필드 수 상한 없음): 항목 이름은 **응답 필드 이름 그대로**(`labelOf` = key — 설명으로 바꾸지 않음, 설명은 `title`). 단순 값(원시 값 · null 가능 · 원시 값 배열은 쉼표로)은 항목 · 값 목록, 중첩 객체는 필드 이름 제목 + 테두리 묶음, 객체 배열은 항목마다 카드(겹친 목록 변수 `item` · `item2` …, 카드 안은 "항목 : 값" 줄 `dl` — `kit.ts` `cardFields`, 모바일 라벨 칸 7rem · md 9rem, 두 방식 같은 마크업), null 가능한 중첩 값은 `-`. 목록 응답(`items` 등 목록 필드, 또는 배열 + 페이지 숫자뿐인 객체)은 함께 온 값(전체 개수 제외)도 위에 보여 준다. 깊이 `MAX_DEPTH`(4) 를 넘거나 모양을 모르면 `JSON.stringify`. 변경 = 원시 값 입력칸(enum 은 선택 상자, 목록 · 객체는 initial 값 그대로) → 처리 중 → 성공 · 실패. 변수 타입은 `Parameters<ReturnType<typeof useXxxMutation>['mutate']>[0]`.
+- **응답 값은 빠짐없이 그린다** (`views.ts` 의 `objectBlock` · `nestedBlock` · `listBlock`, 필드 수 상한 없음): 항목 이름은 **응답 필드 이름 그대로**(`labelOf` = key — 설명으로 바꾸지 않음, 설명은 `title`). 단순 값(원시 값 · null 가능 · 원시 값 배열은 쉼표로)은 항목 · 값 목록, 중첩 객체는 필드 이름 제목 + 테두리 묶음, 객체 배열은 항목마다 카드(겹친 목록 변수 `item` · `item2` …, 카드 안은 "항목 : 값" 줄 `dl` — `respView.ts` `cardFields`, 모바일 라벨 칸 7rem · md 9rem, 두 방식 같은 마크업), null 가능한 중첩 값은 `-`. 목록 응답(`items` 등 목록 필드, 또는 배열 + 페이지 숫자뿐인 객체)은 함께 온 값(전체 개수 제외)도 위에 보여 준다. 깊이 `MAX_DEPTH`(4) 를 넘거나 모양을 모르면 `JSON.stringify`. 변경 = 원시 값 입력칸(enum 은 선택 상자, 목록 · 객체는 initial 값 그대로) → 처리 중 → 성공 · 실패. 변수 타입은 `Parameters<ReturnType<typeof useXxxMutation>['mutate']>[0]`.
 - sharedUI 버전: `Button` · `Input/TextInput` · `Loading`(Spinner) · `NoData` · `Badge`(StatusBadge). 카드 · 항목 : 값은 sharedUI 에 부품이 없어 Tailwind 마크업 그대로. import 경로 = 프로젝트 설정 `sharedUiPath` + 부품 경로.
 - 변경 API 는 무효화 · 캐시 갱신 대상 조회(쌓여 있는 것)의 화면도 같은 QueryClient 로 함께 그린다 → 낙관적 업데이트 · 다시 불러오기 · 되돌림 확인.
 - **페이지 흉내** (`lib/paged.ts`, `pagedMock`): 무한 스크롤 API 는 응답 예시로 3페이지를 만든다 — 페이지 번호(파라미터 − 첫 페이지) · 커서(`mock-1` …)로 몇 번째인지 보고, 목록 항목의 `id` · `xxxId` 를 페이지마다 바꾸고(+1000), 마지막 페이지에서 커서 null · `hasNext` false · `last` true, `totalCount` = 예시 개수 × 3 · `totalPages` 3, 배열 응답은 그다음 요청에 빈 배열. 실행기(runTest)와 verify 는 예시 그대로.

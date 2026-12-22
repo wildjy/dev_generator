@@ -35,6 +35,7 @@
 | 문서 | 작업마다 `docs/` 갱신 (docs/README.md 갱신 규칙) |
 | 상태 · 폼 (2단계, 2026-12-15) | 1단계에서 쌓은 API 의 요청 값으로 **입력 폼(변경) · 검색 조건 폼(조회) 둘 다**. 폼 방식은 **직접 useState · react-hook-form + zod** 두 가지를 탭으로 고른다. 화면 상태 관리는 **createSlice · create(zustand) · createContext + useContext · Redux Toolkit + React Query · useQuery(React Query 만)** 다섯 가지를 모두 만들어 탭으로 고른다. URL 쿼리 동기화는 **Next.js**(`next/navigation`). 서버 검증 오류는 일반 예시 `{ errors: [{ field, message }] }` 모양, 키 이름은 설정에서 바꾼다. 값 제약은 Swagger 검증 키워드에서 가져온다 |
 | 상태 · 폼 폴더 구조 (C단계, 2026-12-21) | 1단계와 같은 구조를 따른다. FSD 는 폼마다 `features/{폼}` 슬라이스(+ `index.ts`), 도메인 폴더형은 1단계 `features/{도메인}/` 의 `forms` · `hooks` · `stores` · `components`(index.ts 는 새로 만들지 않고 더할 줄을 안내), 레이어형은 `src/forms` · `src/hooks/forms` · `src/stores` · `src/components/{도메인}`. `app/store.ts` 는 모든 구조에서 `src/app/store.ts` |
+| UI 컴포넌트 3-A (2026-12-22) | API 를 규칙으로 분석해 화면 종류 · 열을 정하고, 사용자는 화면 설계표에서 고친다 (판단 근거를 보여 줌). 순서는 3-A 목록 · 상세 → 3-B 입력 · 검색 → 3-C 미리 보기. 목록 모양은 표(기본) · 카드 탭으로 고른다 — 위 "실사용 화면 모양"(카드)은 API 테스트 실사용 화면에만 적용. FSD 는 화면마다 `widgets/{화면}` 슬라이스, 실사용 화면 부품은 `entities/api` 로 내려 같이 쓴다. sharedUI 경로는 3단계 ⚙ 설정에 따로 둔다 |
 | 폴더 구조 고르기 (D단계, 2026-12-21) | **처음 열 때 창으로 한 번** 고르고(이미 설정을 저장한 사용자도 한 번), 값은 **프레임 공통 키** `project:structure` 하나 — 모든 단계가 따른다. 바꾸는 곳: 헤더 "구조" 버튼(같은 창) · 각 단계 출력 패널 칩 · 1단계 ⚙ |
 
 ## 하지 않기로 한 것

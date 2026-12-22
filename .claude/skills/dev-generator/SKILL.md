@@ -14,6 +14,7 @@ description: 개발 자동화 프레임(dev-generator) 저장소에서 기능을
 | FSD 계층 규칙 · 폴더 | `docs/architecture.md` (폴더 절) |
 | API 생성 규칙 (`src/features/api-codegen`, `src/entities/api`) | `docs/api-generator.md` |
 | 상태 · 폼 생성 규칙 (`src/features/form-codegen`) | `docs/form-generator.md` |
+| UI 컴포넌트 생성 규칙 (`src/features/component-codegen`, 분석기 `src/entities/api/lib/uiPlan.ts`) | `docs/component-generator.md` |
 | Swagger 변환 · 게이트 (`src/features/swagger-import`, `src/pages/swagger`, `scripts/gate.mjs`) | `docs/swagger-gate.md` |
 | 검증 · API 테스트 (`scripts/verify*.mjs`, `src/features/api-test`, `src/pages/api-test`) | `docs/testing.md` |
 | 정해진 방향 · 제약 | `docs/decisions.md` |
