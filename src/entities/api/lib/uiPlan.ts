@@ -106,6 +106,8 @@ export interface ScreenAnalysis {
   detail?: { fnName: string; param: string; field: string };
   /** 검색 조건 바 후보 (목록 위 검색 조건 — 2단계 검색 조건 폼이 실제 입력칸을 정한다) */
   search: SearchHint[];
+  /** 화면 값으로 바꿀 원본의 구조 — 목록은 행, 상세는 응답 객체 (L5 경계값 점검의 예시 값) */
+  source?: Shape;
 }
 
 /* ───────────────────────── 이름 규칙 (팀 관례에 맞게 늘린다) ───────────────────────── */
@@ -332,6 +334,7 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       shape: shown <= MAX_COLUMNS ? 'table' : 'cards',
       detail,
       search: searchHints(api.params, skip),
+      source: item,
     };
   }
   const obj = unwrap(root).shape;
@@ -339,7 +342,7 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
     const path = api.params.filter((p) => p.in === 'path' && p.name.trim());
     why.push(path.length ? `경로 파라미터 ${path.map((p) => p.name).join(', ')} + 객체 응답 → 상세 화면` : '객체 응답 → 상세 화면 (항목 : 값)');
     const fields = fieldsOf(obj);
-    return { kind: 'detail', why, rowsKey: null, pageStart: 1, paging: 'none', idKey: undefined, fields, columns: defaultColumns('detail', fields), shape: 'cards', search: [] };
+    return { kind: 'detail', why, rowsKey: null, pageStart: 1, paging: 'none', idKey: undefined, fields, columns: defaultColumns('detail', fields), shape: 'cards', search: [], source: obj };
   }
   return none(['응답이 값 하나 · 키가 자유로운 객체라 목록 · 상세로 나누지 않습니다.']);
 }

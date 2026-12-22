@@ -275,6 +275,29 @@ let checks = 0;
   eq('빈 썸네일 → null', pv.thumbnailUrl, null);
 }
 
+/* ───────── 2-1) L5 경계값 점검 파일 실행 — 폴더 구조 하나(FSD)의 모든 L5 목록 · 상세 조합이 빈 배열을 돌려주는지 ───────── */
+{
+  let ran = 0;
+  for (const c of cases.filter((x) => x.structure === 'fsd' && x.level === 5)) {
+    const f = c.files.find((x) => x.path.endsWith('.view.check.ts'));
+    if (!f) {
+      if (c.kind === 'list' || c.kind === 'detail') fails.push(`경계값 │ ${c.name}: .view.check.ts 가 없음`);
+      continue;
+    }
+    const outfile = join(out, 'run', `chk-${c.dir.split(/[\\/]/).pop()}.mjs`);
+    await build({ entryPoints: [join(c.dir, f.path)], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error' });
+    const m = await import(pathToFileURL(outfile).href);
+    const fn = Object.entries(m).find(([k, v]) => k.startsWith('check') && typeof v === 'function');
+    const cs = Object.entries(m).find(([k]) => k.endsWith('ViewCases'))?.[1] ?? [];
+    if (!fn) fails.push(`경계값 │ ${c.name}: check… 함수가 없음`);
+    else for (const x of fn[1]()) fails.push(`경계값 │ ${c.name}: ${x}`);
+    if (cs.length < 2) fails.push(`경계값 │ ${c.name}: 경우가 예시 하나뿐`);
+    ran++;
+  }
+  checks += ran;
+  console.log(`   · L5 경계값 점검 파일 ${ran}개 실행`);
+}
+
 /* ───────── 3) 입력 · 검색 화면 모양 (생성 코드 글자) ───────── */
 {
   const has = (name, ok) => {
@@ -298,4 +321,4 @@ if (fails.length) {
   for (const f of fails.slice(0, 40)) console.error(`     - ${f}`);
   process.exit(1);
 }
-console.log(`   ✔ UI 컴포넌트 화면 분석 · 계층 규칙 · 뷰모델 실행 · 입력 · 검색 화면 검사 ${checks}개 통과 (빈 값 · 0 · 모르는 코드 · 날짜 표기 · 페이지 칸 빼기).`);
+console.log(`   ✔ UI 컴포넌트 화면 분석 · 계층 규칙 · 뷰모델 실행 · 입력 · 검색 화면 · L5 경계값 점검 검사 ${checks}개 통과 (빈 값 · 0 · 모르는 코드 · 날짜 표기 · 페이지 칸 빼기).`);

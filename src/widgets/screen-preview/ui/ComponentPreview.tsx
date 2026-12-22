@@ -1,0 +1,102 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useMemo, useReducer, useRef, useState } from 'react';
+import { Provider as ReduxProvider } from 'react-redux';
+import { analyzeScreen } from '@/entities/api';
+import type { ComponentInput, ComponentSettings } from '@/features/component-codegen';
+import type { PreviewProps } from '@/shared/lib/generator';
+import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
+import { buildComponentPreview, COMPONENT_SCENARIOS } from '../model/buildComponentPreview';
+import type { PreviewScenario } from '../model/runtime';
+import { Boundary, ExchangeList } from './parts';
+
+/**
+ * UI 컴포넌트 미리 보기 — 생성된 목록 · 상세 · 입력 화면을 실제로 그린다.
+ * 요청은 목 서버(응답 예시), 시나리오로 느린 응답(로딩) · 500 · 네트워크 오류(오류 + 다시 시도)를 본다.
+ */
+export function ComponentPreview({ input, settings, level, variants, result }: PreviewProps<ComponentInput, ComponentSettings>) {
+  const [scenario, setScenario] = useState<PreviewScenario>('ok');
+  const [nonce, setNonce] = useState(0);
+  const [alerts, setAlerts] = useState<string[]>([]);
+  const [, tick] = useReducer((x: number) => x + 1, 0);
+  const tickRef = useRef(tick);
+  tickRef.current = tick;
+  const kind = input.api ? analyzeScreen(input.api).kind : 'none';
+  const scenarios = COMPONENT_SCENARIOS.filter((s) => !s.form || kind === 'form');
+  const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
+
+  const built = useMemo(() => {
+    try {
+      return {
+        rt: buildComponentPreview({
+          input,
+          settings,
+          level,
+          variants,
+          files: result.files,
+          scenario: sc,
+          onChange: () => queueMicrotask(() => tickRef.current()),
+          onAlert: (m) => setAlerts((a) => [...a, m]),
+        }),
+      };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+    // nonce: "처음부터" 로 다시 만든다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input, settings, level, variants, result, sc, nonce]);
+
+  const rt = built.rt;
+  if (!rt) return <Notice tone="error" items={[`미리 보기를 만들지 못했습니다: ${built.error}`]} />;
+  const View = rt.View;
+  const screen = rt.store ? (
+    <ReduxProvider store={rt.store}>
+      <View {...rt.props} />
+    </ReduxProvider>
+  ) : (
+    <View {...rt.props} />
+  );
+  const shownProps = Object.entries(rt.props).filter(([k]) => k !== 'onSelect');
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="w-16 shrink-0 text-2xs text-gray-500">목 서버</span>
+        <ChipGroup options={scenarios.map(({ value, label }) => ({ value, label }))} value={sc} onChange={setScenario} />
+      </div>
+      <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
+        <li>※ 같은 레벨의 1단계 코드{rt.formFiles ? ` · 2단계 코드(${rt.formFiles}개 — ${input.flavor} · ${input.store})` : ''}와 함께 브라우저에서 실행합니다. 요청은 목 서버로 가고, 응답은 API 의 응답 예시입니다.</li>
+        {shownProps.length > 0 && (
+          <li>
+            ※ 화면 props: <code className="font-mono break-all">{shownProps.map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' · ')}</code> ("실행 테스트" 저장값, 없으면 필수 값만 예시로)
+          </li>
+        )}
+        <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 여러 행 · 페이지를 보려면 "실행 테스트" 에서 받은 응답을 응답 예시로 저장하세요.</li>
+        {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보입니다.</li>}
+      </ul>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semi text-gray-700">
+          실제 화면 — <code className="font-mono">{rt.name}</code>
+        </span>
+        <ToolButton
+          mode="tertiary"
+          onClick={() => {
+            setAlerts([]);
+            setNonce((n) => n + 1);
+          }}
+        >
+          처음부터
+        </ToolButton>
+      </div>
+
+      <div className="min-h-[120px] rounded-xl border-2 border-blue-600 bg-white p-4">
+        <Boundary key={`${nonce}-${sc}-${level}-${JSON.stringify(variants)}`}>
+          <QueryClientProvider client={rt.client}>{screen}</QueryClientProvider>
+        </Boundary>
+      </div>
+
+      {alerts.length > 0 && <Notice items={alerts.map((a) => `알림: ${a}`)} />}
+      <ExchangeList exchanges={rt.exchanges} empty="아직 보낸 요청이 없습니다." />
+    </div>
+  );
+}

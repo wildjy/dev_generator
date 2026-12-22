@@ -1,24 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Component, type ReactNode, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { Provider as ReduxProvider } from 'react-redux';
 import { loadSavedTestValues } from '@/entities/api';
 import { type FormInput, type FormSettings, generateForm, withTestValues } from '@/features/form-codegen';
 import { STORAGE_KEY } from '@/shared/config/storage';
 import { onSaved } from '@/shared/lib/io';
-import { ChipGroup, cn, Input, Notice, Toggle, ToolButton } from '@/shared/ui';
+import { ChipGroup, Input, Notice, Toggle, ToolButton } from '@/shared/ui';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { buildFormPreview, PREVIEW_SCENARIOS, type PreviewScenario } from '../model/buildFormPreview';
-
-/** 그리다 난 오류를 화면 안에 보여 준다 (프레임 전체가 멈추지 않게) */
-class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-  render() {
-    return this.state.error ? <Notice tone="error" items={[`화면을 그리다 오류가 났습니다: ${this.state.error.message}`]} /> : this.props.children;
-  }
-}
+import { Boundary, ExchangeList } from './parts';
 
 /** sessionStorage 의 미리 보기 임시 저장(L5 작성 중 값 · 마지막 검색 조건) 지우기 */
 const clearDrafts = () => {
@@ -163,27 +153,7 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
 
       {alerts.length > 0 && <Notice items={alerts.map((a) => `alert: ${a}`)} />}
 
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semi text-gray-700">요청 기록 ({rt.exchanges.length})</span>
-        {rt.exchanges.length === 0 ? (
-          <span className="text-2xs text-gray-400">아직 보낸 요청이 없습니다. 화면에서 입력하고 제출 · 검색해 보세요.</span>
-        ) : (
-          <ol className="flex flex-col gap-1.5">
-            {rt.exchanges.map((x, i) => (
-              <li key={i} className="rounded-lg border border-grayBlue-100 px-3 py-2 text-2xs">
-                <div className="flex flex-wrap items-center gap-2 font-mono">
-                  <b>{x.method}</b>
-                  <span className="break-all">{x.url}</span>
-                  <span className={cn('ml-auto font-semi', x.failed || (x.status ?? 0) >= 400 ? 'text-red-600' : x.status ? 'text-green-700' : 'text-gray-400')}>
-                    {x.failed ? x.failed : x.status ? `${x.status} ${x.statusText ?? ''} · ${x.ms}ms` : '대기 중…'}
-                  </span>
-                </div>
-                {x.reqBody && <pre className="mt-1 max-h-40 overflow-auto rounded bg-gray-50 p-2 font-mono whitespace-pre-wrap break-all">{x.reqBody}</pre>}
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+      <ExchangeList exchanges={rt.exchanges} empty="아직 보낸 요청이 없습니다. 화면에서 입력하고 제출 · 검색해 보세요." />
     </div>
   );
 }

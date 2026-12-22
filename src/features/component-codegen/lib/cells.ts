@@ -57,7 +57,8 @@ export function plainExpr(v: string, acc: FieldAccess): string {
     return n ? `${v}?.join(', ') ?? '-'` : `${v}.join(', ')`;
   }
   if (sh.kind === 'object' || sh.kind === 'record') return n ? `${v} == null ? '-' : JSON.stringify(${v})` : `JSON.stringify(${v})`;
-  return `${v} == null ? '-' : String(${v})`;
+  // 모르는 구조 — 객체면 JSON 글자로 (String 은 [object Object])
+  return `${v} == null ? '-' : typeof ${v} === 'object' ? JSON.stringify(${v}) : String(${v})`;
 }
 
 /** 표시 규칙에서 쓰는 이름 (화면 · 표시 규칙 · 뷰모델이 같이 쓴다) */

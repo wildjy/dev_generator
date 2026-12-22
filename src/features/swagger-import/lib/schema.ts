@@ -1,7 +1,10 @@
 /** 스키마 → 구조(Shape) · 예시 값 ($ref · allOf · oneOf/anyOf · nullable · enum · 배열) */
-import { type Field, infer, pascalCase, type Shape, type ValueRules } from '@/entities/api';
+import { exampleFromShape, type Field, infer, pascalCase, type Shape, type ValueRules } from '@/entities/api';
 import type { Json } from '../model/types';
 import { MAX_DEPTH } from '../model/constants';
+
+// 예시 값은 entities/api 로 옮김 (UI 컴포넌트도 씀) — 이 슬라이스 안의 기존 import 는 그대로
+export { exampleFromShape };
 
 export const refName = (ref: string) => ref.split('/').pop() ?? '';
 /** DTO / Dto 꼬리 제거, 식별자로 쓸 수 있게 정리 */
@@ -190,28 +193,3 @@ export function dedupeUnion(options: Shape[]): Shape {
   return out.length === 1 ? out[0] : { kind: 'union', options: out };
 }
 
-/** 구조 → 예시 JSON 값 (목 서버 · 테스트 · 예시 칸 표시용) */
-export function exampleFromShape(s: Shape, key = ''): unknown {
-  switch (s.kind) {
-    case 'prim':
-      if (s.example !== undefined && s.example !== null && typeof s.example === s.t) return s.example;
-      if (s.enum?.length) return s.enum[0];
-      if (s.t === 'number') return 0;
-      if (s.t === 'boolean') return true;
-      return /date|At$|time/i.test(key) ? '2025-01-01T00:00:00.000Z' : key || 'string';
-    case 'null':
-      return null;
-    case 'unknown':
-      return {};
-    case 'array':
-      return [exampleFromShape(s.item, key)];
-    case 'union': {
-      const first = s.options.find((o) => o.kind !== 'null') ?? s.options[0];
-      return exampleFromShape(first, key);
-    }
-    case 'object':
-      return Object.fromEntries(s.fields.map((f) => [f.key, exampleFromShape(f.shape, f.key)]));
-    case 'record':
-      return { key: exampleFromShape(s.value, 'value') };
-  }
-}

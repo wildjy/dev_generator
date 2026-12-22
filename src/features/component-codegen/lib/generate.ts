@@ -10,6 +10,7 @@ import {
   argsFor,
   buildSpec,
   defaultApiSettings,
+  exampleFromShape,
   type FieldAccess,
   ind,
   jsxText,
@@ -377,6 +378,80 @@ function viewModelFile(c: Ctx, k: Kit, u: Uses, fields: ViewField[]): OutputFile
   ]);
 }
 
+/**
+ * L5 뷰모델 경계값 점검 — 비어 있는 값 · 0 · 모르는 코드 · 날짜 아님에서도 toView 가 화면 값을 만드는지.
+ * 테스트 도구 없이 도는 함수 하나 (vitest · jest 에서는 expect(check…()).toEqual([])). 원본 예시는 응답 구조(예시 값)에서.
+ */
+function viewCheckFile(c: Ctx, fields: ViewField[]): OutputFile | null {
+  const src = c.a.source;
+  if (!src || !c.files.model) return null;
+  const p = c.files.model.replace(/\.ts$/, '.check.ts');
+  const from = './' + c.files.model.split('/').pop()!.replace(/\.ts$/, '');
+  const base = c.n.row;
+  const check = `check${c.n.view}`;
+  const cases: string[] = [];
+  const add = (name: string, path: string[], value: string) => cases.push(`  { name: ${quote(name)}, src: edit(${JSON.stringify(path)}, ${value}) },`);
+  c.cols.forEach((col, i) => {
+    if (!fields[i]) return;
+    const acc = col.acc;
+    const path = acc.path.map((x) => x.key);
+    const sh = acc.shape;
+    const t = sh.kind === 'prim' ? sh.t : null;
+    if (acc.nullable) add(`${col.label} 비어 있음`, path, 'null');
+    if (col.plan.role === 'status' && col.plan.options.length && (t === 'string' || t === 'number')) add(`${col.label} 모르는 코드`, path, t === 'number' ? '-999' : "'UNKNOWN_CODE'");
+    if (t === 'number') add(`${col.label} 0`, path, '0');
+    if (t === 'boolean') add(`${col.label} 거짓`, path, 'false');
+    if (t === 'string' && col.plan.role === 'date') add(`${col.label} 날짜 아님`, path, "'not-a-date'");
+    else if (t === 'string' && !acc.nullable && col.plan.role !== 'status') add(`${col.label} 빈 글자`, path, "''");
+  });
+  const example = JSON.stringify(exampleFromShape(src), null, 2).split('\n');
+  return file(p, [
+    `/** ${c.n.comp} 뷰모델 경계값 점검 — 비어 있는 값 · 0 · 모르는 코드 · 날짜 아님에서도 ${c.n.toView} 가 화면 값을 만드는지 */`,
+    `import { ${c.n.toView}, type ${base} } from '${from}';`,
+    '',
+    '/** 원본 예시 (응답 구조의 예시 값) */',
+    `const base: ${base} = ${example[0]}`,
+    ...example.slice(1).map((l, i, a) => (i === a.length - 1 ? `${l};` : l)),
+    '',
+    '/** 예시를 복사해 한 값만 바꾼다 (경로 = 필드 키들) */',
+    `function edit(path: string[], value: unknown): ${base} {`,
+    '  const src = structuredClone(base) as unknown as Record<string, unknown>;',
+    '  let o = src;',
+    '  for (const k of path.slice(0, -1)) o = (o[k] ??= {}) as Record<string, unknown>;',
+    '  o[path[path.length - 1]] = value;',
+    `  return src as unknown as ${base};`,
+    '}',
+    '',
+    `export const ${c.n.camel}ViewCases: { name: string; src: ${base} }[] = [`,
+    "  { name: '예시 값', src: base },",
+    ...cases,
+    '];',
+    '',
+    "const BROKEN = /undefined|NaN|\\[object Object\\]|Invalid Date/;",
+    '',
+    '/**',
+    ` * 모든 경우를 돌려 깨진 화면 값을 모은다 — 빈 배열이면 통과.`,
+    ` *   vitest · jest: expect(${check}()).toEqual([])  ·  개발 중: console.table(${check}())`,
+    ' */',
+    `export function ${check}(): string[] {`,
+    '  const fails: string[] = [];',
+    `  for (const k of ${c.n.camel}ViewCases) {`,
+    '    try {',
+    `      const view = ${c.n.toView}(k.src) as unknown as Record<string, unknown>;`,
+    '      for (const [key, v] of Object.entries(view)) {',
+    "        if (v === undefined) fails.push(`${k.name}: ${key} 가 undefined`);",
+    "        else if (typeof v === 'string' && BROKEN.test(v)) fails.push(`${k.name}: ${key} = \"${v}\"`);",
+    "        else if (v && typeof v === 'object' && 'label' in v && !(v as { label: unknown }).label) fails.push(`${k.name}: ${key} 의 라벨이 비었습니다`);",
+    '      }',
+    '    } catch (e) {',
+    "      fails.push(`${k.name}: 오류 ${(e as Error).message}`);",
+    '    }',
+    '  }',
+    '  return fails;',
+    '}',
+  ]);
+}
+
 /* ───────────────────────── 목록 ───────────────────────── */
 
 const TABLE = {
@@ -664,6 +739,8 @@ function listL2(c: Ctx): OutputFile[] {
   const out = [fixSharedImports(c, k, c.files.view, code)];
   if (c.level === 3 && modelFile) out.push(displayFile(c, k, u));
   if (L4 && modelFile) out.push(viewModelFile(c, k, u, vfields));
+  const chk = c.level >= 5 && modelFile ? viewCheckFile(c, vfields) : null;
+  if (chk) out.push(chk);
   return out;
 }
 
@@ -784,6 +861,8 @@ function detailFiles(c: Ctx): OutputFile[] {
   const files = [out];
   if (c.level === 3 && modelFile) files.push(displayFile(c, k, u));
   if (L4 && modelFile) files.push(viewModelFile(c, k, u, vfields));
+  const chk = c.level >= 5 && modelFile ? viewCheckFile(c, vfields) : null;
+  if (chk) files.push(chk);
   return files;
 }
 
@@ -884,3 +963,45 @@ export function generateComponent(input: ComponentInput, settings: ComponentSett
   if (c.select === null && input.linkDetail && input.detail && c.a.kind === 'list') c.warnings.push(`상세로 넘길 ${input.detail.field} 가 목록 행에 없어 행 누르기(onSelect)를 만들지 않았습니다.`);
   return { files, warnings: c.warnings };
 }
+
+/* ───────────────────────── 미리 보기 props ───────────────────────── */
+
+/**
+ * 미리 보기에서 화면에 넘길 props — 조회 조건 · enabled 조건 (페이지 · 크기는 화면이 정하므로 없음).
+ * 값은 saved(API 테스트 저장값)에서, 없으면 필수 값만 예시로 채운다 (숫자 1 · 선택지 첫째 · 글자 'test'). 검색 조건 화면은 enabled 조건만.
+ */
+export function previewProps(input: ComponentInput, settings: ComponentSettings, level: Level, variants: Variants, saved: Record<string, string>, structure?: StructureId): Record<string, unknown> {
+  if (!input.api) return {};
+  const a = analyzeScreen(input.api);
+  if (a.kind === 'form' || a.kind === 'none') return {};
+  const c = makeCtx(input, settings, level, variants, structure);
+  const g = c.spec.enabledBy;
+  if (a.kind === 'list' && input.withSearch && input.form) return g ? { [g]: 'test' } : {};
+  const rows = [...c.spec.pathParams, ...c.spec.queryParams, ...(c.spec.bodyMode === 'rows' ? c.spec.bodyRows : [])];
+  const valueOf = (name: string, required: boolean): unknown => {
+    const row = rows.find((r) => r.name === name);
+    const raw = saved[name];
+    if (raw !== undefined && raw !== '') return row?.type === 'number' ? Number(raw) : row?.type === 'boolean' ? raw === 'true' : raw;
+    if (!required) return undefined;
+    if (row?.enum?.length) return row.enum[0];
+    return row?.type === 'number' ? 1 : row?.type === 'boolean' ? false : 'test';
+  };
+  const out: Record<string, unknown> = {};
+  for (const p of callOf(c).props) {
+    if (p.name === g) out[p.name] = 'test';
+    else if (p.name === 'params') {
+      const own = new Set([c.a.pageParam?.name, c.a.sizeParam?.name]);
+      out.params = Object.fromEntries(rows.filter((r) => !own.has(r.name)).map((r) => [r.name, valueOf(r.name, r.required)]).filter(([, v]) => v !== undefined));
+    } else {
+      const v = valueOf(p.name, !p.optional);
+      if (v !== undefined) out[p.name] = v;
+    }
+  }
+  return out;
+}
+
+/** 미리 보기로 그릴 컴포넌트 — 검색 조건이 있으면 {목록}WithSearch, 아니면 이름 그대로 */
+export const previewComponent = (input: ComponentInput) => {
+  const name = pascalCase(input.name) || 'Screen';
+  return input.api && analyzeScreen(input.api).kind === 'list' && input.withSearch && input.form ? `${name}WithSearch` : name;
+};

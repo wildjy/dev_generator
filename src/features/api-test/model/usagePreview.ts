@@ -12,27 +12,13 @@ import type { ComponentType } from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
-import * as SharedBadge from '@/shared/ui/sharedUI/Badge';
-import * as SharedButton from '@/shared/ui/sharedUI/Button';
-import * as SharedTextInput from '@/shared/ui/sharedUI/Input/TextInput';
-import * as SharedLoading from '@/shared/ui/sharedUI/Loading';
-import * as SharedNoData from '@/shared/ui/sharedUI/NoData';
-import * as SharedPagination from '@/shared/ui/sharedUI/Pagination/Pagination';
 import { defaultValue, entryName, mutationVars, paramsObj, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
-import { SHARED_UI_PARTS, type UsageFlavor, usageViews } from '../lib/usage';
+import { type UsageFlavor, usageViews } from '../lib/usage';
+import { sharedUiExternals } from '../lib/sharedModules';
 import { PAGES } from '../lib/paged';
 import { createEnv } from './env';
 import type { Exchange, Scenario } from './types';
-
-const SHARED_MODULES: Record<string, unknown> = {
-  Badge: SharedBadge,
-  Button: SharedButton,
-  'Input/TextInput': SharedTextInput,
-  Loading: SharedLoading,
-  NoData: SharedNoData,
-  'Pagination/Pagination': SharedPagination,
-};
 
 export interface PreviewOptions {
   files: OutputFile[];
@@ -154,8 +140,7 @@ export function buildPreview(o: PreviewOptions): Preview {
     });
   });
 
-  const root = (o.settings.sharedUiPath?.trim() || '@/shared/ui/sharedUI').replace(/\/+$/, '');
-  const sharedExternals = Object.fromEntries(Object.values(SHARED_UI_PARTS).map((p) => [`${root}/${p.from}`, SHARED_MODULES[p.from]]));
+  const sharedExternals = sharedUiExternals(o.settings.sharedUiPath);
   const loader = makeLoader(
     [...o.files, ...extra],
     o.settings,
