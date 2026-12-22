@@ -11,7 +11,7 @@ import type { OutputFile } from '@/shared/lib/generator';
 import { pathOf, structureOf, type StructureId } from '@/shared/config/structure';
 import { importSpec, resolveSpec } from '@/shared/lib/modulePath';
 import { idOf, ind, jsonPre, listBlock, listOf, MAX_ITEMS, objectBlock, primOf, type Prim, prop, totalOf } from '@/entities/api';
-import { type Kit, kitOf, sharedUiImports, type UsageFlavor } from './kit';
+import { type Kit, kitOf, sharedUiImports, type UsageFlavor } from '@/entities/api';
 
 export interface UsageView {
   /** 화면 종류 */

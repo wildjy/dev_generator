@@ -1,0 +1,812 @@
+/**
+ * UI 컴포넌트(3단계) 생성 — 목록 · 상세 화면.
+ *   L1 한 파일(API 함수를 useQuery 로) · L2 1단계 훅 + 열 정의 + 로딩 · 오류 · 빈 화면 · 페이지 번호
+ *   L3 표시 규칙 파일(라벨 · 배지 색 맵, 표기) · L4 뷰모델(순수 함수, satisfies 맵) · L5 정렬 · 모바일 카드 · 상세 두 칸
+ * 화면 구조(목록 필드 · 개수 · 페이지 · key)는 생성할 때 응답에서 다시 분석하고(analyzeScreen), 열은 입력의 설계표를 따른다.
+ */
+import {
+  analyzeScreen,
+  argsFor,
+  buildSpec,
+  defaultApiSettings,
+  type FieldAccess,
+  ind,
+  jsxText,
+  type Kit,
+  kitOf,
+  lowerFirst,
+  type ParamRow,
+  pascalCase,
+  positionalArgs,
+  prop,
+  type ScreenAnalysis,
+  sharedUiImports,
+  type Spec,
+  toneOf,
+} from '@/entities/api';
+import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
+import { pathOf, screenPathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
+import { importSpec } from '@/shared/lib/modulePath';
+import { loadStructure } from '@/shared/lib/project';
+import type { ComponentInput, ComponentSettings } from '../model/types';
+import type { KitKind, ShapeKind } from '../model/constants';
+import { accessExpr, newUses, optionKey, plainExpr, quote, richExpr, ruleNames, typePath, type Uses, viewField, type ViewField } from './cells';
+
+const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n' });
+const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2').toLowerCase();
+
+interface Col {
+  key: string;
+  label: string;
+  role: ComponentInput['columns'][number]['role'];
+  plan: ComponentInput['columns'][number];
+  acc: FieldAccess;
+}
+
+interface Ctx {
+  input: ComponentInput;
+  settings: ComponentSettings;
+  level: Level;
+  kitKind: KitKind;
+  shape: ShapeKind;
+  spec: Spec;
+  a: ScreenAnalysis;
+  rule: StructureRule;
+  cols: Col[];
+  n: { comp: string; camel: string; props: string; data: string; row: string; view: string; toView: string };
+  files: { view: string; model: string | null; index: string | null; format: string | null };
+  hookFile: string;
+  apiFile: string;
+  hookFrom: (from: string) => string;
+  apiFrom: (from: string) => string;
+  warnings: string[];
+  /** 행을 누르면 상세로 — 넘길 필드 */
+  select: FieldAccess | null;
+}
+
+function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Level, variants: Variants, structure?: StructureId): Ctx {
+  const api = input.api!;
+  const spec = buildSpec(api, defaultApiSettings(), level);
+  const a = analyzeScreen(api);
+  const rule = structureOf(structure ?? loadStructure());
+  const comp = pascalCase(input.name) || 'Screen';
+  const camel = lowerFirst(comp);
+  const f = kebab(comp);
+  const d = spec.domain;
+  const warnings: string[] = [];
+  const cols: Col[] = [];
+  for (const c of input.columns) {
+    if (!c.show) continue;
+    const acc = a.fields.find((x) => x.key === c.key);
+    if (!acc) {
+      warnings.push(`설계표의 ${c.key} 가 지금 응답 구조에 없어 뺐습니다 — ① 에서 다시 가져오면 설계표가 맞춰집니다.`);
+      continue;
+    }
+    cols.push({ key: c.key, label: c.label.trim() || c.key, role: c.role, plan: c, acc });
+  }
+  const flat = rule.id === 'flat';
+  const hookFile = pathOf(rule, 'queries', { d })!;
+  const apiFile = pathOf(rule, 'api', { d })!;
+  const fill = (p: string) => p.replace(/\{domain\}/g, d);
+  const model = level >= 3 ? screenPathOf(rule, 'model', { f, d, name: `${camel}.${level >= 4 ? 'view' : 'display'}.ts` }) : null;
+  const sel = input.linkDetail && input.detail && a.kind === 'list' ? (a.fields.find((x) => x.key === input.detail!.field && x.path.length === 1) ?? null) : null;
+  return {
+    input,
+    settings,
+    level,
+    kitKind: variants.kit === 'tailwind' ? 'tailwind' : 'sharedui',
+    shape: variants.shape === 'cards' ? 'cards' : 'table',
+    spec,
+    a,
+    rule,
+    cols,
+    n: {
+      comp,
+      camel,
+      props: `${comp}Props`,
+      data: `${comp}Data`,
+      row: a.kind === 'list' ? `${comp}Row` : `${comp}Data`,
+      view: a.kind === 'list' ? `${comp}RowView` : `${comp}View`,
+      toView: a.kind === 'list' ? `to${comp}RowView` : `to${comp}View`,
+    },
+    files: {
+      view: screenPathOf(rule, 'view', { f, d, name: `${comp}.tsx` })!,
+      model,
+      index: screenPathOf(rule, 'index', { f, d }),
+      format: level >= 3 ? screenPathOf(rule, 'format', { f, d }) : null,
+    },
+    hookFile,
+    apiFile,
+    hookFrom: (from) => (flat ? fill(settings.queriesImportPath) : importSpec(rule, from, hookFile)),
+    apiFrom: (from) => (flat ? fill(settings.apiImportPath) : importSpec(rule, from, apiFile)),
+    warnings,
+    select: sel,
+  };
+}
+
+/* ───────────────────────── 인자 · props ───────────────────────── */
+
+interface Call {
+  /** props 줄 (이름 · 타입 · 선택) */
+  props: { name: string; type: string; optional: boolean; doc?: string }[];
+  /** 훅 · 함수에 넘길 식 */
+  args: string[];
+  /** 페이지 번호 상태가 필요 */
+  page: boolean;
+  /** L1 enabled 조건 (조회 조건 인자) */
+  gate: string;
+}
+
+const conv = (p: ParamRow | undefined, expr: string) => (p?.type === 'string' ? `String(${expr})` : expr);
+
+/** 훅(L2+) · API 함수(L1) 인자 — 페이지 · 크기는 화면이 정하고, 나머지는 props 로 받는다 */
+function callOf(c: Ctx): Call {
+  const s = c.spec;
+  const a = c.a;
+  const pageName = a.pageParam?.name;
+  const sizeName = a.sizeParam?.name;
+  const callee = c.level === 1 ? s.fnName : s.hookName;
+  const gateArg = s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : [];
+  const out: Call = { props: [], args: [], page: !!pageName, gate: '' };
+  const sub = (name: string) => (name === pageName ? conv(a.pageParam, 'page') : name === sizeName ? conv(a.sizeParam, 'PAGE_SIZE') : undefined);
+  if (c.level === 1) {
+    positionalArgs(s).forEach((arg, i) => {
+      const x = sub(arg.name);
+      if (x) out.args.push(x);
+      else {
+        out.props.push({ name: arg.name, type: `Parameters<typeof ${callee}>[${i}]`, optional: arg.optional, doc: arg.desc });
+        out.args.push(arg.name);
+      }
+    });
+    if (s.enabledBy) {
+      out.props.push({ name: s.enabledBy, type: 'string', optional: false, doc: '조회 조건 (비어 있으면 요청하지 않는다)' });
+      out.gate = s.enabledBy;
+    }
+    return out;
+  }
+  if (c.level <= 3) {
+    positionalArgs(s, gateArg).forEach((arg, i) => {
+      const x = sub(arg.name);
+      if (x) out.args.push(x);
+      else {
+        out.props.push({ name: arg.name, type: `Parameters<typeof ${callee}>[${i}]`, optional: arg.optional, doc: arg.desc });
+        out.args.push(arg.name);
+      }
+    });
+    return out;
+  }
+  // L4+: Params 객체 하나 (+ enabled 조건)
+  argsFor(s, gateArg).forEach((arg, i) => {
+    if (arg.name === 'params' && (pageName || sizeName)) {
+      const omit = [pageName, sizeName].filter((x): x is string => !!x);
+      const rest = [...s.pathParams, ...s.queryParams, ...(s.bodyMode === 'rows' ? s.bodyRows : [])].filter((r) => !omit.includes(r.name));
+      const fill = omit.map((nm) => (sub(nm) === nm ? nm : `${nm}: ${sub(nm)}`)).join(', ');
+      if (rest.length) {
+        out.props.push({ name: 'params', type: `Omit<NonNullable<Parameters<typeof ${callee}>[${i}]>, ${omit.map(quote).join(' | ')}>`, optional: false, doc: '조회 조건 (페이지는 화면이 정한다)' });
+        out.args.push(`{ ...params, ${fill} }`);
+      } else out.args.push(`{ ${fill} }`);
+      return;
+    }
+    out.props.push({ name: arg.name, type: `Parameters<typeof ${callee}>[${i}]`, optional: arg.optional, doc: arg.desc });
+    out.args.push(arg.name);
+  });
+  return out;
+}
+
+/** props 인터페이스 · 컴포넌트 인자 */
+function propsOf(c: Ctx, call: Call, extra: { name: string; type: string; optional: boolean; doc?: string }[]) {
+  const all = [...call.props, ...extra];
+  if (!all.length) return { decl: [] as string[], sig: '' };
+  return {
+    decl: [`export interface ${c.n.props} {`, ...all.flatMap((p) => [...(p.doc ? [`  /** ${p.doc.replace(/\*\//g, '* /')} */`] : []), `  ${p.name}${p.optional ? '?' : ''}: ${p.type};`]), '}', ''],
+    sig: `{ ${all.map((p) => p.name).join(', ')} }: ${c.n.props}`,
+  };
+}
+
+/* ───────────────────────── 공통 조각 ───────────────────────── */
+
+const PAGE_START = (c: Ctx) => c.a.pageStart;
+/** 화면 페이지(1부터) ↔ 요청 페이지 */
+const shownPage = (c: Ctx) => (PAGE_START(c) === 1 ? 'page' : `page - ${PAGE_START(c)} + 1`);
+const goPage = (c: Ctx) => (to: string) => `setPage(${PAGE_START(c) === 1 ? to : `${to} + ${PAGE_START(c) - 1}`})`;
+
+/** 응답의 행 배열 식 */
+const rowsExpr = (c: Ctx, data: string) => (c.a.rowsKey ? prop(data, c.a.rowsKey) : data);
+const rowsType = (c: Ctx, data: string) => (c.a.rowsKey ? `${data}[${quote(c.a.rowsKey)}][number]` : `${data}[number]`);
+
+/** 응답 데이터 타입 — 1단계 API 함수의 반환 (훅은 L4+ 에서 select 용 제네릭이라 ReturnType 으로는 unknown) */
+const dataType = (c: Ctx) => `Awaited<ReturnType<typeof ${c.level <= 2 ? c.spec.fnName : `${c.spec.apiObj}.${c.spec.fnName}`}>>`;
+/** API 함수(L2 이하) · API 객체(L3+) 이름 — 1단계 genApi 와 같은 규칙 */
+const apiName = (c: Ctx) => (c.level <= 2 ? c.spec.fnName : c.spec.apiObj);
+/** 화면 파일에서 API 객체 타입 가져오기 (L2~3 — L4+ 는 뷰모델 파일이 가져온다) */
+const apiTypeImport = (c: Ctx) => [`import type { ${apiName(c)} } from '${c.apiFrom(c.files.view)}';`];
+
+/** 전체 페이지 수 식 */
+function totalPagesExpr(c: Ctx): string {
+  if (c.a.totalPagesKey) return `Math.max(1, ${prop('data', c.a.totalPagesKey)})`;
+  return `Math.max(1, Math.ceil(${prop('data', c.a.totalKey!)} / PAGE_SIZE))`;
+}
+
+const ALIGN_RIGHT = new Set(['money', 'number']);
+const colMeta = (col: Col) => `${ALIGN_RIGHT.has(col.role) && col.acc.shape.kind === 'prim' && col.acc.shape.t === 'number' ? ", align: 'right'" : ''}${col.role === 'title' ? ', strong: true' : ''}`;
+
+/** 화면 머리 주석 */
+const docLines = (c: Ctx, what: string, usage: string) => ['/**', ` * ${c.input.description ? `${c.input.description} — ` : ''}${what}`, ` * 사용: ${usage}`, ' */'];
+const usageOf = (c: Ctx, props: { name: string }[]) => `<${c.n.comp}${props.map((p) => ` ${p.name}={…}`).join('')} />`;
+
+/** 값 식 (화면) — L1~2 그대로, L3 역할별 */
+function cellLines(c: Ctx, col: Col, base: string, k: Kit, u: Uses): string[] {
+  const v = accessExpr(base, col.acc);
+  if (c.level <= 2) return [plainExpr(v, col.acc)];
+  return richExpr(v, col.acc, col.plan, k, u, c.a.kind === 'detail');
+}
+
+/** 식 줄 → JSX 자식 */
+const jsxChild = (lines: string[]) => (lines.length === 1 ? [`{${lines[0]}}`] : ['{', ...ind(lines, 2), '}']);
+/** 식 줄 → 화살표 함수 본문 */
+const arrow = (param: string, lines: string[]) => [`(${param}) => ${lines[0]}`, ...lines.slice(1)];
+
+/* ───────────────────────── 표시 규칙 · 뷰모델 · 표기 ───────────────────────── */
+
+const FORMAT_FILE = [
+  '/** 숫자 · 날짜 표기 — 여러 화면이 같이 쓴다 (3단계 UI 컴포넌트) */',
+  '',
+  "/** 천 단위 쉼표 — 비어 있으면 '-' (0 은 0 그대로) */",
+  'export function formatNumber(value: number | null | undefined): string {',
+  "  return value == null ? '-' : value.toLocaleString('ko-KR');",
+  '}',
+  '',
+  "/** YYYY-MM-DD (withTime 이면 HH:mm 까지) — 비어 있으면 '-', 날짜로 읽지 못하면 받은 글자 그대로 */",
+  'export function formatDate(value: string | null | undefined, withTime = false): string {',
+  "  if (!value) return '-';",
+  '  const d = new Date(value);',
+  '  if (Number.isNaN(d.getTime())) return value;',
+  "  const p = (n: number) => String(n).padStart(2, '0');",
+  '  const day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;',
+  '  return withTime ? `${day} ${p(d.getHours())}:${p(d.getMinutes())}` : day;',
+  '}',
+];
+
+/** 선택지 맵 · 라벨 / 색 함수 (keyType = 맵 키 타입 — L3 string | number, L4 응답 타입의 선택지) */
+function ruleBlock(c: Ctx, u: Uses, keyType: (col: Col) => string | null): string[] {
+  const out: string[] = [];
+  for (const col of c.cols) {
+    const r = ruleNames(col.plan);
+    if (!u.rules.has(r.label)) continue;
+    const kt = keyType(col);
+    const opts = col.plan.options;
+    const labelMap = opts.map((o) => `  ${optionKey(o.value)}: ${quote(o.label || String(o.value))},`);
+    const toneMap = opts.map((o) => `  ${optionKey(o.value)}: '${o.tone || toneOf(o.value)}',`);
+    const arg = kt ?? 'string | number';
+    if (kt) {
+      out.push(
+        `/** ${col.label} — 코드 → 라벨 (응답 타입의 선택지를 빠짐없이: 서버에 새 값이 생기면 1단계 타입이 바뀌어 여기서 컴파일 오류) */`,
+        `export const ${r.LABEL} = {`,
+        ...labelMap,
+        `} satisfies Record<${kt}, string>;`,
+        `export const ${r.TONE} = {`,
+        ...toneMap,
+        `} satisfies Record<${kt}, Tone>;`,
+        '',
+        `/** ${col.label} 라벨 — 맵에 없는 값(타입보다 먼저 서버에 생긴 코드)은 받은 값 그대로 */`,
+        `export const ${r.label} = (value: ${arg}): string => (${r.LABEL} as Record<string, string>)[String(value)] ?? String(value);`,
+        `/** ${col.label} 배지 색 — 맵에 없는 값은 회색 */`,
+        `export const ${r.tone} = (value: ${arg}): Tone => (${r.TONE} as Record<string, Tone>)[String(value)] ?? 'gray';`,
+        '',
+      );
+    } else {
+      out.push(
+        `/** ${col.label} — 코드 → 라벨 · 배지 색 */`,
+        `const ${r.LABEL}: Record<string, string> = {`,
+        ...labelMap,
+        '};',
+        `const ${r.TONE}: Record<string, Tone> = {`,
+        ...toneMap,
+        '};',
+        '',
+        `/** ${col.label} 라벨 — 맵에 없는 값(서버에 새로 생긴 코드)은 받은 값 그대로 보여 화면이 깨지지 않게 */`,
+        `export const ${r.label} = (value: ${arg}): string => ${r.LABEL}[String(value)] ?? String(value);`,
+        `/** ${col.label} 배지 색 — 맵에 없는 값은 회색 */`,
+        `export const ${r.tone} = (value: ${arg}): Tone => ${r.TONE}[String(value)] ?? 'gray';`,
+        '',
+      );
+    }
+  }
+  return out;
+}
+
+const TONE_TYPE = ["/** 배지 색 (sharedUI StatusBadge 의 tone 과 같은 이름) */", "export type Tone = 'blue' | 'gray' | 'amber' | 'red';", ''];
+
+/** 표기 함수를 가져오는 줄 (format 파일이 없는 구조는 표시 규칙 파일 안에 둔다) */
+function formatImport(c: Ctx, from: string, u: Uses): string[] {
+  if (!u.format.size) return [];
+  const names = [...u.format].sort().join(', ');
+  const src = c.files.format ? importSpec(c.rule, from, c.files.format) : from === c.files.model ? null : importSpec(c.rule, from, c.files.model!);
+  return src ? [`import { ${names} } from '${src}';`] : [];
+}
+
+/** L3 표시 규칙 파일 */
+function displayFile(c: Ctx, k: Kit, u: Uses): OutputFile {
+  const p = c.files.model!;
+  const own = !c.files.format && u.format.size ? ['', ...FORMAT_FILE.slice(2)] : [];
+  return file(p, [
+    `/** ${c.n.comp} 표시 규칙 — 코드 → 라벨 · 배지 색 (화면은 이 함수로만 글자 · 색을 정한다) */`,
+    ...formatReexport(c, u),
+    '',
+    ...TONE_TYPE,
+    ...(u.toneClass ? [...k.toneClassDecl(), ''] : []),
+    ...ruleBlock(c, u, () => null),
+    ...own,
+  ]);
+}
+/** 표기 함수를 표시 규칙 파일에서 함께 내보낸다 (화면은 표시 규칙 파일 하나만 가져온다) */
+const formatReexport = (c: Ctx, u: Uses) => (c.files.format && u.format.size ? [`export { ${[...u.format].sort().join(', ')} } from '${importSpec(c.rule, c.files.model!, c.files.format)}';`] : []);
+
+/** L4 뷰모델 파일 */
+function viewModelFile(c: Ctx, k: Kit, u: Uses, fields: ViewField[]): OutputFile {
+  const p = c.files.model!;
+  const own = !c.files.format && u.format.size ? ['', ...FORMAT_FILE.slice(2)] : [];
+  const list = c.a.kind === 'list';
+  const base = c.n.row;
+  return file(p, [
+    `/** ${c.n.comp} 뷰모델 — API 값 → 화면 값 (비어 있는 값 · 0 · 모르는 코드는 여기서만 정한다) */`,
+    `import type { ${apiName(c)} } from '${c.apiFrom(p)}';`,
+    ...formatImport(c, p, u),
+    '',
+    '/** 응답 데이터 (1단계 API 함수에서 꺼낸 타입 — 응답 타입이 바뀌면 같이 바뀐다) */',
+    `export type ${c.n.data} = ${dataType(c)};`,
+    ...(list ? ['/** 목록 행 하나 */', `export type ${c.n.row} = ${rowsType(c, c.n.data)};`] : []),
+    '',
+    ...TONE_TYPE,
+    ...(u.toneClass ? [...k.toneClassDecl(), ''] : []),
+    ...ruleBlock(c, u, (col) => typePath(base, col.acc, true)),
+    `/** 화면 값 — 글자는 이미 표기를 마친 값 */`,
+    `export interface ${c.n.view} {`,
+    ...fields.map((f) => `  ${f.name}: ${f.type};`),
+    '}',
+    '',
+    `/** ${list ? '행' : '응답'} → 화면 값 (순수 함수 — 화면 없이 검사할 수 있다) */`,
+    `export function ${c.n.toView}(src: ${base}): ${c.n.view} {`,
+    '  return {',
+    ...fields.map((f) => `    ${f.name}: ${f.make},`),
+    '  };',
+    '}',
+    ...own,
+  ]);
+}
+
+/* ───────────────────────── 목록 ───────────────────────── */
+
+const TABLE = {
+  wrap: '<div className="overflow-x-auto rounded-lg border border-gray-200">',
+  table: '<table className="w-full text-sm">',
+  thead: '<thead className="bg-gray-50 text-left text-xs text-gray-500">',
+  tr: 'border-t border-gray-100',
+  click: 'cursor-pointer hover:bg-gray-50',
+};
+const CARD = 'rounded-lg border border-gray-200 bg-white p-3';
+const DL = 'grid grid-cols-[minmax(4.5rem,8rem)_1fr] gap-x-3 gap-y-1.5 text-sm';
+const thClass = "`px-3 py-2 font-medium ${c.align === 'right' ? 'text-right' : ''}`";
+const tdClass = "`px-3 py-2 ${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.strong ? 'font-semibold text-gray-900' : 'text-gray-700'}`";
+
+/** L1 — 한 파일, 열을 그대로 펼친다 */
+function listL1(c: Ctx): OutputFile[] {
+  const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
+  const u = newUses();
+  const call = callOf(c);
+  const s = c.spec;
+  const sel = c.select;
+  const rowT = `Awaited<ReturnType<typeof ${s.fnName}>>`;
+  const extra = sel ? [{ name: 'onSelect', type: `(${sel.key}: ${typePath('Row', sel)}) => void`, optional: true, doc: `행을 눌렀을 때 — 상세(${c.input.detail!.fnName})로 ${sel.key} 를 넘긴다` }] : [];
+  const pr = propsOf(c, call, extra);
+  const key = c.a.idKey ? prop('row', c.a.idKey) : 'index';
+  const click = sel ? ` onClick={onSelect ? () => onSelect(${prop('row', sel.key)}) : undefined}` : '';
+  const total = c.a.totalKey ? `총 {${prop('data', c.a.totalKey)}}건` : '{rows.length}건';
+  const body =
+    c.shape === 'table'
+      ? [
+          TABLE.wrap,
+          `  ${TABLE.table}`,
+          `    ${TABLE.thead}`,
+          '      <tr>',
+          ...c.cols.map((col) => `        <th scope="col" className="px-3 py-2 font-medium">${jsxText(col.label)}</th>`),
+          '      </tr>',
+          '    </thead>',
+          '    <tbody>',
+          `      {rows.map((row${c.a.idKey ? '' : ', index'}) => (`,
+          `        <tr key={${key}} className="${TABLE.tr}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
+          ...c.cols.map((col) => `          <td className="px-3 py-2">{${cellLines(c, col, 'row', k, u)[0]}}</td>`),
+          '        </tr>',
+          '      ))}',
+          '    </tbody>',
+          '  </table>',
+          '</div>',
+        ]
+      : [
+          '<ul className="flex flex-col gap-2">',
+          `  {rows.map((row${c.a.idKey ? '' : ', index'}) => (`,
+          `    <li key={${key}} className="${CARD}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
+          `      <dl className="${DL}">`,
+          ...c.cols.flatMap((col) => [`        <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `        <dd className="min-w-0 break-words text-gray-900">{${cellLines(c, col, 'row', k, u)[0]}}</dd>`]),
+          '      </dl>',
+          '    </li>',
+          '  ))}',
+          '</ul>',
+        ];
+  const qk = [quote(s.fnName), ...call.args.map((x) => x)].join(', ');
+  const code = [
+    ...(call.page ? ["import { useState } from 'react';"] : []),
+    "import { useQuery } from '@tanstack/react-query';",
+    `import { ${s.fnName} } from '${c.apiFrom(c.files.view)}';`,
+    '@@SHARED@@',
+    '',
+    ...(sel ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
+    ...(c.a.sizeParam ? [`const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    ...pr.decl,
+    ...docLines(c, `목록 화면 (${c.shape === 'table' ? '표' : '카드'})`, usageOf(c, [...call.props, ...extra])),
+    `export function ${c.n.comp}(${pr.sig}) {`,
+    ...(call.page ? [`  const [page, setPage] = useState(${PAGE_START(c)});`] : []),
+    `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`,
+    '',
+    `  if (isLoading) return ${k.loading()};`,
+    '  if (isError)',
+    '    return (',
+    ...ind(k.queryError(), 6),
+    '    );',
+    `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다.')};`,
+    '',
+    `  const rows = ${rowsExpr(c, 'data')};`,
+    ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
+    '  return (',
+    '    <section className="flex flex-col gap-3">',
+    `      ${k.count(total)}`,
+    '      {rows.length === 0 ? (',
+    `        ${k.message('데이터가 없습니다.')}`,
+    '      ) : (',
+    ...ind(body, 8),
+    '      )}',
+    ...(call.page ? ind(k.pagination(shownPage(c), 'totalPages', goPage(c)), 6) : []),
+    '    </section>',
+    '  );',
+    '}',
+  ];
+  return [fixSharedImports(c, k, c.files.view, code)];
+}
+
+const sharedUiImportsFor = (c: Ctx, k: Kit) => (k.flavor === 'sharedui' ? sharedUiImports(k.used, c.settings.sharedUiPath) : []);
+
+/** L2+ — 1단계 훅 + 열 정의 (L3 표시 규칙, L4 뷰모델, L5 정렬 · 모바일 카드) */
+function listL2(c: Ctx): OutputFile[] {
+  const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
+  const u = newUses();
+  const call = callOf(c);
+  const s = c.spec;
+  const L4 = c.level >= 4;
+  const L5 = c.level >= 5;
+  const sel = c.select;
+  const Row = L4 ? c.n.row : 'Row';
+  const arg = L4 ? 'view' : 'row';
+  const argType = L4 ? c.n.view : 'Row';
+  const extra = sel ? [{ name: 'onSelect', type: `(${sel.key}: ${typePath(Row, sel)}) => void`, optional: true, doc: `행을 눌렀을 때 — 상세(${c.input.detail!.fnName})로 ${sel.key} 를 넘긴다` }] : [];
+  const pr = propsOf(c, call, extra);
+
+  // 열 정의 — 화면 값 식은 레벨별 (L4 는 뷰모델 값에서)
+  const vfields: ViewField[] = L4 ? c.cols.map((col) => viewField(col.acc, col.plan, Row, u, false)) : [];
+  const colDefs = c.cols.flatMap((col, i) => {
+    const lines = L4 ? vfields[i].render(`view.${vfields[i].name}`, k, u, false) : cellLines(c, col, 'row', k, u);
+    const sortable = L5 && col.acc.shape.kind === 'prim' && col.acc.shape.t !== 'boolean' && ['title', 'text', 'money', 'number', 'date', 'id', 'status'].includes(col.role);
+    const render = arrow(arg, lines);
+    const doc = c.level >= 3 ? [`  // ${col.key} — ${roleDoc(col)}`] : [];
+    const head = `  { key: ${quote(col.key)}, label: ${quote(col.label)}${colMeta(col)}${sortable ? `, sortValue: (row) => ${accessExpr('row', col.acc)}` : ''}, render: `;
+    return render.length === 1 ? [...doc, `${head}${render[0]} },`] : [...doc, `${head}${render[0]}`, ...ind(render.slice(1), 2), '  },'];
+  });
+
+  const modelFile = c.files.model;
+  const modelSpec = modelFile ? importSpec(c.rule, c.files.view, modelFile) : '';
+  const fromModel: string[] = [];
+  if (L4) fromModel.push(`type ${c.n.row}`, `type ${c.n.view}`, c.n.toView);
+  const key = c.a.idKey ? prop('row', c.a.idKey) : 'index';
+  const click = sel ? ` onClick={onSelect ? () => onSelect(${prop('row', sel.key)}) : undefined}` : '';
+  const rowsVar = L5 ? 'sorted' : 'rows';
+  const viewLine = L4 ? [`const view = ${c.n.toView}(row);`] : [];
+  const each = (open: string[], close: string[]) =>
+    viewLine.length
+      ? [`{${rowsVar}.map((row${c.a.idKey ? '' : ', index'}) => {`, ...ind(viewLine, 2), '  return (', ...ind(open, 4), ...ind(close, 4), '  );', '})}']
+      : [`{${rowsVar}.map((row${c.a.idKey ? '' : ', index'}) => (`, ...ind(open, 2), ...ind(close, 2), '))}'];
+  const th = L5
+    ? [
+        '{columns.map((c) => (',
+        `  <th key={c.key} scope="col" className={${thClass}} aria-sort={sort?.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>`,
+        '    {c.sortValue ? (',
+        '      <button type="button" className="inline-flex items-center gap-1 hover:text-gray-900" onClick={() => toggleSort(c.key)}>',
+        "        {c.label}",
+        "        <span aria-hidden>{sort?.key === c.key ? (sort.desc ? '▼' : '▲') : '↕'}</span>",
+        '      </button>',
+        '    ) : (',
+        '      c.label',
+        '    )}',
+        '  </th>',
+        '))}',
+      ]
+    : ['{columns.map((c) => (', `  <th key={c.key} scope="col" className={${thClass}}>`, '    {c.label}', '  </th>', '))}'];
+  const table = [
+    TABLE.wrap,
+    `  ${TABLE.table}`,
+    `    ${TABLE.thead}`,
+    '      <tr>',
+    ...ind(th, 8),
+    '      </tr>',
+    '    </thead>',
+    '    <tbody>',
+    ...ind(
+      each(
+        [`<tr key={${key}} className="${TABLE.tr}${sel ? ` ${TABLE.click}` : ''}"${click}>`, '  {columns.map((c) => (', `    <td key={c.key} className={${tdClass}}>`, `      {c.render(${arg})}`, '    </td>', '  ))}'],
+        ['</tr>'],
+      ),
+      6,
+    ),
+    '    </tbody>',
+    '  </table>',
+    '</div>',
+  ];
+  const cards = (cls: string) => [
+    `<ul className="${cls}">`,
+    ...ind(
+      each(
+        [
+          `<li key={${key}} className="${CARD}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
+          `  <dl className="${DL}">`,
+          '    {columns.map((c) => (',
+          '      <Fragment key={c.key}>',
+          '        <dt className="text-gray-500">{c.label}</dt>',
+          `        <dd className="min-w-0 break-words text-gray-900">{c.render(${arg})}</dd>`,
+          '      </Fragment>',
+          '    ))}',
+          '  </dl>',
+        ],
+        ['</li>'],
+      ),
+      2,
+    ),
+    '</ul>',
+  ];
+  const body = c.shape === 'cards' ? cards('flex flex-col gap-2') : L5 ? ['<div className="hidden md:block">', ...ind(table, 2), '</div>', ...cards('flex flex-col gap-2 md:hidden')] : table;
+  const useCards = c.shape === 'cards' || L5;
+
+  const total = c.a.totalKey ? `총 {${prop('data', c.a.totalKey)}}건` : `{${rowsVar}.length}건`;
+  const screen = [
+    `  const { data, isLoading, isError, error, refetch } = ${s.hookName}(${call.args.join(', ')});`,
+    ...(L5 ? [`  const sorted = useMemo(() => sortRows(data ? ${rowsExpr(c, 'data')} : [], sort), [data, sort]);`] : []),
+    '',
+    `  if (isLoading) return ${k.loading()};`,
+    '  if (isError)',
+    '    return (',
+    ...ind(k.queryError(), 6),
+    '    );',
+    `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
+    '',
+    ...(L5 ? [] : [`  const rows = ${rowsExpr(c, 'data')};`]),
+    ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
+    '  return (',
+    '    <section className="flex flex-col gap-3">',
+    `      ${k.count(total)}`,
+    `      {${rowsVar}.length === 0 ? (`,
+    `        ${k.message('데이터가 없습니다.')}`,
+    '      ) : (',
+    ...(L5 && c.shape === 'table' ? ['        <>', ...ind(body, 10), '        </>'] : ind(body, 8)),
+    '      )}',
+    ...(call.page ? ind(k.pagination(shownPage(c), 'totalPages', goPage(c)), 6) : []),
+    '    </section>',
+    '  );',
+  ];
+
+  // 쓴 표시 규칙 이름 (L3) — 화면을 다 만든 뒤에 모은다
+  if (c.level === 3) {
+    for (const r of [...u.rules].sort()) fromModel.push(r);
+    if (u.format.size) fromModel.push(...[...u.format].sort());
+  }
+  if (u.toneClass) fromModel.push('TONE_CLASS');
+  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || L5 ? ['useState'] : []), ...(L5 ? ['useMemo'] : [])];
+  const sortBlock = L5
+    ? [
+        '/** 정렬 — 열을 누를 때마다 오름 → 내림 → 끄기 (받은 페이지 안에서만) */',
+        'type Sort = { key: string; desc: boolean } | null;',
+        '',
+        `function sortRows(rows: ${Row}[], sort: Sort): ${Row}[] {`,
+        '  const get = sort && columns.find((c) => c.key === sort.key)?.sortValue;',
+        '  if (!sort || !get) return rows;',
+        '  return [...rows].sort((a, b) => {',
+        '    const x = get(a);',
+        '    const y = get(b);',
+        '    // 빈 값은 늘 뒤로',
+        '    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;',
+        '    const r = x < y ? -1 : x > y ? 1 : 0;',
+        '    return sort.desc ? -r : r;',
+        '  });',
+        '}',
+        '',
+      ]
+    : [];
+  const code = [
+    `import { ${reactNames.join(', ')} } from 'react';`,
+    `import { ${s.hookName} } from '${c.hookFrom(c.files.view)}';`,
+    ...(L4 ? [] : apiTypeImport(c)),
+    ...(fromModel.length ? [`import { ${fromModel.join(', ')} } from '${modelSpec}';`] : []),
+    '@@SHARED@@',
+    '',
+    ...(L4 ? [] : [`type Data = ${dataType(c)};`, `type Row = ${rowsType(c, 'Data')};`, '']),
+    ...(c.a.sizeParam ? [`/** 한 페이지 개수 (요청의 ${c.a.sizeParam.name}) */`, `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    '/** 표 · 카드 열 — 순서 · 라벨 · 값 (열을 바꿀 때는 여기만) */',
+    'interface Column {',
+    '  key: string;',
+    '  label: string;',
+    "  align?: 'right';",
+    '  strong?: boolean;',
+    ...(L5 ? [`  /** 정렬에 쓸 값 (없으면 정렬하지 않는 열) */`, `  sortValue?: (row: ${Row}) => string | number | null | undefined;`] : []),
+    `  render: (${arg}: ${argType}) => ReactNode;`,
+    '}',
+    '',
+    'const columns: Column[] = [',
+    ...colDefs,
+    '];',
+    '',
+    ...sortBlock,
+    ...pr.decl,
+    ...docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page ? ' · 페이지 번호' : ''}${L5 ? ' · 정렬' : ''})`, usageOf(c, [...call.props, ...extra])),
+    `export function ${c.n.comp}(${pr.sig}) {`,
+    ...(call.page ? [`  const [page, setPage] = useState(${PAGE_START(c)});`] : []),
+    ...(L5 ? ['  const [sort, setSort] = useState<Sort>(null);', '  const toggleSort = (key: string) => setSort((s) => (s?.key !== key ? { key, desc: false } : s.desc ? null : { key, desc: true }));'] : []),
+    ...screen,
+    '}',
+  ];
+  const out = [fixSharedImports(c, k, c.files.view, code)];
+  if (c.level === 3 && modelFile) out.push(displayFile(c, k, u));
+  if (L4 && modelFile) out.push(viewModelFile(c, k, u, vfields));
+  return out;
+}
+
+/** 열 주석 — 역할 · 설명 */
+function roleDoc(col: Col): string {
+  const desc = col.acc.desc?.replace(/\s+/g, ' ').trim();
+  const role: Record<string, string> = { money: '금액 (천 단위 쉼표)', number: '숫자 (천 단위 쉼표)', date: '날짜', status: col.plan.options.length ? `상태 배지 (선택지 ${col.plan.options.length}개)` : '상태 배지 (값 그대로)', image: '이미지', link: '링크', email: '메일', phone: '전화', flag: '예 / 아니오', title: '제목', id: '식별자', longText: '긴 글', text: '글자', object: '묶음', list: '하위 목록' };
+  return `${role[col.role] ?? col.role}${desc ? ` · ${desc}` : ''}`;
+}
+
+/* ───────────────────────── 상세 ───────────────────────── */
+
+const DETAIL_DL = (L5: boolean) => `grid grid-cols-[minmax(4.5rem,9rem)_1fr] gap-x-4 gap-y-2 text-sm${L5 ? ' md:grid-cols-[minmax(4.5rem,9rem)_1fr_minmax(4.5rem,9rem)_1fr]' : ''}`;
+const DD = 'min-w-0 whitespace-pre-line break-words text-gray-900';
+
+function detailFiles(c: Ctx): OutputFile[] {
+  const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
+  const u = newUses();
+  const call = callOf(c);
+  const s = c.spec;
+  const L4 = c.level >= 4;
+  const L5 = c.level >= 5;
+  const pr = propsOf(c, call, []);
+  const guards = [
+    '',
+    `  if (isLoading) return ${k.loading()};`,
+    '  if (isError)',
+    '    return (',
+    ...ind(k.queryError(), 6),
+    '    );',
+    `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
+    '',
+  ];
+  const doc = docLines(c, `상세 화면 (항목 : 값 · 로딩 · 오류${L5 ? ' · PC 두 칸' : ''})`, usageOf(c, call.props));
+  if (c.level === 1) {
+    const items = c.cols.flatMap((col) => {
+      const lines = cellLines(c, col, 'data', k, u);
+      return [`      <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `      <dd className="${DD}">`, ...ind(jsxChild(lines), 8), '      </dd>'];
+    });
+    const qk = [quote(s.fnName), ...call.args].join(', ');
+    return [
+      fixSharedImports(c, k, c.files.view, [
+        "import { useQuery } from '@tanstack/react-query';",
+        `import { ${s.fnName} } from '${c.apiFrom(c.files.view)}';`,
+        '@@SHARED@@',
+        '',
+        ...pr.decl,
+        ...doc,
+        `export function ${c.n.comp}(${pr.sig}) {`,
+        `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`,
+        ...guards,
+        '  return (',
+        `    <dl className="${DETAIL_DL(false)}">`,
+        ...items,
+        '    </dl>',
+        '  );',
+        '}',
+      ]),
+    ];
+  }
+  const vfields: ViewField[] = L4 ? c.cols.map((col) => viewField(col.acc, col.plan, c.n.data, u, true)) : [];
+  const arg = L4 ? 'view' : 'data';
+  const argType = L4 ? c.n.view : 'Data';
+  const defs = c.cols.flatMap((col, i) => {
+    const lines = L4 ? vfields[i].render(`view.${vfields[i].name}`, k, u, true) : cellLines(c, col, 'data', k, u);
+    const wide = L5 && (col.role === 'object' || col.role === 'list' || col.role === 'longText');
+    const render = arrow(arg, lines);
+    const docl = c.level >= 3 ? [`  // ${col.key} — ${roleDoc(col)}`] : [];
+    const head = `  { key: ${quote(col.key)}, label: ${quote(col.label)}${wide ? ', wide: true' : ''}, render: `;
+    return render.length === 1 ? [...docl, `${head}${render[0]} },`] : [...docl, `${head}${render[0]}`, ...ind(render.slice(1), 2), '  },'];
+  });
+  const modelFile = c.files.model;
+  const fromModel: string[] = L4 ? [`type ${c.n.view}`, c.n.toView] : [];
+  if (c.level === 3) {
+    for (const r of [...u.rules].sort()) fromModel.push(r);
+    if (u.format.size) fromModel.push(...[...u.format].sort());
+  }
+  if (u.toneClass) fromModel.push('TONE_CLASS');
+  const code = [
+    "import { Fragment, type ReactNode } from 'react';",
+    `import { ${s.hookName} } from '${c.hookFrom(c.files.view)}';`,
+    ...(L4 ? [] : apiTypeImport(c)),
+    ...(fromModel.length && modelFile ? [`import { ${fromModel.join(', ')} } from '${importSpec(c.rule, c.files.view, modelFile)}';`] : []),
+    '@@SHARED@@',
+    '',
+    ...(L4 ? [] : [`type Data = ${dataType(c)};`, '']),
+    '/** 상세 항목 — 순서 · 라벨 · 값 (항목을 바꿀 때는 여기만) */',
+    'interface Item {',
+    '  key: string;',
+    '  label: string;',
+    ...(L5 ? ['  /** PC 에서 한 줄을 다 쓴다 (묶음 · 하위 목록 · 긴 글) */', '  wide?: boolean;'] : []),
+    `  render: (${arg}: ${argType}) => ReactNode;`,
+    '}',
+    '',
+    'const items: Item[] = [',
+    ...defs,
+    '];',
+    '',
+    ...pr.decl,
+    ...doc,
+    `export function ${c.n.comp}(${pr.sig}) {`,
+    `  const { data, isLoading, isError, error, refetch } = ${s.hookName}(${call.args.join(', ')});`,
+    ...guards,
+    ...(L4 ? [`  const view = ${c.n.toView}(data);`] : []),
+    '  return (',
+    `    <dl className="${DETAIL_DL(L5)}">`,
+    '      {items.map((it) => (',
+    '        <Fragment key={it.key}>',
+    '          <dt className="text-gray-500">{it.label}</dt>',
+    `          <dd className=${L5 ? `{\`${DD} \${it.wide ? 'md:col-span-3' : ''}\`}` : `"${DD}"`}>{it.render(${arg})}</dd>`,
+    '        </Fragment>',
+    '      ))}',
+    '    </dl>',
+    '  );',
+    '}',
+  ];
+  const out = fixSharedImports(c, k, c.files.view, code);
+  const files = [out];
+  if (c.level === 3 && modelFile) files.push(displayFile(c, k, u));
+  if (L4 && modelFile) files.push(viewModelFile(c, k, u, vfields));
+  return files;
+}
+
+/** sharedUI import 는 화면 코드를 다 만든 뒤에야 쓴 부품을 안다 — 자리표(@@SHARED@@)를 바꾼다 */
+function fixSharedImports(c: Ctx, k: Kit, path: string, code: string[]): OutputFile {
+  const imports = sharedUiImportsFor(c, k);
+  return file(path, code.flatMap((l) => (l === '@@SHARED@@' ? imports : [l])));
+}
+
+/* ───────────────────────── 입구 ───────────────────────── */
+
+export function generateComponent(input: ComponentInput, settings: ComponentSettings, level: Level, variants: Variants = {}, structure?: StructureId): GenerateResult {
+  if (!input.api) return { files: [], warnings: ['① 에서 1단계 API 를 가져오세요.'] };
+  const c = makeCtx(input, settings, level, variants, structure);
+  if (c.a.kind === 'none') return { files: [], warnings: c.a.why };
+  if (!c.cols.length) return { files: [], warnings: [...c.warnings, '③ 화면 설계표에서 보일 열을 하나 이상 켜 주세요.'] };
+  const files = c.a.kind === 'list' ? (level === 1 ? listL1(c) : listL2(c)) : detailFiles(c);
+  // 표기 함수 파일 (여러 화면이 같이 쓰는 공통 파일)
+  if (c.files.format && files.some((f) => /\bformat(Number|Date)\(/.test(f.code))) files.push(file(c.files.format, FORMAT_FILE));
+  // 화면 슬라이스 공개 API (FSD)
+  if (c.files.index) {
+    const exp = [`export { ${c.n.comp}${files[0].code.includes(`export interface ${c.n.props}`) ? `, type ${c.n.props}` : ''} } from '${importSpec(c.rule, c.files.index, c.files.view)}';`];
+    if (level >= 4 && c.files.model) exp.push(`export type { ${[c.n.data, ...(c.a.kind === 'list' ? [c.n.row] : []), c.n.view].join(', ')} } from '${importSpec(c.rule, c.files.index, c.files.model)}';`);
+    files.push(file(c.files.index, [`/** ${c.n.comp} 공개 API */`, ...exp]));
+  }
+  if (c.select === null && input.linkDetail && input.detail && c.a.kind === 'list') c.warnings.push(`상세로 넘길 ${input.detail.field} 가 목록 행에 없어 행 누르기(onSelect)를 만들지 않았습니다.`);
+  return { files, warnings: c.warnings };
+}

@@ -33,6 +33,17 @@ export type FileKind =
   /** 실사용 화면 (API 테스트) */
   | 'view';
 
+/** 3단계 UI 컴포넌트 파일 종류 */
+export type ScreenFileKind =
+  /** 데이터를 불러와 그리는 화면 (ProductList.tsx) */
+  | 'view'
+  /** 표시 규칙 · 뷰모델 (코드 → 라벨 · 배지 색 맵, API 값 → 표시 값) */
+  | 'model'
+  /** 화면 슬라이스 공개 API (export *) — 화면마다 슬라이스를 따로 두는 구조만 */
+  | 'index'
+  /** 숫자 · 날짜 표기 함수 (여러 화면이 같이 쓴다). null = 표시 규칙 파일 안에 둔다 */
+  | 'format';
+
 /** 2단계 상태 · 폼 파일 종류 */
 export type FormFileKind =
   /** 폼 모델 (값 · 기본값 · 검증 · 요청 값 변환) */
@@ -68,6 +79,10 @@ export interface StructureRule {
   formSlice: string | null;
   /** 2단계 상태 · 폼 파일 경로 */
   form: Record<FormFileKind, string | null>;
+  /** 3단계 화면 슬라이스 폴더 (화면마다 따로 — 공개 API index.ts 가 있는 곳). 없으면 1단계 도메인 폴더 안이나 종류별 폴더에 둔다 */
+  screenSlice: string | null;
+  /** 3단계 UI 컴포넌트 파일 경로 ({f} = 화면 이름 케밥 · {d} 도메인 · {name} 파일 이름) */
+  screen: Record<ScreenFileKind, string | null>;
 }
 
 export const STRUCTURES: StructureRule[] = [
@@ -102,6 +117,13 @@ export const STRUCTURES: StructureRule[] = [
       index: 'src/features/{f}/index.ts',
       appStore: 'src/app/store.ts',
     },
+    screenSlice: 'src/widgets/{f}',
+    screen: {
+      view: 'src/widgets/{f}/ui/{name}',
+      model: 'src/widgets/{f}/model/{name}',
+      index: 'src/widgets/{f}/index.ts',
+      format: 'src/shared/lib/format.ts',
+    },
   },
   {
     id: 'domain',
@@ -133,6 +155,13 @@ export const STRUCTURES: StructureRule[] = [
       index: null,
       appStore: 'src/app/store.ts',
     },
+    screenSlice: null,
+    screen: {
+      view: 'src/features/{d}/components/{name}',
+      model: 'src/features/{d}/utils/{name}',
+      index: null,
+      format: 'src/utils/format.ts',
+    },
   },
   {
     id: 'layer',
@@ -163,6 +192,13 @@ export const STRUCTURES: StructureRule[] = [
       view: 'src/components/{d}/{name}',
       index: null,
       appStore: 'src/app/store.ts',
+    },
+    screenSlice: null,
+    screen: {
+      view: 'src/components/{d}/{name}',
+      model: 'src/utils/{name}',
+      index: null,
+      format: 'src/utils/format.ts',
     },
   },
   {
@@ -196,6 +232,13 @@ export const STRUCTURES: StructureRule[] = [
       index: null,
       appStore: 'app/store.ts',
     },
+    screenSlice: null,
+    screen: {
+      view: 'ui/{name}',
+      model: 'ui/{name}',
+      index: null,
+      format: null,
+    },
   },
 ];
 
@@ -210,6 +253,13 @@ export function formPathOf(rule: StructureRule, kind: FormFileKind, vars: { f: s
   return t.replace(/\{f\}/g, vars.f).replace(/\{d\}/g, vars.d).replace(/\{name\}/g, vars.name ?? '');
 }
 
+/** 3단계 화면 파일 경로 — {f} 화면 이름(케밥) · {d} 도메인 · {name} 파일 이름(확장자까지). 그 구조에 없는 파일이면 null */
+export function screenPathOf(rule: StructureRule, kind: ScreenFileKind, vars: { f: string; d: string; name?: string }): string | null {
+  const t = rule.screen[kind];
+  if (!t) return null;
+  return t.replace(/\{f\}/g, vars.f).replace(/\{d\}/g, vars.d).replace(/\{name\}/g, vars.name ?? '');
+}
+
 /** 템플릿 → 경로 (도메인 · 종류 · 이름 채우기). 그 구조에 없는 파일이면 null */
 export function pathOf(rule: StructureRule, kind: FileKind, vars: { d?: string; kind?: string; name?: string } = {}): string | null {
   const t = rule.paths[kind];
@@ -218,14 +268,17 @@ export function pathOf(rule: StructureRule, kind: FileKind, vars: { d?: string; 
 }
 
 /**
- * 구조 미리 보기 — 상품 API(1단계: 타입 · 요청 함수 · 훅 · 공개 API)와 상품 등록 폼(2단계: 폼 모델 · 폼 훅 · 화면)이 놓일 경로.
+ * 구조 미리 보기 — 상품 API(1단계: 타입 · 요청 함수 · 훅 · 공개 API), 상품 등록 폼(2단계: 폼 모델 · 폼 훅 · 화면),
+ * 상품 목록 화면(3단계: 화면 · 뷰모델)이 놓일 경로.
  * 처음 고르기 창 · 헤더 "구조" 창의 카드에 보인다. 그 구조에 없는 파일은 뺀다.
  */
-export function structureSample(rule: StructureRule): { step: 1 | 2; path: string }[] {
+export function structureSample(rule: StructureRule): { step: 1 | 2 | 3; path: string }[] {
   const d = 'product';
   const api = (['types', 'api', 'queries', 'mutations', 'index'] as const).map((k) => pathOf(rule, k, { d }));
   const vars = { f: 'create-product', d };
   const form = [formPathOf(rule, 'model', { ...vars, name: 'createProduct.form.ts' }), formPathOf(rule, 'hook', { ...vars, name: 'useCreateProductForm.ts' }), formPathOf(rule, 'view', { ...vars, name: 'CreateProductView.tsx' }), formPathOf(rule, 'index', vars)];
-  const pick = (step: 1 | 2, list: (string | null)[]) => [...new Set(list.filter((p): p is string => !!p))].map((path) => ({ step, path }));
-  return [...pick(1, api), ...pick(2, form)];
+  const sv = { f: 'product-list', d };
+  const screen = [screenPathOf(rule, 'view', { ...sv, name: 'ProductList.tsx' }), screenPathOf(rule, 'model', { ...sv, name: 'productList.view.ts' }), screenPathOf(rule, 'index', sv)];
+  const pick = (step: 1 | 2 | 3, list: (string | null)[]) => [...new Set(list.filter((p): p is string => !!p))].map((path) => ({ step, path }));
+  return [...pick(1, api), ...pick(2, form), ...pick(3, screen)];
 }

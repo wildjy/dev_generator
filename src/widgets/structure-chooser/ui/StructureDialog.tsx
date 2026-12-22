@@ -6,11 +6,11 @@ import { ChoiceCard, cn, MarkBadge, Modal, ToolButton } from '@/shared/ui';
 
 type Sample = ReturnType<typeof structureSample>[number];
 
-/** 단계 색 — 1단계 API · 2단계 폼 (범례와 같은 색) */
-const STEP_TONE = { 1: 'text-blue-800', 2: 'text-teal-700' } as const;
+/** 단계 색 — 1단계 API · 2단계 폼 · 3단계 화면 (범례와 같은 색) */
+const STEP_TONE = { 1: 'text-blue-800', 2: 'text-teal-700', 3: 'text-amber-700' } as const;
 
 /**
- * 폴더 모양 — 상품 API(1단계) + 상품 등록 폼(2단계)이 놓일 곳을 폴더별 한 줄로.
+ * 폴더 모양 — 상품 API(1단계) + 상품 등록 폼(2단계) + 상품 목록 화면(3단계)이 놓일 곳을 폴더별 한 줄로.
  * 폴더 이름은 진하게, 그 폴더에 바로 든 파일은 같은 줄에 작게 (단계 색). 하위 폴더 하나뿐이면 한 줄로 합친다.
  */
 function StructureShape({ rule }: { rule: StructureRule }) {
@@ -64,9 +64,10 @@ export function StructureDialog({ open, first, onClose }: { open: boolean; first
       }
     >
       <p className="mb-2 flex flex-wrap items-center gap-x-3 text-2xs text-gray-500">
-        예: 상품 API · 상품 등록 폼이 놓이는 곳
+        예: 상품 API · 상품 등록 폼 · 상품 목록 화면이 놓이는 곳
         <span className={STEP_TONE[1]}>■ 1단계 API</span>
         <span className={STEP_TONE[2]}>■ 2단계 폼</span>
+        <span className={STEP_TONE[3]}>■ 3단계 화면</span>
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2" role="radiogroup" aria-label="폴더 구조">
         {STRUCTURES.map((r) => (

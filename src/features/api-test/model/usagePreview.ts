@@ -17,6 +17,7 @@ import * as SharedButton from '@/shared/ui/sharedUI/Button';
 import * as SharedTextInput from '@/shared/ui/sharedUI/Input/TextInput';
 import * as SharedLoading from '@/shared/ui/sharedUI/Loading';
 import * as SharedNoData from '@/shared/ui/sharedUI/NoData';
+import * as SharedPagination from '@/shared/ui/sharedUI/Pagination/Pagination';
 import { defaultValue, entryName, mutationVars, paramsObj, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
 import { SHARED_UI_PARTS, type UsageFlavor, usageViews } from '../lib/usage';
@@ -30,6 +31,7 @@ const SHARED_MODULES: Record<string, unknown> = {
   'Input/TextInput': SharedTextInput,
   Loading: SharedLoading,
   NoData: SharedNoData,
+  'Pagination/Pagination': SharedPagination,
 };
 
 export interface PreviewOptions {

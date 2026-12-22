@@ -1,0 +1,86 @@
+# UI 컴포넌트 생성기 (3단계)
+
+1단계에 쌓은 **조회 API** 의 응답을 규칙으로 분석해, 목록 · 상세 화면 컴포넌트를 만든다. UI 키트는 sharedUI 또는 Tailwind 를 쓴다.
+코드는 `src/features/component-codegen` (생성기)에, 분석기는 `src/entities/api/lib/uiPlan.ts` 에 있다. 분석기는 3-B 입력 · 검색 화면도 같이 쓴다.
+
+> 지금 범위는 **3-A 목록 · 상세**다. 3-B 입력 · 검색 화면(2단계 폼 이어받기)과 3-C 미리 보기는 [next-steps](next-steps.md) 에 있다.
+
+## 흐름
+
+| 단계 | 화면 | 하는 일 |
+|---|---|---|
+| ① API 가져오기 | 쌓인 조회 API 고르기 | `componentFromApi(api, stack)` → 이름 · 설계표 · 이어지는 상세 |
+| ② 분석 결과 · 이름 | 판단 근거 목록 | 이름 · 설명, 한 페이지 개수(크기 파라미터가 있을 때), 행을 누르면 상세로(`onSelect`), 검색 조건 후보(3-B 용, 보기만) |
+| ③ 화면 설계표 | 열마다 한 줄 | 보임 · 라벨 · 역할 · 순서, 상태 열은 선택지마다 라벨 · 배지 색. "분석대로 되돌리기" |
+
+1단계 쌓기 목록에서 같은 API 가 바뀌면(응답 예시 수정 등) 입력의 API 사본도 새것으로 맞춘다. 이때 설계표는 `mergeColumns` 로 맞춘다. 사라진 필드는 빼고, 새 필드는 숨김 상태로 뒤에 붙인다.
+
+## 분석 규칙 (`analyzeScreen`)
+
+| 판단 | 규칙 |
+|---|---|
+| 화면 종류 | `listOf`(배열 응답 · `items` · `content` 같은 목록 필드)면 **목록**, 객체 응답이면 **상세**. 변경 API · 글자 · 빈 응답 · 값 목록이면 그리지 않는다(이유 표시) |
+| 전체 개수 | `totalCount` · `total` · `totalElements` … → "총 n건" |
+| 페이지 번호 | 페이지 파라미터(`page` · `pageNo` …, 무한 스크롤 설정의 파라미터 우선)가 있고, 응답에 `totalPages` 같은 필드가 있거나 개수와 크기 파라미터(`size` · `limit` …)가 함께 있을 때. 첫 번호는 `infiniteStart`, 없으면 설명에 "0부터"가 있으면 0, 아니면 1 |
+| 행 key | `id`, 없으면 `xxxId` (`idOf`), 그것도 없으면 순번 |
+| 이어지는 상세 | 같은 도메인에 쌓인 GET API 중 경로 파라미터가 하나이고 객체를 응답하는 것. 목록 행에 같은 이름의 필드가 있어야 한다. 행 key 가 `id` 이면 파라미터 이름이 도메인 + `Id` 일 때도 잇는다 |
+| 검색 조건 후보 | 쿼리 파라미터 중 페이지 · 크기 · 정렬 · 커서를 뺀 것. 검색어 이름 → `search`, 선택지 → `select`, 참 · 거짓 → `toggle`, 기간 이름 → `date` |
+
+### 필드 역할 (`roleOf`, 위에서부터 먼저 맞는 것)
+
+| 역할 | 근거 | 목록 기본 |
+|---|---|---|
+| 하위 목록 · 묶음 | 객체 배열 · 중첩 객체 | 숨김 (중첩 객체는 안의 이름 같은 필드 하나만 `category.name` 으로 보임) |
+| 예 / 아니오 | boolean | 보임 |
+| 상태 · 코드 | enum 이 있음, 또는 `status` · `type` · `xxxCode` 같은 이름 | 보임 · 배지 |
+| 날짜 · 메일 · 링크 · 이미지 | `format`(date · date-time · email · uri), 또는 `xxxAt` · `email` · `xxxUrl` · `thumbnail` 같은 이름 | 보임 |
+| 식별자 | `id` · `xxxId` · `xxxNo` | 숫자 · `id` 는 숨김, 주문번호 같은 글자는 보임 |
+| 긴 글 | `maxLength` 200 초과, `description` · `content` · `memo` … | 숨김 (상세에만) |
+| 금액 / 숫자 | `price` · `amount` · `total` … / 그 밖의 숫자 | 보임 · 오른쪽 정렬 |
+| 제목 | `name` · `title` · `xxxName` (첫 번째 하나) | 보임 · 굵게 |
+
+- 이름 규칙은 `ROLE_RULES` 에, 선택지 값 → 배지 색 규칙은 `TONE_RULES` 에 모여 있다. 예를 들어 `PENDING` 은 주황, `PAID` 는 파랑, `CANCELLED` 는 빨강이고, 그 밖의 값은 회색이다.
+- 목록 열 순서: 식별자 → 이미지 → 제목 → 상태 → 글자 → 금액 → 숫자 → 예/아니오 → 날짜 → 링크. 열은 `MAX_COLUMNS`(7)개까지 보이고, 넘는 열은 숨긴다. 상세는 응답 순서대로 전부 보인다.
+- 라벨은 필드 설명(괄호 부분은 뺌)을 쓰고, 없으면 필드 이름을 쓴다.
+- Swagger 에서 가져온 API(응답 스키마)는 enum · format · 설명이 있어 정확하다. 예시 JSON 만 있으면 이름 규칙에만 기댄다. 이때 상태 열은 선택지를 몰라 값을 그대로 회색 배지에 넣는다.
+
+## 레벨
+
+| 레벨 | 만들어지는 파일 · 코드 |
+|---|---|
+| L1 기본 | 컴포넌트 한 파일. 1단계 API 함수를 `useQuery` 로 바로 부르고, 열을 그대로 펼친다 (값이 비면 `-`, 참 · 거짓은 Y / N) |
+| L2 분리 | 1단계 조회 훅 + 열 정의 `columns` (`key` · `label` · `align` · `strong` · `render`). 로딩 · 오류(다시 시도) · 요청 전 · 빈 화면, "총 n건", 페이지 번호 |
+| L3 팀 표준 | 표시 규칙 파일 `{이름}.display.ts`: 선택지 → 라벨 · 배지 색 맵, 모르는 값은 값 그대로 · 회색. 금액 · 숫자는 `formatNumber`(0 은 0 그대로), 날짜는 `formatDate`. 이미지 · 링크 · 메일 · 전화, 열마다 역할 주석 |
+| L4 타입 안전 | 뷰모델 `{이름}.view.ts`: 데이터 · 행 타입, 순수 함수 `toXxxRowView`(상세는 `toXxxView`). 맵은 `satisfies Record<응답 선택지, …>` 라서 선택지가 늘면 컴파일 오류가 난다 |
+| L5 고급 | 열 정렬(오름 → 내림 → 끄기, 빈 값은 늘 뒤), 표는 md 미만에서 카드로 바뀐다. 상세는 PC 에서 두 칸이고 묶음 · 하위 목록 · 긴 글은 한 줄을 다 쓴다 |
+
+- 출력 방식 탭: **UI 키트** = sharedUI(`Spinner` · `NoData` · `Button` · `StatusBadge` · `Pagination`, 경로는 ⚙ "sharedUI 경로") / Tailwind(배지 색은 `TONE_CLASS`). **목록 모양** = 표 / 카드.
+- 표는 두 키트 모두 Tailwind `<table>` 로 만든다. sharedUI `Table` 은 데이터 배열을 받는 구조라 열 정의와 맞지 않는다.
+- 데이터 타입은 1단계 API 함수의 반환형(`Awaited<ReturnType<typeof getOrders>>`, L3+ 는 `orderApi.getOrders`)에서 꺼낸다. 훅의 반환형을 쓰지 않는 이유: L4+ 훅은 `select` 용 제네릭이라 `ReturnType` 이 `unknown` 이 된다.
+- 조회 조건은 props 로 받는다 (`Parameters<typeof 훅>[i]`, L4+ 는 `params`). 페이지 · 크기는 화면이 정하므로 props 에서 뺀다(L4+ 는 `Omit`).
+- 공통 부품(로딩 · 오류 · 배지 · 페이지 넘김)은 `entities/api/lib/viewKit.ts` 를 API 테스트 실사용 화면과 같이 쓴다.
+
+## 파일 경로 (`shared/config/structure` 의 `screen`)
+
+| 구조 | 화면 | 표시 규칙 · 뷰모델 | 공개 API | 표기 함수 |
+|---|---|---|---|---|
+| FSD | `src/widgets/{화면}/ui/` | `src/widgets/{화면}/model/` | `src/widgets/{화면}/index.ts` | `src/shared/lib/format.ts` |
+| 도메인 폴더형 | `src/features/{도메인}/components/` | `src/features/{도메인}/utils/` | — | `src/utils/format.ts` |
+| 레이어형 | `src/components/{도메인}/` | `src/utils/` | — | `src/utils/format.ts` |
+| 평면 | `ui/` | `ui/` | — | 표시 규칙 파일 안 |
+
+`{화면}` 은 이름의 케밥(`ProductList` → `product-list`)이다. FSD 화면은 1단계 `entities/{도메인}` 을 공개 API 로만 가져온다.
+
+## 검사 (`npm run verify:component`, `npm run verify` 에 포함)
+
+- 분석 기대값: 주문 목록(Swagger 선택지) · 상품 목록(예시 JSON) · 상품 상세. 종속 조회는 다른 도메인 상세와 잇지 않는지, 변경 API 는 그리지 않는지도 본다.
+- 입력 15개(3단계 예시 3 · 1단계 예시의 조회 API · Swagger 예시 문서의 상품 목록 · 상세) × 레벨 5 × 키트 · 모양 × 구조 4 → 465개 조합. 1단계 코드와 함께 tsc 로 검사한다. FSD 는 키트 · 모양을 모두, 나머지 구조는 레벨마다 하나씩 돌린다. FSD 계층 규칙도 본다.
+- L4 뷰모델 실행 11개: 0 → "0", 천 단위 쉼표, 날짜 + 시각, 모르는 코드 → 값 그대로 · 회색, 빈 날짜 → "-", null 링크 → null.
+
+## 한계
+
+- 미리 보기(생성 화면을 실제로 그리기)가 아직 없다 (3-C).
+- 행을 누르는 기능(`onSelect`)은 행에 `onClick` 만 단다. 키보드 이동은 쓰는 쪽에서 더한다.
+- 정렬은 받은 페이지 안에서만 된다. 서버 정렬 파라미터는 다루지 않는다.
+- 선택지 라벨의 기본값은 코드 값 그대로다. 사람이 읽을 라벨은 설계표에서 직접 적는다.
+- 같은 도메인의 목록 · 상세가 표시 규칙(라벨 맵)을 따로 가진다. 화면마다 파일이 하나씩이다.

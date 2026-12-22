@@ -37,6 +37,7 @@ function sliceInfo(rule: StructureRule, path: string): { dir: string; index: boo
   const pairs: [string | null, boolean][] = [
     [rule.slice, !!rule.paths.index],
     [rule.formSlice, !!rule.form.index],
+    [rule.screenSlice, !!rule.screen.index],
   ];
   for (const [tpl, index] of pairs) {
     const dir = tpl ? slicePattern(tpl).exec(path)?.[1] : undefined;

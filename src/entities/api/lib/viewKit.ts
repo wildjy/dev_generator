@@ -1,9 +1,10 @@
 /**
- * 실사용 화면 코드의 화면 부품 — 순수 Tailwind / sharedUI 두 가지.
+ * 생성 화면 코드의 화면 부품 (공통) — 순수 Tailwind / sharedUI 두 가지. API 테스트 실사용 화면 · 3단계 UI 컴포넌트가 같이 쓴다.
  * 같은 화면 구조(로딩 · 오류 · 빈 화면 · 데이터 · 입력 · 버튼)를 부품만 바꿔 만든다.
  * 클래스 이름은 반드시 통째로 적는다 (Tailwind 가 이 파일에서 클래스를 찾아 앱 CSS 에 넣는다 → 미리보기에서도 같은 모양).
  */
-import { cardFields, type Field, jsxText } from '@/entities/api';
+import type { Field } from '../model/shape';
+import { cardFields, jsxText } from './respView';
 
 export type UsageFlavor = 'tailwind' | 'sharedui';
 
@@ -14,6 +15,7 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   Spinner: { from: 'Loading', named: true },
   NoData: { from: 'NoData', named: true },
   StatusBadge: { from: 'Badge', named: true },
+  Pagination: { from: 'Pagination/Pagination', named: true },
 };
 
 
@@ -41,6 +43,12 @@ export interface Kit {
   select(label: string, value: string, options: string[], blank: boolean, onChange: string): string[];
   submit(label: string): string[];
   mutationResult(showData: boolean): string[];
+  /** 상태 배지 — tone = 색 식 (blue · gray · amber · red), label = 글자 JSX. Tailwind 는 TONE_CLASS(toneClassDecl)를 쓴다 */
+  badge(tone: string, label: string): string;
+  /** Tailwind 배지 색 클래스 맵 선언 (sharedUI 는 StatusBadge 가 색을 가져 빈 배열) */
+  toneClassDecl(): string[];
+  /** 페이지 번호 넘김 — current · total = 1부터 센 식, go(to) = 그 쪽(1부터)으로 옮기는 식 */
+  pagination(current: string, total: string, go: (to: string) => string): string[];
 }
 
 export function tailwindKit(): Kit {
@@ -108,6 +116,27 @@ export function tailwindKit(): Kit {
       '{isError && <p className="text-sm text-red-700">실패했습니다. ({error.message})</p>}',
       '{isSuccess && <p className="text-sm text-green-700">완료했습니다.</p>}',
       ...(showData ? ['{isSuccess && <pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-xs">{JSON.stringify(data, null, 2)}</pre>}'] : []),
+    ],
+    badge: (tone, label) => `<span className={\`inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-xs \${TONE_CLASS[${tone}]}\`}>${label}</span>`,
+    toneClassDecl: () => [
+      '/** 배지 색 (Tailwind) — 색 이름 → 클래스 */',
+      'export const TONE_CLASS: Record<Tone, string> = {',
+      "  blue: 'bg-blue-50 text-blue-800',",
+      "  amber: 'bg-amber-50 text-amber-700',",
+      "  red: 'bg-red-50 text-red-700',",
+      "  gray: 'bg-gray-100 text-gray-500',",
+      '};',
+    ],
+    pagination: (current, total, go) => [
+      '<nav className="flex items-center justify-center gap-3 text-sm" aria-label="페이지">',
+      `  <button type="button" className="rounded-lg border border-gray-300 px-3 py-1.5 disabled:opacity-50" disabled={${current} <= 1} onClick={() => ${go(`${current} - 1`)}}>`,
+      '    이전',
+      '  </button>',
+      `  <span className="text-gray-500">{${current}} / {${total}}</span>`,
+      `  <button type="button" className="rounded-lg border border-gray-300 px-3 py-1.5 disabled:opacity-50" disabled={${current} >= ${total}} onClick={() => ${go(`${current} + 1`)}}>`,
+      '    다음',
+      '  </button>',
+      '</nav>',
     ],
   };
 }
@@ -204,6 +233,9 @@ export function sharedUiKit(): Kit {
         ...(showData ? ['{isSuccess && <pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-xs">{JSON.stringify(data, null, 2)}</pre>}'] : []),
       ]
     ),
+    badge: (tone, label) => (use('StatusBadge'), `<StatusBadge tone={${tone}}>${label}</StatusBadge>`),
+    toneClassDecl: () => [],
+    pagination: (current, total, go) => (use('Pagination'), [`<Pagination currentPage={${current}} totalPages={${total}} onPageChange={(p) => ${go('p')}} />`]),
   };
 }
 

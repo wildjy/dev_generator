@@ -1,0 +1,353 @@
+/**
+ * 화면 분석 (3단계 UI 컴포넌트) — API 하나를 보고 "어떤 화면으로 그릴지"를 규칙으로 정한다.
+ *   화면 종류(목록 · 상세) · 목록 필드 · 전체 개수 · 페이지 넘김 · 행 key · 이어지는 상세 API,
+ *   필드마다 역할(제목 · 상태 · 금액 · 날짜 · 이미지 …)과 보일 열 · 순서 · 라벨 · 선택지 라벨 / 배지 색.
+ * 근거는 응답 구조(Shape — Swagger 면 enum · format · 설명까지)와 필드 · 파라미터 이름이다. 판단 근거(why)를 같이 돌려줘
+ * 화면에서 보여 주고, 사용자는 설계표에서 고친다 (UI 컴포넌트 생성기 입력).
+ * 이름 규칙은 아래 상수에 모아 둔다 — 팀 관례에 맞게 늘린다.
+ */
+import type { Shape, ValueRules } from '../model/shape';
+import type { ApiInput, ParamRow } from '../model/types';
+import { defaultApiSettings } from '../model/defaults';
+import { buildSpec } from '../model/spec';
+import { camelCase, singular } from './naming';
+import { idOf, listOf, primOf, totalOf, unwrap } from './respView';
+
+/** 필드 역할 — 화면에서 어떻게 보일지 */
+export type FieldRole = 'id' | 'title' | 'status' | 'flag' | 'money' | 'number' | 'date' | 'image' | 'link' | 'email' | 'phone' | 'longText' | 'text' | 'object' | 'list';
+
+export const FIELD_ROLES: { value: FieldRole; label: string; hint: string }[] = [
+  { value: 'title', label: '제목', hint: '굵게 · 첫 열' },
+  { value: 'id', label: '식별자', hint: '행 key · 상세로 가는 값' },
+  { value: 'status', label: '상태 · 코드', hint: '배지 + 라벨 · 색 맵' },
+  { value: 'flag', label: '예 / 아니오', hint: '참 · 거짓' },
+  { value: 'money', label: '금액', hint: '천 단위 쉼표 · 오른쪽 정렬' },
+  { value: 'number', label: '숫자', hint: '천 단위 쉼표 · 오른쪽 정렬' },
+  { value: 'date', label: '날짜', hint: 'YYYY-MM-DD' },
+  { value: 'image', label: '이미지', hint: '작은 썸네일' },
+  { value: 'link', label: '링크', hint: '새 창으로 여는 주소' },
+  { value: 'email', label: '메일', hint: 'mailto 링크' },
+  { value: 'phone', label: '전화', hint: 'tel 링크' },
+  { value: 'longText', label: '긴 글', hint: '목록에서는 빼고 상세에만' },
+  { value: 'text', label: '글자', hint: '그대로' },
+  { value: 'object', label: '묶음', hint: '중첩 객체 — 상세에서 항목 : 값' },
+  { value: 'list', label: '하위 목록', hint: '객체 배열 — 상세에서 카드 목록, 목록에서는 개수' },
+];
+
+/** 배지 색 (sharedUI StatusBadge 의 tone 과 같은 이름) */
+export type Tone = 'blue' | 'gray' | 'amber' | 'red';
+export const TONES: { value: Tone; label: string }[] = [
+  { value: 'blue', label: '파랑 정상' },
+  { value: 'amber', label: '주황 대기' },
+  { value: 'red', label: '빨강 실패' },
+  { value: 'gray', label: '회색' },
+];
+
+export interface ColumnOption {
+  value: string | number;
+  label: string;
+  tone: Tone;
+}
+
+/** 화면 설계표의 한 줄 — 사용자가 고칠 수 있는 값만 (구조 · 값 모양은 생성할 때 응답에서 다시 읽는다) */
+export interface ColumnPlan {
+  /** 행(상세는 응답) 기준 필드 경로 — 중첩은 점 (category.name) */
+  key: string;
+  label: string;
+  role: FieldRole;
+  /** 목록 표 · 카드에 보임 (상세는 이 값으로 숨길 수 있다) */
+  show: boolean;
+  /** 상태 · 코드의 선택지 라벨 · 배지 색 (Swagger enum 이 있을 때 채워진다) */
+  options: ColumnOption[];
+}
+
+/** 필드를 꺼내는 길 — 생성기가 접근식 · null 처리를 만든다 */
+export interface FieldAccess {
+  key: string;
+  /** 경로 조각마다 비어 있을 수 있는지 (선택 · null) — 앞 조각이 비면 ?. 로 */
+  path: { key: string; maybe: boolean }[];
+  /** 값 자체가 비어 있을 수 있는지 (경로 중 하나라도) */
+  nullable: boolean;
+  /** null 을 벗긴 값 모양 */
+  shape: Shape;
+  desc?: string;
+}
+
+export interface SearchHint {
+  name: string;
+  control: 'search' | 'select' | 'toggle' | 'date' | 'number' | 'text';
+  why: string;
+}
+
+export interface ScreenAnalysis {
+  kind: 'list' | 'detail' | 'none';
+  /** 판단 근거 (화면에 그대로 보인다) */
+  why: string[];
+  /** 목록 필드 (응답 기준). '' = 응답이 배열 그대로. 상세 · none 은 null */
+  rowsKey: string | null;
+  totalKey?: string;
+  totalPagesKey?: string;
+  /** 페이지 번호를 보내는 쿼리 파라미터 · 크기 파라미터 · 첫 페이지 번호 */
+  pageParam?: ParamRow;
+  sizeParam?: ParamRow;
+  pageStart: number;
+  /** 페이지 넘김 — pages: 번호 (전체 페이지 수를 알 때), none: 첫 페이지만 */
+  paging: 'pages' | 'none';
+  /** 행 key 필드 (없으면 순번) */
+  idKey?: string;
+  /** 고를 수 있는 필드 (행 / 상세 기준, 중첩 객체는 한 단계 펼친 것까지) */
+  fields: FieldAccess[];
+  /** 기본 설계표 */
+  columns: ColumnPlan[];
+  /** 기본 목록 모양 */
+  shape: 'table' | 'cards';
+  /** 함께 쌓인 상세 API — 행을 누르면 그 화면으로 (id 를 넘김) */
+  detail?: { fnName: string; param: string; field: string };
+  /** 검색 조건 바 후보 (3-B 입력 · 검색 화면에서 쓴다 — 지금은 보여 주기만) */
+  search: SearchHint[];
+}
+
+/* ───────────────────────── 이름 규칙 (팀 관례에 맞게 늘린다) ───────────────────────── */
+
+export const ROLE_RULES = {
+  id: /^(id|uuid|key)$|[a-z](Id|ID|No|Uuid)$/,
+  title: /^(name|title|label|subject|nickname)$|[a-z](Name|Title|Nm)$/,
+  status: /^(status|state|type|kind|grade|level|role|tier|category)$|[a-z](Status|State|Type|Kind|Grade|Code|Cd)$/,
+  date: /(At|Date|Time|Dt|Day)$|^(date|time|createdAt|updatedAt|birthday)$/,
+  image: /(image|img|thumb|thumbnail|photo|avatar|logo|banner|icon)/i,
+  link: /(Url|Uri|Link|Href)$|^(url|uri|link|href|homepage)$/,
+  email: /(^e?mail$|Email$|^email)/i,
+  phone: /(phone|tel|mobile|fax)/i,
+  money: /(price|amount|cost|fee|pay|point|balance|salary|discount|total)/i,
+  longText: /(description|content|memo|comment|note|body|detail|summary|html|intro)/i,
+} as const;
+
+/** 페이지 번호 · 크기 파라미터 이름 */
+const PAGE_PARAM = /^(page|pageNo|pageNum|pageNumber|pageIndex|currentPage)$/i;
+const SIZE_PARAM = /^(size|pageSize|limit|perPage|rows|rowCount|count)$/i;
+const TOTAL_PAGES = ['totalPages', 'totalPage', 'pageCount', 'lastPage'];
+/** 목록 표에 기본으로 보일 열 수 — 넘치는 필드는 숨김(설계표에서 켤 수 있다) */
+export const MAX_COLUMNS = 7;
+
+/** 선택지 값 → 배지 색 (이름 규칙 — 모르는 값은 회색) */
+const TONE_RULES: [Tone, RegExp][] = [
+  ['red', /(fail|error|cancel|reject|refund|expire|stop|block|ban|out|delete|close|denied|invalid)/i],
+  ['amber', /(wait|pending|ready|hold|request|review|draft|prepar|process|progress|delay)/i],
+  ['blue', /(on|active|open|sale|done|success|complete|paid|approve|confirm|ship|deliver|normal|ok|use|public)/i],
+];
+export const toneOf = (v: string | number): Tone => TONE_RULES.find(([, re]) => re.test(String(v)))?.[0] ?? 'gray';
+
+/* ───────────────────────── 필드 역할 ───────────────────────── */
+
+const rulesOf = (sh: Shape): ValueRules => (sh.kind === 'prim' ? (sh.rules ?? {}) : {});
+
+/** 필드 하나의 역할 + 근거 */
+export function roleOf(key: string, shape0: Shape): { role: FieldRole; why: string } {
+  const { shape } = unwrap(shape0);
+  const name = key.split('.').pop()!;
+  if (shape.kind === 'array') {
+    const it = unwrap(shape.item).shape;
+    if (it.kind === 'object') return { role: 'list', why: '객체 배열' };
+    return { role: 'text', why: '값 배열 — 쉼표로 이어 보임' };
+  }
+  if (shape.kind === 'object' || shape.kind === 'record') return { role: 'object', why: '중첩 객체' };
+  const p = primOf(shape);
+  if (!p) return { role: 'text', why: '모양을 모름' };
+  const r = rulesOf(shape);
+  const has = (k: keyof typeof ROLE_RULES) => ROLE_RULES[k].test(name);
+  if (p.t === 'boolean') return { role: 'flag', why: '참 · 거짓 값' };
+  if (shape.kind === 'prim' && shape.enum?.length) return { role: 'status', why: `선택지(enum ${shape.enum.length}개)가 있음` };
+  if (r.format === 'date' || r.format === 'date-time') return { role: 'date', why: `format: ${r.format}` };
+  if (r.format === 'email') return { role: 'email', why: 'format: email' };
+  if (r.format === 'uri' || r.format === 'url') return has('image') ? { role: 'image', why: `format: ${r.format} + 이름 "${name}"` } : { role: 'link', why: `format: ${r.format}` };
+  if (has('id') && !has('title')) return { role: 'id', why: `이름 "${name}" (id · xxxId)` };
+  if (p.t === 'string') {
+    if (has('image') && (has('link') || /^(image|img|thumbnail|thumb|photo|avatar|logo|banner)$/i.test(name))) return { role: 'image', why: `이름 "${name}"` };
+    if (has('link')) return { role: 'link', why: `이름 "${name}"` };
+    if (has('email')) return { role: 'email', why: `이름 "${name}"` };
+    if (has('phone')) return { role: 'phone', why: `이름 "${name}"` };
+    if (has('date')) return { role: 'date', why: `이름 "${name}"` };
+    if ((r.maxLength ?? 0) > 200) return { role: 'longText', why: `maxLength ${r.maxLength}` };
+    if (has('longText')) return { role: 'longText', why: `이름 "${name}"` };
+    if (has('status')) return { role: 'status', why: `이름 "${name}" (선택지 모름 — 값 그대로 배지)` };
+    if (has('title')) return { role: 'title', why: `이름 "${name}"` };
+    return { role: 'text', why: '글자' };
+  }
+  if (has('money')) return { role: 'money', why: `이름 "${name}"` };
+  if (has('status')) return { role: 'status', why: `이름 "${name}" (숫자 코드)` };
+  return { role: 'number', why: '숫자' };
+}
+
+/** 목록 열 순서 — 작을수록 앞 */
+const ORDER: Record<FieldRole, number> = { id: 0, image: 1, title: 2, status: 3, text: 4, money: 5, number: 6, flag: 7, date: 8, link: 9, email: 9, phone: 9, longText: 10, object: 11, list: 12 };
+
+/** 설명 → 라벨 (괄호 설명은 뺀다), 없으면 이름 */
+const labelFrom = (desc: string | undefined, key: string) => (desc ?? '').replace(/\s*\(.*\)\s*$/, '').trim().slice(0, 24) || key;
+
+/** 행(객체)의 필드 — 단순 값 + 중첩 객체 한 단계 펼친 단순 값 + 묶음 · 하위 목록 그대로 */
+function fieldsOf(item: Shape): FieldAccess[] {
+  if (item.kind !== 'object') return [];
+  const out: FieldAccess[] = [];
+  for (const f of item.fields) {
+    const u = unwrap(f.shape);
+    const maybe = f.optional || u.nullable;
+    out.push({ key: f.key, path: [{ key: f.key, maybe }], nullable: maybe, shape: u.shape, desc: f.desc });
+    if (u.shape.kind === 'object')
+      for (const c of u.shape.fields) {
+        const cu = unwrap(c.shape);
+        if (cu.shape.kind === 'object' || cu.shape.kind === 'array' || cu.shape.kind === 'record') continue;
+        const cm = c.optional || cu.nullable;
+        out.push({ key: `${f.key}.${c.key}`, path: [{ key: f.key, maybe }, { key: c.key, maybe: cm }], nullable: maybe || cm, shape: cu.shape, desc: c.desc ?? (f.desc ? `${labelFrom(f.desc, f.key)} ${c.key}` : undefined) });
+      }
+  }
+  return out;
+}
+
+const optionsOf = (sh: Shape): ColumnOption[] =>
+  sh.kind === 'prim' && sh.enum?.length ? sh.enum.filter((v): v is string | number => typeof v !== 'boolean').map((v) => ({ value: v, label: String(v), tone: toneOf(v) })) : [];
+
+/** 기본 설계표 — 목록은 역할 순서 + 열 수 상한, 상세는 응답 순서 그대로 전부 */
+function defaultColumns(kind: 'list' | 'detail', fields: FieldAccess[]): ColumnPlan[] {
+  let titled = false;
+  const rows = fields.map((f, i) => {
+    let { role } = roleOf(f.key, f.shape);
+    const child = f.path.length > 1;
+    // 제목은 하나만 (첫 번째), 중첩 객체 안의 이름은 글자로
+    if (role === 'title') {
+      if (titled || child) role = 'text';
+      else titled = true;
+    }
+    if (child && role === 'id') role = 'text';
+    const col: ColumnPlan = { key: f.key, label: labelFrom(f.desc, f.key), role, show: true, options: optionsOf(f.shape) };
+    return { col, i, child };
+  });
+  if (kind === 'detail') {
+    // 상세는 응답을 빠짐없이 — 중첩 객체는 묶음 하나로 (펼친 조각은 숨김)
+    for (const r of rows) r.col.show = !r.child;
+    return rows.map((r) => r.col);
+  }
+  // 목록: 숫자 id · 긴 글 · 묶음 · 하위 목록은 숨기고, 중첩 객체는 안의 이름(제목 같은 것)만
+  for (const r of rows) {
+    const { col, child } = r;
+    const f = fields[r.i];
+    // 숫자 id · id 라는 이름은 숨기고, 주문번호 같은 글자 식별자는 보인다
+    const numericId = col.role === 'id' && (primOf(f.shape)?.t === 'number' || /^(id|uuid|key)$/i.test(f.key));
+    if (numericId || col.role === 'longText' || col.role === 'object' || col.role === 'list') col.show = false;
+    if (child) col.show = ROLE_RULES.title.test(f.path[1].key);
+  }
+  const sorted = [...rows].sort((a, b) => ORDER[a.col.role] - ORDER[b.col.role] || a.i - b.i).map((r) => r.col);
+  let shown = 0;
+  for (const c of sorted) if (c.show && ++shown > MAX_COLUMNS) c.show = false;
+  return sorted;
+}
+
+/* ───────────────────────── 화면 ───────────────────────── */
+
+const reqField = (root: Shape | undefined, names: string[], t: 'number' | 'boolean') =>
+  root?.kind === 'object' ? names.map((n) => root.fields.find((f) => f.key === n && !f.optional && f.shape.kind === 'prim' && f.shape.t === t)).find(Boolean) : undefined;
+
+/** 쿼리 파라미터 → 검색 조건 바 후보 */
+function searchHints(params: ParamRow[], skip: Set<string>): SearchHint[] {
+  const out: SearchHint[] = [];
+  for (const p of params) {
+    if (p.in !== 'query' || skip.has(p.name) || /^(sort|order|orderBy|direction|cursor|nextCursor)$/i.test(p.name) || PAGE_PARAM.test(p.name) || SIZE_PARAM.test(p.name)) continue;
+    if (/^(q|keyword|search|query|term|searchText|searchWord)$/i.test(p.name)) out.push({ name: p.name, control: 'search', why: '검색어 이름' });
+    else if (p.enum?.length) out.push({ name: p.name, control: 'select', why: `선택지 ${p.enum.length}개` });
+    else if (p.type === 'boolean') out.push({ name: p.name, control: 'toggle', why: '참 · 거짓' });
+    else if (p.rules?.format === 'date' || /^(from|to|start|end)(Date|At)?$|(From|To|Start|End)(Date)?$/.test(p.name)) out.push({ name: p.name, control: 'date', why: '기간 이름' });
+    else out.push({ name: p.name, control: p.type === 'number' ? 'number' : 'text', why: p.type === 'number' ? '숫자' : '글자' });
+  }
+  return out;
+}
+
+/** 같은 도메인에 쌓인 상세 API (경로 파라미터 하나 · 객체 응답) 중 목록 행의 필드와 이어지는 것 */
+function linkedDetail(api: ApiInput, fields: FieldAccess[], idKey: string | undefined, stack: ApiInput[]): ScreenAnalysis['detail'] {
+  for (const d of stack) {
+    if (d === api || d.purpose !== 'query' || d.method !== 'GET' || d.domain !== api.domain || d.fnName === api.fnName) continue;
+    const path = d.params.filter((p) => p.in === 'path' && p.name.trim());
+    if (path.length !== 1) continue;
+    const root = buildSpec(d, defaultApiSettings(), 2).respModel?.root;
+    if (!root || root.kind !== 'object' || listOf(root)) continue;
+    const param = path[0].name.trim();
+    const top = fields.filter((f) => f.path.length === 1);
+    // 같은 이름의 필드, 없으면 행 key 가 id 이고 파라미터가 도메인 이름 + Id (product → productId) 일 때
+    const field = top.find((f) => f.key === param)?.key ?? (idKey === 'id' && param === `${camelCase(singular(api.domain))}Id` ? idKey : undefined);
+    if (field) return { fnName: d.fnName, param, field };
+  }
+  return undefined;
+}
+
+/** API 하나를 화면으로 분석 (stack = 함께 쌓인 API — 이어지는 상세 찾기) */
+export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnalysis {
+  const none = (why: string[]): ScreenAnalysis => ({ kind: 'none', why, rowsKey: null, pageStart: 1, paging: 'none', fields: [], columns: [], shape: 'cards', search: [] });
+  if (api.purpose !== 'query') return none(['변경 API(useMutation) — 입력 화면은 3-B(입력 · 검색 화면)에서 만듭니다.']);
+  const spec = buildSpec(api, defaultApiSettings(), 2);
+  if (spec.respKind !== 'json') return none([spec.respKind === 'void' ? '응답 본문이 없습니다.' : '글자 응답 — 목록 · 상세로 나눌 구조가 없습니다.']);
+  const root = spec.respModel?.root;
+  if (!root) return none(['응답 구조를 모릅니다 — 1단계 ⑥ 응답 예시를 넣어 주세요.']);
+  const why: string[] = [];
+  const list = listOf(root);
+  if (list) {
+    const item = unwrap(list.item).shape;
+    if (item.kind !== 'object' || !item.fields.length) return none(['목록 항목이 객체가 아닙니다 (값 목록) — 표 · 카드로 나눌 필드가 없습니다.']);
+    why.push(list.field ? `응답의 ${list.field.key} 가 객체 배열 → 목록 화면` : '응답이 객체 배열 → 목록 화면');
+    const total = totalOf(root);
+    const totalPages = reqField(root, TOTAL_PAGES, 'number');
+    const named = api.params.filter((p) => p.in === 'query' && p.name.trim());
+    const infiniteName = api.infinite === 'page' ? (api.infiniteParam?.trim() || 'page') : '';
+    const pageParam = named.find((p) => (infiniteName ? p.name === infiniteName : PAGE_PARAM.test(p.name)) && p.type !== 'boolean' && !p.type.endsWith('[]'));
+    const sizeParam = named.find((p) => SIZE_PARAM.test(p.name) && p.type === 'number');
+    const start = Number(api.infiniteStart?.trim() || (/0\s*부터/.test(pageParam?.desc ?? '') ? 0 : 1)) || 0;
+    let paging: ScreenAnalysis['paging'] = 'none';
+    if (total) why.push(`전체 개수 ${total.key} → "총 n건"`);
+    if (pageParam && (totalPages || (total && sizeParam))) {
+      paging = 'pages';
+      why.push(totalPages ? `페이지 파라미터 ${pageParam.name} + 전체 페이지 수 ${totalPages.key} → 페이지 번호` : `페이지 파라미터 ${pageParam.name} + ${total!.key} ÷ ${sizeParam!.name} → 페이지 번호`);
+    } else if (pageParam) why.push(`페이지 파라미터 ${pageParam.name} 는 있지만 전체 페이지 수(totalPages · 개수 + 크기)가 없어 첫 페이지만 보입니다.`);
+    const id = idOf(item);
+    if (id) why.push(`행 key ${id.key}`);
+    const fields = fieldsOf(item);
+    const columns = defaultColumns('list', fields);
+    const detail = linkedDetail(api, fields, id?.key, stack);
+    if (detail) why.push(`상세 API ${detail.fnName}(${detail.param}) 가 함께 쌓여 있음 → 행을 누르면 ${detail.field} 를 넘김`);
+    const shown = columns.filter((c) => c.show).length;
+    const skip = new Set([pageParam?.name, ...(paging === 'pages' && sizeParam ? [sizeParam.name] : [])].filter((x): x is string => !!x));
+    return {
+      kind: 'list',
+      why,
+      rowsKey: list.field?.key ?? '',
+      totalKey: total?.key,
+      totalPagesKey: totalPages?.key,
+      pageParam: paging === 'pages' ? pageParam : undefined,
+      sizeParam: paging === 'pages' && !totalPages ? sizeParam : undefined,
+      pageStart: start,
+      paging,
+      idKey: id?.key,
+      fields,
+      columns,
+      shape: shown <= MAX_COLUMNS ? 'table' : 'cards',
+      detail,
+      search: searchHints(api.params, skip),
+    };
+  }
+  const obj = unwrap(root).shape;
+  if (obj.kind === 'object' && obj.fields.length) {
+    const path = api.params.filter((p) => p.in === 'path' && p.name.trim());
+    why.push(path.length ? `경로 파라미터 ${path.map((p) => p.name).join(', ')} + 객체 응답 → 상세 화면` : '객체 응답 → 상세 화면 (항목 : 값)');
+    const fields = fieldsOf(obj);
+    return { kind: 'detail', why, rowsKey: null, pageStart: 1, paging: 'none', idKey: undefined, fields, columns: defaultColumns('detail', fields), shape: 'cards', search: [] };
+  }
+  return none(['응답이 값 하나 · 키가 자유로운 객체라 목록 · 상세로 나누지 않습니다.']);
+}
+
+/** 설계표를 지금 응답에 맞춘다 — 사라진 필드는 빼고, 새 필드는 기본값으로 뒤에 (사용자가 고친 라벨 · 역할 · 순서는 지킨다) */
+export function mergeColumns(saved: ColumnPlan[], fresh: ColumnPlan[]): ColumnPlan[] {
+  const keys = new Set(fresh.map((c) => c.key));
+  const kept = saved.filter((c) => keys.has(c.key));
+  const have = new Set(kept.map((c) => c.key));
+  return [...kept, ...fresh.filter((c) => !have.has(c.key)).map((c) => ({ ...c, show: false }))];
+}
+
+/** 필드 이름 → 접근 경로 정보 */
+export const fieldAccess = (a: ScreenAnalysis, key: string): FieldAccess | undefined => a.fields.find((f) => f.key === key);
+

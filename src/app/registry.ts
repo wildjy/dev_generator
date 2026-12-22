@@ -1,4 +1,5 @@
 import { apiQueryGenerator } from '@/features/api-codegen';
+import { componentGenerator } from '@/features/component-codegen';
 import { stateFormGenerator } from '@/features/form-codegen';
 import { FormPreview } from '@/widgets/form-preview';
 import { findSwaggerApi } from '@/widgets/swagger-api-picker';
@@ -22,4 +23,6 @@ export const GENERATORS: AnyGenerator[] = [
   },
   // 상태 · 폼에 미리 보기(위젯 — API 테스트 실행기 · 1단계 생성기를 함께 씀)를 끼운다
   { ...stateFormGenerator, Preview: FormPreview },
+  // UI 컴포넌트 (3단계) — 미리 보기는 3-C 에서
+  componentGenerator,
 ];

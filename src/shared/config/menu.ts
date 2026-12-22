@@ -39,7 +39,7 @@ export const MENU: MenuGroup[] = [
     items: [
       { id: 'api-query', step: 1, title: 'API 연동', desc: '타입 · API 호출 함수 · useQuery / useMutation', generatorId: 'api-query', status: 'ready' },
       { id: 'state', step: 2, title: '상태 · 폼', desc: '입력 폼 · 검색 조건 — 값 · 검증 규칙 · 화면 상태(store)', generatorId: 'state-form', status: 'ready' },
-      { id: 'component', step: 3, title: 'UI 컴포넌트', desc: '목록 · 상세 · 입력 화면 (sharedUI 조합)', status: 'planned' },
+      { id: 'component', step: 3, title: 'UI 컴포넌트', desc: '목록 · 상세 화면 (응답 분석 → sharedUI 조합)', status: 'ready', generatorId: 'component' },
       { id: 'page', step: 4, title: '페이지 조립', desc: '라우트 · 레이아웃 · 로딩/에러/빈 화면 처리', status: 'planned' },
       { id: 'mock-test', step: 5, title: '목 데이터 · 테스트', desc: '목 API 응답, 테스트 코드', status: 'planned' },
     ],
