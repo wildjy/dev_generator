@@ -21,6 +21,21 @@ export interface Exchange {
 
 export type ErrorCategory = 'http' | 'network' | 'timeout' | 'parse' | 'code' | 'runner' | 'unknown';
 
+/** 오류가 난 곳: 코드 · 보낸 값/권한(서버가 거절) · 서버 · 연결(답을 못 받음) */
+export type ErrorOrigin = 'code' | 'request' | 'server' | 'connection';
+
+export interface ErrorSource {
+  origin: ErrorOrigin;
+  /** 그렇게 판단한 근거 */
+  reason: string;
+  /** 다음에 확인할 것 */
+  check: string;
+  /** 서버가 오류 본문에 적은 문구 */
+  serverMessage?: string;
+  /** 보낸 요청에서 API 정보와 다른 칸 (빈 배열 = 맞음, 없음 = 비교하지 않음) */
+  issues?: { field: string; message: string }[];
+}
+
 export interface ErrorInfo {
   /** 실제로 던져진 오류 타입 (HTTPError, TimeoutError, TypeError …) */
   name: string;
@@ -30,6 +45,8 @@ export interface ErrorInfo {
   causes: string[];
   status?: number;
   serverBody?: string;
+  /** 오류가 난 곳 (runTest 가 오간 요청 · 응답으로 채움) */
+  source?: ErrorSource;
   /** 화면에서 처리하는 예시 코드 */
   handling: string;
 }

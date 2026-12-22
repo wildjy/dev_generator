@@ -97,6 +97,30 @@ function checkShape(v: unknown, s: Shape, path: string, issues: RequestIssue[], 
   }
 }
 
+/** 경로 파라미터 검사 — 주소에서 값을 꺼내 형식 · 규칙과 비교 (목 서버의 400 에는 쓰지 않고 오류가 난 곳을 찾을 때 쓴다) */
+export function checkPathParams(spec: Spec, url: URL): RequestIssue[] {
+  const names: string[] = [];
+  const re = spec.relPath
+    .split(/(\{[^}]+\})/)
+    .map((seg) => (seg.startsWith('{') ? (names.push(seg.slice(1, -1)), '([^/]*)') : seg.replace(/[.*+?^$()|[\]\\]/g, '\\$&')))
+    .join('');
+  const m = url.pathname.match(new RegExp(`(?:^|/)${re}/?$`));
+  if (!m) return [];
+  const issues: RequestIssue[] = [];
+  names.forEach((name, i) => {
+    let v = m[i + 1];
+    try {
+      v = decodeURIComponent(v);
+    } catch {
+      /* 잘못된 % 표기는 그대로 */
+    }
+    const row = spec.pathParams.find((p) => p.name === name);
+    if (['undefined', 'null', 'NaN'].includes(v)) issues.push({ field: name, message: `값이 없이 "${v}" 로 보냈습니다` });
+    else if (row) checkRow({ ...row, required: true }, [v], issues);
+  });
+  return issues;
+}
+
 /** 받은 요청을 API 정보로 검사한다 — 틀린 칸이 없으면 빈 배열 */
 export function checkRequest(input: ApiInput, spec: Spec, url: URL, body: string | null): RequestIssue[] {
   const issues: RequestIssue[] = [];

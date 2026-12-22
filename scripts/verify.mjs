@@ -29,6 +29,7 @@ await build({
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
       "export { stackNeeds } from './features/api-codegen/lib/related';",
       "export { findRoute, routeRegExp } from './features/api-test/lib/mock';",
+      "export { traceOrigin, serverMessageOf } from './features/api-test/lib/origin';",
       "export { withTestValues } from './features/form-codegen/model/testValues';",
       "export { joinExpr, textOf } from './entities/api/lib/respView';",
     ].join('\n'),
@@ -41,7 +42,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, withTestValues, joinExpr, textOf } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -202,6 +203,40 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
   A('배열 항목 안', { type: 'object', properties: { rows: { type: 'array', items: { allOf: [ref, { required: ['title'] }] } } } }, 'rows?');
   A('제약뿐이면 구조 모름', { allOf: [{ required: ['a'] }] }, 'unknown');
   parseCases.push(['allOf 3.x: 제약이 $ref', conv({ allOf: [ref, { $ref: '#/components/schemas/Req' }] }), 'title,userId?']);
+}
+// 오류가 난 곳 — 코드 · 보낸 값 · 서버 · 연결 (features/api-test/lib/origin.ts)
+{
+  const row = (name, type, required, extra = {}) => ({ name, in: 'query', type, required, desc: '', ...extra });
+  const mk = (method, url, params, extra = {}) => { const input = { ...defaultApiInput(), method, url: `${method} ${url}`, purpose: method === 'GET' ? 'query' : 'mutation', params, responseExample: '{"id":1}', ...extra }; return [input, buildSpec(input, settings, 2)]; };
+  const get = mk('GET', '/api/v1/orders/{id}?status={status}', [row('id', 'number', true, { in: 'path' }), row('status', 'string', true, { enum: ['ready', 'done'] })]);
+  const post = mk('POST', '/api/v1/orders', [row('title', 'string', true, { in: 'body' }), row('count', 'number', true, { in: 'body' })], { bodyExample: '{"title":"a","count":1}' });
+  const G = 'https://example.com/api/v1/orders/1?status=ready';
+  const T = (name, [input, spec], err, ex, exp) => {
+    const r = traceOrigin({ name: 'Error', message: '', category: 'http', ...err }, ex && { method: spec.method, url: G, reqHeaders: [], reqBody: null, ms: 1, ...ex }, input, spec);
+    parseCases.push([`오류가 난 곳: ${name}`, `${r.origin}|${r.issues ? r.issues.map((x) => x.field).join() || '맞음' : '-'}`, exp]);
+  };
+  for (const [st, o] of [[302, 'request'], [400, 'request'], [401, 'request'], [403, 'request'], [404, 'request'], [405, 'request'], [409, 'request'], [422, 'request'], [408, 'server'], [429, 'server'], [500, 'server'], [503, 'server']]) T(`HTTP ${st}`, get, {}, { status: st }, `${o}|맞음`);
+  T('500 + 경로 값이 숫자가 아님', get, {}, { status: 500, url: G.replace('/1?', '/abc?') }, 'server|id');
+  T('400 + 경로에 undefined', get, {}, { status: 400, url: G.replace('/1?', '/undefined?') }, 'request|id');
+  T('400 + 선택지에 없는 쿼리', get, {}, { status: 400, url: G.replace('ready', 'x') }, 'request|status');
+  T('400 + 필수 쿼리 없음', get, {}, { status: 400, url: G.split('?')[0] }, 'request|status');
+  T('400 + 본문 필수 · 형식', post, {}, { status: 400, url: 'https://example.com/api/v1/orders', reqBody: '{"count":"x"}' }, 'request|title,count');
+  T('500 + 본문이 문서와 맞음', post, {}, { status: 500, url: 'https://example.com/api/v1/orders', reqBody: '{"title":"a","count":1}' }, 'server|맞음');
+  T('요청 전에 멈춤', get, { name: 'TypeError', category: 'code' }, undefined, 'code|-');
+  T('서버 주소가 틀림', get, { name: 'TypeError', message: 'Invalid URL', category: 'code' }, undefined, 'request|-');
+  T('연결 실패', get, { name: 'TypeError', category: 'network' }, { failed: 'x' }, 'connection|-');
+  T('게이트 토큰 만료', get, { name: 'TypeError', message: '게이트: 토큰이 맞지 않습니다', category: 'network' }, { failed: 'x' }, 'connection|-');
+  T('시간 초과', get, { name: 'TimeoutError', category: 'timeout' }, { failed: 'x' }, 'connection|-');
+  T('200 + JSON 아님', get, { name: 'SyntaxError', category: 'parse' }, { status: 200 }, 'server|맞음');
+  T('200 + 받은 값을 읽다 멈춤', get, { name: 'TypeError', category: 'code' }, { status: 200 }, 'code|맞음');
+  const M = (name, body, exp) => parseCases.push([`서버 메시지: ${name}`, serverMessageOf(body), exp]);
+  M('message', '{"code":1,"message":"없음"}', '없음');
+  M('중첩 error.message', '{"error":{"message":"중첩"}}', '중첩');
+  M('message 배열', '{"statusCode":400,"message":["a","b"]}', 'a / b');
+  M('message 가 비면 다음 키', '{"message":"","detail":"상세"}', '상세');
+  M('글자 본문', 'fail', 'fail');
+  M('HTML', '<html></html>', undefined);
+  M('빈 본문', '', undefined);
 }
 // 메서드 ↔ 용도 규칙 (entities/api/lib/purpose.ts)
 {

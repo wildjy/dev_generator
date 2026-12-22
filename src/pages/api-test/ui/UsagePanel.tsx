@@ -9,6 +9,7 @@ import { stripOrigin } from '@/shared/lib/url';
 import { buildPreview, type PreviewOptions, SCENARIOS, type UsageFlavor } from '@/features/api-test';
 import { statusTone } from '../lib/format';
 import { Card } from './parts/Display';
+import { OriginBadge } from './parts/ErrorOrigin';
 
 /** 화면 컴포넌트가 그리다 던진 오류를 잡아 보여 준다 (응답 구조가 다를 때 등) */
 class ViewBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -21,7 +22,10 @@ class ViewBoundary extends Component<{ children: ReactNode }, { error: Error | n
     return (
       <Notice tone="error">
         <div className="flex flex-col gap-1">
-          <b>화면을 그리다 오류가 났습니다 — {this.state.error.name}</b>
+          <span className="flex flex-wrap items-center gap-2">
+            <OriginBadge origin="code" />
+            <b>화면을 그리다 오류가 났습니다 — {this.state.error.name}</b>
+          </span>
           <span className="font-mono text-2xs break-all">{this.state.error.message}</span>
           <span className="text-2xs">응답 구조가 타입과 다르면(시나리오 "구조 다름") 화면 코드가 없는 필드를 읽다 멈춥니다. L5 의 런타임 타입 가드나 ErrorBoundary 로 막으세요.</span>
         </div>
@@ -114,7 +118,10 @@ export function UsagePanel({
       {'error' in built && built.error ? (
         <Notice tone="error">
           <div className="flex flex-col gap-1">
-            <b>실사용 화면을 준비하지 못했습니다</b>
+            <span className="flex flex-wrap items-center gap-2">
+              <OriginBadge origin="code" />
+              <b>실사용 화면을 준비하지 못했습니다</b>
+            </span>
             <span className="font-mono text-2xs break-all">{built.error.message}</span>
           </div>
         </Notice>

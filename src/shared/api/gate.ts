@@ -34,7 +34,7 @@ const gateHeaders = (extra?: HeadersInit) => {
 
 /**
  * fetch 와 같은 모양으로 게이트를 거쳐 호출한다.
- * 게이트가 연결에 실패하면(502 + gateError) 브라우저 fetch 처럼 TypeError 를 던진다.
+ * 게이트 자체 오류(연결 실패 502 · 토큰 만료 403 등 — 중계한 응답에 붙는 x-gate-ms 가 없음)면 브라우저 fetch 처럼 TypeError 를 던진다.
  */
 export async function gateFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const req = new Request(input, init);
@@ -42,7 +42,7 @@ export async function gateFetch(input: RequestInfo | URL, init?: RequestInit): P
   headers.set('x-gate-url', req.url);
   const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer();
   const res = await fetch('/__gate/proxy', { method: req.method, headers, body, signal: req.signal });
-  if (res.status === 502 || res.status === 400) {
+  if (!res.ok && !res.headers.has('x-gate-ms')) {
     const data = await res
       .clone()
       .json()

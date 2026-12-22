@@ -7,6 +7,7 @@ import { stripOrigin } from '@/shared/lib/url';
 import { ApiSelect, cn, Field, IconLabel, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
 import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
 import { FormSource } from './FormSource';
+import { FormStepLink } from './FormStepLink';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 
 const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
@@ -144,6 +145,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
             <ToolLink href={menuHref(API_QUERY_ID)}>
               <IconLabel icon="arrow" size="sm">1단계 API 연동</IconLabel>
             </ToolLink>
+            <FormStepLink api={v.api} label="2단계 상태 · 폼" />
           </div>
         }
       >

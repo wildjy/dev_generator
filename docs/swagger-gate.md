@@ -36,7 +36,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 | `GET /__gate/status` | `{ ok, cookies: [{ host, names }] }` |
 | `POST /__gate/cookie` | `{ url, cookie }` — 그 호스트의 쿠키를 `a=1; b=2` 로 통째로 지정, 빈 값이면 삭제 |
 
-- 연결 실패는 `502 { gateError, code }`. 프런트의 `gateFetch` 가 이를 브라우저 fetch 처럼 `TypeError('게이트: …')` 로 바꾼다 → API 테스트에서 "네트워크 오류" 로 분류.
+- 연결 실패는 `502 { gateError, code }`. 프런트의 `gateFetch` 가 게이트 자체 오류(토큰 만료 403 등 포함 — 중계한 응답에 붙는 `x-gate-ms` 가 없음)를 브라우저 fetch 처럼 `TypeError('게이트: …')` 로 바꾼다 → API 테스트에서 "네트워크 오류" 로 분류.
 - **보안**: `127.0.0.1` 에만 열림 / 실행마다 새 토큰 → 다른 사이트에서 게이트를 이용할 수 없음 / 쿠키는 메모리에만, 게이트를 끄면 사라짐 / `hop-by-hop` · `cookie` · `origin` · `referer` · `sec-*` 헤더는 전달하지 않음.
 
 ## 프런트 (`src/shared/api/gate.ts`)

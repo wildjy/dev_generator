@@ -15,6 +15,7 @@ import { CATEGORY_LABEL, LEVELS } from '../model/constants';
 import { statusTone } from '../lib/format';
 import { initialTexts, rowsOf } from '../lib/values';
 import { Card, Mini } from './parts/Display';
+import { OriginBadge } from './parts/ErrorOrigin';
 import { ResultView } from './ResultView';
 import { UsagePanel } from './UsagePanel';
 import { useApiTester } from '../model/useApiTester';
@@ -352,7 +353,10 @@ export function ApiTestPage() {
                                     <span className="text-[#1d7a46]">✓ 성공</span>
                                   )
                                 ) : (
-                                  <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="text-red-700">✕ {r.error ? CATEGORY_LABEL[r.error.category] : '오류'}</span>
+                                    {r.error?.source && <OriginBadge origin={r.error.source.origin} size="sm" />}
+                                  </span>
                                 )}
                               </td>
                               <td className="hidden md:table-cell py-1.5 font-mono text-2xs text-gray-700">{r.error?.name ?? '-'}</td>
@@ -396,6 +400,7 @@ export function ApiTestPage() {
                             <span className="font-mono text-gray-900">{r.api}</span>
                             <span className="text-gray-500">L{r.level} · {r.scenario === 'real' ? '실제 서버' : SCENARIOS.find((s) => s.id === r.scenario)?.label}</span>
                             <span className="flex-1" />
+                            {r.error?.source && <OriginBadge origin={r.error.source.origin} size="sm" />}
                             <span className="font-mono text-gray-500">{r.error?.name ?? `HTTP ${r.exchanges[r.exchanges.length - 1]?.status ?? '-'}`}</span>
                             <span className="hidden md:inline text-gray-400">{new Date(r.at).toLocaleTimeString()}</span>
                           </button>

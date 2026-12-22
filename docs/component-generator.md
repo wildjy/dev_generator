@@ -69,6 +69,7 @@
 | 입력 화면 (변경 API) | `{이름}Form.tsx` (예: `CreateProductForm`) | `use{2단계}Form` 의 값 · 오류 · 제출, L2+ 는 `use{2단계}Screen` 의 열기 · 닫기 · 저장 횟수 |
 | 목록 위 검색 조건 | `{목록}WithSearch.tsx` (목록 화면과 같은 폴더) | 검색 조건 폼 → 적용된 조건을 `{목록}Of` 가 2단계 `to{2단계}Args` 로 1단계 인자 모양으로 바꿔 `{목록}` props 로 넘긴다. 페이지 · 크기 · 정렬 · 커서 입력칸은 그리지 않는다 (값은 2단계 기본값, 페이지는 목록이 정함) |
 
+- **단계 이동**: ① 에 "1단계 API 연동" · "2단계 상태 · 폼"(`FormStepLink` — 가져온 API 를 2단계에 넘김)이 항상 있다.
 - **입력칸 출처**: 2단계에 저장된 입력(`state-form:input`)이 같은 API · 같은 종류면 그것(라벨 · 입력칸 종류 · 규칙을 다듬은 값), 아니면 `formFromApi` 로 새로 (`model/defaults.ts` `formFor`). 3단계에서는 입력칸을 고치지 않는다 — "2단계에서 다듬기" 로 가서 고치고 "2단계 입력 다시 읽기".
 - **2단계와 맞출 값**: 레벨 · 폼 방식(`flavor`) · 화면 상태(`store`). 가져올 때 2단계에 저장된 출력 방식을 읽어 채우고, ② 에서 바꿀 수 있다. L1 은 2단계 한 파일(`{2단계}View.tsx`)에서 훅 · 모델을 가져온다.
 - **sharedUI 부품**: `Field`(제목 + 칸 + 오류) 안에 `TextInput` · `TextArea` · `Select`(기본 내보내기) · `Radio` · `CheckBox`, 버튼은 `Button`. react-hook-form 은 `register` 를 부품에 그대로 펼친다 (React 19 — ref 가 input 까지 감).

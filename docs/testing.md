@@ -63,6 +63,9 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **실제 서버**: 서버 주소 + 헤더 (값이 빈 줄 · `Bearer` 처럼 토큰 없이 인증 방식 이름만 있는 줄은 보내지 않음). 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
 - **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
   - 파싱 오류는 실제로 받은 본문으로 구체화 (`runTest.ts` `refineParse`): 빈 본문(예: NestJS 핸들러가 null · undefined 를 돌려 201 + 빈 본문) · HTML(로그인 · 프록시 오류 페이지) · 그 밖의 글자(앞부분 표시). 빈 본문이면 빈 본문을 null 로 읽는 처리 예시.
+- **오류가 난 곳** (`lib/origin.ts` `traceOrigin` → `ErrorInfo.source`): 오류 종류가 아니라 실제로 오간 요청 · 응답으로 정한다. 요약 · 비교표 · 실행 기록의 뱃지(`OriginBadge`) + 근거 상자(`OriginPanel`: 이유 · 서버 메시지 · 보낸 요청 ↔ API 정보에서 다른 칸 · 다음에 확인할 것).
+  - 코드 오류 = 요청 전에 멈춤 · 2xx 를 받은 뒤 멈춤 / 서버가 거절(보낸 값 · 권한) = 3xx · 4xx / 서버 오류 = 5xx · 408 · 429 · 2xx 인데 JSON 이 아니거나 빈 본문 / 연결 문제 = 답을 못 받음(연결 실패 · 시간 초과 · 게이트 오류).
+  - 5xx 여도 보낸 값이 문서와 다르면 그것부터 고치라고 안내한다 (값 검사 없이 500 을 내는 서버).
 - **응답 타입 검사** (`checkType`): 받은 값을 생성 타입 구조와 필드별로 비교 — 일치 · 누락 · 타입 다름 · 추가 필드.
   - **자동 보정** (실제 서버 · 조회): 응답이 타입과 다르면(누락 · 타입 다름 · 타입에 없는 필드) 실행할 때 고쳐 다시 실행한다 (`useApiTester.fixFor`).
     - 받은 응답으로 추론한 구조에 Swagger 구조를 겹친다 (`fromBody` · `keepDocs`): 같은 이름 필드의 설명 · 타입 이름 · null 가능을 옮기고, null · 빈 배열이라 모르는 값은 Swagger 타입, Swagger 에만 있는 필드는 선택(?)으로 남긴다 — 단 이름이 하나도 겹치지 않는 객체는 Swagger 쪽을 버린다 (예: 문서는 `{ userId, userName }`, 실제는 `{ user: {…}, token }`).

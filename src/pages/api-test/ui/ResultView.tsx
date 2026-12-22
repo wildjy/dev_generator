@@ -5,6 +5,7 @@ import { type RunResult, SCENARIOS } from '@/features/api-test';
 import { CATEGORY_LABEL } from '../model/constants';
 import { pretty, show, statusTone } from '../lib/format';
 import { Card, Mini } from './parts/Display';
+import { OriginBadge, OriginPanel } from './parts/ErrorOrigin';
 import { ExchangeView } from './ExchangeView';
 
 /**
@@ -38,11 +39,12 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
         )}
       >
         <b className={cn('text-md', r.ok ? (typeBad ? 'text-[#8a5a00]' : 'text-[#1d7a46]') : 'text-red-700')}>
-          {r.ok ? (typeBad ? '⚠ 성공했지만 응답 타입이 다릅니다' : '✓ 성공') : `✕ ${r.error?.name ?? '오류'}`}
+          {r.ok ? (typeBad ? '⚠ 성공했지만 서버 응답이 문서(응답 타입)와 다릅니다' : '✓ 성공') : `✕ ${r.error?.name ?? '오류'}`}
         </b>
         <span className="text-xs text-gray-700">{r.ok ? `${r.kind === 'query' ? 'useQuery' : 'useMutation'} 가 데이터를 받았습니다` : r.error?.title}</span>
         <span className="flex-1" />
         <span className="flex flex-wrap items-center gap-1.5">
+          {r.error?.source && <OriginBadge origin={r.error.source.origin} />}
           <StatusBadge tone="gray">L{r.level}</StatusBadge>
           <StatusBadge tone="gray">{r.scenario === 'real' ? '실제 서버' : `목 · ${SCENARIOS.find((s) => s.id === r.scenario)?.label}`}</StatusBadge>
           {last?.status !== undefined && (
@@ -50,12 +52,14 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
               HTTP {last.status}
             </StatusBadge>
           )}
-          {r.error && <StatusBadge tone="red">{CATEGORY_LABEL[r.error.category]}</StatusBadge>}
+          {r.error && <StatusBadge tone="gray">{CATEGORY_LABEL[r.error.category]}</StatusBadge>}
           <StatusBadge tone="gray">{r.ms}ms</StatusBadge>
         </span>
       </div>
 
       {r.autoFixed && <Notice tone="info">{r.autoFixed}</Notice>}
+
+      {r.error?.source && <OriginPanel source={r.error.source} mock={r.scenario !== 'real'} />}
 
       {r.exchanges.map((ex, i) => (
         <ExchangeView key={i} ex={ex} index={i} total={r.exchanges.length} />

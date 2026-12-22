@@ -15,6 +15,7 @@ import { checkType } from '../lib/checkType';
 import { classify } from '../lib/classify';
 import { defaultValue, entryName, mutationVars, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
+import { traceOrigin } from '../lib/origin';
 import { timeoutsFor } from './constants';
 import { createEnv } from './env';
 import type { ErrorInfo, Exchange, RunOptions, RunResult } from './types';
@@ -69,6 +70,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
     if (e !== undefined) {
       result.error = await classify(e, level, o.mode);
       if (result.error.category === 'parse') refineParse(result.error, result.exchanges[result.exchanges.length - 1]);
+      result.error.source = traceOrigin(result.error, result.exchanges[result.exchanges.length - 1], o.input, s);
       steps.push(`오류 ✕ ${result.error.name}: ${result.error.message}`);
     }
     return result;

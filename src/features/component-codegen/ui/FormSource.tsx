@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { apiItemKey, CONTROL_OPTIONS, FLAVORS, type FormInput, STORES } from '@/entities/api';
-import { menuHref, STATE_FORM_MENU_ID, STORAGE_KEY } from '@/shared/config/storage';
-import { save } from '@/shared/lib/io';
-import { Field, IconLabel, Notice, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
+import { CONTROL_OPTIONS, FLAVORS, type FormInput, STORES } from '@/entities/api';
+import { Field, Notice, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import type { ComponentInput } from '../model/types';
+import { FormStepLink } from './FormStepLink';
 
 /**
  * 입력 · 검색 화면의 입력칸 — 2단계 상태 · 폼 입력을 그대로 쓴다 (여기서는 고치지 않는다, 중복 편집기를 두지 않음).
@@ -48,10 +47,7 @@ export function FormSource({
           <ToolButton mode="tertiary" onClick={() => setReloaded(onReload())}>
             2단계 입력 다시 읽기
           </ToolButton>
-          {/* 2단계가 이 API 를 가져온 채로 열린다 (1단계에 쌓인 API 일 때) */}
-          <ToolLink href={menuHref(STATE_FORM_MENU_ID)} onClick={() => v.api && save(STORAGE_KEY.form.pick, apiItemKey(v.api))}>
-            <IconLabel icon="arrow" size="sm">2단계에서 다듬기</IconLabel>
-          </ToolLink>
+          <FormStepLink api={v.api} label="2단계에서 다듬기" />
         </div>
       </div>
       {reloaded !== null && (
