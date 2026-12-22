@@ -96,6 +96,8 @@ export interface ScreenAnalysis {
   paging: 'pages' | 'none';
   /** 행 key 필드 (없으면 순번) */
   idKey?: string;
+  /** 행 key 가 선택 필드 — 비면 순번으로 (key={row.id ?? index}) */
+  idOptional?: boolean;
   /** 고를 수 있는 필드 (행 / 상세 기준, 중첩 객체는 한 단계 펼친 것까지) */
   fields: FieldAccess[];
   /** 기본 설계표 */
@@ -269,15 +271,20 @@ function searchHints(params: ParamRow[], skip: Set<string>): SearchHint[] {
 /** 같은 도메인에 쌓인 상세 API (경로 파라미터 하나 · 객체 응답) 중 목록 행의 필드와 이어지는 것 */
 function linkedDetail(api: ApiInput, fields: FieldAccess[], idKey: string | undefined, stack: ApiInput[]): ScreenAnalysis['detail'] {
   for (const d of stack) {
-    if (d === api || d.purpose !== 'query' || d.method !== 'GET' || d.domain !== api.domain || d.fnName === api.fnName) continue;
+    if (d === api || d.purpose !== 'query' || d.method !== 'GET' || d.fnName === api.fnName) continue;
     const path = d.params.filter((p) => p.in === 'path' && p.name.trim());
     if (path.length !== 1) continue;
     const root = buildSpec(d, defaultApiSettings(), 2).respModel?.root;
     if (!root || root.kind !== 'object' || listOf(root)) continue;
     const param = path[0].name.trim();
     const top = fields.filter((f) => f.path.length === 1);
-    // 같은 이름의 필드, 없으면 행 key 가 id 이고 파라미터가 도메인 이름 + Id (product → productId) 일 때
-    const field = top.find((f) => f.key === param)?.key ?? (idKey === 'id' && param === `${camelCase(singular(api.domain))}Id` ? idKey : undefined);
+    // 같은 자원인지 — 도메인이 같거나, 상세 응답 필드가 목록 행 필드와 절반 이상 겹칠 때 (모든 경로가 /pet/… 아래라 공통 앞부분이 빠지면 도메인이 갈린다)
+    const rowKeys = new Set(top.map((f) => f.key));
+    const detailKeys = root.fields.map((f) => f.key);
+    const sameShape = detailKeys.length > 0 && detailKeys.filter((k) => rowKeys.has(k)).length * 2 >= Math.max(detailKeys.length, rowKeys.size);
+    if (d.domain !== api.domain && !sameShape) continue;
+    // 같은 이름의 필드, 없으면 행 key 가 id 이고 파라미터가 도메인 이름 + Id (product → productId) 이거나 같은 모양의 상세일 때
+    const field = top.find((f) => f.key === param)?.key ?? (idKey === 'id' && (param === `${camelCase(singular(api.domain))}Id` || sameShape) ? idKey : undefined);
     if (field) return { fnName: d.fnName, param, field };
   }
   return undefined;
@@ -329,6 +336,7 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       pageStart: start,
       paging,
       idKey: id?.key,
+      idOptional: id?.optional || undefined,
       fields,
       columns,
       shape: shown <= MAX_COLUMNS ? 'table' : 'cards',

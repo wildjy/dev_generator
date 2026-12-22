@@ -1,3 +1,4 @@
+import { analyzeScreen } from '@/entities/api';
 import type { Generator } from '@/shared/lib/generator';
 import { StructurePickerCompact } from '@/shared/ui';
 import { generateComponent } from '../lib/generate';
@@ -15,7 +16,7 @@ export const COMPONENT_ID = 'component';
 export const componentGenerator: Generator<ComponentInput, ComponentSettings> = {
   id: COMPONENT_ID,
   name: 'UI 컴포넌트 — 목록 · 상세 · 입력 화면',
-  description: '1단계 API 를 분석해 sharedUI(또는 Tailwind)로 조립한 목록(표 · 카드 · 페이지 번호 · 위 검색 조건) · 상세(항목 : 값) · 입력(2단계 폼 훅) 화면을 생성',
+  description: '1단계 API 를 분석해 sharedUI(또는 Tailwind)로 조립한 목록(표 · 카드 · 페이지 번호 · 위 검색 조건) · 상세(항목 : 값 표 · 카드) · 입력(2단계 폼 훅) 화면을 생성',
   defaultInput: defaultComponentInput,
   defaultSettings: defaultComponentSettings,
   Form: ComponentInputForm,
@@ -26,11 +27,14 @@ export const componentGenerator: Generator<ComponentInput, ComponentSettings> = 
   validate: validateComponent,
   samples: COMPONENT_SAMPLES,
   variants: COMPONENT_VARIANTS,
+  // 표 · 카드 모양은 목록 · 상세 화면에서 쓴다 — 입력 화면에는 안내만
+  variantsFor: (input) =>
+    input.api && analyzeScreen(input.api).kind === 'form' ? COMPONENT_VARIANTS.map((g) => (g.key === 'shape' ? { ...g, unusedNote: '입력 화면에는 쓰이지 않습니다 (목록 · 상세 화면의 표 · 카드)' } : g)) : COMPONENT_VARIANTS,
   FilesAside: StructurePickerCompact,
   emptyGuide: [
     '1단계 "API 연동" 에서 API 를 출력해 쌓습니다 (또는 위 "예시" 를 불러옵니다). 입력 화면 · 검색 조건은 2단계 "상태 · 폼" 도 같은 API 로 출력합니다.',
     '① 에서 그 API 를 골라 "가져오기" — 응답을 분석해 화면 종류(목록 · 상세 · 입력)와 열 · 입력칸이 채워집니다.',
     '② 판단 근거를 보고 이름을 정하고, ③ 화면 설계표에서 열 · 라벨 · 역할 · 순서 · 배지 라벨 / 색을 고친 뒤 "출력".',
-    '레벨 · UI 키트(sharedUI / Tailwind) · 목록 모양(표 / 카드) 탭으로 결과를 고릅니다.',
+    '레벨 · UI 키트(sharedUI / Tailwind) · 모양(표 / 카드 — 목록 · 상세) 탭으로 결과를 고릅니다.',
   ],
 };

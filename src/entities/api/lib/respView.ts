@@ -41,6 +41,14 @@ export function unwrap(sh: Shape): { shape: Shape; nullable: boolean } {
 /** 원시 값 · 원시 값 묶음(union) · 모름 */
 const scalar = (sh: Shape) => sh.kind === 'prim' || sh.kind === 'null' || sh.kind === 'unknown' || (sh.kind === 'union' && sh.options.every((o) => o.kind === 'prim' || o.kind === 'null'));
 
+/** 구조를 모를 수 있는 값을 글자로 — 객체면 JSON (String 은 [object Object]: 재귀 참조 · 빈 객체 항목) */
+export const textOf = (v: string) => `${v} == null ? '-' : typeof ${v} === 'object' ? JSON.stringify(${v}) : String(${v})`;
+/** 값 배열 → 쉼표 글자. 항목이 원시 값으로 확실하지 않으면(모르는 구조 · 섞인 값) 항목마다 textOf */
+export function joinExpr(v: string, item: Shape, maybe: boolean): string {
+  const j = unwrap(item).shape.kind === 'prim' ? ".join(', ')" : `.map((x) => (${textOf('x')})).join(', ')`;
+  return maybe ? `${v}?${j} ?? '-'` : `${v}${j}`;
+}
+
 /** 한 칸에 글자로 보여 줄 수 있는 값: 원시 값 또는 원시 값 배열 (쉼표로 이어 붙임) */
 export function isSimple(sh: Shape): boolean {
   const u = unwrap(sh).shape;
@@ -59,8 +67,8 @@ export function cellExpr(obj: string, f: Field): string {
   const u = unwrap(f.shape);
   const maybe = f.optional || u.nullable;
   if (!p) {
-    if (u.shape.kind === 'array') return scalar(unwrap(u.shape.item).shape) ? (maybe ? `${v}?.join(', ') ?? '-'` : `${v}.join(', ')`) : maybe ? `${v}?.length ?? 0` : `${v}.length`;
-    if (u.shape.kind === 'union' || u.shape.kind === 'null') return `${v} == null ? '-' : String(${v})`;
+    if (u.shape.kind === 'array') return scalar(unwrap(u.shape.item).shape) ? joinExpr(v, u.shape.item, maybe) : maybe ? `${v}?.length ?? 0` : `${v}.length`;
+    if (u.shape.kind === 'union' || u.shape.kind === 'null' || u.shape.kind === 'unknown') return textOf(v);
     return `JSON.stringify(${v})`;
   }
   if (p.t === 'boolean') return maybe ? `${v} == null ? '-' : ${v} ? 'Y' : 'N'` : `${v} ? 'Y' : 'N'`;
@@ -90,8 +98,10 @@ export const totalOf = (root: Shape | undefined): Field | undefined =>
 /** 목록 행의 key 로 쓸 필드 (id · xxxId), 없으면 undefined (순번 사용) */
 export function idOf(item: Shape): Field | undefined {
   if (item.kind !== 'object') return undefined;
-  const ok = (f: Field) => !f.optional && f.shape.kind === 'prim' && f.shape.t !== 'boolean';
-  return item.fields.find((f) => f.key === 'id' && ok(f)) ?? item.fields.find((f) => /Id$/.test(f.key) && ok(f));
+  const prim = (f: Field) => f.shape.kind === 'prim' && f.shape.t !== 'boolean';
+  const ok = (f: Field) => !f.optional && prim(f);
+  // 필수 id → 필수 …Id → 선택 id (Swagger 에 required 를 안 적는 문서가 흔하다 — 이때 key 는 row.id ?? 순번)
+  return item.fields.find((f) => f.key === 'id' && ok(f)) ?? item.fields.find((f) => /Id$/.test(f.key) && ok(f)) ?? item.fields.find((f) => f.key === 'id' && prim(f));
 }
 
 /** 들여쓰기 */
@@ -154,7 +164,7 @@ function recordBlock(value: Shape, expr: string, depth: number): string[] {
     `  {Object.entries(${expr}).map(([${v}Key, ${v}]) => (`,
     `    <li key={${v}Key} className="flex gap-3">`,
     `      <span className="min-w-24 text-gray-500 break-all">{${v}Key}</span>`,
-    `      <span className="break-all">{${v} == null ? '-' : String(${v})}</span>`,
+    `      <span className="break-all">{${textOf(v)}}</span>`,
     '    </li>',
     '  ))}',
     '</ul>',
@@ -178,11 +188,12 @@ export function nestedBlock(sh: Shape, expr: string, depth: number): string[] {
  */
 export function listBlock(item: Shape, rows: string, depth: number, key?: Field): string[] {
   const v = itemVar(depth);
-  const keyExpr = key ? prop(v, key.key) : undefined;
+  // 선택(optional) key 는 비어 있으면 순번으로
+  const keyExpr = key ? `${prop(v, key.key)}${key.optional ? ` ?? ${indexVar(v)}` : ''}` : undefined;
   if (item.kind === 'object' && item.fields.length && depth < MAX_DEPTH) {
     return [
       '<div className="flex flex-col gap-2">',
-      `  {${rows}.map((${v}${keyExpr ? '' : `, ${indexVar(v)}`}) => (`,
+      `  {${rows}.map((${v}${keyExpr && !key?.optional ? '' : `, ${indexVar(v)}`}) => (`,
       `    <div key={${keyExpr ?? indexVar(v)}} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3">`,
       ...ind(objectBlock(item.fields, v, depth + 1), 6),
       '    </div>',
@@ -194,7 +205,7 @@ export function listBlock(item: Shape, rows: string, depth: number, key?: Field)
     return [
       '<ul className="flex flex-col gap-1 text-sm">',
       `  {${rows}.map((${v}, ${indexVar(v)}) => (`,
-      `    <li key={${indexVar(v)}}>{${v} == null ? '-' : String(${v})}</li>`,
+      `    <li key={${indexVar(v)}}>{${textOf(v)}}</li>`,
       '  ))}',
       '</ul>',
     ];

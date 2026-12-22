@@ -1,13 +1,15 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, useReducer, useRef, useState } from 'react';
 import { Provider as ReduxProvider } from 'react-redux';
-import { analyzeScreen } from '@/entities/api';
+import { analyzeScreen, loadSavedTestValues } from '@/entities/api';
+import { withTestValues } from '@/features/form-codegen';
 import type { ComponentInput, ComponentSettings } from '@/features/component-codegen';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import { buildComponentPreview, COMPONENT_SCENARIOS } from '../model/buildComponentPreview';
 import type { PreviewScenario } from '../model/runtime';
-import { Boundary, ExchangeList } from './parts';
+import { useSavedFill } from '../model/useSavedFill';
+import { Boundary, ExchangeList, SavedFillNote } from './parts';
 
 /**
  * UI 컴포넌트 미리 보기 — 생성된 목록 · 상세 · 입력 화면을 실제로 그린다.
@@ -24,11 +26,20 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
   const scenarios = COMPONENT_SCENARIOS.filter((s) => !s.form || kind === 'form');
   const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
 
+  // 입력 · 검색 화면의 2단계 폼 — API 테스트 저장값으로 채우기 (상태 · 폼 미리 보기와 같은 규칙)
+  const { fill, setFill, seq: savedSeq } = useSavedFill();
+  const filled = useMemo(() => {
+    const r = input.form && input.api ? withTestValues(input.form, loadSavedTestValues(input.api)) : null;
+    return { input: fill && r?.applied.length ? { ...input, form: r.input } : input, applied: r?.applied ?? [] };
+    // savedSeq: API 테스트에서 저장값이 바뀌면 다시 읽는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input, fill, savedSeq]);
+
   const built = useMemo(() => {
     try {
       return {
         rt: buildComponentPreview({
-          input,
+          input: filled.input,
           settings,
           level,
           variants,
@@ -43,7 +54,7 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
     }
     // nonce: "처음부터" 로 다시 만든다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, settings, level, variants, result, sc, nonce]);
+  }, [filled, settings, level, variants, result, sc, nonce]);
 
   const rt = built.rt;
   if (!rt) return <Notice tone="error" items={[`미리 보기를 만들지 못했습니다: ${built.error}`]} />;
@@ -71,6 +82,7 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
             ※ 화면 props: <code className="font-mono break-all">{shownProps.map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' · ')}</code> ("실행 테스트" 저장값, 없으면 필수 값만 예시로)
           </li>
         )}
+        {rt.formFiles > 0 && <SavedFillNote applied={filled.applied} fill={fill} onFill={setFill} />}
         <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 여러 행 · 페이지를 보려면 "실행 테스트" 에서 받은 응답을 응답 예시로 저장하세요.</li>
         {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보입니다.</li>}
       </ul>

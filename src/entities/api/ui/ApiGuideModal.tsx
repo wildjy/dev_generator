@@ -98,7 +98,7 @@ function ItemTable({ items, check, showEmpty }: { items: GuideItem[]; check?: (i
                 </td>
                 <td className="px-2 py-1.5 font-mono text-blue-800 break-all min-w-[90px]">
                   {it.example}
-                  {it.exampleFrom && <span className="ml-1 font-sans text-2xs text-gray-500">{it.exampleFrom === 'swagger' ? '(문서 예시)' : '(설명에 적힌 값)'}</span>}
+                  {it.exampleFrom && <span className="ml-1 font-sans text-2xs text-gray-500">{it.exampleFrom === 'swagger' ? '(문서 예시)' : it.exampleFrom === 'desc' ? '(설명에 적힌 값)' : '(응답 예시의 값)'}</span>}
                 </td>
                 {showEmpty && <td className="px-2 py-1.5 text-gray-600 whitespace-nowrap">{it.ifEmpty}</td>}
                 {c && (

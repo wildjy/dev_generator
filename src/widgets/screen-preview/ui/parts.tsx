@@ -1,7 +1,22 @@
 /** 미리 보기 공통 부품 — 오류 경계 · 요청 기록 (상태 · 폼 · UI 컴포넌트 미리 보기) */
 import { Component, type ReactNode } from 'react';
-import { cn, Notice } from '@/shared/ui';
+import { cn, Notice, Toggle } from '@/shared/ui';
 import type { Runtime } from '../model/runtime';
+
+/** API 테스트 저장값으로 채운 입력칸 안내 (켜고 끄기) — 채울 값이 없으면 저장하는 법 */
+export function SavedFillNote({ applied, fill, onFill }: { applied: { name: string; value: string }[]; fill: boolean; onFill: (v: boolean) => void }) {
+  if (!applied.length) return <li>※ "실행 테스트" 에서 요청 값을 넣고 "저장" 하면 미리 보기 입력칸에 채워집니다.</li>;
+  return (
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <label className="flex items-center gap-1.5">
+        <Toggle size="sm" checked={fill} onChange={(e) => onFill(e.target.checked)} aria-label="API 테스트 저장값으로 채우기" />
+        <span>API 테스트 저장값으로 채움</span>
+      </label>
+      <code className="font-mono break-all">{applied.map((a) => `${a.name} = ${a.value}`).join(' · ')}</code>
+      <span>(미리 보기에서만 — 출력 코드의 기본값은 그대로)</span>
+    </li>
+  );
+}
 
 /** 그리다 난 오류를 화면 안에 보여 준다 (프레임 전체가 멈추지 않게) */
 export class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {

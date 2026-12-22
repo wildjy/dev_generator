@@ -78,7 +78,11 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
 
       {/* 출력 방식 탭 — 레벨과 따로 고른다 */}
       {variantGroups.map((g) =>
-        !g.levels || g.levels.includes(level) ? (
+        g.unusedNote ? (
+          <p key={g.key} className="text-2xs text-gray-500">
+            {g.label}: {g.unusedNote}
+          </p>
+        ) : !g.levels || g.levels.includes(level) ? (
           <div key={g.key} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="w-16 shrink-0 text-2xs text-gray-500">{g.label}</span>
             <ChipGroup options={g.options} value={variants[g.key] ?? g.options[0].value} onChange={(v) => onVariant?.(g.key, v)} />

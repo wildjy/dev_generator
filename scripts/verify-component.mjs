@@ -100,6 +100,20 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
   const st = [list, detail];
   inputs.push({ name: 'Swagger │ 상품 목록', input: { ...defaultComponentInput(), ...componentFromApi(list, st) }, stack: st });
   inputs.push({ name: 'Swagger │ 상품 상세', input: { ...defaultComponentInput(), ...componentFromApi(detail, st) }, stack: st });
+  // Petstore 꼴 — id 를 required 로 안 적은 문서 · 재귀(자기 자신을 담는) 필드 · 목록 → 상세 (경우의 수 회귀)
+  const pet = { type: 'object', required: ['name'], properties: { id: { type: 'integer' }, name: { type: 'string' }, tags: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } } }, children: { type: 'array', items: { $ref: '#/components/schemas/Pet' } } } };
+  const petDoc = readOpenApi({
+    openapi: '3.0.1',
+    info: { title: 'pets', version: '1' },
+    components: { schemas: { Pet: pet } },
+    paths: {
+      '/pet/findByTags': { get: { operationId: 'findPetsByTags', parameters: [{ name: 'tags', in: 'query', required: true, schema: { type: 'array', items: { type: 'string' } } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Pet' } } } } } } } },
+      '/pet/{petId}': { get: { operationId: 'getPetById', parameters: [{ name: 'petId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { $ref: '#/components/schemas/Pet' } } } } } } },
+    },
+  });
+  const pets = petDoc.ops.map((op) => toApiInput(petDoc, op).input);
+  uniqueFnNames(pets);
+  inputs.push({ name: 'Swagger │ 펫 목록 (선택 id · 재귀 필드)', input: { ...defaultComponentInput(), ...componentFromApi(pets[0], pets) }, stack: pets });
 }
 for (const it of inputs) {
   const errs = validateComponent(it.input);
@@ -175,7 +189,8 @@ for (const rule of STRUCTURES) {
   for (const it of inputs) {
     const kind = analyzeScreen(it.input.api).kind;
     const detail = kind === 'detail';
-    const one = detail || kind === 'form';
+    // 모양(표 · 카드)은 목록 · 상세 화면 — 입력 화면만 하나로
+    const one = kind === 'form';
     // 2단계 폼 훅을 쓰는 화면 — 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다
     const needsForm = kind === 'form' || it.input.withSearch;
     // 1단계: 이 API (+ 이어지는 상세 API — 행 누르기 타입 확인용)
@@ -328,6 +343,24 @@ let checks = 0;
     }
   }
   has(`크기 맞춤: 버튼 · 입력칸 · 선택 상자 높이가 같음${sizeBad.length ? ` — ${sizeBad.length}곳 어긋남: ${sizeBad.slice(0, 3).join(' / ')}` : ''}`, sizeBad.length === 0);
+  // 상세 화면 모양 — 표(항목 | 값 표)와 카드(테두리 상자 안 항목 : 값)가 다르게 나온다 (모든 레벨)
+  for (const level of [1, 2, 3, 4, 5]) {
+    const pick = (shape) => cases.find((c) => c.structure === 'fsd' && c.level === level && c.kit === 'sharedui' && /상세 │ 상품 상세/.test(c.name) && c.name.includes(`/ ${shape}`))?.files.find((f) => /Detail\.tsx$/.test(f.path))?.code ?? '';
+    const tb = pick('table');
+    const cd = pick('cards');
+    // 바깥 틀만 본다 — 묶음 값은 칸 안에서 작은 dl 로 그리므로 표 쪽에도 dl 이 있을 수 있다
+    const outerDl = /<dl className="grid grid-cols-\[minmax\(4\.5rem,9rem\)_1fr\] gap-x-4 gap-y-2/;
+    has(`상세 L${level}: 표는 <table> · 행 머리 th, 카드는 테두리 상자 · dl`, /<table/.test(tb) && /<th scope="row"/.test(tb) && !outerDl.test(tb) && /<div className="rounded-lg border border-gray-200 bg-white p-3">/.test(cd) && outerDl.test(cd) && !/<th scope="row"/.test(cd));
+  }
+  // 선택(optional) id — 행 key 는 비면 순번, 상세로 넘길 값은 있을 때만, 재귀 필드는 JSON 글자 ([object Object] 아님)
+  const petIn = inputs.find((i) => /펫 목록/.test(i.name));
+  const pa = analyzeScreen(petIn.input.api, petIn.stack);
+  has('펫 목록: 선택 id 도 행 key · 상세 getPetById(petId) 로 이어짐', pa.idKey === 'id' && pa.idOptional === true && pa.detail?.fnName === 'getPetById' && pa.detail.field === 'id');
+  for (const level of [1, 2, 4]) {
+    const pc = find(/펫 목록/, level, 'sharedui', /\.tsx$/);
+    has(`펫 목록 L${level}: key={row.id ?? index} · onSelect 는 id 가 있을 때만`, /key=\{row\.id \?\? index\}/.test(pc) && /if \(row\.id != null\) onSelect\(row\.id\)/.test(pc));
+    if (level < 4) has(`펫 목록 L${level}: 재귀 필드 children 은 항목마다 JSON 글자`, /row\.children(\?)?\.map\(\(x\) => \(x == null \? '-' : typeof x === 'object' \? JSON\.stringify\(x\) : String\(x\)\)\)\.join\(', '\)/.test(pc));
+  }
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
   has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
 }

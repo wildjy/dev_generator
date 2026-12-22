@@ -6,7 +6,7 @@ import ky from 'ky';
 import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import { gateFetch, hasGate } from '@/shared/api/gate';
 import { checkRequest, filterBody } from '../lib/check';
-import { delay, mockBody, mockRespond, type MockRoute, routeRegExp } from '../lib/mock';
+import { delay, findRoute, mockBody, mockRespond, type MockRoute, routeRegExp } from '../lib/mock';
 import { pagedBody } from '../lib/paged';
 import { MOCK_ORIGIN, timeoutsFor } from './constants';
 import type { Exchange, Scenario } from './types';
@@ -42,6 +42,7 @@ export function createEnv(o: EnvOptions) {
     spec,
     method: spec.method,
     re: routeRegExp(spec, o.settings.stripPrefix),
+    params: (spec.rawPath.match(/\{[^}]+\}/g) ?? []).length,
     // 조회는 검색 조건으로 응답 목록을 거른 뒤 (맞는 항목이 없으면 빈 목록) 페이지를 흉내 낸다
     body: (sc: Scenario, url: URL) => {
       const base = sc === 'shape' ? mockBody(input, spec, sc) : filterBody(spec, mockBody(input, spec, sc), url);
@@ -57,7 +58,7 @@ export function createEnv(o: EnvOptions) {
   const scenarioFor = (req: Request): Scenario => {
     if (!o.scenarioOnly) return o.scenario;
     const path = new URL(req.url).pathname;
-    const r = routes.find((x) => x.method === req.method && x.re.test(path));
+    const r = findRoute(routes, req.method, path);
     return r?.spec.fnName === o.scenarioOnly.fnName && r.spec.domain === o.scenarioOnly.domain ? o.scenario : 'ok';
   };
 

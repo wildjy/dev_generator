@@ -54,7 +54,7 @@
 | L4 타입 안전 | 뷰모델 `{이름}.view.ts`: 데이터 · 행 타입, 순수 함수 `toXxxRowView`(상세는 `toXxxView`). 맵은 `satisfies Record<응답 선택지, …>` 라서 선택지가 늘면 컴파일 오류가 난다 |
 | L5 고급 | 열 정렬(오름 → 내림 → 끄기, 빈 값은 늘 뒤), 표는 md 미만에서 카드로 바뀐다. 상세는 PC 에서 두 칸이고 묶음 · 하위 목록 · 긴 글은 한 줄을 다 쓴다 |
 
-- 출력 방식 탭: **UI 키트** = sharedUI(`Spinner` · `NoData` · `Button` · `StatusBadge` · `Pagination`, 경로는 ⚙ "sharedUI 경로") / Tailwind(배지 색은 `TONE_CLASS`). **목록 모양** = 표 / 카드.
+- 출력 방식 탭: **UI 키트** = sharedUI(`Spinner` · `NoData` · `Button` · `StatusBadge` · `Pagination`, 경로는 ⚙ "sharedUI 경로") / Tailwind(배지 색은 `TONE_CLASS`). **모양** = 표 / 카드 (목록 · 상세 — 상세 표는 항목 | 값 두 칸 표, 카드는 테두리 상자 안 항목 : 값. 입력 화면에는 탭 대신 안내).
 - 표는 두 키트 모두 Tailwind `<table>` 로 만든다. sharedUI `Table` 은 데이터 배열을 받는 구조라 열 정의와 맞지 않는다.
 - 데이터 타입은 1단계 API 함수의 반환형(`Awaited<ReturnType<typeof getOrders>>`, L3+ 는 `orderApi.getOrders`)에서 꺼낸다. 훅의 반환형을 쓰지 않는 이유: L4+ 훅은 `select` 용 제네릭이라 `ReturnType` 이 `unknown` 이 된다.
 - 조회 조건은 props 로 받는다 (`Parameters<typeof 훅>[i]`, L4+ 는 `params`). 페이지 · 크기는 화면이 정하므로 props 에서 뺀다(L4+ 는 `Omit`).

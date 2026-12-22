@@ -58,7 +58,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
           </div>
         }
         right={
-          <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} variantGroups={gen.variants} variants={variants} onVariant={setVariant} emptyGuide={gen.emptyGuide} stale={stale} onGenerate={generate} stack={stackProps} focusResult={focusResult}
+          <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} variantGroups={(generatedInput && gen.variantsFor?.(generatedInput)) || gen.variants} variants={variants} onVariant={setVariant} emptyGuide={gen.emptyGuide} stale={stale} onGenerate={generate} stack={stackProps} focusResult={focusResult}
             filesAside={gen.FilesAside ? <gen.FilesAside settings={settings} onSettingsChange={setSettings} /> : undefined}
             preview={gen.Preview && result && generatedInput ? <gen.Preview input={generatedInput} settings={settings} level={level} variants={variants} result={result} /> : undefined}
           />

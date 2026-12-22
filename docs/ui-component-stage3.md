@@ -81,7 +81,7 @@ generateComponent(input, settings, level, variants, structure)   ← lib/generat
 | L4 타입 안전 | + `{이름}.view.ts` | 뷰모델 — 데이터 · 행 타입, 순수 함수 `to…View`, 맵은 `satisfies Record<응답 선택지, …>` (선택지가 늘면 컴파일 오류) |
 | L5 고급 | + `{이름}.view.check.ts` | 열 정렬, 모바일(md 미만) 카드 전환, 상세 PC 두 칸 + **경계값 점검 파일(3-C)** |
 
-- 출력 방식: **UI 키트** sharedUI / Tailwind × **목록 모양** 표 / 카드.
+- 출력 방식: **UI 키트** sharedUI / Tailwind × **모양** 표 / 카드 (목록 · 상세, 입력 화면은 안내만).
 - 공개 API(`index.ts`) · 표기 함수(`format.ts`) 위치는 폴더 구조(FSD · 도메인 폴더형 · 레이어형 · 평면)를 따른다. FSD 화면은 `src/widgets/{화면}/`.
 - 데이터 타입은 1단계 API 함수 반환형에서 꺼낸다 (`Awaited<ReturnType<typeof …>>`) — 응답 타입이 바뀌면 화면 타입도 같이 바뀐다.
 

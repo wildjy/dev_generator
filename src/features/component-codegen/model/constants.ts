@@ -13,7 +13,8 @@ export const COMPONENT_VARIANTS: VariantGroup[] = [
   },
   {
     key: 'shape',
-    label: '목록 모양',
+    // 목록 · 상세 화면 모두 (상세: 표 = 항목 | 값 두 칸 표, 카드 = 테두리 상자 안 항목 : 값)
+    label: '모양',
     options: [
       { value: 'table', label: '표' },
       { value: 'cards', label: '카드' },
@@ -26,5 +27,5 @@ export const COMPONENT_LEVELS: Record<Level, LevelInfo> = {
   2: { title: '분리', summary: '1단계 조회 훅을 부르고, 열 정의(columns)와 로딩 · 오류(다시 시도) · 빈 화면 · 페이지 번호를 나눕니다.' },
   3: { title: '팀 표준', summary: '표시 규칙 파일 — 코드 → 라벨 · 배지 색 맵(모르는 값은 그대로 · 회색), 금액 · 날짜 표기, 이미지 · 링크, 열마다 주석.' },
   4: { title: '타입 안전', summary: '뷰모델 — API 행 → 화면 값 순수 함수(toXxxView), 맵은 응답 타입의 선택지를 빠짐없이 채우게(satisfies).' },
-  5: { title: '고급', summary: '열 정렬(누르면 오름 · 내림), 표는 모바일(md 미만)에서 카드로, 상세는 PC 에서 두 칸.' },
+  5: { title: '고급', summary: '열 정렬(누르면 오름 · 내림), 목록 표는 모바일(md 미만)에서 카드로, 상세 카드는 PC 에서 두 칸.' },
 };

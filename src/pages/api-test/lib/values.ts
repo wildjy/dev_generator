@@ -13,7 +13,8 @@ export const rowsOf = (s: Spec): ParamRow[] => [...s.pathParams, ...s.queryParam
 export function exampleHints(input: ApiInput, s: Spec, t: Texts): string[] {
   const g = buildApiGuide(input, s);
   return [...g.required, ...g.optional]
-    .filter((it) => it.exampleFrom && it.where !== 'body' && (t[it.name] ?? '').trim() && (t[it.name] ?? '').trim() !== it.example)
+    // 응답 예시에서 고른 값은 실제 서버 데이터와 무관하다 — 문서 · 설명의 예시만 단서로
+    .filter((it) => (it.exampleFrom === 'swagger' || it.exampleFrom === 'desc') && it.where !== 'body' && (t[it.name] ?? '').trim() && (t[it.name] ?? '').trim() !== it.example)
     .map((it) => `보낸 값 ${it.name} = ${(t[it.name] ?? '').trim()} 은(는) 문서의 예시 값(${it.example}${it.exampleFrom === 'desc' ? ` — 설명: "${it.desc}"` : ''})과 다릅니다. 서버에 없는 데이터를 찾으면 404 대신 500 을 돌려주는 서버도 있습니다 — 사용 가이드의 "예시 값으로 채우기" 로 바꿔 다시 실행해 보세요.`);
 }
 

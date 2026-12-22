@@ -1,14 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { Provider as ReduxProvider } from 'react-redux';
 import { loadSavedTestValues } from '@/entities/api';
 import { type FormInput, type FormSettings, generateForm, withTestValues } from '@/features/form-codegen';
-import { STORAGE_KEY } from '@/shared/config/storage';
-import { onSaved } from '@/shared/lib/io';
-import { ChipGroup, Input, Notice, Toggle, ToolButton } from '@/shared/ui';
+import { ChipGroup, Input, Notice, ToolButton } from '@/shared/ui';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { buildFormPreview, PREVIEW_SCENARIOS, type PreviewScenario } from '../model/buildFormPreview';
-import { Boundary, ExchangeList } from './parts';
+import { useSavedFill } from '../model/useSavedFill';
+import { Boundary, ExchangeList, SavedFillNote } from './parts';
 
 /** sessionStorage 의 미리 보기 임시 저장(L5 작성 중 값 · 마지막 검색 조건) 지우기 */
 const clearDrafts = () => {
@@ -32,9 +31,7 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
   const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
 
   // API 테스트 저장값으로 입력칸 채우기 — 미리 보기에서만 (출력 코드는 그대로): 기본값을 바꾼 입력으로 코드를 한 번 더 만들어 그린다
-  const [fill, setFill] = useState(true);
-  const [savedSeq, bumpSaved] = useReducer((x: number) => x + 1, 0);
-  useEffect(() => onSaved(STORAGE_KEY.tester.values, bumpSaved), []);
+  const { fill, setFill, seq: savedSeq } = useSavedFill();
   const filled = useMemo(() => {
     const r = input.api ? withTestValues(input, loadSavedTestValues(input.api)) : { input, applied: [] };
     if (!fill || !r.applied.length) return { input, files: result.files, applied: r.applied };
@@ -91,19 +88,7 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
       <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
         <li>※ 같은 레벨의 1단계 코드와 함께 브라우저에서 실행합니다. 요청은 목 서버로 가고, 응답은 API 의 응답 예시입니다.</li>
         <li>※ 목 서버는 받은 값을 API 정보(필수 · 형식 · 선택지 · 규칙)로 검사해 틀리면 400 오류로, 검색 조건은 응답 예시의 같은 이름 필드로 걸러 맞는 항목만 (없으면 빈 목록) 돌려줍니다.</li>
-        {input.fields.length > 0 &&
-          (filled.applied.length ? (
-            <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <label className="flex items-center gap-1.5">
-                <Toggle size="sm" checked={fill} onChange={(e) => setFill(e.target.checked)} aria-label="API 테스트 저장값으로 채우기" />
-                <span>API 테스트 저장값으로 채움</span>
-              </label>
-              <code className="font-mono break-all">{filled.applied.map((a) => `${a.name} = ${a.value}`).join(' · ')}</code>
-              <span>(미리 보기에서만 — 출력 코드의 기본값은 그대로)</span>
-            </li>
-          ) : (
-            <li>※ "실행 테스트" 에서 요청 값을 넣고 "저장" 하면 미리 보기 입력칸에 채워집니다.</li>
-          ))}
+        {input.fields.length > 0 && <SavedFillNote applied={filled.applied} fill={fill} onFill={setFill} />}
         <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 실제 값으로 보려면 "실행 테스트" 에서 실제 서버로 실행한 뒤 "받은 응답을 응답 예시로 저장" 하세요.</li>
         {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보이고, L3 까지는 화면 위 오류 문구로만 보입니다.</li>}
         {Object.keys(rt.props).map((k) => (

@@ -466,6 +466,15 @@ const DL = 'grid grid-cols-[minmax(4.5rem,8rem)_1fr] gap-x-3 gap-y-1.5 text-sm';
 const thClass = "`px-3 py-2 font-medium ${c.align === 'right' ? 'text-right' : ''}`";
 const tdClass = "`px-3 py-2 ${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.strong ? 'font-semibold text-gray-900' : 'text-gray-700'}`";
 
+/** 행 key — 선택 필드면 비었을 때 순번 */
+const rowKey = (c: Ctx) => (c.a.idKey ? `${prop('row', c.a.idKey)}${c.a.idOptional ? ' ?? index' : ''}` : 'index');
+const usesIndex = (c: Ctx) => !c.a.idKey || !!c.a.idOptional;
+/** 행 누르기 — 넘길 값이 비어 있을 수 있으면(선택 · null) 있을 때만 상세로 */
+const selectClick = (sel: FieldAccess) =>
+  sel.nullable
+    ? ` onClick={onSelect ? () => { if (${prop('row', sel.key)} != null) onSelect(${prop('row', sel.key)}); } : undefined}`
+    : ` onClick={onSelect ? () => onSelect(${prop('row', sel.key)}) : undefined}`;
+
 /** L1 — 한 파일, 열을 그대로 펼친다 */
 function listL1(c: Ctx): OutputFile[] {
   const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
@@ -474,10 +483,10 @@ function listL1(c: Ctx): OutputFile[] {
   const s = c.spec;
   const sel = c.select;
   const rowT = `Awaited<ReturnType<typeof ${s.fnName}>>`;
-  const extra = sel ? [{ name: 'onSelect', type: `(${sel.key}: ${typePath('Row', sel)}) => void`, optional: true, doc: `행을 눌렀을 때 — 상세(${c.input.detail!.fnName})로 ${sel.key} 를 넘긴다` }] : [];
+  const extra = sel ? [{ name: 'onSelect', type: `(${sel.key}: ${typePath('Row', sel, true)}) => void`, optional: true, doc: `행을 눌렀을 때 — 상세(${c.input.detail!.fnName})로 ${sel.key} 를 넘긴다` }] : [];
   const pr = propsOf(c, call, extra);
-  const key = c.a.idKey ? prop('row', c.a.idKey) : 'index';
-  const click = sel ? ` onClick={onSelect ? () => onSelect(${prop('row', sel.key)}) : undefined}` : '';
+  const key = rowKey(c);
+  const click = sel ? selectClick(sel) : '';
   const total = c.a.totalKey ? `총 {${prop('data', c.a.totalKey)}}건` : '{rows.length}건';
   const body =
     c.shape === 'table'
@@ -490,7 +499,7 @@ function listL1(c: Ctx): OutputFile[] {
           '      </tr>',
           '    </thead>',
           '    <tbody>',
-          `      {rows.map((row${c.a.idKey ? '' : ', index'}) => (`,
+          `      {rows.map((row${usesIndex(c) ? ', index' : ''}) => (`,
           `        <tr key={${key}} className="${TABLE.tr}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
           ...c.cols.map((col) => `          <td className="px-3 py-2">{${cellLines(c, col, 'row', k, u)[0]}}</td>`),
           '        </tr>',
@@ -501,7 +510,7 @@ function listL1(c: Ctx): OutputFile[] {
         ]
       : [
           '<ul className="flex flex-col gap-2">',
-          `  {rows.map((row${c.a.idKey ? '' : ', index'}) => (`,
+          `  {rows.map((row${usesIndex(c) ? ', index' : ''}) => (`,
           `    <li key={${key}} className="${CARD}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
           `      <dl className="${DL}">`,
           ...c.cols.flatMap((col) => [`        <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `        <dd className="min-w-0 break-words text-gray-900">{${cellLines(c, col, 'row', k, u)[0]}}</dd>`]),
@@ -564,7 +573,7 @@ function listL2(c: Ctx): OutputFile[] {
   const Row = L4 ? c.n.row : 'Row';
   const arg = L4 ? 'view' : 'row';
   const argType = L4 ? c.n.view : 'Row';
-  const extra = sel ? [{ name: 'onSelect', type: `(${sel.key}: ${typePath(Row, sel)}) => void`, optional: true, doc: `행을 눌렀을 때 — 상세(${c.input.detail!.fnName})로 ${sel.key} 를 넘긴다` }] : [];
+  const extra = sel ? [{ name: 'onSelect', type: `(${sel.key}: ${typePath(Row, sel, true)}) => void`, optional: true, doc: `행을 눌렀을 때 — 상세(${c.input.detail!.fnName})로 ${sel.key} 를 넘긴다` }] : [];
   const pr = propsOf(c, call, extra);
 
   // 열 정의 — 화면 값 식은 레벨별 (L4 는 뷰모델 값에서)
@@ -582,14 +591,14 @@ function listL2(c: Ctx): OutputFile[] {
   const modelSpec = modelFile ? importSpec(c.rule, c.files.view, modelFile) : '';
   const fromModel: string[] = [];
   if (L4) fromModel.push(`type ${c.n.row}`, `type ${c.n.view}`, c.n.toView);
-  const key = c.a.idKey ? prop('row', c.a.idKey) : 'index';
-  const click = sel ? ` onClick={onSelect ? () => onSelect(${prop('row', sel.key)}) : undefined}` : '';
+  const key = rowKey(c);
+  const click = sel ? selectClick(sel) : '';
   const rowsVar = L5 ? 'sorted' : 'rows';
   const viewLine = L4 ? [`const view = ${c.n.toView}(row);`] : [];
   const each = (open: string[], close: string[]) =>
     viewLine.length
-      ? [`{${rowsVar}.map((row${c.a.idKey ? '' : ', index'}) => {`, ...ind(viewLine, 2), '  return (', ...ind(open, 4), ...ind(close, 4), '  );', '})}']
-      : [`{${rowsVar}.map((row${c.a.idKey ? '' : ', index'}) => (`, ...ind(open, 2), ...ind(close, 2), '))}'];
+      ? [`{${rowsVar}.map((row${usesIndex(c) ? ', index' : ''}) => {`, ...ind(viewLine, 2), '  return (', ...ind(open, 4), ...ind(close, 4), '  );', '})}']
+      : [`{${rowsVar}.map((row${usesIndex(c) ? ', index' : ''}) => (`, ...ind(open, 2), ...ind(close, 2), '))}'];
   const th = L5
     ? [
         '{columns.map((c) => (',
@@ -753,8 +762,13 @@ function roleDoc(col: Col): string {
 
 /* ───────────────────────── 상세 ───────────────────────── */
 
-const DETAIL_DL = (L5: boolean) => `grid grid-cols-[minmax(4.5rem,9rem)_1fr] gap-x-4 gap-y-2 text-sm${L5 ? ' md:grid-cols-[minmax(4.5rem,9rem)_1fr_minmax(4.5rem,9rem)_1fr]' : ''}`;
 const DD = 'min-w-0 whitespace-pre-line break-words text-gray-900';
+/** 상세 표 — 목록 표(TABLE)와 같은 테두리 · 머리 색, 행 = 항목 | 값 */
+const DETAIL_TR = `${TABLE.tr} first:border-t-0`;
+const DETAIL_TH = 'w-28 border-0 bg-gray-50 px-3 py-2 text-left align-top text-xs font-medium text-gray-500 md:w-40';
+/** 값 칸 — 앱 전역 표 규칙(가운데 · 큰 글자)이 있어도 카드와 같은 왼쪽 · text-sm */
+const DETAIL_TD = `border-0 px-3 py-2 text-left align-top text-sm ${DD}`;
+const DETAIL_DL = (L5: boolean) => `grid grid-cols-[minmax(4.5rem,9rem)_1fr] gap-x-4 gap-y-2 text-sm${L5 ? ' md:grid-cols-[minmax(4.5rem,9rem)_1fr_minmax(4.5rem,9rem)_1fr]' : ''}`;
 
 function detailFiles(c: Ctx): OutputFile[] {
   const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
@@ -774,11 +788,14 @@ function detailFiles(c: Ctx): OutputFile[] {
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
     '',
   ];
-  const doc = docLines(c, `상세 화면 (항목 : 값 · 로딩 · 오류${L5 ? ' · PC 두 칸' : ''})`, usageOf(c, call.props));
+  const table = c.shape === 'table';
+  const doc = docLines(c, `상세 화면 (${table ? '표 — 항목 | 값' : '카드 — 항목 : 값'} · 로딩 · 오류${L5 && !table ? ' · PC 두 칸' : ''})`, usageOf(c, call.props));
   if (c.level === 1) {
     const items = c.cols.flatMap((col) => {
       const lines = cellLines(c, col, 'data', k, u);
-      return [`      <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `      <dd className="${DD}">`, ...ind(jsxChild(lines), 8), '      </dd>'];
+      return table
+        ? [`        <tr className="${DETAIL_TR}">`, `          <th scope="row" className="${DETAIL_TH}">${jsxText(col.label)}</th>`, `          <td className="${DETAIL_TD}">`, ...ind(jsxChild(lines), 12), '          </td>', '        </tr>']
+        : [`      <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `      <dd className="${DD}">`, ...ind(jsxChild(lines), 8), '      </dd>'];
     });
     const qk = [quote(s.fnName), ...call.args].join(', ');
     return [
@@ -793,9 +810,9 @@ function detailFiles(c: Ctx): OutputFile[] {
         `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`,
         ...guards,
         '  return (',
-        `    <dl className="${DETAIL_DL(false)}">`,
-        ...items,
-        '    </dl>',
+        ...(table
+          ? [`    ${TABLE.wrap}`, `      ${TABLE.table}`, '        <tbody>', ...ind(items, 4), '        </tbody>', '      </table>', '    </div>']
+          : [`    <div className="${CARD}">`, `      <dl className="${DETAIL_DL(false)}">`, ...ind(items, 2), '      </dl>', '    </div>']),
         '  );',
         '}',
       ]),
@@ -806,7 +823,7 @@ function detailFiles(c: Ctx): OutputFile[] {
   const argType = L4 ? c.n.view : 'Data';
   const defs = c.cols.flatMap((col, i) => {
     const lines = L4 ? vfields[i].render(`view.${vfields[i].name}`, k, u, true) : cellLines(c, col, 'data', k, u);
-    const wide = L5 && (col.role === 'object' || col.role === 'list' || col.role === 'longText');
+    const wide = L5 && !table && (col.role === 'object' || col.role === 'list' || col.role === 'longText');
     const render = arrow(arg, lines);
     const docl = c.level >= 3 ? [`  // ${col.key} — ${roleDoc(col)}`] : [];
     const head = `  { key: ${quote(col.key)}, label: ${quote(col.label)}${wide ? ', wide: true' : ''}, render: `;
@@ -820,7 +837,7 @@ function detailFiles(c: Ctx): OutputFile[] {
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
   const code = [
-    "import { Fragment, type ReactNode } from 'react';",
+    table ? "import type { ReactNode } from 'react';" : "import { Fragment, type ReactNode } from 'react';",
     `import { ${s.hookName} } from '${c.hookFrom(c.files.view)}';`,
     ...(L4 ? [] : apiTypeImport(c)),
     ...(fromModel.length && modelFile ? [`import { ${fromModel.join(', ')} } from '${importSpec(c.rule, c.files.view, modelFile)}';`] : []),
@@ -831,7 +848,7 @@ function detailFiles(c: Ctx): OutputFile[] {
     'interface Item {',
     '  key: string;',
     '  label: string;',
-    ...(L5 ? ['  /** PC 에서 한 줄을 다 쓴다 (묶음 · 하위 목록 · 긴 글) */', '  wide?: boolean;'] : []),
+    ...(L5 && !table ? ['  /** PC 에서 한 줄을 다 쓴다 (묶음 · 하위 목록 · 긴 글) */', '  wide?: boolean;'] : []),
     `  render: (${arg}: ${argType}) => ReactNode;`,
     '}',
     '',
@@ -846,14 +863,33 @@ function detailFiles(c: Ctx): OutputFile[] {
     ...guards,
     ...(L4 ? [`  const view = ${c.n.toView}(data);`] : []),
     '  return (',
-    `    <dl className="${DETAIL_DL(L5)}">`,
-    '      {items.map((it) => (',
-    '        <Fragment key={it.key}>',
-    '          <dt className="text-gray-500">{it.label}</dt>',
-    `          <dd className=${L5 ? `{\`${DD} \${it.wide ? 'md:col-span-3' : ''}\`}` : `"${DD}"`}>{it.render(${arg})}</dd>`,
-    '        </Fragment>',
-    '      ))}',
-    '    </dl>',
+    ...(table
+      ? [
+          `    ${TABLE.wrap}`,
+          `      ${TABLE.table}`,
+          '        <tbody>',
+          '          {items.map((it) => (',
+          `            <tr key={it.key} className="${DETAIL_TR}">`,
+          `              <th scope="row" className="${DETAIL_TH}">{it.label}</th>`,
+          `              <td className="${DETAIL_TD}">{it.render(${arg})}</td>`,
+          '            </tr>',
+          '          ))}',
+          '        </tbody>',
+          '      </table>',
+          '    </div>',
+        ]
+      : [
+          `    <div className="${CARD}">`,
+          `      <dl className="${DETAIL_DL(L5)}">`,
+          '        {items.map((it) => (',
+          '          <Fragment key={it.key}>',
+          '            <dt className="text-gray-500">{it.label}</dt>',
+          `            <dd className=${L5 ? `{\`${DD} \${it.wide ? 'md:col-span-3' : ''}\`}` : `"${DD}"`}>{it.render(${arg})}</dd>`,
+          '          </Fragment>',
+          '        ))}',
+          '      </dl>',
+          '    </div>',
+        ]),
     '  );',
     '}',
   ];

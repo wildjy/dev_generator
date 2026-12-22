@@ -66,13 +66,22 @@ export function mockBody(input: ApiInput, spec: Spec, scenario: Scenario): strin
 export interface MockRoute {
   method: string;
   re: RegExp;
+  /** 경로 파라미터 개수 — 여러 경로가 맞으면 고정 조각이 많은(파라미터가 적은) 쪽 (/user/login 이 /user/{username} 보다 먼저) */
+  params?: number;
   body: (s: Scenario, url: URL) => string;
   check?: (url: URL, body: string | null) => string | null;
 }
 
+/** 요청에 맞는 경로 — 쌓인 순서와 상관없이 가장 구체적인 것 */
+export function findRoute<R extends MockRoute>(routes: R[], method: string, path: string): R | undefined {
+  let best: R | undefined;
+  for (const r of routes) if (r.method === method && r.re.test(path) && (!best || (r.params ?? 0) < (best.params ?? 0))) best = r;
+  return best;
+}
+
 export async function mockRespond(req: Request, scenario: Scenario, routes: MockRoute[]): Promise<Response> {
   const path = new URL(req.url).pathname;
-  const route = routes.find((r) => r.method === req.method && r.re.test(path));
+  const route = findRoute(routes, req.method, path);
   const make = (status: number, body: string | null, headers: Record<string, string> = jsonHeaders) =>
     new Response(body, { status, statusText: STATUS_TEXT[status] ?? '', headers });
 

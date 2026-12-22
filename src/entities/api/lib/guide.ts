@@ -8,6 +8,7 @@ import type { Spec } from '../model/spec.types';
 import type { ApiInput, ParamRow } from '../model/types';
 import { infer, parseExample } from './inferType';
 import { schemaShape } from './params';
+import { isPagingParam } from './uiPlan';
 
 /** 값이 들어가는 곳 — path · query · body(본문 행 · 본문 필드) · gate(enabled 조건) */
 export type GuideWhere = 'path' | 'query' | 'body' | 'gate';
@@ -34,7 +35,8 @@ export interface GuideItem {
   /** 넣어 볼 수 있는 예시 값 (입력칸에 넣는 글자 — 배열은 쉼표로) */
   example: string;
   /** 예시 값이 문서에서 왔는지 — swagger: 문서의 example · default, desc: 설명에 적힌 값 (없으면 이름 · 타입으로 지어낸 값) */
-  exampleFrom?: 'swagger' | 'desc';
+  /** 예시 출처 — 문서 example · 설명에 적힌 값 · 응답 예시의 같은 이름 필드 (검색 조건) */
+  exampleFrom?: 'swagger' | 'desc' | 'response';
   /** 비워 두면 */
   ifEmpty: string;
   /** 점검용 원래 규칙 · 원시 타입 */
@@ -264,7 +266,40 @@ const IF_EMPTY: Record<GuideWhere, string> = {
   gate: '요청하지 않음',
 };
 
-function fromRow(r: ParamRow): GuideItem {
+/**
+ * 응답 예시에서 같은 이름 필드의 값 (처음 나오는 것) — 검색 조건 예시를 응답과 맞춰 목 서버가 거른 결과가 비지 않게.
+ * 값 배열은 첫 값, 객체 배열(tags: [{ id, name }])은 첫 객체 안의 원시 값 (prim 이 string 이면 글자 우선) — 목 서버 거르기 규칙과 같다.
+ */
+function responseValue(resp: unknown, name: string, prim: GuideItem['raw']['prim']): string | undefined {
+  const isPrim = (x: unknown): x is string | number | boolean => typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean';
+  const pick = (v: unknown): string | undefined => {
+    if (isPrim(v)) return String(v);
+    if (Array.isArray(v)) return v.length ? pick(v[0]) : undefined;
+    if (v && typeof v === 'object') {
+      const vals = Object.values(v).filter(isPrim);
+      return (vals.find((x) => typeof x === prim) ?? vals[0])?.toString();
+    }
+    return undefined;
+  };
+  const seen = new Set<unknown>();
+  const walk = (o: unknown): string | undefined => {
+    if (!o || typeof o !== 'object' || seen.has(o)) return undefined;
+    seen.add(o);
+    const rec = o as Record<string, unknown>;
+    if (!Array.isArray(o) && name in rec) {
+      const r = pick(rec[name]);
+      if (r?.trim()) return r;
+    }
+    for (const x of Array.isArray(o) ? o : Object.values(rec)) {
+      const r = walk(x);
+      if (r !== undefined) return r;
+    }
+    return undefined;
+  };
+  return walk(resp);
+}
+
+function fromRow(r: ParamRow, resp?: unknown): GuideItem {
   const array = r.type.endsWith('[]');
   const prim = r.type.startsWith('number') ? 'number' : r.type === 'boolean' ? 'boolean' : 'string';
   const options = (r.enum ?? []).map(String);
@@ -274,9 +309,11 @@ function fromRow(r: ParamRow): GuideItem {
   const hinted = options.length || prim === 'boolean' ? [] : descOptions(r.desc);
   const pick = options.length ? options : hinted;
   // 문서 예시 값 — Swagger example · default, 없으면 설명에 적힌 값 ("Use user1 for testing"). 선택지에 없거나 타입이 다르면 쓰지 않는다
+  // 검색 조건(쿼리)은 그다음 응답 예시의 같은 이름 필드 값 (findByTags 의 tags → 응답 tags[0].name)
   const docEx = [
     { v: r.example, from: 'swagger' as const },
     { v: descExample(r.desc), from: 'desc' as const },
+    { v: r.in === 'query' && resp !== undefined && !isPagingParam(r.name) ? responseValue(resp, r.name, prim) : undefined, from: 'response' as const },
   ].find((x) => x.v !== undefined && fitsType(prim, array, x.v) && (!options.length || x.v.split(',').every((p) => options.includes(p.trim()))));
   return {
     name: r.name,
@@ -378,7 +415,8 @@ const pretty = (text: string) => {
 };
 
 export function buildApiGuide(input: ApiInput, spec: Spec, overrides?: Record<string, GuideOverride>): ApiGuide {
-  const rows = [...spec.pathParams, ...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])].map(fromRow);
+  const resp = spec.isMutation ? undefined : parseExample(input.responseExample);
+  const rows = [...spec.pathParams, ...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])].map((r) => fromRow(r, resp?.ok ? resp.value : undefined));
   /** 본문 필드의 필수 여부를 스키마가 아닌 예시에서 짐작했는지 */
   let guessed = false;
 

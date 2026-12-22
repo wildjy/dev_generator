@@ -2,7 +2,7 @@
  * 열 하나의 값 식 — 접근식 · 타입 경로 · 레벨별 표시 (L1~2 그대로, L3+ 역할별 표기 · 배지 · 이미지 · 링크).
  * 모든 식은 JSX 안 { } 에 넣을 수 있는 "식 줄 목록"이다 (한 줄이 대부분, 묶음 · 하위 목록만 여러 줄).
  */
-import { type ColumnPlan, type FieldAccess, ind, isIdent, type Kit, nestedBlock, unwrap } from '@/entities/api';
+import { type ColumnPlan, type FieldAccess, ind, isIdent, joinExpr, type Kit, nestedBlock, textOf, unwrap } from '@/entities/api';
 
 /** 접근식 — 앞 조각이 비어 있을 수 있으면 ?. */
 export function accessExpr(base: string, acc: FieldAccess): string {
@@ -54,11 +54,11 @@ export function plainExpr(v: string, acc: FieldAccess): string {
   }
   if (sh.kind === 'array') {
     if (isObjList(acc)) return n ? `\`\${${v}?.length ?? 0}건\`` : `\`\${${v}.length}건\``;
-    return n ? `${v}?.join(', ') ?? '-'` : `${v}.join(', ')`;
+    return joinExpr(v, sh.item, n);
   }
   if (sh.kind === 'object' || sh.kind === 'record') return n ? `${v} == null ? '-' : JSON.stringify(${v})` : `JSON.stringify(${v})`;
   // 모르는 구조 — 객체면 JSON 글자로 (String 은 [object Object])
-  return `${v} == null ? '-' : typeof ${v} === 'object' ? JSON.stringify(${v}) : String(${v})`;
+  return textOf(v);
 }
 
 /** 표시 규칙에서 쓰는 이름 (화면 · 표시 규칙 · 뷰모델이 같이 쓴다) */

@@ -38,6 +38,8 @@ export interface VariantGroup {
   levels?: Level[];
   /** 이 묶음이 쓰이지 않는 레벨에서 보일 안내 */
   hiddenNote?: string;
+  /** 지금 입력에는 쓰이지 않음 — 선택지 대신 이 안내를 보인다 (variantsFor 가 채움) */
+  unusedNote?: string;
 }
 /** 고른 출력 방식 — VariantGroup.key → option.value */
 export type Variants = Record<string, string>;
@@ -84,6 +86,8 @@ export interface Generator<Input, Settings> {
   levels: Record<Level, LevelInfo>;
   /** project: 프레임 공통 설정 (작업 화면이 항상 넘긴다 · 검사 스크립트는 생략할 수 있음) */
   generate: (input: Input, settings: Settings, level: Level, variants: Variants, project?: ProjectInfo) => GenerateResult;
+  /** (선택) 저장된 입력 바로잡기 — 입력 · 쌓인 목록 · 프리셋을 불러올 때 (예전 버전에서 저장한, 지금은 고를 수 없는 값) */
+  fixInput?: (input: Input) => Input;
   /** 입력 검증. 오류 메시지 배열 (비면 통과) */
   validate: (input: Input) => string[];
   /** 예시 입력들 */
@@ -99,6 +103,8 @@ export interface Generator<Input, Settings> {
   itemLabel?: (input: Input) => string;
   /** (선택) 출력 방식 탭 — 레벨과 따로 고른다 */
   variants?: VariantGroup[];
+  /** (선택) 입력에 따라 출력 방식 탭을 조정 — 쓰이지 않는 묶음에 unusedNote (예: 입력 화면의 목록 모양) */
+  variantsFor?: (input: Input) => VariantGroup[];
   /** (선택) 출력 전 빈 화면의 안내 순서 (비우면 API 연동 안내) */
   emptyGuide?: string[];
   /** (선택) 미리 보기 — 생성 코드를 실제로 그려 보는 패널. 있으면 출력 패널에 "코드 / 미리 보기" 전환이 생긴다 */
