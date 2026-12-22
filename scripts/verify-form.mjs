@@ -19,8 +19,8 @@ await build({
   stdin: {
     contents: [
       "export { generateForm } from './features/form-codegen/lib/generate';",
-      "export { fieldInfos } from './features/form-codegen/lib/fields';",
-      "export { validateForm } from './features/form-codegen/lib/validate';",
+      "export { fieldInfos } from './entities/api/lib/form/fields';",
+      "export { validateForm } from './entities/api/lib/form/validate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { FLAVORS, STORES } from './features/form-codegen/model/constants';",
       "export { formFromApi, defaultFormInput, defaultFormSettings } from './features/form-codegen/model/form';",

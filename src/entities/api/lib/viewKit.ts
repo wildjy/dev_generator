@@ -16,6 +16,12 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   NoData: { from: 'NoData', named: true },
   StatusBadge: { from: 'Badge', named: true },
   Pagination: { from: 'Pagination/Pagination', named: true },
+  // 입력 화면 (3단계 입력 · 검색 — entities/api/lib/form/view)
+  Field: { from: 'Input/Field', named: true },
+  TextArea: { from: 'Input/TextArea', named: true },
+  Select: { from: 'Input/Select', named: false },
+  Radio: { from: 'Input/Radio', named: true },
+  CheckBox: { from: 'Input/CheckBox', named: true },
 };
 
 
@@ -249,5 +255,11 @@ export function sharedUiImports(used: Set<string>, base: string): string[] {
     const p = SHARED_UI_PARTS[n];
     byFrom.set(p.from, [...(byFrom.get(p.from) ?? []), n]);
   }
-  return [...byFrom].map(([from, names]) => `import { ${names.join(', ')} } from '${root}/${from}';`);
+  // named: false = 기본 내보내기 (Select)
+  return [...byFrom].map(([from, names]) => {
+    const def = names.filter((n) => !SHARED_UI_PARTS[n].named);
+    const nm = names.filter((n) => SHARED_UI_PARTS[n].named);
+    const spec = [...def, ...(nm.length ? [`{ ${nm.join(', ')} }`] : [])].join(', ');
+    return `import ${spec} from '${root}/${from}';`;
+  });
 }

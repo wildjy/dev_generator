@@ -1,6 +1,6 @@
 /** 폼 훅 — 입력칸 값 · 오류 · 제출. 입력 폼은 1단계 변경 훅으로 보내고, 검색 폼은 검증한 조건을 onSearch 로 넘긴다 */
-import { tree } from './fields';
-import type { Ctx } from './ctx';
+import { tree } from './core';
+import type { Ctx } from './core';
 
 const q = (s: string) => `'${s}'`;
 

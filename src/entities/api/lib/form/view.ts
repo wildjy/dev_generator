@@ -1,6 +1,10 @@
-/** 화면 예시 — 폼 훅 · 화면 상태 훅을 쓰는 최소 컴포넌트 (실제 화면 모양은 3단계 UI 컴포넌트에서) */
+/**
+ * 폼 화면 — 폼 훅 · 화면 상태 훅을 쓰는 컴포넌트.
+ * 2단계 상태 · 폼은 최소 마크업(Tailwind) 화면 예시를, 3단계 UI 컴포넌트는 같은 구조를 sharedUI 부품으로 만든다 (kit).
+ */
 import { at, type FieldInfo, isIdent } from './fields';
-import { ind, responseView } from '@/entities/api';
+import { ind, jsxText, responseView } from '../respView';
+import type { UsageFlavor } from '../viewKit';
 import { type Ctx, gateProps } from './ctx';
 
 const q = (s: string) => `'${s.replace(/'/g, "\\'")}'`;
@@ -13,12 +17,33 @@ const TEXTAREA = 'rounded border border-gray-300 px-3 py-2';
 /** 칸 제목 글자 (legend 는 flex gap 이 안 붙으므로 mb-1 을 더해 span + gap-1 과 같은 높이로) */
 const TITLE = 'text-sm font-semibold';
 
+/** 화면 부품 — Tailwind(2단계 화면 예시) / sharedUI(3단계 입력 · 검색 화면). used = 쓴 sharedUI 부품 (import 를 만든다) */
+interface Ui {
+  kit: UsageFlavor;
+  used: Set<string>;
+}
+
+/** 버튼 — primary = 제출 (sharedUI Button 은 type="submit" 만 제출 버튼으로 그린다) */
+function button(ui: Ui, label: string, o: { submit?: boolean; onClick?: string; disabled?: string; primary?: boolean }): string[] {
+  if (ui.kit === 'sharedui') {
+    ui.used.add('Button');
+    const props = [o.submit ? 'type="submit"' : '', 'size="sm"', `mode="${o.primary ? 'primary' : 'tertiary'}"`, o.onClick ? `onClick={${o.onClick}}` : '', o.disabled ? `disabled={${o.disabled}}` : '']
+      .filter(Boolean)
+      .join(' ');
+    return [`<Button ${props}>`, `  ${label}`, `</Button>`];
+  }
+  const cls = o.primary ? `h-9 rounded bg-blue-700 px-4 text-white${o.disabled ? ' disabled:opacity-50' : ''}` : 'h-9 rounded border px-4';
+  const props = [`type="${o.submit ? 'submit' : 'button'}"`, o.onClick ? `onClick={${o.onClick}}` : '', o.disabled ? `disabled={${o.disabled}}` : '', `className="${cls}"`].filter(Boolean).join(' ');
+  // 짧은 글자는 한 줄로 (2단계 화면 예시와 같은 모양)
+  return label.startsWith('{') ? [`<button ${props}>`, `  ${label}`, `</button>`] : [`<button ${props}>${label}</button>`];
+}
+
 /**
  * 입력칸 하나 (JSX 줄)
  * 모든 칸 = [제목 줄 · 입력 줄(h-9) · 에러 줄] — 검색 폼처럼 칸이 가로로 놓여도 입력 줄 높이가 같고,
  * 에러 줄은 아래로만 늘어나 다른 칸을 밀지 않는다 (폼은 items-start).
  */
-function fieldJsx(c: Ctx, i: FieldInfo): string[] {
+function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
   const inRow = c.kind === 'search';
   const rhf = c.flavor === 'rhf';
   const key = i.key;
@@ -31,6 +56,7 @@ function fieldJsx(c: Ctx, i: FieldInfo): string[] {
   const errLine = `  {${err} && <span role="alert" className="text-xs text-red-600">{${err}}</span>}`;
   const opts = i.opts.map(String);
   const control = (i.f.control === 'select' || i.f.control === 'radio' || i.f.control === 'checks') && !opts.length ? (i.isArr ? 'list' : 'text') : i.f.control;
+  if (ui.kit === 'sharedui') return sharedField(ui, { control, label, title: i.label, inRow, rhf, key, v, reg, set, errLine, opts });
   // 가로 배치(검색)는 다른 칸처럼 제목 줄 + 입력 줄, 세로 배치(입력 폼)는 체크박스 옆에 글자
   if (control === 'checkbox' && inRow)
     return [
@@ -77,11 +103,66 @@ function fieldJsx(c: Ctx, i: FieldInfo): string[] {
   return [`<label className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</label>`];
 }
 
+/**
+ * sharedUI 입력칸 — Field(제목 + 칸) 안에 TextInput · TextArea · Select · Radio · CheckBox.
+ * react-hook-form 은 register 를 그대로 펼친다 (React 19 — 부품이 ref 를 input 에 넘김).
+ */
+function sharedField(
+  ui: Ui,
+  o: { control: string; label: string; title: string; inRow: boolean; rhf: boolean; key: string; v: string; reg: string; set: (val: string) => string; errLine: string; opts: string[] },
+): string[] {
+  const { control, rhf, key, v, reg, set, errLine, opts } = o;
+  const use = (...names: string[]) => names.forEach((n) => ui.used.add(n));
+  const field = (body: string[], label = o.label) => (use('Field'), [`<Field label=${attr(label)}${o.inRow ? ' addClass="min-w-40"' : ''}>`, ...body, errLine, `</Field>`]);
+  if (control === 'checkbox') {
+    use('CheckBox');
+    const box = `<CheckBox label=${attr(o.title)} ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`;
+    return o.inRow ? field([`  <span className="flex h-9 items-center">`, `    ${box}`, `  </span>`], o.title) : [box];
+  }
+  if (control === 'radio' || control === 'checks') {
+    use(control === 'radio' ? 'Radio' : 'CheckBox');
+    const each = opts.map((x) =>
+      control === 'radio'
+        ? `    <Radio size="sm" value=${attr(x)} label=${attr(x)} ${rhf ? reg : `name=${attr(key)} checked={${v} === ${q(x)}} onChange={() => setField(${q(key)}, ${q(x)})}`} />`
+        : `    <CheckBox value=${attr(x)} label=${attr(x)} ${rhf ? reg : `checked={${v}.includes(${q(x)})} ${set(`e.target.checked ? [...${v}, ${q(x)}] : ${v}.filter((x) => x !== ${q(x)})`)}`} />`,
+    );
+    return field([`  <div role="group" aria-label=${attr(o.title)} className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">`, ...each, `  </div>`]);
+  }
+  if (control === 'select') {
+    use('Select');
+    const options = `[${opts.map((x) => `{ value: ${q(x)}, label: ${q(x)} }`).join(', ')}]`;
+    return field([`  <Select label="선택" options={${options}} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} />`]);
+  }
+  if (control === 'textarea') {
+    use('TextArea');
+    return field([`  <TextArea rows={3} aria-label=${attr(o.title)} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} />`]);
+  }
+  use('TextInput');
+  const type = control === 'date' ? 'date' : control === 'number' ? 'number' : 'text';
+  const ph = control === 'list' ? ` placeholder="쉼표로 구분"` : '';
+  return field([`  <TextInput size="sm" type="${type}"${ph} aria-label=${attr(o.title)} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} />`]);
+}
+
 export interface ViewParts {
   /** 컴포넌트 코드 (import 제외) */
   body: string[];
   /** 필요한 import (react 이름 · 그 밖의 줄) */
   react: string[];
+  /** 쓴 sharedUI 부품 (kit = sharedui) */
+  shared: Set<string>;
+}
+
+export interface ViewOptions {
+  /** 화면 부품 (기본 tailwind = 2단계 화면 예시) */
+  kit?: UsageFlavor;
+  /** 컴포넌트 이름 (기본 {이름}View) */
+  name?: string;
+  /** 그리지 않을 입력칸 key — 화면이 정하는 값(페이지 · 크기). 값은 폼 기본값 그대로 요청에 들어간다 */
+  skip?: string[];
+  /** 검색 결과 — 적용된 조건 식 → JSX 한 줄. 주면 기본 결과 컴포넌트(…Result)를 만들지 않는다 */
+  result?: (applied: string) => string;
+  /** 조건을 넣기 전 안내 */
+  idle?: string;
 }
 
 /** 검색 결과 — 1단계 조회 훅 (L1 은 useQuery + API 함수) */
@@ -111,31 +192,37 @@ function resultLines(c: Ctx): string[] {
   ];
 }
 
-export function viewParts(c: Ctx, provider?: string): ViewParts {
+export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): ViewParts {
   const n = c.n;
+  const ui: Ui = { kit: opts.kit ?? 'tailwind', used: new Set() };
+  const shared = ui.kit === 'sharedui';
+  const view = opts.name ?? n.view;
   const rhf = c.flavor === 'rhf';
   const L1 = c.level === 1;
-  const fields = c.fields.flatMap((i) => fieldJsx(c, i));
+  const skip = new Set(opts.skip ?? []);
+  const fields = c.fields.filter((i) => !skip.has(i.key)).flatMap((i) => fieldJsx(c, i, ui));
   const react: string[] = [];
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
-  const inner = provider || wrapSuspense ? `${n.view}Inner` : n.view;
+  const inner = provider || wrapSuspense ? `${view}Inner` : view;
   const gp = gateProps(c);
-  const out: string[] = [...gp.decl];
+  const props = gp.decl.length && view !== n.view ? { ...gp, decl: gp.decl.map((l) => l.replace(`${n.view}Props`, `${view}Props`)), sig: gp.sig.replace(`${n.view}Props`, `${view}Props`) } : gp;
+  const out: string[] = [...props.decl];
   if (provider || wrapSuspense) {
     if (wrapSuspense) react.push('Suspense');
     out.push(
       `/** 화면 — ${provider ? `${provider} 로 화면 상태를 감싼다` : 'useSearchParams 를 쓰므로 Suspense 경계 안에서 그린다 (Next.js)'} */`,
-      `export function ${n.view}(${gp.sig}) {`,
+      `export function ${view}(${props.sig}) {`,
       `  return (`,
       provider ? `    <${provider}>` : `    <Suspense fallback={null}>`,
-      `      <${inner}${gp.pass} />`,
+      `      <${inner}${props.pass} />`,
       provider ? `    </${provider}>` : `    </Suspense>`,
       `  );`,
       `}`,
       '',
     );
   }
-  const exp = inner === n.view ? 'export ' : '';
+  const exp = inner === view ? 'export ' : '';
+  const note = (t: string) => (shared ? `<p className="text-sm text-gray-500">${jsxText(t)}</p>` : `<p className="text-sm text-gray-500">${t}</p>`);
   if (c.kind === 'search') {
     const formOut = rhf ? '{ form, submit, reset }' : '{ values, errors, setField, submit, reset }';
     const head = L1
@@ -150,9 +237,10 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
     if (L1) react.push('useState');
     else if (c.level >= 3) react.push('useMemo');
     const applied = L1 ? 'applied' : 'screen.applied';
+    const result = opts.result ? opts.result(applied) : `<${n.result} data={${applied}}${gp.pass} />`;
     out.push(
       `/** ${c.input.description || '검색'} — 조건 입력 → 검색 → 결과 */`,
-      `${exp}function ${inner}(${gp.sig}) {`,
+      `${exp}function ${inner}(${props.sig}) {`,
       ...head,
       ...(rhf ? [`  const { register, formState: { errors } } = form;`] : []),
       '',
@@ -164,18 +252,16 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
       ...ind(fields, 10),
       `        </div>`,
       `        <div className="flex gap-2">`,
-      `          <button type="submit" className="h-9 rounded bg-blue-700 px-4 text-white">검색</button>`,
-      `          <button type="button" onClick={reset} className="h-9 rounded border px-4">초기화</button>`,
+      ...ind([...button(ui, '검색', { submit: true, primary: true }), ...button(ui, '초기화', { onClick: 'reset' })], 10),
       `        </div>`,
       `      </form>`,
-      `      {${applied} ? <${n.result} data={${applied}}${gp.pass} /> : <p className="text-sm text-gray-500">조건을 넣고 검색하세요.</p>}`,
+      `      {${applied} ? ${result} : ${note(opts.idle ?? '조건을 넣고 검색하세요.')}}`,
       `    </section>`,
       `  );`,
       `}`,
-      '',
-      ...resultLines(c),
+      ...(opts.result ? [] : ['', ...resultLines(c)]),
     );
-    return { body: out, react };
+    return { body: out, react, shared: ui.used };
   }
   const dirty = c.level >= 4 ? ', isDirty' : '';
   const formOut = rhf ? `{ form, submit, isPending, error${dirty} }` : `{ values, errors, setField, submit, isPending, error${dirty} }`;
@@ -184,9 +270,16 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
     `<form onSubmit={submit} noValidate className="flex flex-col gap-3">`,
     ...ind(fields, 2),
     `  {error && <p role="alert" className="text-sm text-red-600">{error.message}</p>}`,
-    `  <button type="submit" disabled={isPending${c.level >= 4 ? ' || !isDirty' : ''}} className="h-9 rounded bg-blue-700 px-4 text-white disabled:opacity-50">`,
-    `    {isPending ? '처리 중…' : '${label}'}`,
-    `  </button>`,
+    ...ind(
+      shared
+        ? button(ui, `{isPending ? '처리 중…' : '${label}'}`, { submit: true, primary: true, disabled: `isPending${c.level >= 4 ? ' || !isDirty' : ''}` })
+        : [
+            `<button type="submit" disabled={isPending${c.level >= 4 ? ' || !isDirty' : ''}} className="h-9 rounded bg-blue-700 px-4 text-white disabled:opacity-50">`,
+            `  {isPending ? '처리 중…' : '${label}'}`,
+            `</button>`,
+          ],
+      2,
+    ),
     `</form>`,
   ];
   out.push(
@@ -202,9 +295,7 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
       : [
           `    <section className="flex flex-col gap-4">`,
           `      <div className="flex items-center gap-3">`,
-          `        <button type="button" onClick={screen.isOpen ? screen.close : screen.open} className="h-9 rounded border px-4">`,
-          `          {screen.isOpen ? '닫기' : '입력 열기'}`,
-          `        </button>`,
+          ...ind(button(ui, `{screen.isOpen ? '닫기' : '입력 열기'}`, { onClick: 'screen.isOpen ? screen.close : screen.open' }), 8),
           `        <span className="text-sm text-gray-500">저장 {screen.savedCount}번</span>`,
           `      </div>`,
           `      {screen.isOpen && (`,
@@ -215,5 +306,5 @@ export function viewParts(c: Ctx, provider?: string): ViewParts {
     `  );`,
     `}`,
   );
-  return { body: out, react };
+  return { body: out, react, shared: ui.used };
 }

@@ -1,4 +1,5 @@
-// UI 컴포넌트(3단계) 생성기 검증: 예시 · 1단계 예시 · Swagger 예시 문서의 조회 API × 레벨(1~5) × UI 키트 × 목록 모양 × 폴더 구조
+// UI 컴포넌트(3단계) 생성기 검증: 예시 · 1단계 예시 · 2단계 예시 · Swagger 예시 문서의 API × 레벨(1~5) × UI 키트 × 목록 모양 × 폴더 구조
+//   입력 화면(변경 API) · 목록 위 검색 조건은 2단계 상태 · 폼 코드(같은 레벨 · 폼 방식 · 화면 상태)를 함께 만들어 그 훅을 가져온다
 //   0) 화면 분석(analyzeScreen) 기대값 — 화면 종류 · 페이지 넘김 · 행 key · 이어지는 상세 · 열 역할 · 보임
 //   1) 1단계 생성 코드와 함께 실제 라이브러리 · sharedUI 타입으로 tsc — FSD 는 키트 · 모양 전부, 나머지 구조는 레벨마다 하나씩
 //      FSD 는 생성 코드의 계층 규칙도 (widgets 가 features · app 을 가져오지 않음, 다른 슬라이스는 공개 API 로만, 화면 슬라이스 index.ts)
@@ -23,7 +24,9 @@ await build({
       "export { validateComponent } from './features/component-codegen/lib/validate';",
       "export { COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS } from './features/component-codegen/model/samples';",
       "export { componentFromApi, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
-      "export { analyzeScreen } from './entities/api';",
+      "export { analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
+      "export { generateForm } from './features/form-codegen/lib/generate';",
+      "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { API_SAMPLES } from './features/api-codegen/model/samples';",
       "export { generateApiStack } from './features/api-codegen/lib/generate';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
@@ -40,7 +43,7 @@ await build({
   logLevel: 'error',
 });
 const m = await import(pathToFileURL(join(out, 'gen.mjs')).href);
-const { generateComponent, validateComponent, COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS, componentFromApi, defaultComponentInput, defaultComponentSettings, analyzeScreen, API_SAMPLES, generateApiStack, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = m;
+const { generateComponent, validateComponent, COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS, componentFromApi, defaultComponentInput, defaultComponentSettings, analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES, generateForm, FORM_SAMPLES, API_SAMPLES, generateApiStack, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = m;
 
 const apiSettings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -70,8 +73,22 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
   const all = API_SAMPLES.map((s) => s.input());
   for (const s of API_SAMPLES) {
     const api = s.input();
-    if (api.purpose !== 'query' || analyzeScreen(api).kind === 'none') continue;
-    inputs.push({ name: `1단계 │ ${s.name}`, input: { ...defaultComponentInput(), ...componentFromApi(api, all) }, stack: all.filter((a) => a.purpose === 'query') });
+    const kind = analyzeScreen(api).kind;
+    if (kind === 'none') continue;
+    const input = { ...defaultComponentInput(), ...componentFromApi(api, all) };
+    // 2단계가 만들 수 없는 폼(배열 본문 · 보낼 값 없음 등)의 입력 화면은 검증에서 막힌다 — 케이스에서 뺀다
+    if (kind === 'form' && validateForm(input.form).length) continue;
+    if (input.withSearch && validateForm(input.form).length) input.withSearch = false;
+    inputs.push({ name: `1단계 │ ${s.name}`, input, stack: all.filter((a) => a.purpose === 'query') });
+  }
+  // 2단계 예시 — 다듬은 입력칸 그대로 (입력 폼 → 입력 화면, 검색 조건 + 목록 응답 → 목록 위 검색 조건)
+  for (const s of FORM_SAMPLES) {
+    const form = s.input();
+    const kind = analyzeScreen(form.api).kind;
+    if (kind === 'detail' || kind === 'none') continue;
+    const input = { ...defaultComponentInput(), ...componentFromApi(form.api, [form.api], form) };
+    if (kind === 'list' && !input.withSearch) continue;
+    inputs.push({ name: `2단계 │ ${s.name}`, input, stack: [form.api] });
   }
   const doc = readOpenApi(JSON.parse(readFileSync(join(root, 'scripts/fixtures/openapi-sample.json'), 'utf8')));
   const conv = doc.ops.map((op) => toApiInput(doc, op, undefined, { unwrapKey: 'data' }));
@@ -112,22 +129,40 @@ for (const it of inputs) {
   const dep = analyzeScreen(all.find((a, i) => /종속 조회/.test(API_SAMPLES[i].name)), all);
   expect('종속 조회: 다른 도메인의 상세와 잇지 않음', !dep.detail || dep.detail.field !== 'productId', JSON.stringify(dep.detail));
   const mut = analyzeScreen(byName(/^create|^update|^delete|^login/));
-  expect('변경 API: 그리지 않음 (3-B 안내)', mut.kind === 'none' && /3-B/.test(mut.why[0]), mut.why.join());
+  expect('변경 API: 입력 화면', mut.kind === 'form' && /입력 화면/.test(mut.why[0]), mut.why.join());
+  const os = componentFromApi(A.getOrders, [A.getOrders]);
+  expect('주문 목록: 검색 조건 켬 (keyword · 페이지 · 크기 중 keyword 만 입력칸)', os.withSearch && os.form?.kind === 'search', `${os.withSearch} ${os.form?.kind}`);
+  const ps = componentFromApi(A.getProducts, [A.getProducts]);
+  expect('상품 목록: categoryId 가 조건 → 검색 조건 켬', ps.withSearch, String(ps.withSearch));
+  const onlyPaging = { ...A.getProducts, url: 'GET https://api.example.com/api/v1/products?page={page}&size={size}', params: A.getProducts.params.filter((p) => p.name !== 'categoryId') };
+  expect('페이지 · 크기뿐인 목록 → 검색 조건 없음', !componentFromApi(onlyPaging, []).withSearch, 'true');
 }
 
 /* ───────── 1) 생성 → tsc ───────── */
+// next/navigation 타입 (2단계 검색 조건 L3+ 의 URL 쿼리 — verify-form 과 같음)
+write(
+  join(out, 'stubs/next-navigation.d.ts'),
+  [
+    "declare module 'next/navigation' {",
+    '  export function useRouter(): { push(href: string): void; replace(href: string): void; back(): void; refresh(): void };',
+    '  export function usePathname(): string;',
+    '  export function useSearchParams(): URLSearchParams;',
+    '}',
+    '',
+  ].join('\n'),
+);
 write(join(out, 'cases/shared/api/index.ts'), "import ky, { type KyInstance } from 'ky';\nexport default function apiClient(): KyInstance {\n  return ky.create({ prefixUrl: '/' });\n}\n");
 const KITS = ['sharedui', 'tailwind'];
 const SHAPES = ['table', 'cards'];
-/** FSD: widgets/{화면} 은 features · app · 다른 widgets 를 가져오지 않고, entities 는 공개 API 로만, index.ts 가 있음 */
+/** FSD: widgets/{화면} 은 app · pages · 다른 widgets 를 가져오지 않고, entities · features(2단계 폼) 는 공개 API 로만, index.ts 가 있음 */
 const fsdFails = (files, name) => {
   const o = [];
   for (const f of files) {
     const mm = /^src\/widgets\/([^/]+)\//.exec(f.path);
     if (!mm) continue;
     for (const [, spec] of f.code.matchAll(/from '([^']+)'/g)) {
-      if (/^@\/(app|features|pages)/.test(spec)) o.push(`${name} · ${f.path}: widgets 가 위 · 같은 계층을 가져옴 (${spec})`);
-      if (/^@\/(entities|widgets)\/[^/]+\//.test(spec)) o.push(`${name} · ${f.path}: 공개 API 를 거치지 않고 가져옴 (${spec})`);
+      if (/^@\/(app|pages|widgets)/.test(spec)) o.push(`${name} · ${f.path}: widgets 가 위 · 같은 계층을 가져옴 (${spec})`);
+      if (/^@\/(entities|features)\/[^/]+\//.test(spec)) o.push(`${name} · ${f.path}: 공개 API 를 거치지 않고 가져옴 (${spec})`);
     }
     if (!files.some((x) => x.path === `src/widgets/${mm[1]}/index.ts`)) o.push(`${name}: 화면 슬라이스 공개 API src/widgets/${mm[1]}/index.ts 가 없음`);
   }
@@ -138,25 +173,33 @@ let n = 0;
 for (const rule of STRUCTURES) {
   const st = { ...apiSettings, structure: rule.id };
   for (const it of inputs) {
-    const detail = analyzeScreen(it.input.api).kind === 'detail';
+    const kind = analyzeScreen(it.input.api).kind;
+    const detail = kind === 'detail';
+    const one = detail || kind === 'form';
+    // 2단계 폼 훅을 쓰는 화면 — 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다
+    const needsForm = kind === 'form' || it.input.withSearch;
     // 1단계: 이 API (+ 이어지는 상세 API — 행 누르기 타입 확인용)
     const apis = [it.input.api, ...((it.stack ?? []).filter((a) => it.input.detail && a.fnName === it.input.detail.fnName && a !== it.input.api))];
     for (const level of [1, 2, 3, 4, 5]) {
       const api = generateApiStack(apis, st, level);
-      const combos = rule.id === 'fsd' ? KITS.flatMap((kit) => (detail ? ['table'] : SHAPES).map((shape) => ({ kit, shape }))) : [{ kit: KITS[level % 2], shape: detail ? 'table' : SHAPES[(level >> 1) % 2] }];
+      const base = rule.id === 'fsd' ? KITS.flatMap((kit) => (one ? ['table'] : SHAPES).map((shape) => ({ kit, shape }))) : [{ kit: KITS[level % 2], shape: one ? 'table' : SHAPES[(level >> 1) % 2] }];
+      // 폼 방식은 FSD 에서 둘 다, 화면 상태는 조합마다 돌려 다섯 가지가 모두 나오게
+      const combos = !needsForm ? base : base.flatMap((v, i) => (rule.id === 'fsd' ? FLAVORS : [FLAVORS[level % 2]]).map((fl, j) => ({ ...v, flavor: fl.value, store: STORES[(level + i * 2 + j) % STORES.length].value })));
       for (const v of combos) {
         const dir = join(out, 'cases', `k${String(n++).padStart(4, '0')}`);
-        const res = generateComponent(it.input, settings, level, v, rule.id);
-        const name = `${rule.id} │ ${it.name} / L${level} / ${v.kit}${detail ? '' : ` / ${v.shape}`}`;
+        const input = needsForm ? { ...it.input, flavor: v.flavor, store: v.store } : it.input;
+        const res = generateComponent(input, settings, level, v, rule.id);
+        const form = needsForm ? generateForm(input.form, defaultFormSettings(), level, { flavor: v.flavor, store: v.store }, rule.id) : { files: [] };
+        const name = `${rule.id} │ ${it.name} / L${level} / ${v.kit}${one ? '' : ` / ${v.shape}`}${needsForm ? ` / ${v.flavor}${level > 1 ? ` · ${v.store}` : ''}` : ''}`;
         if (!res.files.length) fails.push(`${name}: 파일이 없음 — ${res.warnings.join(' / ')}`);
         if (res.warnings.length) fails.push(`${name}: 경고 — ${res.warnings.join(' / ')}`);
-        const paths = new Set(api.files.map((f) => f.path));
-        for (const f of res.files) if (paths.has(f.path)) fails.push(`${name}: 1단계 파일과 경로가 겹침 — ${f.path}`);
+        const paths = new Set([...api.files, ...form.files].map((f) => f.path));
+        for (const f of res.files) if (paths.has(f.path)) fails.push(`${name}: 1 · 2단계 파일과 경로가 겹침 — ${f.path}`);
         if (rule.id === 'fsd') fails.push(...fsdFails(res.files, name));
-        const all = [...api.files, ...res.files];
+        const all = [...api.files, ...form.files, ...res.files];
         for (const f of all) write(join(dir, f.path), localize(f, all));
         if (print) for (const f of res.files) console.log(`\n===== ${name} / ${f.path} =====\n${f.code}`);
-        cases.push({ name, dir, level, kit: v.kit, structure: rule.id, input: it, files: res.files });
+        cases.push({ name, dir, level, kit: v.kit, structure: rule.id, input: it, files: res.files, kind, withSearch: !!it.input.withSearch });
       }
     }
   }
@@ -183,13 +226,13 @@ write(
           'next/link': [join(root, 'src/shared/lib/next-link.tsx')],
         },
       },
-      include: ['cases/**/*'],
+      include: ['cases/**/*', 'stubs/*.d.ts'],
     },
     null,
     2,
   ),
 );
-console.log(`   · UI 컴포넌트: 입력 ${inputs.length}개 × 레벨 · UI 키트 · 목록 모양 × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
+console.log(`   · UI 컴포넌트: 입력 ${inputs.length}개(입력 화면 ${inputs.filter((i) => analyzeScreen(i.input.api).kind === 'form').length} · 검색 조건 ${inputs.filter((i) => i.input.withSearch).length}) × 레벨 · UI 키트 · 목록 모양(· 폼 방식 · 화면 상태) × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
 try {
   execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
   console.log('   ✔ UI 컴포넌트 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · React Query · sharedUI 타입).');
@@ -232,9 +275,27 @@ let checks = 0;
   eq('빈 썸네일 → null', pv.thumbnailUrl, null);
 }
 
+/* ───────── 3) 입력 · 검색 화면 모양 (생성 코드 글자) ───────── */
+{
+  const has = (name, ok) => {
+    checks++;
+    if (!ok) fails.push(`화면 │ ${name}`);
+  };
+  const find = (re, level, kit, file) => cases.find((c) => c.structure === 'fsd' && c.level === level && c.kit === kit && re.test(c.name))?.files.find((f) => file.test(f.path))?.code ?? '';
+  const s2 = find(/주문 목록 \(Swagger/, 2, 'sharedui', /WithSearch\.tsx$/);
+  has('주문 검색: 검색어 입력칸 · 페이지 · 크기 입력칸 없음', /<Field label="검색어"/.test(s2) && !/'page'|'size'/.test(s2));
+  has('주문 검색: 결과 자리에 목록 화면 (OrderListOf → OrderList)', /<OrderListOf data=\{screen\.applied\}/.test(s2) && /import \{ OrderList \} from '\.\/OrderList';/.test(s2));
+  has('주문 검색: 2단계 폼 훅 · 모델 · 화면 상태를 공개 API 한 줄로', (s2.match(/from '@\/features\/orders-search'/g) || []).length === 1 && /useOrdersSearchScreen/.test(s2));
+  const f2 = find(/입력 │ 상품 등록/, 2, 'sharedui', /CreateProductForm\.tsx$/);
+  has('상품 등록: sharedUI 입력 부품 (TextInput · TextArea · Radio · CheckBox · 날짜)', ['<TextInput', '<TextArea', '<Radio', '<CheckBox', 'type="date"', '<Button type="submit"'].every((t) => f2.includes(t)));
+  has('상품 등록: Select 는 기본 내보내기로 가져옴', !/\{ Select \}/.test(find(/2단계 │ 입력 폼 │ 상품 등록/, 2, 'sharedui', /\.tsx$/)));
+  const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
+  has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
+}
+
 if (fails.length) {
   console.error(`   ✘ UI 컴포넌트 검사 ${fails.length}개 실패:`);
   for (const f of fails.slice(0, 40)) console.error(`     - ${f}`);
   process.exit(1);
 }
-console.log(`   ✔ UI 컴포넌트 화면 분석 · 계층 규칙 · 뷰모델 실행 검사 ${checks}개 통과 (빈 값 · 0 · 모르는 코드 · 날짜 표기).`);
+console.log(`   ✔ UI 컴포넌트 화면 분석 · 계층 규칙 · 뷰모델 실행 · 입력 · 검색 화면 검사 ${checks}개 통과 (빈 값 · 0 · 모르는 코드 · 날짜 표기 · 페이지 칸 빼기).`);

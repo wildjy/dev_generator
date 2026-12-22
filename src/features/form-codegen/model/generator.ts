@@ -1,15 +1,15 @@
 import type { Generator } from '@/shared/lib/generator';
+import { STATE_FORM_ID } from '@/shared/config/storage';
 import { StructurePickerCompact } from '@/shared/ui';
 import { type FormInput, type FormSettings, defaultFormInput, defaultFormSettings } from './form';
 import { generateForm } from '../lib/generate';
-import { validateForm } from '../lib/validate';
+import { validateForm } from '@/entities/api';
 import { FormInputForm } from '../ui/FormInputForm';
 import { FormSettingsForm } from '../ui/FormSettingsForm';
 import { FORM_LEVELS, FORM_VARIANTS } from './constants';
 import { FORM_SAMPLES } from './samples';
 
-/** "상태 · 폼" 생성기 id (메뉴 generatorId · 저장 키 바탕) */
-export const STATE_FORM_ID = 'state-form';
+export { STATE_FORM_ID };
 
 export const stateFormGenerator: Generator<FormInput, FormSettings> = {
   id: STATE_FORM_ID,

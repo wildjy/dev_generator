@@ -1,17 +1,19 @@
 /**
- * UI 컴포넌트(3단계) 생성 — 목록 · 상세 화면.
+ * UI 컴포넌트(3단계) 생성 — 목록 · 상세 화면 (+ 목록 위 검색 조건), 변경 API 는 입력 화면 (formScreen.ts).
  *   L1 한 파일(API 함수를 useQuery 로) · L2 1단계 훅 + 열 정의 + 로딩 · 오류 · 빈 화면 · 페이지 번호
  *   L3 표시 규칙 파일(라벨 · 배지 색 맵, 표기) · L4 뷰모델(순수 함수, satisfies 맵) · L5 정렬 · 모바일 카드 · 상세 두 칸
  * 화면 구조(목록 필드 · 개수 · 페이지 · key)는 생성할 때 응답에서 다시 분석하고(analyzeScreen), 열은 입력의 설계표를 따른다.
  */
 import {
   analyzeScreen,
+  isPagingParam,
   argsFor,
   buildSpec,
   defaultApiSettings,
   type FieldAccess,
   ind,
   jsxText,
+  kebab,
   type Kit,
   kitOf,
   lowerFirst,
@@ -30,10 +32,10 @@ import { importSpec } from '@/shared/lib/modulePath';
 import { loadStructure } from '@/shared/lib/project';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 import type { KitKind, ShapeKind } from '../model/constants';
+import { formScreen } from './formScreen';
 import { accessExpr, newUses, optionKey, plainExpr, quote, richExpr, ruleNames, typePath, type Uses, viewField, type ViewField } from './cells';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n' });
-const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2').toLowerCase();
 
 interface Col {
   key: string;
@@ -791,19 +793,91 @@ function fixSharedImports(c: Ctx, k: Kit, path: string, code: string[]): OutputF
   return file(path, code.flatMap((l) => (l === '@@SHARED@@' ? imports : [l])));
 }
 
+/* ───────────────────────── 입력 · 검색 화면 (3-B) ───────────────────────── */
+
+/**
+ * 목록 위 검색 조건 — {목록}WithSearch: 2단계 검색 조건 폼 → 적용된 조건을 목록 화면 props 로 (목록 화면은 그대로 둔다).
+ * 페이지 · 크기 · 정렬 · 커서 입력칸은 그리지 않는다
+ */
+function searchScreen(c: Ctx, structure?: StructureId): OutputFile {
+  const call = callOf(c);
+  const s = c.spec;
+  const g = s.enabledBy;
+  const gateArg = g ? [{ name: g, type: 'string', optional: false }] : [];
+  const props = new Set(call.props.map((p) => p.name));
+  // 화면이 정하는 값 — 목록이 쓰는 페이지 · 크기, 그 밖의 페이지 · 크기 · 정렬 · 커서 이름 (값은 2단계 기본값 그대로)
+  const skip = (c.input.form?.fields ?? []).map((f) => f.name.trim()).filter((nm) => nm === c.a.pageParam?.name || nm === c.a.sizeParam?.name || isPagingParam(nm));
+  const list = c.n.comp;
+  const of = `${list}Of`;
+  return formScreen(c.input, c.settings, c.level, c.kitKind, structure, {
+    name: `${list}WithSearch`,
+    slice: kebab(list),
+    skip,
+    result: (fc) => {
+      const toArgs = fc.n.toArgs;
+      let body: string[];
+      if (c.level >= 4) {
+        // L4+: 요청 인자 = Params 객체 하나 → 목록의 params (페이지 · 크기는 목록이 덮어쓴다)
+        const pa = argsFor(s, gateArg).find((x) => x.name === 'params');
+        const attrs = (props.has('params') ? ` params={${toArgs}(data)${pa?.optional ? ' ?? {}' : ''}}` : '') + (g ? ` ${g}={${g}}` : '');
+        body = [`  return <${list}${attrs} />;`];
+      } else {
+        // L1~3: 요청 인자 = 위치 인자 묶음 → 목록 props 인 것만 꺼낸다 (페이지 · 크기 · 조회 조건 자리는 비운다)
+        const pos = c.level === 1 ? positionalArgs(s) : positionalArgs(s, gateArg);
+        const names = pos.map((p) => (props.has(p.name) && p.name !== g ? p.name : ''));
+        while (names.length && !names[names.length - 1]) names.pop();
+        const args = `${toArgs}(data${c.level >= 2 && g ? `, ${g}` : ''})`;
+        const attrs = names.filter(Boolean).map((nm) => ` ${nm}={${nm}}`).join('') + (g ? ` ${g}={${g}}` : '');
+        body = [...(names.length ? [`  const [${names.join(', ')}] = ${args};`] : []), `  return <${list}${attrs} />;`];
+      }
+      return {
+        jsx: (applied) => `<${of} data={${applied}}${g ? ` ${g}={${g}}` : ''} />`,
+        lines: [
+          `/** 검색 조건 → 목록 화면 props — 2단계 ${toArgs} 가 1단계 ${c.level === 1 ? '함수' : '훅'} 인자 모양으로 바꾼다 (페이지 · 크기는 목록이 정한다) */`,
+          `function ${of}({ data${g ? `, ${g}` : ''} }: { data: ${fc.n.data}${g ? `; ${g}: string` : ''} }) {`,
+          ...body,
+          '}',
+        ],
+        modelValues: [toArgs],
+        modelTypes: [fc.n.data],
+        local: [[list, c.files.view]],
+      };
+    },
+  }).file;
+}
+
+/** 변경 API — 입력 화면 하나 (+ FSD 공개 API) */
+function formOnly(input: ComponentInput, settings: ComponentSettings, level: Level, variants: Variants, structure?: StructureId): GenerateResult {
+  if (!input.form) return { files: [], warnings: ['① 에서 다시 가져오세요 — 입력칸(2단계 폼 입력)이 없습니다.'] };
+  const name = pascalCase(input.name) || 'Form';
+  const slice = kebab(name);
+  const { file: f, ctx: fc } = formScreen(input, settings, level, variants.kit === 'tailwind' ? 'tailwind' : 'sharedui', structure, { name, slice });
+  const files = [f];
+  const index = screenPathOf(fc.rule, 'index', { f: slice, d: fc.spec.domain });
+  if (index) files.push(file(index, [`/** ${name} 공개 API */`, `export { ${name} } from '${importSpec(fc.rule, index, f.path)}';`]));
+  return { files, warnings: [] };
+}
+
 /* ───────────────────────── 입구 ───────────────────────── */
 
 export function generateComponent(input: ComponentInput, settings: ComponentSettings, level: Level, variants: Variants = {}, structure?: StructureId): GenerateResult {
   if (!input.api) return { files: [], warnings: ['① 에서 1단계 API 를 가져오세요.'] };
+  if (analyzeScreen(input.api).kind === 'form') return formOnly(input, settings, level, variants, structure);
   const c = makeCtx(input, settings, level, variants, structure);
   if (c.a.kind === 'none') return { files: [], warnings: c.a.why };
   if (!c.cols.length) return { files: [], warnings: [...c.warnings, '③ 화면 설계표에서 보일 열을 하나 이상 켜 주세요.'] };
   const files = c.a.kind === 'list' ? (level === 1 ? listL1(c) : listL2(c)) : detailFiles(c);
+  const withSearch = c.a.kind === 'list' && input.withSearch && input.form ? searchScreen(c, structure) : null;
+  if (withSearch) files.push(withSearch);
   // 표기 함수 파일 (여러 화면이 같이 쓰는 공통 파일)
   if (c.files.format && files.some((f) => /\bformat(Number|Date)\(/.test(f.code))) files.push(file(c.files.format, FORMAT_FILE));
   // 화면 슬라이스 공개 API (FSD)
   if (c.files.index) {
     const exp = [`export { ${c.n.comp}${files[0].code.includes(`export interface ${c.n.props}`) ? `, type ${c.n.props}` : ''} } from '${importSpec(c.rule, c.files.index, c.files.view)}';`];
+    if (withSearch) {
+      const nm = `${c.n.comp}WithSearch`;
+      exp.push(`export { ${nm}${withSearch.code.includes(`export interface ${nm}Props`) ? `, type ${nm}Props` : ''} } from '${importSpec(c.rule, c.files.index, withSearch.path)}';`);
+    }
     if (level >= 4 && c.files.model) exp.push(`export type { ${[c.n.data, ...(c.a.kind === 'list' ? [c.n.row] : []), c.n.view].join(', ')} } from '${importSpec(c.rule, c.files.index, c.files.model)}';`);
     files.push(file(c.files.index, [`/** ${c.n.comp} 공개 API */`, ...exp]));
   }

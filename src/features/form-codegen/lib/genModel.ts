@@ -1,6 +1,6 @@
 /** 폼 모델 파일 — 입력칸 값 · 기본값 · 검증(직접 / zod) · 요청 값 변환 · (L3) URL 쿼리 · (L4) 서버 오류 */
-import { at, type FieldInfo, formatRe, litOf, patternRe, printObject, propKey, tree, unionOf } from './fields';
-import { argShape, type Ctx } from './ctx';
+import { at, type FieldInfo, formatRe, litOf, patternRe, printObject, propKey, tree, unionOf } from './core';
+import { argShape, type Ctx } from './core';
 
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const doc = (c: Ctx, text: string, indent = '') => (c.level >= 3 && text ? [`${indent}/** ${text} */`] : []);

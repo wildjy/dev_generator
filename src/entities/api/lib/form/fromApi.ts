@@ -3,9 +3,15 @@
  * 경로 · 쿼리 파라미터, 요청 본문(예시 · Swagger 스키마)의 원시 값 · 원시 값 배열 · 한 단계 중첩 객체가 입력칸이 되고,
  * 그 밖의 본문 값(객체 배열 · 깊은 중첩 · 모르는 값)은 예시 값 그대로 보내는 고정 값이 된다.
  */
-import { type ApiInput, buildSpec, defaultApiSettings, infer, parseExample, pascalCase, schemaShape, type Shape, type ValueRules } from '@/entities/api';
-import { emptyField } from '../model/defaults';
-import type { Control, FieldType, FixedValue, FormField, FormInput, FormKind } from '../model/types';
+import type { ApiInput } from '../../model/types';
+import type { Shape, ValueRules } from '../../model/shape';
+import { buildSpec } from '../../model/spec';
+import { defaultApiSettings } from '../../model/defaults';
+import { infer, parseExample } from '../inferType';
+import { pascalCase } from '../naming';
+import { schemaShape } from '../params';
+import { emptyField } from '../../model/form.defaults';
+import type { Control, FieldType, FixedValue, FormField, FormInput, FormKind } from '../../model/form.types';
 
 /** null 을 뺀 모양과 null 가능 여부 */
 function unwrapNull(s: Shape): { shape: Shape; nullable: boolean } {

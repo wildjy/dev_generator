@@ -80,7 +80,8 @@ export interface SearchHint {
 }
 
 export interface ScreenAnalysis {
-  kind: 'list' | 'detail' | 'none';
+  /** form = 변경 API 의 입력 화면 (입력칸은 2단계 상태 · 폼 입력) */
+  kind: 'list' | 'detail' | 'form' | 'none';
   /** 판단 근거 (화면에 그대로 보인다) */
   why: string[];
   /** 목록 필드 (응답 기준). '' = 응답이 배열 그대로. 상세 · none 은 null */
@@ -103,7 +104,7 @@ export interface ScreenAnalysis {
   shape: 'table' | 'cards';
   /** 함께 쌓인 상세 API — 행을 누르면 그 화면으로 (id 를 넘김) */
   detail?: { fnName: string; param: string; field: string };
-  /** 검색 조건 바 후보 (3-B 입력 · 검색 화면에서 쓴다 — 지금은 보여 주기만) */
+  /** 검색 조건 바 후보 (목록 위 검색 조건 — 2단계 검색 조건 폼이 실제 입력칸을 정한다) */
   search: SearchHint[];
 }
 
@@ -125,6 +126,9 @@ export const ROLE_RULES = {
 /** 페이지 번호 · 크기 파라미터 이름 */
 const PAGE_PARAM = /^(page|pageNo|pageNum|pageNumber|pageIndex|currentPage)$/i;
 const SIZE_PARAM = /^(size|pageSize|limit|perPage|rows|rowCount|count)$/i;
+const SORT_CURSOR = /^(sort|order|orderBy|direction|cursor|nextCursor)$/i;
+/** 화면이 정하는 값(페이지 · 크기 · 정렬 · 커서) — 검색 조건 입력칸으로 그리지 않는다 */
+export const isPagingParam = (name: string) => PAGE_PARAM.test(name) || SIZE_PARAM.test(name) || SORT_CURSOR.test(name);
 const TOTAL_PAGES = ['totalPages', 'totalPage', 'pageCount', 'lastPage'];
 /** 목록 표에 기본으로 보일 열 수 — 넘치는 필드는 숨김(설계표에서 켤 수 있다) */
 export const MAX_COLUMNS = 7;
@@ -250,7 +254,7 @@ const reqField = (root: Shape | undefined, names: string[], t: 'number' | 'boole
 function searchHints(params: ParamRow[], skip: Set<string>): SearchHint[] {
   const out: SearchHint[] = [];
   for (const p of params) {
-    if (p.in !== 'query' || skip.has(p.name) || /^(sort|order|orderBy|direction|cursor|nextCursor)$/i.test(p.name) || PAGE_PARAM.test(p.name) || SIZE_PARAM.test(p.name)) continue;
+    if (p.in !== 'query' || skip.has(p.name) || isPagingParam(p.name)) continue;
     if (/^(q|keyword|search|query|term|searchText|searchWord)$/i.test(p.name)) out.push({ name: p.name, control: 'search', why: '검색어 이름' });
     else if (p.enum?.length) out.push({ name: p.name, control: 'select', why: `선택지 ${p.enum.length}개` });
     else if (p.type === 'boolean') out.push({ name: p.name, control: 'toggle', why: '참 · 거짓' });
@@ -280,7 +284,7 @@ function linkedDetail(api: ApiInput, fields: FieldAccess[], idKey: string | unde
 /** API 하나를 화면으로 분석 (stack = 함께 쌓인 API — 이어지는 상세 찾기) */
 export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnalysis {
   const none = (why: string[]): ScreenAnalysis => ({ kind: 'none', why, rowsKey: null, pageStart: 1, paging: 'none', fields: [], columns: [], shape: 'cards', search: [] });
-  if (api.purpose !== 'query') return none(['변경 API(useMutation) — 입력 화면은 3-B(입력 · 검색 화면)에서 만듭니다.']);
+  if (api.purpose !== 'query') return { ...none(['변경 API(useMutation) → 입력 화면. 입력칸은 2단계 상태 · 폼의 입력(라벨 · 입력칸 종류 · 규칙)을 그대로 따릅니다.']), kind: 'form' };
   const spec = buildSpec(api, defaultApiSettings(), 2);
   if (spec.respKind !== 'json') return none([spec.respKind === 'void' ? '응답 본문이 없습니다.' : '글자 응답 — 목록 · 상세로 나눌 구조가 없습니다.']);
   const root = spec.respModel?.root;

@@ -2,7 +2,7 @@
  * API 테스트에서 "저장" 한 요청 값으로 입력칸 기본값 채우기 (공통 — 상태 · 폼 미리 보기 · "기본값으로 넣기" 버튼).
  * 입력칸 이름(요청 키) = API 테스트 입력칸 이름이라 이름으로 맞춘다. 빈 값 · 본문 JSON 통째(__body)는 쓰지 않는다.
  */
-import type { FormInput } from './types';
+import type { FormInput } from './form';
 
 export interface AppliedValue {
   name: string;

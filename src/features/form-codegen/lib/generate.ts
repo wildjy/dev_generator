@@ -2,11 +2,11 @@
 import type { FormInput, FormSettings } from '../model/form';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { pathOf, type StructureId } from '@/shared/config/structure';
-import { argShape, type Ctx, makeCtx } from './ctx';
+import { argShape, type Ctx, makeCtx } from './core';
 import { hookBody, hookLibImports, hookModelNames } from './genHook';
 import { modelBody, modelImports } from './genModel';
 import { storeFiles } from './genStore';
-import { viewParts } from './genView';
+import { viewParts } from './core';
 import { generateList, listInfo } from './genList';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });

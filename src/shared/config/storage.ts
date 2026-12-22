@@ -17,6 +17,9 @@ export const workspaceKeys = (genId: string) => ({
 /** "API 연동" 생성기 id (features/api-codegen 의 apiQueryGenerator.id 와 같아야 한다) */
 export const API_QUERY_ID = 'api-query';
 
+/** "상태 · 폼" 생성기 id (메뉴 generatorId · 저장 키 바탕 — 3단계 UI 컴포넌트가 2단계 입력 · 출력 방식을 읽는다) */
+export const STATE_FORM_ID = 'state-form';
+
 export const STORAGE_KEY = {
   theme: 'theme',
   /** 프레임 공통 설정 — 모든 단계가 같이 따른다 (shared/lib/project) */

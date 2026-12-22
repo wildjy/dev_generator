@@ -3,7 +3,7 @@
  * 다섯 방식 모두 같은 모양의 훅 use{이름}Screen() 을 내보내 화면 코드는 같은 방식으로 쓴다.
  */
 import type { OutputFile } from '@/shared/lib/generator';
-import { appSliceSpec, type Ctx, typedReduxHooks } from './ctx';
+import { appSliceSpec, type Ctx, screenHookOf, typedReduxHooks } from './core';
 import { directSpec } from '@/shared/lib/modulePath';
 
 export interface StoreOut {
@@ -374,16 +374,18 @@ function queryScreenFile(c: Ctx): OutputFile {
 }
 
 export function storeFiles(c: Ctx): StoreOut {
+  const { path: screenPath, provider } = screenHookOf(c);
+  const screen = { screenPath, provider };
   switch (c.store) {
     case 'slice':
-      return { files: [sliceFile(c), reduxScreenFile(c), appStoreFile(c)], screenPath: c.files.screen };
+      return { files: [sliceFile(c), reduxScreenFile(c), appStoreFile(c)], ...screen };
     case 'rtkQuery':
-      return { files: [sliceFile(c), reduxScreenFile(c)], screenPath: c.files.screen };
+      return { files: [sliceFile(c), reduxScreenFile(c)], ...screen };
     case 'zustand':
-      return { files: [zustandFile(c)], screenPath: c.files.store };
+      return { files: [zustandFile(c)], ...screen };
     case 'context':
-      return { files: [contextFile(c)], screenPath: c.files.context, provider: c.n.provider };
+      return { files: [contextFile(c)], ...screen };
     default:
-      return { files: [queryScreenFile(c)], screenPath: c.files.screen };
+      return { files: [queryScreenFile(c)], ...screen };
   }
 }

@@ -1,8 +1,9 @@
 /**
  * 예시 입력 — 1단계 API(상품 · 주문)를 3단계 화면으로 가져온 모양.
  * 주문 목록은 Swagger 에서 가져온 것처럼 응답 스키마(enum · format · 설명)를 붙여, 상태 배지 맵 · 날짜 표기까지 나온다.
+ * 입력 · 검색 화면의 입력칸은 2단계 상태 · 폼에서 다듬은 것처럼 라벨 · 입력칸 종류 · 규칙을 채운다.
  */
-import { type ApiInput, defaultApiInput, emptyParam, infer, type Shape } from '@/entities/api';
+import { type ApiInput, defaultApiInput, defaultFormInput, emptyParam, type FormField, formFromApi, type FormInput, infer, type Shape } from '@/entities/api';
 import { componentFromApi, defaultComponentInput } from './defaults';
 import type { ComponentInput } from './types';
 
@@ -117,13 +118,51 @@ const getProduct = api({
   }),
 });
 
-const from = (a: ApiInput, stack: ApiInput[]): ComponentInput => ({ ...defaultComponentInput(), ...componentFromApi(a, stack) });
+const createProduct = api({
+  url: 'POST https://api.example.com/api/v1/products',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'product',
+  fnName: 'createProduct',
+  description: '상품 등록',
+  typeName: 'Product',
+  responseExample: json({ id: 1, name: '무선 마우스' }),
+  bodyExample: json({ name: '무선 마우스', price: 25000, description: '저소음 버튼', status: 'ON_SALE', onSale: true, tags: ['신상품'], releaseDate: '2026-12-24' }),
+});
+
+/** 2단계에서 다듬은 입력칸처럼 — 이름별 라벨 · 입력칸 종류 · 규칙 */
+const tuned = (a: ApiInput, patch: Record<string, Partial<FormField>>): FormInput => {
+  const f = { ...defaultFormInput(), ...formFromApi(a) };
+  return { ...f, fields: f.fields.map((x) => (patch[x.name] ? { ...x, ...patch[x.name], rules: { ...x.rules, ...(patch[x.name].rules ?? {}) } } : x)) };
+};
+
+const from = (a: ApiInput, stack: ApiInput[], form?: FormInput): ComponentInput => ({ ...defaultComponentInput(), ...componentFromApi(a, stack, form) });
 
 export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput }[] = [
-  { name: '목록 │ 주문 목록 (Swagger 선택지 → 상태 배지 · 날짜 · 메일 · 페이지 번호)', input: () => from(getOrders, [getOrders]) },
+  {
+    name: '목록 │ 주문 목록 (Swagger 선택지 → 상태 배지 · 날짜 · 메일 · 페이지 번호, 위에 검색 조건)',
+    input: () => from(getOrders, [getOrders], tuned(getOrders, { keyword: { label: '검색어', rules: { maxLength: 50 } } })),
+  },
   { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(getProducts, [getProducts, getProduct]) },
   { name: '상세 │ 상품 상세 (경로 파라미터 → 항목 : 값 · 묶음 · 옵션 목록 · 긴 글)', input: () => from(getProduct, [getProducts, getProduct]) },
+  {
+    name: '입력 │ 상품 등록 (2단계 입력칸 → 글자 · 숫자 · 선택 · 라디오 · 체크 · 날짜 · 여러 줄)',
+    input: () =>
+      from(
+        createProduct,
+        [createProduct],
+        tuned(createProduct, {
+          name: { label: '상품명', required: true, rules: { minLength: 1, maxLength: 50 } },
+          price: { label: '가격', required: true, rules: { integer: true, min: 0 } },
+          description: { label: '설명', control: 'textarea', rules: { maxLength: 500 } },
+          status: { label: '판매 상태', control: 'radio', options: 'ON_SALE, SOLD_OUT' },
+          onSale: { label: '바로 판매' },
+          tags: { label: '태그', control: 'checks', options: '신상품, 할인, 한정' },
+          releaseDate: { label: '출시일', control: 'date' },
+        }),
+      ),
+  },
 ];
 
 /** 검사 · 예시용 API 묶음 (verify-component) */
-export const COMPONENT_SAMPLE_APIS = { getOrders, getProducts, getProduct };
+export const COMPONENT_SAMPLE_APIS = { getOrders, getProducts, getProduct, createProduct };

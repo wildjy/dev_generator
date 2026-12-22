@@ -1,22 +1,9 @@
 import type { Level, LevelInfo, VariantGroup } from '@/shared/lib/generator';
-import { PARAM_TYPE_OPTIONS } from '@/entities/api';
+import { CONTROL_OPTIONS, FLAVORS, PARAM_TYPE_OPTIONS, STORES, type FlavorKind, type StoreKind } from '@/entities/api';
 import type { Control, FieldType, FormKind } from './form';
 
-export type FlavorKind = 'state' | 'rhf';
-export type StoreKind = 'slice' | 'zustand' | 'context' | 'rtkQuery' | 'query';
-
-export const FLAVORS: { value: FlavorKind; label: string }[] = [
-  { value: 'state', label: '직접 useState' },
-  { value: 'rhf', label: 'react-hook-form + zod' },
-];
-
-export const STORES: { value: StoreKind; label: string }[] = [
-  { value: 'slice', label: 'createSlice' },
-  { value: 'zustand', label: 'create (zustand)' },
-  { value: 'context', label: 'createContext + useContext' },
-  { value: 'rtkQuery', label: 'Redux Toolkit + React Query' },
-  { value: 'query', label: 'useQuery (React Query 만)' },
-];
+/** 폼 방식 · 화면 상태 선택지 — 공통(entities/api, 3단계 입력 · 검색 화면도 씀) */
+export { type FlavorKind, type StoreKind, FLAVORS, STORES };
 
 export const FORM_VARIANTS: VariantGroup[] = [
   { key: 'flavor', label: '폼 방식', options: FLAVORS },
@@ -39,14 +26,5 @@ export const KIND_OPTIONS: { value: FormKind; label: string }[] = [
 /** 값 타입 선택지 — 공통(entities/api, FieldType 과 같은 값) */
 export const TYPE_OPTIONS: { value: FieldType; label: string }[] = PARAM_TYPE_OPTIONS;
 
-export const CONTROL_OPTIONS: { value: Control; label: string }[] = [
-  { value: 'text', label: '글자' },
-  { value: 'number', label: '숫자' },
-  { value: 'textarea', label: '여러 줄' },
-  { value: 'date', label: '날짜' },
-  { value: 'select', label: '선택 상자' },
-  { value: 'radio', label: '라디오' },
-  { value: 'checkbox', label: '체크박스' },
-  { value: 'checks', label: '여러 개 체크' },
-  { value: 'list', label: '쉼표 목록' },
-];
+/** 입력칸 종류 선택지 — 공통(entities/api, 3단계 입력칸 요약도 씀) */
+export { CONTROL_OPTIONS };

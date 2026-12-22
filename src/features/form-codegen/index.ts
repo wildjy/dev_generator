@@ -4,7 +4,7 @@
  */
 export { stateFormGenerator, STATE_FORM_ID } from './model/generator';
 export { generateForm } from './lib/generate';
-export { validateForm } from './lib/validate';
+export { validateForm } from '@/entities/api';
 export { withTestValues, type AppliedValue } from './model/testValues';
 export { FORM_SAMPLES } from './model/samples';
-export type { FormInput, FormSettings, FormKind } from './model/types';
+export type { FormInput, FormSettings, FormKind } from './model/form';

@@ -1,5 +1,5 @@
 /** UI 컴포넌트(3단계) 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts) */
-import type { ApiInput, ColumnPlan, ScreenAnalysis } from '@/entities/api';
+import type { ApiInput, ColumnPlan, FlavorKind, FormInput, ScreenAnalysis, StoreKind } from '@/entities/api';
 
 export interface ComponentInput {
   /** 가져온 API (1단계 쌓인 목록의 값을 복사 — 레벨별 훅 이름 · 인자 모양 · 응답 구조를 여기서 계산) */
@@ -15,6 +15,16 @@ export interface ComponentInput {
   linkDetail: boolean;
   /** 크기 파라미터(size)로 페이지 수를 셀 때 한 페이지 개수 */
   pageSize: number;
+  /**
+   * 입력 · 검색 화면의 입력칸 — 2단계 상태 · 폼 입력. 같은 API 를 2단계에서 다듬었으면 그 값, 아니면 API 에서 새로 만든다.
+   * 변경 API = 입력 화면, 조회 API = 목록 위 검색 조건. 쓰지 않으면 null
+   */
+  form: FormInput | null;
+  /** 목록 위에 검색 조건 (조회 API 이고 2단계 검색 조건에 입력칸이 있을 때) */
+  withSearch: boolean;
+  /** 2단계 출력 방식 — 같은 값으로 만든 2단계 폼 훅 · 화면 상태 훅을 가져온다 */
+  flavor: FlavorKind;
+  store: StoreKind;
 }
 
 export interface ComponentSettings {

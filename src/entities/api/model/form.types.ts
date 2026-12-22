@@ -1,5 +1,6 @@
 /** 상태 · 폼(2단계) 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts) */
-import type { ApiInput, ValueRules } from '@/entities/api';
+import type { ApiInput } from './types';
+import type { ValueRules } from './shape';
 
 /** form = 입력 폼(변경 API → useMutation), search = 검색 조건 폼(조회 API → useQuery) */
 export type FormKind = 'form' | 'search';
@@ -55,6 +56,11 @@ export interface FormInput {
   /** 제출(검색)에 성공하면 입력을 기본값으로 되돌린다 — 입력 폼 */
   resetAfterSubmit: boolean;
 }
+
+/** 폼 방식 — 직접 useState / react-hook-form + zod */
+export type FlavorKind = 'state' | 'rhf';
+/** 화면 상태 방식 */
+export type StoreKind = 'slice' | 'zustand' | 'context' | 'rtkQuery' | 'query';
 
 export interface FormSettings {
   /** L1 API 함수 import 경로 (폼 파일 기준) */

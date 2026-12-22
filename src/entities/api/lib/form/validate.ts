@@ -1,5 +1,6 @@
-import { buildSpec, defaultApiSettings } from '@/entities/api';
-import type { FormInput } from '../model/form';
+import { buildSpec } from '../../model/spec';
+import { defaultApiSettings } from '../../model/defaults';
+import type { FormInput } from '../../model/form.types';
 
 /** 입력 검증 — 오류 메시지 (비면 통과) */
 export function validateForm(input: FormInput): string[] {

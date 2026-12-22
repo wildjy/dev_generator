@@ -1,15 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, loadApiStack, mergeColumns, TONES, type Tone } from '@/entities/api';
-import { API_QUERY_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
-import { onSaved } from '@/shared/lib/io';
+import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, loadApiStack, mergeColumns, STORES, TONES, type Tone } from '@/entities/api';
+import { API_QUERY_ID, menuHref, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
+import type { Variants } from '@/shared/lib/generator';
+import { loadRaw, onSaved } from '@/shared/lib/io';
 import { stripOrigin } from '@/shared/lib/url';
 import { ApiSelect, cn, Field, IconLabel, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
-import { componentFromApi, screenName } from '../model/defaults';
+import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
+import { FormSource } from './FormSource';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 
 const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
 const ROLE_OPTIONS = FIELD_ROLES.map((r) => ({ value: r.value, label: r.label }));
-const KIND_LABEL = { list: '목록 화면', detail: '상세 화면', none: '그릴 수 없음' } as const;
+const KIND_LABEL = { list: '목록 화면', detail: '상세 화면', form: '입력 화면', none: '그릴 수 없음' } as const;
+
+/** 2단계 상태 · 폼에 저장된 입력 · 출력 방식 (입력 · 검색 화면의 바탕) */
+const savedForm = () => loadRaw<FormInput | null>(workspaceKeys(STATE_FORM_ID).input, null);
+function savedVariants(): Pick<ComponentInput, 'flavor' | 'store'> | null {
+  const x = loadRaw<Variants>(workspaceKeys(STATE_FORM_ID).variants, {});
+  const flavor = FLAVORS.find((o) => o.value === x.flavor)?.value;
+  const store = STORES.find((o) => o.value === x.store)?.value;
+  return flavor && store ? { flavor, store } : null;
+}
+/** 입력칸이 2단계 저장 입력에서 왔는지 */
+const fromSaved = (v: ComponentInput) => {
+  const s = savedForm();
+  return !!(s?.api && v.form?.api && apiItemKey(s.api) === apiItemKey(v.form.api) && s.kind === v.form.kind);
+};
 
 /** 선택지 라벨 · 배지 색 (상태 · 코드 열) */
 function OptionsEditor({ col, onChange }: { col: ColumnPlan; onChange: (options: ColumnPlan['options']) => void }) {
@@ -31,7 +47,8 @@ function OptionsEditor({ col, onChange }: { col: ColumnPlan; onChange: (options:
 /** UI 컴포넌트 입력 — ① API 가져오기 ② 분석 결과 · 이름 ③ 화면 설계표 */
 export function ComponentInputForm({ value: v, onChange }: { value: ComponentInput; onChange: (next: ComponentInput) => void; settings: ComponentSettings }) {
   const [stack, setStack] = useState<ApiInput[]>(loadApiStack);
-  const queries = useMemo(() => stack.filter((a) => a.purpose === 'query'), [stack]);
+  // 조회 = 목록 · 상세, 변경 = 입력 화면
+  const queries = stack;
   const [picked, setPicked] = useState('');
   const analysis = useMemo(() => (v.api ? analyzeScreen(v.api, stack) : null), [v.api, stack]);
   const set = <K extends keyof ComponentInput>(k: K, val: ComponentInput[K]) => onChange({ ...v, [k]: val });
@@ -46,7 +63,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
   };
   const importApi = () => {
     const api = queries[Number(picked)];
-    if (api) onChange({ ...v, ...componentFromApi(api, stack) });
+    if (api) onChange({ ...v, ...componentFromApi(api, stack, savedForm()), ...savedVariants() });
   };
 
   // 쌓기 목록의 같은 API 가 바뀌면 (응답 예시를 고치는 등) 그 최신 정보로 — 설계표는 지키고 새 필드만 숨김으로 더한다
@@ -59,7 +76,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
       const { v: cur, onChange: change } = latest.current;
       if (!cur.api) return;
       const fresh = list.find((a) => apiItemKey(a) === apiItemKey(cur.api!));
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api)) change({ ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns) });
+      if (fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api)) change({ ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns), form: cur.form ? { ...cur.form, api: fresh } : null });
     };
     sync();
     return onSaved(STORAGE_KEY.apiQuery.stack, sync);
@@ -74,7 +91,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
         step={1}
         tone="blue"
         title="API 가져오기"
-        desc="1단계 API 연동에 쌓은 조회 API 를 고릅니다"
+        desc="1단계 API 연동에 쌓은 API 를 고릅니다 — 조회는 목록 · 상세, 변경은 입력 화면"
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <ToolButton mode="tertiary" onClick={() => setStack(loadApiStack())}>
@@ -87,10 +104,10 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
         }
       >
         {queries.length === 0 ? (
-          <Notice tone="warn" items={['쌓인 조회 API 가 없습니다. 오른쪽 위 "1단계 API 연동" 에서 조회 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 주문 목록 · 상품 목록 · 상품 상세 예시를 불러와 볼 수도 있습니다.']} />
+          <Notice tone="warn" items={['쌓인 API 가 없습니다. 오른쪽 위 "1단계 API 연동" 에서 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 주문 목록 · 상품 목록 · 상품 상세 · 상품 등록 예시를 불러와 볼 수도 있습니다.']} />
         ) : (
           <div className="flex flex-col gap-2 md:flex-row md:items-start">
-            <ApiSelect value={picked} placeholder="조회 API 선택" options={queries.map((a, i) => ({ value: String(i), method: a.method, path: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
+            <ApiSelect value={picked} placeholder="API 선택" options={queries.map((a, i) => ({ value: String(i), method: a.method, path: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
             <ToolButton addClass="h-10 shrink-0 whitespace-nowrap md:h-10 lg:h-10" disabled={picked === ''} onClick={importApi}>
               가져오기
             </ToolButton>
@@ -104,7 +121,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
             {v.api.schema?.response && <span className="text-2xs text-gray-500">(응답 스키마 있음 — 선택지 · 형식까지 분석)</span>}
           </div>
         )}
-        <span className="text-2xs text-gray-400">가져오면 응답 구조 · 필드 이름 · 파라미터로 화면 종류와 열을 정합니다. 다시 가져오면 ③ 이 처음 분석대로 바뀝니다.</span>
+        <span className="text-2xs text-gray-400">가져오면 응답 구조 · 필드 이름 · 파라미터로 화면 종류와 열을 정합니다. 입력칸은 2단계 상태 · 폼에 저장된 입력을 씁니다. 다시 가져오면 처음 분석대로 바뀝니다.</span>
       </Section>
 
       <Section step={2} tone="gray" title="분석 결과 · 이름" sub={analysis ? KIND_LABEL[kind] : undefined}>
@@ -115,11 +132,11 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
             <Notice tone={kind === 'none' ? 'warn' : 'info'} items={analysis.why} />
             {kind !== 'none' && (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <Field label="컴포넌트 이름 (영문 PascalCase)" hint={v.name ? <>→ {v.name}.tsx · {v.name}Props</> : undefined}>
+                <Field label="컴포넌트 이름 (영문 PascalCase)" hint={v.name ? <>→ {v.name}.tsx{kind !== 'form' && <> · {v.name}Props</>}{kind === 'list' && v.withSearch && <> · {v.name}WithSearch.tsx</>}</> : undefined}>
                   <Input mono value={v.name} onChange={(e) => set('name', e.target.value.replace(/[^A-Za-z0-9]/g, ''))} placeholder={v.api ? screenName(v.api, kind) : 'ProductList'} />
                 </Field>
                 <Field label="설명 (주석에 들어감)">
-                  <Input value={v.description} onChange={(e) => set('description', e.target.value)} placeholder="상품 목록" />
+                  <Input value={v.description} onChange={(e) => set('description', e.target.value)} placeholder={kind === 'form' ? '상품 등록' : '상품 목록'} />
                 </Field>
               </div>
             )}
@@ -134,15 +151,18 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
                 행을 누르면 상세({v.detail.fnName})로 <span className="font-mono">{v.detail.field}</span> 를 넘깁니다 (onSelect)
               </label>
             )}
-            {analysis.search.length > 0 && (
-              <p className="text-2xs text-gray-500">
-                검색 조건 후보 (3-B 입력 · 검색 화면에서 만듭니다):{' '}
-                {analysis.search.map((s) => (
-                  <span key={s.name} className="mr-2 font-mono">
-                    {s.name}→{s.control}
-                  </span>
-                ))}
-              </p>
+            {(kind === 'form' || kind === 'list') && v.api && (
+              <FormSource
+                value={v}
+                set={set}
+                saved={fromSaved(v)}
+                canSearch={kind === 'list' ? hasSearchFields(v.api, v.form) : null}
+                listName={v.name || screenName(v.api, 'list')}
+                onReload={() => {
+                  const form = formFor(v.api!, savedForm());
+                  onChange({ ...v, form, withSearch: kind === 'list' ? v.withSearch && hasSearchFields(v.api!, form) : false, ...savedVariants() });
+                }}
+              />
             )}
           </div>
         )}
@@ -154,14 +174,16 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
         title="화면 설계표"
         sub={v.columns.length ? `${shown} / ${v.columns.length}개 보임` : undefined}
         aside={
-          v.api && kind !== 'none' ? (
+          v.api && kind !== 'none' && kind !== 'form' ? (
             <ToolButton mode="tertiary" onClick={() => set('columns', analyzeScreen(v.api!, stack).columns)}>
               분석대로 되돌리기
             </ToolButton>
           ) : undefined
         }
       >
-        {v.columns.length === 0 ? (
+        {kind === 'form' ? (
+          <Notice items={['입력 화면은 설계표가 없습니다 — 입력칸은 ② 의 2단계 입력(라벨 · 입력칸 종류 · 규칙)을 따릅니다.']} />
+        ) : v.columns.length === 0 ? (
           <Notice items={['① 에서 API 를 가져오면 응답 필드가 열로 채워집니다.']} />
         ) : (
           <div className="flex flex-col gap-2">

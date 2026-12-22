@@ -1,11 +1,15 @@
 /** 생성 문맥 — 입력 · 레벨 · 출력 방식 · 1단계 명세(Spec) · 이름 · 파일 경로 */
-import { buildSpec, defaultApiSettings, lowerFirst, pascalCase, positionalArgs, type Spec } from '@/entities/api';
+import { buildSpec } from '../../model/spec';
+import { defaultApiSettings } from '../../model/defaults';
+import type { Spec } from '../../model/spec.types';
+import { lowerFirst, pascalCase } from '../naming';
+import { positionalArgs } from '../args';
 import { formPathOf, pathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
 import { loadStructure } from '@/shared/lib/project';
-import type { FormInput, FormSettings } from '../model/form';
+import type { FlavorKind, FormInput, FormSettings, StoreKind } from '../../model/form.types';
 import type { Level, Variants } from '@/shared/lib/generator';
-import { type FlavorKind, type StoreKind, FLAVORS, STORES } from '../model/constants';
+import { FLAVORS, STORES } from '../../model/form.defaults';
 import { fieldInfos, type FieldInfo } from './fields';
 
 export interface Names {
@@ -149,6 +153,13 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
  * 없으면 슬라이스 파일을 바로 (1단계 도메인 폴더의 index.ts 에는 슬라이스가 없으므로)
  */
 export const appSliceSpec = (c: Ctx) => (c.files.index ? c.imp(c.files.appStore, c.files.slice) : directSpec(c.files.appStore, c.files.slice));
+
+/** 화면 상태 훅(use…Screen)이 놓이는 파일 · 감쌀 Provider (L2+ — 화면 상태 방식마다 다르다) */
+export function screenHookOf(c: Ctx): { path: string; provider?: string } {
+  if (c.store === 'zustand') return { path: c.files.store };
+  if (c.store === 'context') return { path: c.files.context, provider: c.n.provider };
+  return { path: c.files.screen };
+}
 
 /**
  * 화면 상태 훅이 createSlice 방식의 타입 훅(useAppDispatch · useAppSelector)을 app/store.ts 에서 가져오는지.

@@ -5,7 +5,7 @@
  */
 import { type Field, ind, isIdent, objectBlock, type Shape } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
-import { type Ctx, gateProps } from './ctx';
+import { type Ctx, gateProps } from './core';
 import { storeFiles } from './genStore';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });

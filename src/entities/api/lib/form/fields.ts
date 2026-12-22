@@ -1,6 +1,6 @@
 /** 필드 정보 — 입력칸 값 타입 · 검증 후 값 타입 · 기본값 · 오류 문구 (생성 코드 조각의 재료) */
-import { access, camelCase, isIdent, propKey } from '@/entities/api';
-import type { FormField, FormInput } from '../model/form';
+import { access, camelCase, isIdent, propKey } from '../naming';
+import type { FormField, FormInput } from '../../model/form.types';
 
 export interface FieldInfo {
   f: FormField;
