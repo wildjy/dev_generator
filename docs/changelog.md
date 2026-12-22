@@ -2,7 +2,7 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증. 앱 설명서는 요청 때만 — 평소엔 `설명서 반영 대기:` 한 줄.
 
-## 2026-12-22 · 범용 UI 를 kit → sharedUI 로 옮김
+## 2026-12-22 · `d92d5d7` — 범용 UI 를 kit → sharedUI 로 옮김
 
 - 왜 (사용자 결정): 범용 컴포넌트와 이 도구 전용이 `kit` 에 섞여 있어 어디 것을 쓸지 헷갈림.
 - 옮긴 것: `Icon` · `IconLabel` (Icon), `IconButton` · `RemoveButton` · `RowActions` · `CopyButton` · `ScrollTopButton` (Button), `MarkBadge` (Badge), `ChipGroup` (Chip), `ChipSwiper` (Swiper), `ChoiceCard` · `TextArea` · `Field` (Input), `DropSelect` (DropDown), `Notice` (Info), `Section` (Layout). 스토리도 함께.
