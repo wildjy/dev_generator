@@ -31,6 +31,8 @@ export interface RuntimeOptions {
   scenario: PreviewScenario;
   /** 요청을 가로채 다른 응답 (서버 검증 오류 등) */
   override?: (req: Request) => Response | null;
+  /** 목 서버 요청 검사 오류 본문의 키 (상태 · 폼 설정의 서버 오류 키) */
+  errorKeys?: { errors: string; field: string; message: string };
   /** 2단계 화면 상태 방식 — createSlice · Redux Toolkit + React Query 면 Redux store 를 만든다 (L2+) */
   store?: string;
   /** sharedUI 부품 경로 (생성 코드의 import) */
@@ -67,6 +69,7 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     headers: {},
     onChange: o.onChange,
     override: o.override,
+    errorKeys: o.errorKeys,
   });
   const loader = makeLoader(
     [...apiFiles, ...o.files],

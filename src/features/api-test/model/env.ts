@@ -5,7 +5,8 @@
 import ky from 'ky';
 import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import { gateFetch, hasGate } from '@/shared/api/gate';
-import { delay, mockBody, mockRespond, routeRegExp } from '../lib/mock';
+import { checkRequest, filterBody } from '../lib/check';
+import { delay, mockBody, mockRespond, type MockRoute, routeRegExp } from '../lib/mock';
 import { pagedBody } from '../lib/paged';
 import { MOCK_ORIGIN, timeoutsFor } from './constants';
 import type { Exchange, Scenario } from './types';
@@ -23,6 +24,8 @@ export interface EnvOptions {
   delayMs?: number;
   /** 무한 스크롤 API 는 목 서버가 페이지를 흉내 낸다 (lib/paged — 페이지마다 다른 id, 마지막 페이지에서 끝) */
   pagedMock?: boolean;
+  /** 목 서버 요청 검사 오류 본문의 키 (상태 · 폼 설정의 서버 오류 키와 맞추면 L4 부터 그 입력칸 아래에 보인다). 기본 errors · field · message */
+  errorKeys?: { errors: string; field: string; message: string };
   /** 요청 기록이 바뀔 때마다 (화면 실시간 표시) */
   onChange?: () => void;
   /** 목 서버 응답을 바꿔치기 (null 이면 평소 응답) — 예: 상태 · 폼 미리 보기의 서버 검증 오류 */
@@ -34,11 +37,22 @@ export function createEnv(o: EnvOptions) {
   const exchanges: Exchange[] = [];
   const steps = o.steps ?? [];
   const origin = o.mode === 'mock' ? MOCK_ORIGIN : o.baseUrl.replace(/\/+$/, '');
-  const routes = o.all.map(({ input, spec }) => ({
+  const keys = o.errorKeys ?? { errors: 'errors', field: 'field', message: 'message' };
+  const routes: (MockRoute & { spec: Spec })[] = o.all.map(({ input, spec }) => ({
     spec,
     method: spec.method,
     re: routeRegExp(spec, o.settings.stripPrefix),
-    body: (sc: Scenario, url: URL) => (o.pagedMock ? pagedBody(input, spec, mockBody(input, spec, sc), url) : mockBody(input, spec, sc)),
+    // 조회는 검색 조건으로 응답 목록을 거른 뒤 (맞는 항목이 없으면 빈 목록) 페이지를 흉내 낸다
+    body: (sc: Scenario, url: URL) => {
+      const base = sc === 'shape' ? mockBody(input, spec, sc) : filterBody(spec, mockBody(input, spec, sc), url);
+      return o.pagedMock ? pagedBody(input, spec, base, url) : base;
+    },
+    check: (url: URL, body: string | null) => {
+      const issues = checkRequest(input, spec, url, body);
+      if (!issues.length) return null;
+      const list = issues.map((x) => `${x.field || '본문'}: ${x.message}`);
+      return JSON.stringify({ code: 400, message: `요청 값이 올바르지 않습니다 — ${list.join(' / ')} (목 서버 검사)`, [keys.errors]: issues.map((x) => ({ [keys.field]: x.field, [keys.message]: x.message })) });
+    },
   }));
   const scenarioFor = (req: Request): Scenario => {
     if (!o.scenarioOnly) return o.scenario;

@@ -10,7 +10,7 @@ export const REAL_RUNNER_TIMEOUT = 30_000;
 export const timeoutsFor = (mode: 'mock' | 'real') => (mode === 'real' ? { ky: REAL_KY_TIMEOUT, runner: REAL_RUNNER_TIMEOUT } : { ky: KY_TIMEOUT, runner: RUNNER_TIMEOUT });
 
 export const SCENARIOS: { id: Scenario; label: string; desc: string }[] = [
-  { id: 'ok', label: '정상', desc: '응답 예시를 그대로 돌려줍니다' },
+  { id: 'ok', label: '정상', desc: '응답 예시를 그대로 돌려줍니다 — 단, 받은 값이 API 정보(필수 · 형식 · 선택지 · 규칙)에 맞지 않으면 400, 검색 조건은 응답 예시의 같은 이름 필드로 거릅니다' },
   { id: 'slow', label: '느린 응답', desc: '1.5초 뒤 정상 응답' },
   { id: 'shape', label: '구조 다름', desc: '필드 하나를 빼고, 숫자 필드를 문자열로 바꿔 돌려줍니다' },
   { id: 'empty', label: '빈 응답', desc: '204 No Content (본문 없음)' },

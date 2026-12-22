@@ -66,6 +66,7 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
     files: o.files,
     scenario: o.scenario,
     override: o.scenario === 'validation' ? validationOverride(o.settings, serverField) : undefined,
+    errorKeys: { errors: o.settings.serverErrorsKey, field: o.settings.serverFieldKey, message: o.settings.serverMessageKey },
     store: o.variants.store,
     onChange: o.onChange,
     onAlert: o.onAlert,

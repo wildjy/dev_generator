@@ -65,6 +65,7 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
       </div>
       <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
         <li>※ 같은 레벨의 1단계 코드{rt.formFiles ? ` · 2단계 코드(${rt.formFiles}개 — ${input.flavor} · ${input.store})` : ''}와 함께 브라우저에서 실행합니다. 요청은 목 서버로 가고, 응답은 API 의 응답 예시입니다.</li>
+        <li>※ 목 서버는 받은 값을 API 정보(필수 · 형식 · 선택지 · 규칙)로 검사해 틀리면 400 오류로, 검색 조건은 응답 예시의 같은 이름 필드로 걸러 맞는 항목만 (없으면 빈 목록) 돌려줍니다.</li>
         {shownProps.length > 0 && (
           <li>
             ※ 화면 props: <code className="font-mono break-all">{shownProps.map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' · ')}</code> ("실행 테스트" 저장값, 없으면 필수 값만 예시로)
