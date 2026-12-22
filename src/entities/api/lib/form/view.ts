@@ -4,7 +4,7 @@
  */
 import { at, type FieldInfo, isIdent } from './fields';
 import { ind, jsxText, responseView } from '../respView';
-import type { UsageFlavor } from '../viewKit';
+import { FILE_VIEW, fileViewDecl, type UsageFlavor } from '../viewKit';
 import { type Ctx, gateProps } from './ctx';
 import { CONTROL_HEIGHT, CONTROL_MIN_HEIGHT } from '@/shared/ui/sharedUI/common/controlSize';
 
@@ -189,8 +189,14 @@ function resultLines(c: Ctx): string[] {
     `  if (query.isPending) return <p className="text-sm text-gray-500">불러오는 중…</p>;`,
     `  if (query.isError) return <p role="alert" className="text-sm text-red-600">{query.error.message}</p>;`,
     // 응답 값을 빠짐없이 — 목록이면 함께 온 값 + 항목마다 카드, 객체면 항목 : 값 (공통 responseView, API 테스트 실사용 화면과 같은 모양)
-    ...(c.spec.respKind === 'json' ? ['  return (', ...ind(responseView(c.spec.respModel?.root, 'query.data'), 4), '  );'] : ['  return <pre className="overflow-auto rounded bg-gray-50 p-3 text-xs">{JSON.stringify(query.data, null, 2)}</pre>;']),
+    ...(c.spec.respKind === 'json'
+      ? ['  return (', ...ind(responseView(c.spec.respModel?.root, 'query.data'), 4), '  );']
+      : c.spec.respKind === 'blob'
+        ? [`  return <${FILE_VIEW} file={query.data} />;`]
+        : ['  return <pre className="overflow-auto rounded bg-gray-50 p-3 text-xs">{JSON.stringify(query.data, null, 2)}</pre>;']),
     `}`,
+    // 파일 · 이미지 응답 — 이미지면 <img> (공통 FileView, API 테스트 실사용 화면 · 3단계와 같은 부품)
+    ...(c.spec.respKind === 'blob' ? ['', ...fileViewDecl()] : []),
   ];
 }
 
@@ -238,6 +244,7 @@ export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): Vi
         ];
     if (L1) react.push('useState');
     else if (c.level >= 3) react.push('useMemo');
+    if (!opts.result && c.spec.respKind === 'blob') react.push('useEffect', 'useState');
     const applied = L1 ? 'applied' : 'screen.applied';
     const result = opts.result ? opts.result(applied) : `<${n.result} data={${applied}}${gp.pass} />`;
     out.push(

@@ -22,11 +22,11 @@ export const defaultComponentSettings = (): ComponentSettings => ({
 });
 
 /** 이름 바탕 — getProducts → ProductList, getProduct → ProductDetail, getOrderList → OrderList, createProduct → CreateProductForm */
-export function screenName(api: ApiInput, kind: 'list' | 'detail' | 'form'): string {
+export function screenName(api: ApiInput, kind: 'list' | 'detail' | 'form' | 'file'): string {
   if (kind === 'form') return `${formBaseName(api, 'form')}Form`;
   const fn = pascalCase(api.fnName) || pascalCase(api.domain) || 'Api';
   const rest = fn.replace(/^(Get|Fetch|Search|Find|List|Query|Load)(?=[A-Z]|$)/, '').replace(/(List|Detail|Info)$/, '') || pascalCase(api.domain) || fn;
-  return `${singular(rest)}${kind === 'list' ? 'List' : 'Detail'}`;
+  return `${singular(rest)}${kind === 'list' ? 'List' : kind === 'file' ? 'Viewer' : 'Detail'}`;
 }
 
 /**

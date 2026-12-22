@@ -156,7 +156,7 @@ interface Generator<Input, Settings> {
 | `state-form:input` / `:settings` / `:level` / `:presets` / `:variants` | 상태 · 폼 생성기 상태 (`:variants` = 고른 폼 방식 · 화면 상태) |
 | `swagger:profiles` | Swagger 연결 프로필 목록 |
 | `swagger:current` | 선택된 프로필 id |
-| `swagger:source` | 마지막으로 API 연동에 쌓은 Swagger 문서의 출처 (`SwaggerSource`: 연결 id · 주소 · 제목 · 래퍼 키) — API 연동 화면 드롭다운이 읽음 |
+| `swagger:source` | Swagger 연결에서 마지막으로 연결한 문서의 출처 (`SwaggerSource`: 연결 id · 주소 · 제목 · 래퍼 키) — API 연동 화면 드롭다운이 읽음 |
 | `swagger:doc:<프로필 id>:<Swagger 주소>` | 불러온 OpenAPI 문서 원본 — 주소별 (새로고침해도 유지). 주소 없는 `swagger:doc:<프로필 id>` 는 예전 저장 · 파일로 불러온 문서 |
 | `swagger:base` | (선택) 변환 시 기본으로 깔 입력값 |
 | `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 (`:selected` 는 "실행 테스트 ▶" 가 현재 API 로 바꿔 둔다) |
@@ -247,6 +247,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 섹션 `Section` · 알림 `Notice` · 라벨 묶음 `Field` · 여러 줄 입력 `TextArea` · 칩 `ChipGroup` · `ChipSwiper` | `shared/ui/sharedUI/` 의 `Layout` · `Info` · `Input` · `Chip` · `Swiper` | 각 작업 화면 |
 | 아래 고정 실행 줄 `StickyActions` (notice = 위 안내) + 버튼 `scale="lg"` (`buttonScaleVariants` — 모바일 40px · text-md, PC 는 sharedUI 크기) | `shared/ui/kit/layout.tsx` · `buttons.tsx` | 생성기 출력 ▶ · API 테스트 실행 ▶ |
 | 모바일 화면 이름 줄 (STEP · 제목 · 설명, md 미만 헤더 둘째 줄) | `app/App.tsx` | 모든 화면 |
+| 파일 형식 `isFileMedia` · `isTextualMedia` · `byteSize` | `shared/lib/media.ts` | Swagger 변환 · API 테스트 |
 | 주소 도우미 `originOf` · `hostOf` · `stripOrigin` | `shared/lib/url.ts` | Swagger 연결 · API 테스트 · 상태 · 폼 |
 | 생성 코드 레벨 `LEVELS` | `shared/lib/generator.ts` | 생성기 · API 테스트 |
 | 메서드 `METHODS` · `METHOD_PATTERN` (정규식 원본) | `entities/api/model/constants.ts` | 주소 해석 · Swagger 연결 · 예시 드롭다운 |

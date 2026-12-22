@@ -264,3 +264,32 @@ export function sharedUiImports(used: Set<string>, base: string): string[] {
     return `import ${spec} from '${root}/${from}';`;
   });
 }
+
+/* ───────────────────────── 파일 · 이미지 응답 ───────────────────────── */
+
+/** 파일 · 이미지 보기 부품 이름 — 생성 화면(2단계 · 3단계 · 실사용 예)이 같은 부품을 쓴다 */
+export const FILE_VIEW = 'FileView';
+
+/**
+ * 파일 · 이미지(Blob) 보기 부품 선언 — 이미지면 <img>, 아니면 형식 · 크기와 내려받기 링크.
+ * Blob 은 그대로 src 에 넣을 수 없어 URL.createObjectURL 로 주소를 만들고, 바뀌거나 사라지면 되돌린다(revoke).
+ * 필요한 react import: useEffect · useState
+ */
+export const fileViewDecl = (name = FILE_VIEW, alt = '응답 이미지'): string[] => [
+  `/** 파일 · 이미지 응답(Blob) 보기 — 이미지면 그림, 아니면 내려받기 링크 */`,
+  `function ${name}({ file, alt = ${JSON.stringify(alt)} }: { file: Blob; alt?: string }) {`,
+  "  const [url, setUrl] = useState('');",
+  '  useEffect(() => {',
+  '    const next = URL.createObjectURL(file);',
+  '    setUrl(next);',
+  '    return () => URL.revokeObjectURL(next);',
+  '  }, [file]);',
+  '  if (!url) return null;',
+  "  if (file.type.startsWith('image/')) return <img src={url} alt={alt} className=\"max-w-full rounded-lg border border-gray-200\" />;",
+  '  return (',
+  '    <a href={url} download className="text-sm text-blue-700 underline">',
+  "      파일 내려받기 ({file.type || '형식 없음'} · {Math.ceil(file.size / 1024)} KB)",
+  '    </a>',
+  '  );',
+  '}',
+];

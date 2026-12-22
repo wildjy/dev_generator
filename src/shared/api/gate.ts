@@ -41,7 +41,8 @@ export async function gateFetch(input: RequestInfo | URL, init?: RequestInit): P
   const headers = gateHeaders(req.headers);
   headers.set('x-gate-url', req.url);
   const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer();
-  const res = await fetch('/__gate/proxy', { method: req.method, headers, body, signal: req.signal });
+  // 모든 요청이 같은 주소로 가므로 브라우저 캐시를 쓰지 않는다 (다른 서버의 응답이 돌아옴)
+  const res = await fetch('/__gate/proxy', { method: req.method, headers, body, signal: req.signal, cache: 'no-store' });
   if (!res.ok && !res.headers.has('x-gate-ms')) {
     const data = await res
       .clone()

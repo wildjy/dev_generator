@@ -102,6 +102,9 @@ export function createGate(opts = {}) {
       r.headers.forEach((v, k) => {
         if (!['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie', 'connection'].includes(k)) out[k] = v;
       });
+      // 중계 주소(/__gate/proxy)는 하나라, 원래 서버의 캐시 허용(max-age 등)을 넘기면 브라우저가 다른 주소의 응답을 돌려쓴다
+      delete out.expires;
+      out['cache-control'] = 'no-store';
       out['x-gate-ms'] = String(Date.now() - t0);
       if (stored.length) out['x-gate-stored-cookies'] = stored.join(',');
       console.log(`  [게이트] ${req.method} ${url.href} → ${r.status} (${Date.now() - t0}ms)${stored.length ? ` · 쿠키 보관: ${stored.join(', ')}` : ''}`);

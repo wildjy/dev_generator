@@ -51,7 +51,7 @@ export function findSwaggerApi(name: string): ApiInput | null {
 }
 
 /**
- * Swagger 연결 화면에서 마지막으로 "API 연동" 에 쌓은 문서를 읽어 API 목록과 고르기 동작을 만든다.
+ * Swagger 연결 화면에서 마지막으로 연결한 문서를 읽어 API 목록과 고르기 동작을 만든다.
  * 고른 API 가 이미 쌓여 있으면 쌓인 값(고친 함수명 등)을, 아니면 Swagger 연결과 같은 방식으로 변환한 값을 입력창에 넣는다.
  */
 export function useSwaggerSource(value: ApiInput, onChange: (next: ApiInput) => void) {

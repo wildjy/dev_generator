@@ -22,6 +22,8 @@ export function level1(s: Spec): string {
         : ['  return null;']
       : s.respKind === 'text'
         ? ['  return res.text();']
+        : s.respKind === 'blob'
+          ? ['  return res.blob();']
         : s.wrapper
           ? [`  const result: ${wireRespExpr(s)} = await res.json();`, `  return ${access('result', s.wrapper.key)};`]
           : ['  return res.json();'];

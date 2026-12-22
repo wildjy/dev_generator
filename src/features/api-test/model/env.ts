@@ -3,6 +3,7 @@
  * 실행 테스트(runTest)와 실사용 화면 미리보기(usagePreview)가 함께 쓴다.
  */
 import ky from 'ky';
+import { byteSize, isFileMedia, isTextualMedia } from '@/shared/lib/media';
 import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import { gateFetch, hasGate } from '@/shared/api/gate';
 import { checkRequest, filterBody } from '../lib/check';
@@ -43,6 +44,7 @@ export function createEnv(o: EnvOptions) {
     method: spec.method,
     re: routeRegExp(spec, o.settings.stripPrefix),
     params: (spec.rawPath.match(/\{[^}]+\}/g) ?? []).length,
+    file: spec.respKind === 'blob',
     // 조회는 검색 조건으로 응답 목록을 거른 뒤 (맞는 항목이 없으면 빈 목록) 페이지를 흉내 낸다
     body: (sc: Scenario, url: URL) => {
       const base = sc === 'shape' ? mockBody(input, spec, sc) : filterBody(spec, mockBody(input, spec, sc), url);
@@ -77,7 +79,8 @@ export function createEnv(o: EnvOptions) {
     };
     exchanges.push(ex);
     o.onChange?.();
-    steps.push(`요청 → ${req.method} ${req.url}`);
+    // 보낼 쿼리가 없어 ky 가 붙인 끝의 ? 는 빼고 보여 준다
+    steps.push(`요청 → ${req.method} ${req.url.replace(/\?$/, '')}`);
     const t0 = performance.now();
     try {
       let res: Response;
@@ -89,7 +92,9 @@ export function createEnv(o: EnvOptions) {
       ex.status = res.status;
       ex.statusText = res.statusText;
       ex.resHeaders = [...res.headers.entries()];
-      ex.resBody = await res.clone().text();
+      // 파일 · 이미지(SVG 제외)는 글자로 읽으면 깨진 글자만 보여 크기만 적는다
+      const ct = res.headers.get('content-type');
+      ex.resBody = isFileMedia(ct) && !isTextualMedia(ct) ? `(파일 · 이미지 — ${ct}, ${byteSize((await res.clone().blob()).size)}. 글자로 보이지 않아 본문은 생략)` : await res.clone().text();
       steps.push(`응답 ← ${res.status} ${res.statusText} (${ex.ms}ms)`);
       return res;
     } catch (e) {

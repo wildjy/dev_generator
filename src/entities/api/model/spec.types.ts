@@ -45,7 +45,8 @@ export interface Spec {
   paramsTypeName: string;
   /** L4+ 단일 인자 타입 (없으면 '') */
   paramsArgType: string;
-  respKind: 'json' | 'text' | 'void';
+  /** blob = 파일 · 이미지 응답 (Blob) */
+  respKind: 'json' | 'text' | 'void' | 'blob';
   /** 응답(래퍼 해제 후) 타입식 */
   respExpr: string;
   respModel?: TypeModel;

@@ -69,6 +69,8 @@ export interface MockRoute {
   /** 경로 파라미터 개수 — 여러 경로가 맞으면 고정 조각이 많은(파라미터가 적은) 쪽 (/user/login 이 /user/{username} 보다 먼저) */
   params?: number;
   body: (s: Scenario, url: URL) => string;
+  /** 파일 · 이미지 응답 (Blob) — 정상 응답으로 자리 표시 이미지(SVG)를 돌려준다 */
+  file?: boolean;
   check?: (url: URL, body: string | null) => string | null;
 }
 
@@ -77,6 +79,12 @@ export function findRoute<R extends MockRoute>(routes: R[], method: string, path
   let best: R | undefined;
   for (const r of routes) if (r.method === method && r.re.test(path) && (!best || (r.params ?? 0) < (best.params ?? 0))) best = r;
   return best;
+}
+
+/** 파일 · 이미지 응답의 목 — 요청 경로를 적은 자리 표시 이미지 (SVG, 외부 파일 없이) */
+export function mockImage(path: string): string {
+  const label = decodeURIComponent(path).replace(/[<>&"]/g, '').slice(-40);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180"><rect width="320" height="180" fill="#e8eef7"/><path d="M110 120l30-36 24 28 16-18 30 26z" fill="#9db4d6"/><circle cx="205" cy="62" r="12" fill="#9db4d6"/><text x="160" y="160" font-family="sans-serif" font-size="12" fill="#4a5b78" text-anchor="middle">${label}</text></svg>`;
 }
 
 export async function mockRespond(req: Request, scenario: Scenario, routes: MockRoute[]): Promise<Response> {
@@ -115,6 +123,7 @@ export async function mockRespond(req: Request, scenario: Scenario, routes: Mock
     const bad = route.check(url, ['GET', 'HEAD'].includes(req.method) ? null : await req.clone().text());
     if (bad) return make(400, bad);
   }
+  if (route.file) return make(200, mockImage(path), { 'content-type': 'image/svg+xml' });
   const body = route.body(scenario, url);
   if (!body) return make(204, null, {});
   let isJson = true;

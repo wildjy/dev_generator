@@ -11,7 +11,7 @@ import type { OutputFile } from '@/shared/lib/generator';
 import { pathOf, structureOf, type StructureId } from '@/shared/config/structure';
 import { importSpec, resolveSpec } from '@/shared/lib/modulePath';
 import { idOf, ind, jsonPre, listBlock, listOf, MAX_ITEMS, numOf, objectBlock, primOf, type Prim, prop, rowsOf, totalOf } from '@/entities/api';
-import { type Kit, kitOf, sharedUiImports, type UsageFlavor } from '@/entities/api';
+import { FILE_VIEW, fileViewDecl, type Kit, kitOf, sharedUiImports, type UsageFlavor } from '@/entities/api';
 
 export interface UsageView {
   /** 화면 종류 */
@@ -83,6 +83,7 @@ function queryBody(s: Spec, k: Kit): string[] {
   ];
   if (s.respKind === 'void') return wrap([k.count('요청이 끝났습니다 (응답 본문 없음)')], []);
   if (s.respKind === 'text') return wrap([k.count('텍스트 응답')], ['<p className="whitespace-pre-wrap text-sm text-gray-900">{data}</p>']);
+  if (s.respKind === 'blob') return wrap([k.count('파일 · 이미지 응답')], [`<${FILE_VIEW} file={data} />`]);
   const root = s.respModel?.root;
   const list = listOf(root);
   if (list) {
@@ -124,7 +125,8 @@ function queryView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom: s
     ...ind(body, 2),
     '}',
   ];
-  return [...header(s, k, settings, { hook: s.hookName, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, typeSrc), '', ...fn, ''].join('\n');
+  const file = s.respKind === 'blob' ? ['', ...fileViewDecl()] : [];
+  return [...header(s, k, settings, { react: file.length ? ['useEffect', 'useState'] : [], hook: s.hookName, hookFrom: queriesFrom, types: typeNames(args.map((a) => a.type)) }, typeSrc), '', ...fn, ...file, ''].join('\n');
 }
 
 /* ───────────────────────── 무한 스크롤 ───────────────────────── */

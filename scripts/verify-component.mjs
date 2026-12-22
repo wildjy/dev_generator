@@ -160,6 +160,23 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
     const api = toApiInput(recDoc, op).input;
     inputs.push({ name: `Swagger │ 키 · 값 목록 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
   }
+  // 파일 · 이미지 응답 (Blob) — 경로 · 쿼리 인자 있음 / 없음 / enabled 조건, 이미지 · PDF → 이미지 · 파일 화면 (FileView)
+  const bin = { type: 'string', format: 'binary' };
+  const fileDoc = readOpenApi({
+    openapi: '3.0.1',
+    info: { title: 'file', version: '1' },
+    paths: {
+      '/image/{size}': { get: { tags: ['image'], operationId: 'generateImage', parameters: [{ name: 'size', in: 'path', required: true, schema: { type: 'string' } }, { name: 'text', in: 'query', schema: { type: 'string' } }], responses: { 200: { description: 'img', content: { 'image/png': { schema: bin }, 'image/webp': { schema: bin } } } } } },
+      '/logo': { get: { tags: ['image'], operationId: 'getLogo', responses: { 200: { description: 'svg', content: { 'image/svg+xml': {} } } } } },
+      '/reports/{reportId}/pdf': { get: { tags: ['reports'], operationId: 'getReportPdf', parameters: [{ name: 'reportId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'pdf', content: { 'application/pdf': { schema: bin } } } } } },
+    },
+  });
+  for (const op of fileDoc.ops) {
+    const api = toApiInput(fileDoc, op).input;
+    const kind = analyzeScreen(api).kind;
+    if (kind !== 'file') fails.push(`파일 응답 ${api.fnName}: 화면 종류 file 이어야 함 (${kind})`);
+    inputs.push({ name: `Swagger │ 이미지 · 파일 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
+  }
 }
 for (const it of inputs) {
   const errs = validateComponent(it.input);

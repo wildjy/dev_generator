@@ -40,7 +40,8 @@ export type InfiniteMode = '' | 'page' | 'cursor';
 /** 변경 후 캐시 직접 갱신 — setData: 응답으로 대상 캐시 덮어쓰기, optimistic: 요청 전에 화면부터 바꾸고 실패하면 되돌리기 */
 export type CacheMode = '' | 'setData' | 'optimistic';
 
-export type ResponseKind = 'auto' | 'json' | 'text' | 'void';
+/** blob = 파일 · 이미지 (image/* · application/pdf · octet-stream …) — response.blob() */
+export type ResponseKind = 'auto' | 'json' | 'text' | 'void' | 'blob';
 
 export interface ApiInput {
   url: string;

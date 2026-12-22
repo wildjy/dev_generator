@@ -32,7 +32,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 
 | 경로 | 동작 |
 |---|---|
-| `ANY /__gate/proxy` | `x-gate-url` 의 주소로 같은 메서드 · 헤더 · 본문을 보내고 응답을 그대로 돌려준다. 보관한 쿠키 + `x-gate-cookie` 를 붙인다. 응답의 `Set-Cookie` 는 보관하고 `x-gate-stored-cookies` 로 이름을 알려 준다. `x-gate-ms` = 걸린 시간. 리다이렉트는 따라가지 않음, 30초 제한 |
+| `ANY /__gate/proxy` | `x-gate-url` 의 주소로 같은 메서드 · 헤더 · 본문을 보내고 응답을 그대로 돌려준다. 보관한 쿠키 + `x-gate-cookie` 를 붙인다. 응답의 `Set-Cookie` 는 보관하고 `x-gate-stored-cookies` 로 이름을 알려 준다. `x-gate-ms` = 걸린 시간. 리다이렉트는 따라가지 않음, 30초 제한. 주소가 하나라 응답은 늘 `cache-control: no-store` (원래 서버의 캐시 헤더를 넘기면 다른 서버 응답이 섞임) |
 | `GET /__gate/status` | `{ ok, cookies: [{ host, names }] }` |
 | `POST /__gate/cookie` | `{ url, cookie }` — 그 호스트의 쿠키를 `a=1; b=2` 로 통째로 지정, 빈 값이면 삭제 |
 
@@ -47,7 +47,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 
 ## Swagger 연결 페이지 (`src/pages/swagger/ui/SwaggerPage.tsx`)
 
-0. **공개 예시로 해 보기** (`model/publicSwaggers.ts`) — DummyJSON(OpenAPI 3.0, 등록 · 수정 · 삭제까지 정상 응답 — 저장은 안 함) · FakeRESTApi(.NET, prefix `/api/v1`) · Petstore v2(Swagger 2.0) 버튼. 누르면 새 연결 정보(`공개 예시 · 이름`, 같은 주소로 저장한 연결이 있으면 그것)로 바로 연결, API 목록 위에 해 볼 API · 넣을 값 · 알아 둘 점(데모 서버 500 · 404 등). 공개 예시를 쌓으면 프로젝트 prefix · API 테스트 서버 주소를 그 예시 값으로 덮어쓴다 (다른 연결 값이 남아 엉뚱한 곳으로 요청하지 않게).
+0. **공개 예시로 해 보기** (`model/publicSwaggers.ts`) — DummyJSON(OpenAPI 3.0, 등록 · 수정 · 삭제까지 정상 응답 — 저장은 안 함) · FakeRESTApi(.NET, prefix `/api/v1`) · Petstore v2(Swagger 2.0) 버튼. 누르면 새 연결 정보(`공개 예시 · 이름`, 같은 주소로 저장한 연결이 있으면 그것)로 바로 연결 (게이트가 있으면 늘 새로 받음), API 목록 위에 해 볼 API · 넣을 값 · 알아 둘 점(데모 서버 500 · 404 등). 공개 예시로 문서를 바꾸거나 쌓으면 프로젝트 prefix · API 테스트 서버 주소를 그 예시 값으로 덮어쓴다 (다른 연결 값이 남아 엉뚱한 곳으로 요청하지 않게).
 1. **연결 정보 (프로필)** — 이 PC 의 localStorage 에만 저장, 여러 개를 바꿔 가며 사용.
    - Swagger 주소: 화면 주소 그대로 넣으면 문서 위치를 차례로 찾는다 — 입력값, `…-json`(NestJS), `/swagger-json`, `/v3/api-docs`(Spring), `/swagger/v1/swagger.json`(.NET), `/openapi.json`, `/swagger.json`, `/api-docs`, `/api-json`, origin 기준 `/v3/api-docs` …
    - API 서버 주소 (비우면 Swagger 주소의 origin + 문서 `servers[0]` 의 경로 — Petstore v3 `/api/v3` → `…/api/v3`, `{변수}` 가 있으면 경로 생략, `defaultServerUrl`), 공통 prefix (비우면 문서 경로들의 공통 앞부분), 공통 응답 래퍼 키.
@@ -59,7 +59,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 3. **API 목록** — 검색(경로 · 요약 · operationId, 여러 단어), 태그 · 메서드 필터, `인증` · `쌓임` 표시, deprecated 는 취소선. 누르면 오른쪽에 변환 결과 + 생성될 L3 타입 미리보기.
 4. **쌓기** — 선택한 API 를 `api-query:stack` 에 넣는다. 같은 Swagger API(`schema.from` = `METHOD path`)는 갱신(사용자가 바꾼 함수명 · 도메인 · 타입 이름 유지). 마지막 API 를 입력창(`api-query:input`)에 띄우고, prefix · 테스트 서버 주소가 비어 있으면 채운다. "쌓고 API 연동으로 ▶" 는 페이지 이동까지.
 
-5. **API 연동 화면에서 다른 API 고르기** — 쌓을 때 출처(`swagger:source`)를 남기면 API 연동의 ① API 주소 위에 **Swagger API 에서 고르기** 가 생긴다 (`widgets/swagger-api-picker`, 조립은 `app/ApiFormWithSwagger`). 검색(경로 · 설명 · 태그) → 드롭다운(공통 `ApiSelect` — 메서드 · 경로 + 배지 ⚠ 필요/권장 · ✓ 쌓임 · deprecated, 고른 API 의 summary 는 아래) → 고르는 즉시 입력창(주소 · 메서드 · 용도 · 파라미터 …)이 그 API 로 바뀐다. 쌓지 않은 입력이 덮였으면 아래에 **이전 입력으로 되돌리기**. 이미 쌓인 API(✓)는 쌓인 값(고친 함수명 등)을, 아니면 Swagger 연결과 같은 변환(`toApiInput` + 함수명 중복 처리)을 불러온다. **출력 ▶** 으로 쌓기 목록에 추가 · 갱신. 변환 안내(헤더 파라미터 등)는 드롭다운 아래 표시.
+5. **API 연동 화면에서 다른 API 고르기** — 연결한 문서가 바뀔 때 출처(`swagger:source`)를 남겨 (쌓지 않아도) API 연동의 ① API 주소 위에 **Swagger API 에서 고르기** 가 생긴다 (`widgets/swagger-api-picker`, 조립은 `app/ApiFormWithSwagger`). 검색(경로 · 설명 · 태그) → 드롭다운(공통 `ApiSelect` — 메서드 · 경로 + 배지 ⚠ 필요/권장 · ✓ 쌓임 · deprecated, 고른 API 의 summary 는 아래) → 고르는 즉시 입력창(주소 · 메서드 · 용도 · 파라미터 …)이 그 API 로 바뀐다. 쌓지 않은 입력이 덮였으면 아래에 **이전 입력으로 되돌리기**. 이미 쌓인 API(✓)는 쌓인 값(고친 함수명 등)을, 아니면 Swagger 연결과 같은 변환(`toApiInput` + 함수명 중복 처리)을 불러온다. **출력 ▶** 으로 쌓기 목록에 추가 · 갱신. 변환 안내(헤더 파라미터 등)는 드롭다운 아래 표시.
 6. **응답 정의가 빠진 API** (문서에 `200: Success` 설명만 — FakeRESTApi 27개 중 10개 등) — API 연동 ⑥ "예시 모양 넣기" 에 연결한 문서의 이름 붙은 스키마(OpenAPI 3 `components.schemas` · 2.0 `definitions`)가 나온다 (`swagger-import/lib/catalog.ts` `responseSchemaSuggestions` → 위젯 `useResponseShapes` → `ApiForm responseShapes`). 추천 = API 태그 → 뒤쪽 경로 조각과 이름이 같은 스키마(단수 · 대소문자 · 구분자 · Dto 무시), `{id}` 로 끝나면 단건 먼저 · 모음 GET 은 목록 먼저, 나머지 객체 스키마는 이름순. 고르면 예시 + 구조(nullable · 선택 필드 반영) + 비어 있으면 타입 이름.
 
 ## 변환 규칙 (`src/features/swagger-import`)
@@ -90,6 +90,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 | 응답 | 200 · 201 · 2xx · default 중 첫 번째의 JSON 스키마 → 구조 + 예시, `typeName` = `$ref` 이름에서 `DTO`/`Dto` 제거 (배열이면 요소 이름, 인라인 객체면 `XxxResponse`). text → `text`. 스키마 없음: 변경용은 `void`, 조회용은 안내 |
 | 래퍼 | 프로필의 래퍼 키가 응답 스키마 최상위에 있을 때만 `unwrapKey` 설정 (타입 이름은 안쪽 스키마 이름). 칸을 비우면 `detectWrapper` — 객체 응답의 절반 이상이 `{ success · code · message …, data }` 꼴(`wrapperKeyOf`)이면 그 키, `-` 는 풀지 않음 (`resolveUnwrapKey`) |
 | 본문 없는 응답 | 응답 코드(200 · 204 · default …)는 있는데 content · schema 가 없으면 `responseKind: 'void'` (조회는 `null`), 응답 정의 자체가 없으면 `auto` + 안내 |
+| 파일 · 이미지 응답 | 3.x 미디어 형식(`image/*` · `application/pdf` · `octet-stream` …) · `string/binary` 스키마, 2.0 `type: file` · `produces` → `responseKind: 'blob'`. JSON 과 함께 정의되면 JSON (판단 `shared/lib/media.ts`) |
 | 설명 | `summary — description` |
 
 스키마 → 구조 (`schemaToShape`):

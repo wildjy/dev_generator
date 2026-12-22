@@ -14,7 +14,7 @@ export function validateComponent(input: ComponentInput): string[] {
     if (!input.form) errs.push('① 에서 다시 가져오세요 — 입력칸(2단계 폼 입력)이 없습니다.');
     else errs.push(...validateForm(input.form).map((e) => `2단계 입력칸: ${e.replace(/^[①②③] /, '')}`));
   }
-  if (a.kind === 'form') return errs;
+  if (a.kind === 'form' || a.kind === 'file') return errs;
   if (a.kind !== 'none' && !input.columns.some((c) => c.show && a.fields.some((f) => f.key === c.key))) errs.push('③ 화면 설계표에서 보일 열을 하나 이상 켜 주세요.');
   const labels = input.columns.filter((c) => c.show).map((c) => c.label.trim() || c.key);
   const dup = labels.find((l, i) => labels.indexOf(l) !== i);

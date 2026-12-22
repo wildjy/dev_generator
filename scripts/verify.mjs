@@ -31,6 +31,7 @@ await build({
       "export { findRoute, routeRegExp } from './features/api-test/lib/mock';",
       "export { traceOrigin, serverMessageOf } from './features/api-test/lib/origin';",
       "export { withTestValues } from './features/form-codegen/model/testValues';",
+      "export { queryParts } from './pages/api-test/lib/format';",
       "export { joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf } from './entities/api/lib/respView';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
@@ -42,7 +43,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey, queryParts } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -89,6 +90,9 @@ const GET = () => BASIC_SAMPLES.find((x) => x.input().method === 'GET').input();
 const json = (v) => JSON.stringify(v, null, 2);
 const POST_Q = () => BASIC_SAMPLES.find((x) => { const i = x.input(); return i.method === 'POST' && i.purpose === 'query'; }).input();
 variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...GET(), url: 'GET /api/v1/categories', fnName: 'getCategories', params: [], responseExample: '', typeName: '', unwrapKey: '' } });
+// 파일 · 이미지 응답 (Blob) — 조회(이미지 · path + query) · 변경(내보내기 파일)
+variants.push({ name: '파일 · 이미지 응답 (조회)', input: { ...GET(), url: 'GET /api/v1/products/{productId}/image', fnName: 'getProductImage', params: [{ id: 'p', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }, { id: 'w', name: 'width', type: 'number', in: 'query', required: false, desc: '' }], responseKind: 'blob', responseExample: '', typeName: '', unwrapKey: '' } });
+variants.push({ name: '파일 · 이미지 응답 (변경)', input: { ...GET(), url: 'POST /api/v1/orders/export', method: 'POST', purpose: 'mutation', fnName: 'exportOrders', params: [], bodyExample: '{"from":"2026-01-01"}', responseKind: 'blob', responseExample: '', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'text 응답', input: { ...GET(), url: 'GET /api/v1/health', fnName: 'getHealth', params: [], responseExample: 'OK', typeName: '', unwrapKey: '' } });
 variants.push({ name: 'boolean 응답', input: { ...GET(), url: 'GET /api/v1/products/{productId}/in-stock', fnName: 'checkInStock', params: [{ id: 'x', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: 'true', typeName: '', unwrapKey: '', enabledBy: 'userId' } });
 variants.push({ name: 'enabled 조건이 파라미터 이름과 같음 (인자 중복 없이)', input: { ...GET(), url: 'GET /api/v1/orders/{orderId}/memo', fnName: 'getOrderMemo', params: [{ id: 'm', name: 'orderId', type: 'string', in: 'path', required: true, desc: '' }], enabledBy: 'orderId', infinite: '', responseExample: '{"memo":"문 앞"}', typeName: '', unwrapKey: '' } });
@@ -505,6 +509,36 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
     ok(`본문 없는 응답 ${name}`, input.responseKind === want, input.responseKind);
     if (want === 'void') ok(`본문 없는 응답 ${name}: 조회 결과 null`, buildSpec(input, settings, 3).respKind === 'void', buildSpec(input, settings, 3).respKind);
   }
+  // 파일 · 이미지 응답: 3.x 미디어 형식 · binary 스키마, 2.0 type: file · produces — 모두 Blob, JSON 과 함께면 JSON
+  const bin = { type: 'string', format: 'binary' };
+  const fileCases = [
+    ['3.x image/png · jpeg · webp (DummyJSON /image)', '3', { 200: { description: 'img', content: { 'image/png': { schema: bin }, 'image/jpeg': { schema: bin }, 'image/webp': { schema: bin } } } }, {}, 'blob'],
+    ['3.x image/svg+xml 스키마 없음', '3', { 200: { description: 'img', content: { 'image/svg+xml': {} } } }, {}, 'blob'],
+    ['3.x application/pdf', '3', { 200: { description: 'pdf', content: { 'application/pdf': { schema: bin } } } }, {}, 'blob'],
+    ['3.x octet-stream', '3', { 200: { description: 'file', content: { 'application/octet-stream': { schema: bin } } } }, {}, 'blob'],
+    ['3.x 엑셀 (vnd.)', '3', { 200: { description: 'xlsx', content: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {} } } }, {}, 'blob'],
+    ['3.x */* + binary 스키마', '3', { 200: { description: 'file', content: { '*/*': { schema: bin } } } }, {}, 'blob'],
+    ['3.x JSON 과 이미지가 함께 → JSON', '3', { 200: { description: 'x', content: { 'application/json': { schema: { type: 'object', properties: { a: { type: 'string' } } } }, 'image/png': { schema: bin } } } }, {}, 'json'],
+    ['3.x text/html → 글자', '3', { 200: { description: 'x', content: { 'text/html': { schema: { type: 'string' } } } } }, {}, 'text'],
+    ['2.0 type: file', '2', { 200: { description: 'file', schema: { type: 'file' } } }, {}, 'blob'],
+    ['2.0 produces image 만 · 스키마 없음', '2', { 200: { description: 'img' } }, { produces: ['image/png'] }, 'blob'],
+    ['2.0 문서 produces octet-stream · string binary', '2', { 200: { description: 'f', schema: bin } }, { docProduces: ['application/octet-stream'] }, 'blob'],
+    ['2.0 produces json · 객체 → JSON', '2', { 200: { description: 'o', schema: { type: 'object', properties: { a: { type: 'string' } } } } }, { produces: ['application/json'] }, 'json'],
+  ];
+  for (const [name, ver, responses, extra, want] of fileCases) {
+    const op = { operationId: 'getX', responses, ...(extra.produces ? { produces: extra.produces } : {}) };
+    const raw = ver === '3' ? { openapi: '3.0.1', info: { title: 't', version: '1' }, paths: { '/x': { get: op } } } : { swagger: '2.0', info: { title: 't', version: '1' }, ...(extra.docProduces ? { produces: extra.docProduces } : {}), paths: { '/x': { get: op } } };
+    const d = readOpenApi(raw);
+    const input = toApiInput(d, d.ops[0]).input;
+    ok(`파일 응답 ${name}`, input.responseKind === want, input.responseKind);
+    if (want !== 'blob') continue;
+    const sp = buildSpec(input, settings, 3);
+    ok(`파일 응답 ${name}: Blob`, sp.respKind === 'blob' && sp.respExpr === 'Blob', `${sp.respKind} ${sp.respExpr}`);
+    for (const level of [1, 2, 3, 4, 5]) {
+      const code = generateApi(input, settings, level).files.map((f) => f.code).join('\n');
+      ok(`파일 응답 ${name}: L${level} blob() 으로 읽음`, /\.blob\(\)/.test(code) && /Promise<Blob>/.test(code) && !/\.json<Blob>|Promise<null>/.test(code), code.match(/Promise<[^>]+>/)?.[0]);
+    }
+  }
   // 공통 응답 감싸개 — 모양 하나 (안쪽 후보 하나 + 나머지는 모두 공통 정보) · 문서 단위 (객체 응답의 절반 이상) · 설정값 (비움 = 찾은 키, - = 끔)
   const P = (t) => ({ kind: 'prim', t });
   const O = (...keys) => ({ kind: 'object', fields: keys.map(([key, shape]) => ({ key, shape, optional: false })) });
@@ -553,7 +587,18 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
     ok(`목록 찾기 ${name}`, l?.field?.key === wantList && totalOf(root)?.key === wantTotal, `${l?.field?.key} / ${totalOf(root)?.key}`);
   }
   ok('행 식: 선택 목록은 ?? []', rowsOf('data', { key: 'products', optional: true }) === '(data.products ?? [])' && rowsOf('data', { key: 'items', optional: false }) === 'data.items' && rowsOf('data', undefined) === 'data', 'rowsOf');
-  console.log(fails.length ? `   ✘ 1 → 3단계 경우의 수 ${fails.length}개 실패` : `   ✔ 1 → 3단계 경우의 수 통과 (목 서버 경로 고르기 8 · 모르는 구조 글자 4 · 저장값 본문 채우기 2 · 검색 조건 예시 = 응답 값 · 본문 없는 응답 ${respCases.length} · 감싸개 모양 ${wrapCases.length} · 문서 감싸개 3.x · 2.0 · 목록 찾기 ${listCases.length})`);
+  // 결과 화면 요청 주소 표시 — 보낼 쿼리가 없어 ? 만 붙은 주소(ky)를 "빈 값 하나" 로 읽지 않기
+  const qpCases = [
+    ['https://x.example.com/products?', []],
+    ['https://x.example.com/products', []],
+    ['https://x.example.com/products?limit=30&skip=', [['limit', '30'], ['skip', '']]],
+    ['https://x.example.com/products?limit=30&', [['limit', '30']]],
+    ['https://x.example.com/products?&&q=a%2Cb', [['q', 'a,b']]],
+    ['https://x.example.com/products?flag&at=2026-01-01T09%3A00%3A00Z', [['flag', ''], ['at', '2026-01-01T09:00:00Z']]],
+    ['https://x.example.com/products?eq=a%3Db', [['eq', 'a=b']]],
+  ];
+  for (const [url, want] of qpCases) ok(`요청 주소 쿼리 ${url.slice(25)}`, JSON.stringify(queryParts(url).params) === JSON.stringify(want), JSON.stringify(queryParts(url).params));
+  console.log(fails.length ? `   ✘ 1 → 3단계 경우의 수 ${fails.length}개 실패` : `   ✔ 1 → 3단계 경우의 수 통과 (목 서버 경로 고르기 8 · 모르는 구조 글자 4 · 저장값 본문 채우기 2 · 검색 조건 예시 = 응답 값 · 본문 없는 응답 ${respCases.length} · 파일 응답 ${fileCases.length} · 감싸개 모양 ${wrapCases.length} · 문서 감싸개 3.x · 2.0 · 목록 찾기 ${listCases.length} · 요청 주소 쿼리 ${qpCases.length})`);
   for (const m of fails) console.log(`     - ${m}`);
   if (fails.length) process.exitCode = 1;
 }
@@ -813,6 +858,30 @@ if (rt.failures.length) {
   process.exit(1);
 }
 console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응답 · queryKey · 캐시 무효화 · 무한 스크롤 · 캐시 직접 갱신)`);
+
+// 게이트 중계 — 주소가 하나(/__gate/proxy)라 원래 서버의 캐시 헤더를 넘기면 다른 서버 응답이 섞인다 (공개 예시를 바꿔도 첫 문서만 나오던 문제)
+{
+  const { createServer } = await import('node:http');
+  const { createGate } = await import('./gate-core.mjs');
+  const listen = (h) => new Promise((r) => { const s = createServer(h); s.listen(0, '127.0.0.1', () => r(s)); });
+  const cacheCases = [{ 'cache-control': 'public, max-age=86400', etag: '"a"' }, { expires: new Date(Date.now() + 86400000).toUTCString() }, { 'last-modified': 'Mon, 01 Jan 2024 00:00:00 GMT' }, {}];
+  const upstream = await listen((req, res) => { res.writeHead(200, { 'content-type': 'application/json', ...cacheCases[Number(req.url.slice(1))] }); res.end(JSON.stringify({ url: req.url })); });
+  const gate = createGate();
+  const front = await listen((req, res) => void gate.handle(req, res));
+  const bad = [];
+  for (const i of cacheCases.keys()) {
+    const r = await fetch(`http://127.0.0.1:${front.address().port}/__gate/proxy`, { headers: { 'x-gate-token': gate.token, 'x-gate-url': `http://127.0.0.1:${upstream.address().port}/${i}` } });
+    const body = await r.json();
+    if (r.headers.get('cache-control') !== 'no-store' || r.headers.has('expires') || body.url !== `/${i}`) bad.push(`${JSON.stringify(cacheCases[i])} → ${r.headers.get('cache-control')}`);
+  }
+  for (const s of [front, upstream]) { s.closeAllConnections(); s.close(); }
+  if (!/fetch\('\/__gate\/proxy',[^\n]*cache: 'no-store'/.test(readFileSync(join(root, 'src/shared/api/gate.ts'), 'utf8'))) bad.push('gateFetch 에 cache: no-store 없음');
+  if (bad.length) {
+    console.error(`   ✘ 게이트 응답이 브라우저에 캐시됩니다: ${bad.join(' / ')}`);
+    process.exit(1);
+  }
+  console.log(`   ✔ 게이트 응답은 캐시하지 않습니다 (원래 서버 캐시 헤더 ${cacheCases.length}가지)`);
+}
 
 // API 코드 패턴 가이드 문서(docs/api-patterns.md)가 화면 내용 · 지금 생성 규칙과 같은지 (예제 코드는 생성기 결과)
 const { buildPatternsMd, PATTERNS_MD } = await import('./patterns-md.mjs');

@@ -73,7 +73,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `keyStyle` | `fnName` · `domainPrefix` · `paramsObject` · `static` |
 | `staleTime`, `refetchOnWindowFocus`, `enabledBy` | 조회 옵션. `enabledBy` = 추가 enabled 조건 인자 (예: userId) |
 | `invalidateKeys` | 변경 성공 후 무효화할 조회 함수명 (쉼표) |
-| `typeName`, `responseKind`, `responseExample`, `unwrapKey` | 응답. `auto`/`json`/`text`/`void`, 공통 래퍼 키(예: `data`) |
+| `typeName`, `responseKind`, `responseExample`, `unwrapKey` | 응답. `auto`/`json`/`text`/`blob`/`void`, 공통 래퍼 키(예: `data`) |
 | `bodyExample` | 요청 본문 예시 JSON |
 | `schema?` | Swagger 에서 온 구조 `{ response?, body?, from? }` — 아래 "타입 생성" 참고 |
 
@@ -133,6 +133,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 - 래퍼(`unwrapKey`): 응답 최상위의 그 키만 꺼내 반환. L1~L3 은 구체 타입(`XxxResponse`), L4+ 는 `ApiResponse<T>`.
 - `void`: 변경용이면 `Promise<void>`. **조회용인데 void** 면 `return null` (React Query 는 `undefined` 데이터를 오류로 본다) + 경고.
 - `text`: `response.text()` / `string`.
+- `blob` (파일 · 이미지): `response.blob()` / `Blob`. 화면은 공통 `FileView`(`entities/api` `fileViewDecl`) — 이미지면 `<img>`, 아니면 내려받기 링크.
 - 예시가 비면 `unknown` + 경고.
 
 ### queryKey · 무효화

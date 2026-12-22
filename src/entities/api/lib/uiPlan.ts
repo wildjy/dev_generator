@@ -80,8 +80,8 @@ export interface SearchHint {
 }
 
 export interface ScreenAnalysis {
-  /** form = 변경 API 의 입력 화면 (입력칸은 2단계 상태 · 폼 입력) */
-  kind: 'list' | 'detail' | 'form' | 'none';
+  /** form = 변경 API 의 입력 화면 (입력칸은 2단계 상태 · 폼 입력) · file = 파일 · 이미지 응답 (이미지면 <img>, 아니면 내려받기) */
+  kind: 'list' | 'detail' | 'form' | 'file' | 'none';
   /** 판단 근거 (화면에 그대로 보인다) */
   why: string[];
   /** 목록 필드 (응답 기준). '' = 응답이 배열 그대로. 상세 · none 은 null */
@@ -299,6 +299,11 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
   const none = (why: string[]): ScreenAnalysis => ({ kind: 'none', why, rowsKey: null, pageStart: 1, paging: 'none', fields: [], columns: [], shape: 'cards', search: [] });
   if (api.purpose !== 'query') return { ...none(['변경 API(useMutation) → 입력 화면. 입력칸은 2단계 상태 · 폼의 입력(라벨 · 입력칸 종류 · 규칙)을 그대로 따릅니다.']), kind: 'form' };
   const spec = buildSpec(api, defaultApiSettings(), 2);
+  if (spec.respKind === 'blob')
+    return {
+      ...none(['파일 · 이미지 응답(Blob) → 이미지 화면. 이미지(image/*)면 <img> 로 그리고, 그 밖의 파일은 형식 · 크기와 내려받기 링크를 보여 줍니다.', '응답에 필드가 없어 설계표는 쓰지 않습니다.']),
+      kind: 'file',
+    };
   if (spec.respKind !== 'json') return none([spec.respKind === 'void' ? '응답 본문이 없습니다.' : '글자 응답 — 목록 · 상세로 나눌 구조가 없습니다.']);
   const root = spec.respModel?.root;
   if (!root) return none(['응답 구조를 모릅니다 — 1단계 ⑥ 응답 예시를 넣어 주세요.']);

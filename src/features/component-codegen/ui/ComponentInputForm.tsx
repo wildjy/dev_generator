@@ -12,7 +12,7 @@ import type { ComponentInput, ComponentSettings } from '../model/types';
 
 const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
 const ROLE_OPTIONS = FIELD_ROLES.map((r) => ({ value: r.value, label: r.label }));
-const KIND_LABEL = { list: '목록 화면', detail: '상세 화면', form: '입력 화면', none: '그릴 수 없음' } as const;
+const KIND_LABEL = { list: '목록 화면', detail: '상세 화면', form: '입력 화면', file: '이미지 · 파일 화면', none: '그릴 수 없음' } as const;
 
 /** 2단계 상태 · 폼에 저장된 입력 · 출력 방식 (입력 · 검색 화면의 바탕) */
 const savedForm = () => loadRaw<FormInput | null>(workspaceKeys(STATE_FORM_ID).input, null);
@@ -220,14 +220,16 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
         title="화면 설계표"
         sub={v.columns.length ? `${shown} / ${v.columns.length}개 보임` : undefined}
         aside={
-          v.api && kind !== 'none' && kind !== 'form' ? (
+          v.api && kind !== 'none' && kind !== 'form' && kind !== 'file' ? (
             <ToolButton mode="tertiary" onClick={() => set('columns', analyzeScreen(v.api!, stack).columns)}>
               분석대로 되돌리기
             </ToolButton>
           ) : undefined
         }
       >
-        {kind === 'form' ? (
+        {kind === 'file' ? (
+          <Notice items={['이미지 · 파일 화면은 설계표가 없습니다 — 응답이 필드 없는 파일(Blob)이라, 이미지면 <img> 로, 아니면 내려받기 링크로 그립니다.']} />
+        ) : kind === 'form' ? (
           <Notice items={['입력 화면은 설계표가 없습니다 — 입력칸은 ② 의 2단계 입력(라벨 · 입력칸 종류 · 규칙)을 따릅니다.']} />
         ) : v.columns.length === 0 ? (
           <Notice items={['① 에서 API 를 가져오면 응답 필드가 열로 채워집니다.']} />

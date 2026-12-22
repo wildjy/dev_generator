@@ -38,6 +38,12 @@ export function useSwaggerConnect() {
   const setDoc = (d: OpenApiDoc | null, url: string) => {
     setDocState(d);
     setDocUrl(url.trim());
+    // 다른 문서로 바뀌면 이전 문서의 검색 · 태그 · 메서드 조건을 비운다 (남으면 새 목록이 비어 보임)
+    if (url.trim() !== docUrl) {
+      setQ('');
+      setTag('');
+      setMethod('ALL');
+    }
   };
   const connected = !!doc && docUrl === prof.specUrl.trim();
   const [loading, setLoading] = useState<string>('');
@@ -198,7 +204,7 @@ export function useSwaggerConnect() {
     }
   };
 
-  /** 공개 예시 연결 — 이미 저장한 연결이 있으면 그것으로, 없으면 새 연결 정보로 바로 연결 */
+  /** 공개 예시 연결 — 이미 저장한 연결이 있으면 그것으로, 없으면 새 연결 정보로. 게이트가 있으면 늘 새로 받고(잘못 저장된 문서도 바로잡힘), 없으면 받아 둔 문서를 보여 준다 */
   const openPublic = (id: string) => {
     const ex = PUBLIC_SWAGGERS.find((x) => x.id === id);
     if (!ex) return;
@@ -209,7 +215,7 @@ export function useSwaggerConnect() {
     setPreviewKey('');
     const d = loadDoc(p, p.specUrl);
     setDoc(d, p.specUrl);
-    if (d) setMsg({ tone: 'info', items: [`공개 예시 "${ex.name}" — 받아 둔 문서(API ${d.ops.length}개)를 보여 줍니다. 새로 받으려면 "연결 끊기" 후 "연결".`] });
+    if (d && !hasGate()) setMsg({ tone: 'info', items: [`공개 예시 "${ex.name}" — 받아 둔 문서(API ${d.ops.length}개)를 보여 줍니다. 새로 받으려면 게이트(npm run gate)로 여세요.`] });
     else void connect(p);
   };
 
@@ -330,9 +336,6 @@ export function useSwaggerConnect() {
     const focus = fresh[fresh.length - 1] ?? next.find((s) => s.schema?.from === ops[ops.length - 1].key);
     if (focus) saveApiInput(focus);
     applySettingsSilently();
-    // 이 문서를 API 연동 화면의 드롭다운에서도 고를 수 있게 출처를 남긴다
-    const source: SwaggerSource = { profileId: prof.id, specUrl: prof.specUrl.trim(), title: doc.title, unwrapKey };
-    save(STORAGE_KEY.swagger.source, source);
     setStackVer((v) => v + 1);
     setSelected([]);
     setMsg({
@@ -349,6 +352,16 @@ export function useSwaggerConnect() {
     const cur2 = loadRaw<string>(STORAGE_KEY.tester.baseUrl, '');
     if (serverUrl && (isPublic || !cur2 || cur2 === DEFAULT_TEST_SERVER)) save(STORAGE_KEY.tester.baseUrl, serverUrl);
   };
+
+  // 지금 연결한 문서를 API 연동 화면의 드롭다운에서도 고를 수 있게 출처를 남긴다 — 쌓지 않고 넘어가도 그 문서가 나온다.
+  // 문서가 바뀐 때에는 prefix · 테스트 서버 주소도 쌓을 때와 같은 규칙으로 맞춘다
+  useEffect(() => {
+    if (!doc || !connected) return;
+    const source: SwaggerSource = { profileId: prof.id, specUrl: docUrl, title: doc.title, unwrapKey };
+    const old = loadRaw<SwaggerSource | null>(STORAGE_KEY.swagger.source, null);
+    save(STORAGE_KEY.swagger.source, source);
+    if (old?.profileId !== source.profileId || old.specUrl !== source.specUrl) applySettingsSilently();
+  }, [doc, connected, prof.id, docUrl, unwrapKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const gateOn = hasGate();
 

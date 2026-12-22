@@ -1,5 +1,6 @@
 /** API(Operation) 하나 → 입력값(ApiInput) — 파라미터 · 요청 본문 · 응답 스키마 · 이름 */
 import { type ApiInput, camelCase, wrapperKeyOf, defaultApiInput, emptyParam, isIdent, parseUrl, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName, suggestPurpose } from '@/entities/api';
+import { FILE_MEDIA } from '@/shared/lib/media';
 import type { ConvertOptions, ConvertResult, Json, OpenApiDoc, Operation } from '../model/types';
 import { JS_RESERVED } from '../model/constants';
 import { deref, exampleFromShape, refName, rulesOf, schemaToShape, typeNameOf, typeOfSchema } from './schema';
@@ -50,25 +51,39 @@ function namesFromOperationId(id: string): { domain?: string; fn?: string } {
   return { domain: domain && isIdent(domain) ? domain : undefined, fn: fn && isIdent(fn) ? fn : undefined };
 }
 
+/** 스키마가 바이너리인가 — 3.x `type: string, format: binary|byte` · 2.0 `type: file` */
+const isBinarySchema = (s: Json | undefined) => !!s && (s.type === 'file' || (s.type === 'string' && (s.format === 'binary' || s.format === 'byte')));
+
+type BodyKind = 'json' | 'text' | 'form' | 'file' | 'none';
+
 /** 요청 본문 / 응답의 JSON 스키마 */
-function jsonContent(content: Json): { schema?: Json; kind: 'json' | 'text' | 'form' | 'none' } {
+function jsonContent(content: Json): { schema?: Json; kind: BodyKind } {
   if (!content || typeof content !== 'object') return { kind: 'none' };
   const types = Object.keys(content);
-  const json = types.find((t) => /json/i.test(t)) ?? (types.includes('*/*') ? '*/*' : undefined);
+  const json = types.find((t) => /json/i.test(t)) ?? (types.includes('*/*') && !isBinarySchema(content['*/*']?.schema) ? '*/*' : undefined);
   if (json) return { schema: content[json]?.schema, kind: 'json' };
   if (types.some((t) => /multipart|form-urlencoded/i.test(t))) return { kind: 'form' };
   if (types.some((t) => /^text\//i.test(t))) return { kind: 'text' };
+  if (types.some((t) => FILE_MEDIA.test(t) || isBinarySchema(content[t]?.schema))) return { kind: 'file' };
   return { kind: 'none' };
 }
 
 /** 2xx 응답 하나 고르기 */
-function successResponse(doc: Json, op: Operation): { schema?: Json; kind: 'json' | 'text' | 'form' | 'none'; status?: string } {
+function successResponse(doc: Json, op: Operation): { schema?: Json; kind: BodyKind; status?: string } {
   const res = op.node.responses ?? {};
   const code = ['200', '201', '202', '203', '206', '2XX', '2xx', 'default'].find((c) => res[c]) ?? Object.keys(res).find((c) => /^2/.test(c));
   if (!code) return { kind: 'none' };
   const r = deref(doc, res[code]).schema ?? {};
   if (r.content) return { ...jsonContent(r.content), status: code };
-  if (r.schema) return { schema: r.schema, kind: 'json', status: code }; // Swagger 2.0
+  // Swagger 2.0 — type: file 이거나 produces 가 파일 형식뿐이면 파일 (스키마 없이 produces 만 적은 문서도)
+  const produces: string[] = op.node.produces ?? doc.produces ?? [];
+  const fileOnly = produces.length > 0 && produces.every((t) => FILE_MEDIA.test(t));
+  if (r.schema) {
+    const sch = deref(doc, r.schema).schema;
+    if (isBinarySchema(sch) || fileOnly) return { kind: 'file', status: code };
+    return { schema: r.schema, kind: 'json', status: code };
+  }
+  if (fileOnly) return { kind: 'file', status: code };
   return { kind: 'none', status: code };
 }
 
@@ -189,6 +204,9 @@ export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defa
   } else if (res.kind === 'text') {
     responseKind = 'text';
     responseExample = 'string';
+  } else if (res.kind === 'file') {
+    // 이미지 · 파일 — Blob 으로 받고 화면은 <img> · 내려받기 링크
+    responseKind = 'blob';
   } else if (purpose === 'mutation') responseKind = 'void';
   else if (res.kind === 'none' && res.status) {
     // 응답(200 · 204 · default …)은 적혀 있는데 본문(content · schema)이 없다 = OpenAPI 규칙상 본문 없음 (예: GET /user/logout)

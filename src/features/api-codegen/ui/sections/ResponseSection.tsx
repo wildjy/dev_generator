@@ -50,6 +50,7 @@ export function ResponseSection({ f, shapes = [] }: { f: ApiFormModel; shapes?: 
               options={[
                 { value: 'json', label: 'JSON — response.json()' },
                 { value: 'text', label: '텍스트 — response.text()' },
+                { value: 'blob', label: '파일 · 이미지 — response.blob()' },
                 { value: 'void', label: '응답 없음 — void' },
               ]}
               onChange={(val) => set('responseKind', (val || 'auto') as ApiInput['responseKind'])}

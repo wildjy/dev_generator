@@ -1,6 +1,6 @@
 # UI 컴포넌트 생성기 (3단계)
 
-1단계에 쌓은 API 를 규칙으로 분석해 화면 컴포넌트를 만든다 — 조회 API 는 목록(+ 위 검색 조건) · 상세, 변경 API 는 입력 화면. UI 키트는 sharedUI 또는 Tailwind 를 쓴다.
+1단계에 쌓은 API 를 규칙으로 분석해 화면 컴포넌트를 만든다 — 조회 API 는 목록(+ 위 검색 조건) · 상세 · 이미지 · 파일 화면(`blob` 응답 — `FileView`, 설계표 · 모양 없음), 변경 API 는 입력 화면. UI 키트는 sharedUI 또는 Tailwind 를 쓴다.
 코드는 `src/features/component-codegen` (생성기)에, 분석기는 `src/entities/api/lib/uiPlan.ts` 에 있다. 분석기는 3-B 입력 · 검색 화면도 같이 쓴다.
 
 > 범위: **3-A 목록 · 상세**, **3-B 입력 화면 · 목록 위 검색 조건**(아래 "입력 · 검색 화면"), **3-C 미리 보기 · L5 경계값 점검**(아래 "미리 보기"). 단계 전체 설명은 [ui-component-stage3.md](ui-component-stage3.md).

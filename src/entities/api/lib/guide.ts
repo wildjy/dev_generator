@@ -63,7 +63,7 @@ export interface ApiGuide {
   gate?: GuideItem;
   /** 본문 — 'fields' 객체(필드는 위 목록에 있음) · 'whole' 배열 등 통째로 · 'rows' 본문 행(위 목록) */
   body?: { mode: 'fields' | 'whole' | 'rows'; typeName: string; example: string };
-  response: { kind: 'json' | 'text' | 'void'; shape: string; fields: GuideField[]; example: string; unwrap: string };
+  response: { kind: 'json' | 'text' | 'void' | 'blob'; shape: string; fields: GuideField[]; example: string; unwrap: string };
   /** 예시 값을 채운 요청 주소 (예: GET /api/v1/orders/me?year=2025) */
   requestLine: string;
   /** 1단계 명세 경고 (주소 · 파라미터가 맞지 않는 등) */
@@ -447,7 +447,7 @@ export function buildApiGuide(input: ApiInput, spec: Spec, overrides?: Record<st
     : undefined;
 
   // 응답
-  let response: ApiGuide['response'] = { kind: spec.respKind, shape: spec.respKind === 'void' ? '없음' : spec.respKind === 'text' ? '글자(text)' : '알 수 없음', fields: [], example: '', unwrap: input.unwrapKey.trim() };
+  let response: ApiGuide['response'] = { kind: spec.respKind, shape: spec.respKind === 'void' ? '없음' : spec.respKind === 'text' ? '글자(text)' : spec.respKind === 'blob' ? '파일 · 이미지(Blob)' : '알 수 없음', fields: [], example: '', unwrap: input.unwrapKey.trim() };
   const ex = input.responseExample.trim();
   if (spec.respKind === 'json' && ex) {
     const pr = parseExample(ex);
@@ -482,7 +482,9 @@ export function buildApiGuide(input: ApiInput, spec: Spec, overrides?: Record<st
       ? '응답: 없음 (성공 여부만)'
       : response.kind === 'text'
         ? '응답: 글자(text)'
-        : `응답: ${response.shape}${response.unwrap ? ` — 공통 래퍼의 "${response.unwrap}" 안의 값` : ''}${response.fields.length ? ` · 필드 ${response.fields.filter((f) => !f.name.replace(/^\[\]\./, '').includes('.')).length}개` : ''}`,
+        : response.kind === 'blob'
+          ? '응답: 파일 · 이미지 (Blob) — 이미지면 URL.createObjectURL 로 <img> 에, 아니면 내려받기 링크로'
+          : `응답: ${response.shape}${response.unwrap ? ` — 공통 래퍼의 "${response.unwrap}" 안의 값` : ''}${response.fields.length ? ` · 필드 ${response.fields.filter((f) => !f.name.replace(/^\[\]\./, '').includes('.')).length}개` : ''}`,
   );
 
   // API 테스트 입력칸 채우기 (본문 행 · 쿼리 · 경로 · 조건 · 본문 JSON)

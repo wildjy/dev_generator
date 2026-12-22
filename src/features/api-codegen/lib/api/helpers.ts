@@ -69,6 +69,7 @@ export const positionalJson = (s: Spec): string | null => {
 export function kyReturn(s: Spec, pad: string): string[] {
   if (s.respKind === 'void') return s.isMutation ? [] : [`${pad}return null;`];
   if (s.respKind === 'text') return [`${pad}return response.text();`];
+  if (s.respKind === 'blob') return [`${pad}return response.blob();`];
   if (s.wrapper) {
     return [`${pad}const result = await response.json<${wireRespExpr(s)}>();`, `${pad}return ${access('result', s.wrapper.key)};`];
   }

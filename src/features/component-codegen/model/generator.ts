@@ -27,9 +27,12 @@ export const componentGenerator: Generator<ComponentInput, ComponentSettings> = 
   validate: validateComponent,
   samples: COMPONENT_SAMPLES,
   variants: COMPONENT_VARIANTS,
-  // 표 · 카드 모양은 목록 · 상세 화면에서 쓴다 — 입력 화면에는 안내만
-  variantsFor: (input) =>
-    input.api && analyzeScreen(input.api).kind === 'form' ? COMPONENT_VARIANTS.map((g) => (g.key === 'shape' ? { ...g, unusedNote: '입력 화면에는 쓰이지 않습니다 (목록 · 상세 화면의 표 · 카드)' } : g)) : COMPONENT_VARIANTS,
+  // 표 · 카드 모양은 목록 · 상세 화면에서 쓴다 — 입력 · 이미지 화면에는 안내만
+  variantsFor: (input) => {
+    const kind = input.api ? analyzeScreen(input.api).kind : null;
+    const where = kind === 'form' ? '입력 화면' : kind === 'file' ? '이미지 · 파일 화면' : null;
+    return where ? COMPONENT_VARIANTS.map((g) => (g.key === 'shape' ? { ...g, unusedNote: `${where}에는 쓰이지 않습니다 (목록 · 상세 화면의 표 · 카드)` } : g)) : COMPONENT_VARIANTS;
+  },
   FilesAside: StructurePickerCompact,
   emptyGuide: [
     '1단계 "API 연동" 에서 API 를 출력해 쌓습니다 (또는 위 "예시" 를 불러옵니다). 입력 화면 · 검색 조건은 2단계 "상태 · 폼" 도 같은 API 로 출력합니다.',

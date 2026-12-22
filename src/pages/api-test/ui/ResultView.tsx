@@ -4,7 +4,7 @@ import type { Spec } from '@/entities/api';
 import { type RunResult, SCENARIOS } from '@/features/api-test';
 import { CATEGORY_LABEL } from '../model/constants';
 import { pretty, show, statusTone } from '../lib/format';
-import { Card, Mini } from './parts/Display';
+import { BlobPreview, Card, Mini } from './parts/Display';
 import { OriginBadge, OriginPanel } from './parts/ErrorOrigin';
 import { ExchangeView } from './ExchangeView';
 
@@ -75,7 +75,7 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
             </>
           }
         >
-          <CodeBlock code={show(r.data)} />
+          {r.data instanceof Blob ? <BlobPreview blob={r.data} /> : <CodeBlock code={show(r.data)} />}
           {spec?.wrapper && <p className="text-2xs text-gray-500">공통 래퍼에서 "{spec.wrapper.key}" 를 꺼낸 값입니다.</p>}
         </Card>
       ) : (

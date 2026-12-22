@@ -16,6 +16,8 @@ import {
   jsxText,
   kebab,
   type Kit,
+  FILE_VIEW,
+  fileViewDecl,
   kitOf,
   lowerFirst,
   type ParamRow,
@@ -908,6 +910,51 @@ function detailFiles(c: Ctx): OutputFile[] {
   return files;
 }
 
+/** 이미지 · 파일 화면 — 응답(Blob)을 공통 FileView 로 (이미지면 <img>, 아니면 내려받기). 2단계 · API 테스트 실사용 화면과 같은 부품 */
+function fileFiles(c: Ctx): OutputFile[] {
+  const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
+  const call = callOf(c);
+  const s = c.spec;
+  const pr = propsOf(c, call, []);
+  // 대체 글자는 설명의 첫 부분만 (요약 — 긴 설명 앞)
+  const alt = (c.input.description.trim() || s.desc || '응답 이미지').split(' — ')[0];
+  const qk = [quote(s.fnName), ...call.args].join(', ');
+  const query =
+    c.level === 1
+      ? `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`
+      : `  const { data, isLoading, isError, error, refetch } = ${s.hookName}(${call.args.join(', ')});`;
+  return [
+    fixSharedImports(c, k, c.files.view, [
+      "import { useEffect, useState } from 'react';",
+      ...(c.level === 1
+        ? ["import { useQuery } from '@tanstack/react-query';", `import { ${s.fnName} } from '${c.apiFrom(c.files.view)}';`]
+        : [`import { ${s.hookName} } from '${c.hookFrom(c.files.view)}';`]),
+      '@@SHARED@@',
+      '',
+      ...pr.decl,
+      ...docLines(c, '이미지 · 파일 화면 (이미지면 그림, 아니면 내려받기 · 로딩 · 오류)', usageOf(c, call.props)),
+      `export function ${c.n.comp}(${pr.sig}) {`,
+      query,
+      '',
+      `  if (isLoading) return ${k.loading()};`,
+      '  if (isError)',
+      '    return (',
+      ...ind(k.queryError(), 6),
+      '    );',
+      `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
+      '',
+      '  return (',
+      `    <div className="${CARD}">`,
+      `      <${FILE_VIEW} file={data} alt=${JSON.stringify(alt)} />`,
+      '    </div>',
+      '  );',
+      '}',
+      '',
+      ...fileViewDecl(),
+    ]),
+  ];
+}
+
 /** sharedUI import 는 화면 코드를 다 만든 뒤에야 쓴 부품을 안다 — 자리표(@@SHARED@@)를 바꾼다 */
 function fixSharedImports(c: Ctx, k: Kit, path: string, code: string[]): OutputFile {
   const imports = sharedUiImportsFor(c, k);
@@ -986,6 +1033,11 @@ export function generateComponent(input: ComponentInput, settings: ComponentSett
   if (analyzeScreen(input.api).kind === 'form') return formOnly(input, settings, level, variants, structure);
   const c = makeCtx(input, settings, level, variants, structure);
   if (c.a.kind === 'none') return { files: [], warnings: c.a.why };
+  if (c.a.kind === 'file') {
+    const files = fileFiles(c);
+    if (c.files.index) files.push(file(c.files.index, [`/** ${c.n.comp} 공개 API */`, `export { ${c.n.comp}${files[0].code.includes(`export interface ${c.n.props}`) ? `, type ${c.n.props}` : ''} } from '${importSpec(c.rule, c.files.index, c.files.view)}';`]));
+    return { files, warnings: c.warnings };
+  }
   if (!c.cols.length) return { files: [], warnings: [...c.warnings, '③ 화면 설계표에서 보일 열을 하나 이상 켜 주세요.'] };
   const files = c.a.kind === 'list' ? (level === 1 ? listL1(c) : listL2(c)) : detailFiles(c);
   const withSearch = c.a.kind === 'list' && input.withSearch && input.form ? searchScreen(c, structure) : null;

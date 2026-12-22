@@ -49,7 +49,11 @@ const parseJson = (t) => {
   }
 };
 /** 서버가 돌려줄 응답: 응답 예시 그대로 (예시가 비었는데 json 이면 임의 JSON) */
-const mockResponse = (input, s) => input.responseExample.trim() || (s.respKind === 'json' ? '{"ok":true}' : '');
+/** 파일 · 이미지 응답(Blob)의 목 — SVG 글자 (서버는 image/svg+xml 로 보낸다) */
+const MOCK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>';
+const mockResponse = (input, s) => (s.respKind === 'blob' ? MOCK_SVG : input.responseExample.trim() || (s.respKind === 'json' ? '{"ok":true}' : ''));
+/** 반환값 비교용 — Blob 은 형식 · 글자로 (Blob 객체끼리는 깊은 비교가 안 된다) */
+const norm = async (v) => (v instanceof Blob ? { blob: v.type, text: await v.text() } : v);
 const getPath = (obj, key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
 const show = (v) => inspect(v, { depth: 4, breakLength: Infinity });
 
@@ -83,7 +87,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
         res.writeHead(204).end();
         return;
       }
-      res.writeHead(200, { 'content-type': parseJson(body).ok ? 'application/json' : 'text/plain' }).end(body);
+      res.writeHead(200, { 'content-type': body === MOCK_SVG ? 'image/svg+xml' : parseJson(body).ok ? 'application/json' : 'text/plain' }).end(body);
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -190,6 +194,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       const raw = mockResponse(input, s);
       if (s.respKind === 'void') return s.isMutation ? undefined : null;
       if (s.respKind === 'text') return raw;
+      if (s.respKind === 'blob') return { blob: 'image/svg+xml', text: raw };
       const p = JSON.parse(raw);
       return s.wrapper ? getPath(p, s.wrapper.key) : p;
     };
@@ -329,7 +334,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
         warns = [];
         let got;
         try {
-          got = await rt.client.fetchQuery(cap.options);
+          got = await norm(await rt.client.fetchQuery(cap.options));
         } catch (e) {
           fail(tag, `queryFn 실패 — ${e.message}`);
           continue;
@@ -360,7 +365,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
           if (check(tag, typeof prefetch === 'function', `prefetch${base} 없음`)) {
             const qc = newClient();
             await prefetch(qc, ...(s.paramsArgType ? [paramsObj(s, v)] : []));
-            check(tag, isDeepStrictEqual(qc.getQueryData(cap.options.queryKey), expRet), 'prefetch 결과가 훅의 queryKey 캐시에 없음');
+            check(tag, isDeepStrictEqual(await norm(qc.getQueryData(cap.options.queryKey)), expRet), 'prefetch 결과가 훅의 queryKey 캐시에 없음');
           }
           // 필수 필드가 하나도 없으면(전부 optional · unknown) 어떤 객체든 맞는 구조라 경고 대상이 아니다
           const strict = (sh) => sh.kind === 'array' || sh.kind === 'prim' || (sh.kind === 'object' && sh.fields.some((f) => !f.optional && f.shape.kind !== 'unknown' && !(f.shape.kind === 'union' && f.shape.options.some((o) => o.kind === 'unknown'))));
@@ -399,7 +404,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       requests = [];
       let got;
       try {
-        got = await client.getMutationCache().build(client, cap.options).execute(vars);
+        got = await norm(await client.getMutationCache().build(client, cap.options).execute(vars));
       } catch (e) {
         fail(tag, `mutationFn 실패 — ${e.message}`);
         continue;

@@ -121,7 +121,11 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   const ex = input.responseExample.trim();
   const reserved = [paramsTypeName, bodyTypeName, ...(bodyModel?.decls.map((d) => d.name) ?? []), 'ApiResponse', ...taken];
 
-  if (input.responseKind === 'void' || (input.responseKind === 'auto' && !ex && isMutation)) {
+  if (input.responseKind === 'blob') {
+    // 파일 · 이미지 — 본문 구조가 없고 Blob 으로 받는다 (화면은 이미지면 <img>, 아니면 내려받기 링크)
+    respKind = 'blob';
+    respExpr = 'Blob';
+  } else if (input.responseKind === 'void' || (input.responseKind === 'auto' && !ex && isMutation)) {
     respKind = 'void';
     respExpr = 'void';
     if (!isMutation) {
