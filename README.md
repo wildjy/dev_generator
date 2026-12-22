@@ -11,6 +11,7 @@
 |---|---|
 | 개발 PC (인터넷 O) · 실사용 | `npm install` → `npm run gate` (빌드 후 `http://127.0.0.1:5180`, 실제 서버 연결) |
 | 프레임을 고칠 때 | `npm run dev` (`http://127.0.0.1:5181` 고정 — gate(5180) 와 동시에 띄울 수 있음, 저장하면 바로 반영 · 같은 게이트 중계가 붙어 있어 실제 서버 연결도 됨) |
+| 공통 컴포넌트 보기 | `npm run storybook` → `http://127.0.0.1:5182` (스토리북) |
 | 배포용 빌드 | `npm run build` → `dist/` 생성 |
 | **폐쇄망 PC** | `dist/` 폴더(`index.html` + `fonts/` + `icons/` + `guide/`)만 복사 → `index.html` 더블클릭 |
 
@@ -233,5 +234,5 @@ src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 
 - 회사 전용 부분은 다음처럼 바꿨습니다.
   - **외부 이미지 → 로컬 아이콘**: 컴포넌트가 외부 서버에서 불러오던 아이콘을 `public/icons/*.svg` 로 새로 그리고, 소스의 주소를 `icons/<이름>.svg` 상대경로로 바꿨습니다. 폐쇄망 · `file://` 에서도 그대로 보입니다. 아이콘을 고치려면 `scripts/draw-icons.mjs` 수정 후 `npm run icons`. 화면 우상단 **아이콘 목록**에서 확인할 수 있습니다.
   - **업무 전용 컴포넌트 제외**: 광고 배너, 쿠폰, 서비스 전용 레이아웃, 업무 전용 리포트 · 결과 화면, 업무 전용 검색, 사내 공통 코드 정의는 범용 UI 가 아니라서 넣지 않았습니다.
-  - storybook · 백업(`bak`) 파일은 넣지 않았습니다.
+  - 백업(`bak`) 파일은 넣지 않았습니다. storybook 은 원본 것을 옮기지 않고 이 저장소에서 새로 작성했습니다 (컴포넌트 폴더마다 `storybook/`).
   - `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체합니다. (vite alias + tsconfig paths)

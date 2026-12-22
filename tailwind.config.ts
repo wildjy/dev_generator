@@ -5,6 +5,8 @@ const config: Config = {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
+    // storybook 폴더(스토리)의 클래스는 스토리북에서만 — 앱 빌드(dist) CSS 에 섞이지 않게
+    ...(process.env.STORYBOOK ? [] : ["!./src/**/storybook/**"]),
   ],
   // important: true,
   theme: {

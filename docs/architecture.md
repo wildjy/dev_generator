@@ -173,6 +173,14 @@ interface Generator<Input, Settings> {
 - `@/` 별칭 = `src/`, `next/link` 는 `src/shared/lib/next-link.tsx` 로 대체 (`vite.config.ts`, `tsconfig.json`).
 - 번들 크기의 대부분은 API 테스트용 `sucrase`(TS → JS 변환) · `ky` · `query-core`, 상태 · 폼 미리 보기용 zod · react-hook-form · Redux Toolkit · react-redux · zustand (약 330KB).
 
+## 스토리북
+
+- `npm run storybook` → `http://127.0.0.1:5182` (포트가 쓰이는 중이면 바꾸지 않고 멈춘다), `npm run build-storybook` → `storybook-static/` (커밋하지 않음).
+- 위치: 컴포넌트 옆 `storybook/` 폴더 — 예: `src/shared/ui/sharedUI/Badge/storybook/StatusBadge.stories.tsx`. 컴포넌트를 더하거나 속성을 바꾸면 스토리도 같이 고친다.
+- 작성 도우미 `src/shared/ui/storybook/story.tsx`: `Stateful`(값을 들고 있는 상자) · `Row` · `Stack` · `Box` · `opts`(변형 고르기 — `VariantProps` 는 자동으로 읽히지 않는다) · `framed`(화면에 고정되는 컴포넌트를 문서 화면에서 따로 떨어진 틀에) · `PRODUCTS`.
+- 설정 `.storybook/`: `main.ts` 는 앱 vite 설정을 읽되 한 파일로 묶기 · 게이트 플러그인을 빼고, 통계 전송 · 새 소식 확인을 끈다(폐쇄망). `preview.tsx` 는 툴바 값으로 `html.dark` 를 바꾼다.
+- `storybook/` 폴더는 앱 빌드의 Tailwind 검색에서 뺀다 (`tailwind.config.ts` — 스토리북이 켜는 `STORYBOOK` 환경 변수로 구분).
+
 ## 다크모드
 
 - 헤더 버튼이 `<html class="dark">` 를 토글하고 `theme` 에 저장.

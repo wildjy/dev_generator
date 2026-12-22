@@ -15,6 +15,8 @@
     "check:fsd": "node scripts/check-fsd.mjs",
     "pregate": "npm run build",
     "gate": "node scripts/gate.mjs --open",
+    "storybook": "storybook dev -p 5182 --exact-port --host 127.0.0.1",
+    "build-storybook": "storybook build",
     "icons": "node scripts/draw-icons.mjs",
     "guide:shots": "npm run build && node scripts/guide-shots.mjs && npm run build",
     "docs:patterns": "node scripts/patterns-md.mjs"
@@ -35,6 +37,8 @@
   "devDependencies": {
     "@hookform/resolvers": "5.2.2",
     "@reduxjs/toolkit": "2.10.1",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/react-vite": "^11.0.7",
     "@types/lodash": "^4.17.28",
     "@types/node": "^22.10.0",
     "@types/react": "^19.2.0",
@@ -44,6 +48,7 @@
     "postcss": "^8.5.35",
     "react-hook-form": "7.66.0",
     "react-redux": "9.2.0",
+    "storybook": "^11.0.7",
     "tailwindcss": "^3.4.19",
     "typescript": "~5.9.3",
     "vite": "^7.1.0",

@@ -17,5 +17,5 @@
       "next/link": ["./src/shared/lib/next-link.tsx"]
     }
   },
-  "include": ["src"]
+  "include": ["src", ".storybook/*"]
 }

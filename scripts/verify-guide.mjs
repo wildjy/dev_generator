@@ -37,7 +37,7 @@ const walk = (dir) =>
     const p = `${dir}/${n}`;
     return statSync(join(root, p)).isDirectory() ? walk(p) : /\.(tsx?|css)$/.test(n) ? [p] : [];
   });
-const srcFiles = walk('src').filter((p) => !p.startsWith('src/pages/guide/') && !p.startsWith('src/pages/api-patterns/'));
+const srcFiles = walk('src').filter((p) => !p.includes('/storybook/') && !p.startsWith('src/pages/guide/') && !p.startsWith('src/pages/api-patterns/'));
 // 코드 안에서 글자가 여러 문자열 · JSX 조각으로 나뉘어 있어도 찾게 — 따옴표 · 중괄호 · 태그 경계를 지운 판도 함께
 // 주석은 뺀다 — 화면 이름이 바뀌어도 주석에 옛 이름이 남아 통과하지 않게 (문자열 안의 // 는 주소라 앞이 : 인 것은 남김)
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1').replace(/\{\s*\}/g, '');

@@ -1,0 +1,6 @@
+/* 문서 화면 — 좁은 화면에서 속성 표가 넘치면 페이지가 아니라 내용 안에서 가로로 민다 */
+@media (max-width: 767px) {
+  .sbdocs-content {
+    overflow-x: auto;
+  }
+}
