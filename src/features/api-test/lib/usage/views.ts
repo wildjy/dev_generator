@@ -10,7 +10,7 @@ import { type Arg, positionalArgs, type Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { pathOf, structureOf, type StructureId } from '@/shared/config/structure';
 import { importSpec, resolveSpec } from '@/shared/lib/modulePath';
-import { idOf, ind, jsonPre, listBlock, listOf, MAX_ITEMS, objectBlock, primOf, type Prim, prop, totalOf } from '@/entities/api';
+import { idOf, ind, jsonPre, listBlock, listOf, MAX_ITEMS, numOf, objectBlock, primOf, type Prim, prop, rowsOf, totalOf } from '@/entities/api';
 import { type Kit, kitOf, sharedUiImports, type UsageFlavor } from '@/entities/api';
 
 export interface UsageView {
@@ -86,7 +86,7 @@ function queryBody(s: Spec, k: Kit): string[] {
   const root = s.respModel?.root;
   const list = listOf(root);
   if (list) {
-    const rowsExpr = list.field ? prop('data', list.field.key) : 'data';
+    const rowsExpr = rowsOf('data', list.field);
     const total = totalOf(root);
     // 목록 말고 함께 온 값 (페이지 정보 등) — 전체 개수는 위 개수 표시에 쓴다
     const others = root?.kind === 'object' ? root.fields.filter((f) => f !== list.field && f !== total) : [];
@@ -94,7 +94,7 @@ function queryBody(s: Spec, k: Kit): string[] {
     return [
       `const rows = ${rowsExpr};`,
       ...wrap(
-        [k.count(total ? `전체 {${prop('data', total.key)}}건` : '{rows.length}건')],
+        [k.count(total ? `전체 {${numOf('data', total, 'rows.length')}}건` : '{rows.length}건')],
         [...objectBlock(others, 'data', 0), '{rows.length === 0 ? (', ...ind([k.message('데이터가 없습니다.')], 2), ') : (', ...ind(inner, 2), ')}'],
       ),
     ];
@@ -139,7 +139,7 @@ function infiniteView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom
     s.level >= 4 ? [...(t ? [{ name: 'params', type: t, optional: false }] : []), ...enabledExtra(s)] : positionalArgs(s, enabledExtra(s)).filter((a) => a.name !== page);
   const root = s.respModel?.root;
   const list = listOf(root);
-  const pageRows = list ? (list.field ? prop('page', list.field.key) : 'page') : '';
+  const pageRows = list ? rowsOf('page', list.field) : '';
   // 모든 페이지의 항목을 이어 카드 · 줄 목록으로 (응답 값을 빠짐없이)
   const id = list ? idOf(list.item) : undefined;
   const content = list ? listBlock(list.item, `data.pages.flatMap((page) => ${pageRows})`, 0, id) : [jsonPre('data.pages')];

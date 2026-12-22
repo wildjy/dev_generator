@@ -50,7 +50,8 @@ generateComponent(input, settings, level, variants, structure)   ← lib/generat
 | 변경 API (useMutation) | **입력 화면** (입력칸은 2단계 상태 · 폼 입력) |
 | 응답이 객체 배열, 또는 `items` · `content` · `list` 같은 필드가 객체 배열 | **목록** |
 | 응답이 객체 | **상세** |
-| 글자 · 빈 응답 · 값 배열 · 키가 자유로운 객체 · 응답 구조 모름 | 그리지 않음 (이유를 보여 줌) |
+| 키가 자유로운 객체(`Record`, 재고 수 · 상태별 개수) | 키 · 값 목록 — 행 = `Object.entries(data)` 의 `{ key, value }`, 열 "항목 \| 값" (`entries`) |
+| 글자 · 빈 응답 · 값 배열 · 응답 구조 모름 | 그리지 않음 (이유를 보여 줌). 감싸개(`{ success, data }`)를 풀지 않은 응답은 근거에 푸는 법 안내 |
 
 ### 3-2. 목록에서 더 찾는 것
 

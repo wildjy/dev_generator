@@ -12,7 +12,7 @@ import { useSwaggerConnect } from '../model/useSwaggerConnect';
 import { PUBLIC_SWAGGERS, publicSwaggerOf } from '../model/publicSwaggers';
 
 export function SwaggerPage() {
-  const { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn, openPublic } = useSwaggerConnect();
+  const { wrapper, specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn, openPublic } = useSwaggerConnect();
   /** 지금 연결이 공개 예시면 그 안내 (해 볼 API · 넣을 값) */
   const publicEx = publicSwaggerOf(prof.specUrl);
 
@@ -98,8 +98,15 @@ export function SwaggerPage() {
             <Field label="공통 prefix" hint={`apiClient prefixUrl 에 포함된 경로. 비우면 ${doc?.commonPrefix ? `"${doc.commonPrefix}"` : '문서의 공통 경로'}`}>
               <Input mono value={prof.stripPrefix} placeholder={doc?.commonPrefix || '/api/v1'} onChange={(e) => set('stripPrefix', e.target.value)} />
             </Field>
-            <Field label="공통 응답 래퍼 키" hint="응답이 { data: … } 처럼 감싸여 있으면 data. 스키마에 그 키가 있을 때만 적용">
-              <Input mono value={prof.unwrapKey} placeholder="(없음)" onChange={(e) => set('unwrapKey', e.target.value)} />
+            <Field
+              label="공통 응답 래퍼 키"
+              hint={
+                wrapper
+                  ? `비우면 문서에서 찾은 "${wrapper.key}" — 객체 응답 ${wrapper.count}/${wrapper.total}개가 { success · code · message …, ${wrapper.key} } 모양. 풀지 않으려면 - . 스키마에 그 키가 있는 응답만 적용`
+                  : '응답이 { data: … } 처럼 감싸여 있으면 data. 스키마에 그 키가 있을 때만 적용'
+              }
+            >
+              <Input mono value={prof.unwrapKey} placeholder={wrapper ? `${wrapper.key} (자동)` : '(없음)'} onChange={(e) => set('unwrapKey', e.target.value)} />
             </Field>
           </div>
           <div className="flex flex-wrap gap-2">

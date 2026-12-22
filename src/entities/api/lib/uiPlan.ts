@@ -11,7 +11,7 @@ import type { ApiInput, ParamRow } from '../model/types';
 import { defaultApiSettings } from '../model/defaults';
 import { buildSpec } from '../model/spec';
 import { camelCase, singular } from './naming';
-import { idOf, listOf, primOf, totalOf, unwrap } from './respView';
+import { idOf, listOf, numField, primOf, totalOf, unwrap, wrapperKeyOf } from './respView';
 
 /** 필드 역할 — 화면에서 어떻게 보일지 */
 export type FieldRole = 'id' | 'title' | 'status' | 'flag' | 'money' | 'number' | 'date' | 'image' | 'link' | 'email' | 'phone' | 'longText' | 'text' | 'object' | 'list';
@@ -86,6 +86,12 @@ export interface ScreenAnalysis {
   why: string[];
   /** 목록 필드 (응답 기준). '' = 응답이 배열 그대로. 상세 · none 은 null */
   rowsKey: string | null;
+  /** 목록 · 전체 개수 · 전체 페이지 수 필드가 선택(?)인지 — 생성 코드가 ?? [] · ?? 대신 값을 붙인다 */
+  rowsOptional?: boolean;
+  totalOptional?: boolean;
+  totalPagesOptional?: boolean;
+  /** 키가 자유로운 객체 응답(Record) — 행 = Object.entries(data) 의 { key, value } (rowsKey 대신) */
+  entries?: boolean;
   totalKey?: string;
   totalPagesKey?: string;
   /** 페이지 번호를 보내는 쿼리 파라미터 · 크기 파라미터 · 첫 페이지 번호 */
@@ -251,8 +257,6 @@ function defaultColumns(kind: 'list' | 'detail', fields: FieldAccess[]): ColumnP
 
 /* ───────────────────────── 화면 ───────────────────────── */
 
-const reqField = (root: Shape | undefined, names: string[], t: 'number' | 'boolean') =>
-  root?.kind === 'object' ? names.map((n) => root.fields.find((f) => f.key === n && !f.optional && f.shape.kind === 'prim' && f.shape.t === t)).find(Boolean) : undefined;
 
 /** 쿼리 파라미터 → 검색 조건 바 후보 */
 function searchHints(params: ParamRow[], skip: Set<string>): SearchHint[] {
@@ -299,13 +303,17 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
   const root = spec.respModel?.root;
   if (!root) return none(['응답 구조를 모릅니다 — 1단계 ⑥ 응답 예시를 넣어 주세요.']);
   const why: string[] = [];
+  // 감싸개를 풀지 않은 응답 — 안쪽이 아니라 success · data 같은 바깥 필드로 그리게 된다
+  const wrapKey = spec.wrapper ? undefined : wrapperKeyOf(root);
+  const wrapHint = wrapKey ? [`응답이 공통 감싸개 모양({ …, ${wrapKey} }) — 1단계 "공통 래퍼 해제 키" 에 ${wrapKey} 를 넣으면 (Swagger 는 연결 화면의 "공통 응답 래퍼 키") 안쪽 필드로 그립니다.`] : [];
   const list = listOf(root);
   if (list) {
     const item = unwrap(list.item).shape;
     if (item.kind !== 'object' || !item.fields.length) return none(['목록 항목이 객체가 아닙니다 (값 목록) — 표 · 카드로 나눌 필드가 없습니다.']);
     why.push(list.field ? `응답의 ${list.field.key} 가 객체 배열 → 목록 화면` : '응답이 객체 배열 → 목록 화면');
+    why.push(...wrapHint);
     const total = totalOf(root);
-    const totalPages = reqField(root, TOTAL_PAGES, 'number');
+    const totalPages = numField(root, TOTAL_PAGES);
     const named = api.params.filter((p) => p.in === 'query' && p.name.trim());
     const infiniteName = api.infinite === 'page' ? (api.infiniteParam?.trim() || 'page') : '';
     const pageParam = named.find((p) => (infiniteName ? p.name === infiniteName : PAGE_PARAM.test(p.name)) && p.type !== 'boolean' && !p.type.endsWith('[]'));
@@ -329,8 +337,11 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       kind: 'list',
       why,
       rowsKey: list.field?.key ?? '',
+      rowsOptional: list.field?.optional || undefined,
       totalKey: total?.key,
+      totalOptional: total?.optional || undefined,
       totalPagesKey: totalPages?.key,
+      totalPagesOptional: totalPages?.optional || undefined,
       pageParam: paging === 'pages' ? pageParam : undefined,
       sizeParam: paging === 'pages' && !totalPages ? sizeParam : undefined,
       pageStart: start,
@@ -349,10 +360,28 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
   if (obj.kind === 'object' && obj.fields.length) {
     const path = api.params.filter((p) => p.in === 'path' && p.name.trim());
     why.push(path.length ? `경로 파라미터 ${path.map((p) => p.name).join(', ')} + 객체 응답 → 상세 화면` : '객체 응답 → 상세 화면 (항목 : 값)');
+    why.push(...wrapHint);
     const fields = fieldsOf(obj);
     return { kind: 'detail', why, rowsKey: null, pageStart: 1, paging: 'none', idKey: undefined, fields, columns: defaultColumns('detail', fields), shape: 'cards', search: [], source: obj };
   }
-  return none(['응답이 값 하나 · 키가 자유로운 객체라 목록 · 상세로 나누지 않습니다.']);
+  // 키가 자유로운 객체 (재고 수 · 상태별 개수 같은 집계) → 키 · 값 목록 — 행 { key, value }, 열 "항목 | 값"
+  if (obj.kind === 'record') {
+    const entry: Shape = {
+      kind: 'object',
+      fields: [
+        { key: 'key', shape: { kind: 'prim', t: 'string' }, optional: false, desc: '응답 객체의 키' },
+        { key: 'value', shape: obj.value, optional: false, desc: '그 키의 값' },
+      ],
+    };
+    const fields = fieldsOf(entry);
+    const columns: ColumnPlan[] = fields.map((f) => {
+      const role = f.key === 'key' ? 'title' : roleOf('value', f.shape).role;
+      return { key: f.key, label: f.key === 'key' ? '항목' : '값', role: role === 'title' ? 'text' : role, show: f.path.length === 1, options: optionsOf(f.shape) };
+    });
+    why.push('응답이 키가 자유로운 객체 → 키 · 값 목록 ("항목 | 값", 키마다 한 줄 — 행은 Object.entries)');
+    return { kind: 'list', why, rowsKey: null, entries: true, pageStart: 1, paging: 'none', idKey: 'key', fields, columns, shape: 'table', search: searchHints(api.params, new Set()), source: entry };
+  }
+  return none(['응답이 값 하나라 목록 · 상세로 나누지 않습니다.']);
 }
 
 /** 설계표를 지금 응답에 맞춘다 — 사라진 필드는 빼고, 새 필드는 기본값으로 뒤에 (사용자가 고친 라벨 · 역할 · 순서는 지킨다) */

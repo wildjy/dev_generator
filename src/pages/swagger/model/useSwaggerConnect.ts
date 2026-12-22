@@ -5,7 +5,7 @@ import { loadRaw, pickTextFile, remove, save } from '@/shared/lib/io';
 import { generateApi } from '@/features/api-codegen';
 import { type ApiInput, defaultApiInput, loadApiSettings, loadApiStack, METHOD_PATTERN, patchApiSettings, saveApiInput, saveApiStack } from '@/entities/api';
 import { hostOf } from '@/shared/lib/url';
-import { type OpenApiDoc, type Operation, readOpenApi, toApiInput, uniqueFnNames } from '@/features/swagger-import';
+import { detectWrapper, type OpenApiDoc, type Operation, readOpenApi, resolveUnwrapKey, toApiInput, uniqueFnNames } from '@/features/swagger-import';
 import type { Profile } from './types';
 import { PUBLIC_SWAGGERS, publicSwaggerOf } from './publicSwaggers';
 import { defaultServerUrl, newProfile, normalizeProfile, specCandidates, withSpecUrl } from '../lib/profile';
@@ -288,7 +288,10 @@ export function useSwaggerConnect() {
   const stack = useMemo(() => loadApiStack(), [stackVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const stackedFrom = new Set(stack.map((s) => s.schema?.from).filter(Boolean));
 
-  const convert = (op: Operation) => toApiInput(doc!, op, { ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.swagger.base, {}) }, { unwrapKey: prof.unwrapKey });
+  // 공통 응답 래퍼 — 비우면 문서에서 찾은 감싸개({ success, data } 꼴), '-' 는 풀지 않음
+  const wrapper = useMemo(() => (doc ? detectWrapper(doc) : null), [doc]);
+  const unwrapKey = resolveUnwrapKey(prof.unwrapKey, wrapper);
+  const convert = (op: Operation) => toApiInput(doc!, op, { ...defaultApiInput(), ...loadRaw<Partial<ApiInput>>(STORAGE_KEY.swagger.base, {}) }, { unwrapKey });
   const preview = useMemo(() => {
     const op = doc?.ops.find((o) => o.key === previewKey);
     if (!op) return null;
@@ -297,7 +300,7 @@ export function useSwaggerConnect() {
     const res = generateApi(conv.input, settings, 3);
     const types = res.files.find((f) => f.path.startsWith('model/'))?.code ?? '';
     return { op, ...conv, types, warnings: res.warnings };
-  }, [doc, previewKey, prof.unwrapKey, stripPrefix]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc, previewKey, unwrapKey, stripPrefix]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (k: string) => setSelected((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
   const allShown = filtered.length > 0 && filtered.every((o) => selected.includes(o.key));
@@ -328,7 +331,7 @@ export function useSwaggerConnect() {
     if (focus) saveApiInput(focus);
     applySettingsSilently();
     // 이 문서를 API 연동 화면의 드롭다운에서도 고를 수 있게 출처를 남긴다
-    const source: SwaggerSource = { profileId: prof.id, specUrl: prof.specUrl.trim(), title: doc.title, unwrapKey: prof.unwrapKey };
+    const source: SwaggerSource = { profileId: prof.id, specUrl: prof.specUrl.trim(), title: doc.title, unwrapKey };
     save(STORAGE_KEY.swagger.source, source);
     setStackVer((v) => v + 1);
     setSelected([]);
@@ -352,5 +355,5 @@ export function useSwaggerConnect() {
   /** 이 연결에 등록한 Swagger 주소 (2개 이상이면 드롭다운) */
   const specList = prof.specUrls ?? [];
 
-  return { specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn, openPublic };
+  return { wrapper, specList, selectSpec, addSpecUrl, removeSpecUrl, profiles, prof, doc, connected, loading, msg, cookieText, setCookieText, loginResult, q, setQ, tag, setTag, method, setMethod, selected, previewKey, setPreviewKey, set, serverUrl, refreshGate, cookieNames, saveProfile, switchProfile, deleteProfile, connect, disconnect, loadFile, applyCookie, runLogin, applySettings, tags, filtered, stackedFrom, preview, toggle, allShown, toggleAll, addToStack, gateOn, openPublic };
 }

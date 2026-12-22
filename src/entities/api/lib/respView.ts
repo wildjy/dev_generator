@@ -41,6 +41,24 @@ export function unwrap(sh: Shape): { shape: Shape; nullable: boolean } {
 /** 원시 값 · 원시 값 묶음(union) · 모름 */
 const scalar = (sh: Shape) => sh.kind === 'prim' || sh.kind === 'null' || sh.kind === 'unknown' || (sh.kind === 'union' && sh.options.every((o) => o.kind === 'prim' || o.kind === 'null'));
 
+/** 감싸개 안쪽 값 이름 후보 · 감싸개의 공통 정보 이름 */
+const WRAP_DATA = ['data', 'result', 'results', 'payload', 'body', 'response'];
+const WRAP_META = /^(success|succeeded|ok|code|status|statusCode|resultCode|message|msg|resultMsg|resultMessage|error|errors|errorCode|errorMessage|timestamp|time|traceId|requestId|path)$/i;
+
+/**
+ * 응답이 공통 감싸개({ success · code · message …, data })인지 — 안쪽 값 키 (아니면 undefined).
+ * 안쪽 후보 하나 + 나머지가 모두 공통 정보 이름 + 공통 정보가 하나 이상일 때만 ({ data, total } 처럼 목록 정보가 섞이면 감싸개가 아니다).
+ */
+export function wrapperKeyOf(shape: Shape | undefined): string | undefined {
+  const s = shape ? unwrap(shape).shape : undefined;
+  if (s?.kind !== 'object') return undefined;
+  const inner = s.fields.filter((f) => WRAP_DATA.includes(f.key));
+  if (inner.length !== 1) return undefined;
+  const rest = s.fields.filter((f) => f !== inner[0]);
+  const k = unwrap(inner[0].shape).shape.kind;
+  return rest.length > 0 && rest.every((f) => WRAP_META.test(f.key)) && k !== 'prim' && k !== 'null' ? inner[0].key : undefined;
+}
+
 /** 구조를 모를 수 있는 값을 글자로 — 객체면 JSON (String 은 [object Object]: 재귀 참조 · 빈 객체 항목) */
 export const textOf = (v: string) => `${v} == null ? '-' : typeof ${v} === 'object' ? JSON.stringify(${v}) : String(${v})`;
 /** 값 배열 → 쉼표 글자. 항목이 원시 값으로 확실하지 않으면(모르는 구조 · 섞인 값) 항목마다 textOf */
@@ -81,19 +99,31 @@ export function listOf(root: Shape | undefined): { field?: Field; item: Shape } 
   if (!root) return undefined;
   if (root.kind === 'array') return { item: root.item };
   if (root.kind !== 'object') return undefined;
-  const arr = (f: Field) => !f.optional && f.shape.kind === 'array';
-  // items · content 같은 목록 필드, 또는 배열 하나 + 나머지가 페이지 정보(숫자 · 참거짓)뿐인 객체만 목록으로 본다 (상세 안의 options 배열은 목록이 아님)
+  const arr = (f: Field) => f.shape.kind === 'array';
+  // items · content 같은 목록 필드, 또는 배열 하나 + 나머지가 페이지 정보(숫자 · 참거짓)뿐인 객체만 목록으로 본다 (상세 안의 options 배열은 목록이 아님).
+  // Swagger 에 required 를 안 적는 문서가 흔해 선택 필드도 본다 (필수가 먼저). 자기 id 가 있는 객체(장바구니 { id, products[], total } 등)는 상세.
   const meta = (f: Field) => f.shape.kind === 'prim' && f.shape.t !== 'string';
   const arrays = root.fields.filter(arr);
-  const field =
-    LIST_KEYS.map((k) => root.fields.find((f) => f.key === k && arr(f))).find(Boolean) ??
-    (arrays.length === 1 && root.fields.every((f) => f === arrays[0] || meta(f)) ? arrays[0] : undefined);
+  const entity = root.fields.some((f) => f.key === 'id' && f.shape.kind === 'prim');
+  const named = (req: boolean) => LIST_KEYS.map((k) => root.fields.find((f) => f.key === k && arr(f) && (!req || !f.optional))).find(Boolean);
+  const field = named(true) ?? named(false) ?? (arrays.length === 1 && !entity && root.fields.every((f) => f === arrays[0] || meta(f)) ? arrays[0] : undefined);
   return field && field.shape.kind === 'array' ? { field, item: field.shape.item } : undefined;
 }
 
 /** 전체 개수 필드 (목록과 함께 오는 totalCount 등) */
-export const totalOf = (root: Shape | undefined): Field | undefined =>
-  root?.kind === 'object' ? TOTAL_KEYS.map((k) => root.fields.find((f) => f.key === k && !f.optional && f.shape.kind === 'prim' && f.shape.t === 'number')).find(Boolean) : undefined;
+export const totalOf = (root: Shape | undefined): Field | undefined => numField(root, TOTAL_KEYS);
+
+/** 이름 후보 중 숫자 · 참거짓 필드 — 필수가 먼저, 없으면 선택 (required 를 안 적는 문서) */
+export function numField(root: Shape | undefined, names: string[], t: 'number' | 'boolean' = 'number'): Field | undefined {
+  if (root?.kind !== 'object') return undefined;
+  const find = (req: boolean) => names.map((k) => root.fields.find((f) => f.key === k && (!req || !f.optional) && f.shape.kind === 'prim' && f.shape.t === t)).find(Boolean);
+  return find(true) ?? find(false);
+}
+
+/** 목록 행 배열 식 — 목록 필드가 선택이면 빈 배열로 (data.products ?? []) */
+export const rowsOf = (expr: string, field: Field | undefined) => (!field ? expr : field.optional ? `(${prop(expr, field.key)} ?? [])` : prop(expr, field.key));
+/** 숫자 필드 식 — 선택이면 대신 쓸 값 (총 개수 → 행 수, 페이지 수 → 1) */
+export const numOf = (expr: string, field: Field, fallback: string) => (field.optional ? `(${prop(expr, field.key)} ?? ${fallback})` : prop(expr, field.key));
 
 /** 목록 행의 key 로 쓸 필드 (id · xxxId), 없으면 undefined (순번 사용) */
 export function idOf(item: Shape): Field | undefined {
@@ -221,7 +251,7 @@ export function responseView(root: Shape | undefined, expr: string, empty = '항
   if (!root) return [jsonPre(expr)];
   const list = listOf(root);
   if (list) {
-    const rows = list.field ? prop(expr, list.field.key) : expr;
+    const rows = rowsOf(expr, list.field);
     const others = root.kind === 'object' ? root.fields.filter((f) => f !== list.field) : [];
     return [
       '<div className="flex flex-col gap-3">',

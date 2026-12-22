@@ -22,7 +22,7 @@ await build({
       "export { API_SAMPLES, BASIC_SAMPLES } from './features/api-codegen/model/samples';",
       "export { analyzeApiUrl, changeMethod, suggestDomain } from './features/api-codegen/model/analyze';",
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput, allowedPurposes, fixPurpose, suggestPurpose } from './entities/api';",
-      "export { isInputOf, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
+      "export { detectWrapper, isInputOf, readOpenApi, resolveUnwrapKey, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
       "export { usageViews } from './features/api-test/lib/usage';",
       "export { buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts } from './entities/api/lib/guide';",
@@ -31,7 +31,7 @@ await build({
       "export { findRoute, routeRegExp } from './features/api-test/lib/mock';",
       "export { traceOrigin, serverMessageOf } from './features/api-test/lib/origin';",
       "export { withTestValues } from './features/form-codegen/model/testValues';",
-      "export { joinExpr, textOf } from './entities/api/lib/respView';",
+      "export { joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf } from './entities/api/lib/respView';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
     loader: 'ts',
@@ -42,7 +42,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -487,7 +487,73 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
   const g = buildApiGuide(tagsApi, buildSpec(tagsApi, { ...settings, stripPrefix: '' }, 3));
   const from = Object.fromEntries([...g.required, ...g.optional].map((i) => [i.name, `${g.fill[i.name] ?? i.example}:${i.exampleFrom ?? '규칙'}`]));
   ok('검색 조건 예시 = 응답 값', from.tags === 'friendly:response' && from.status === 'sold:response' && !from.page.endsWith(':response') && !from.nickname.endsWith(':response'), JSON.stringify(from));
-  console.log(fails.length ? `   ✘ 1 → 3단계 경우의 수 ${fails.length}개 실패` : '   ✔ 1 → 3단계 경우의 수 통과 (목 서버 경로 고르기 8 · 모르는 구조 글자 4 · 저장값 본문 채우기 2 · 검색 조건 예시 = 응답 값)');
+  // 본문 없는 응답: 응답 코드는 적혀 있는데 본문 정의가 없으면 void, 응답 정의 자체가 없거나 본문 형식만 있고 스키마가 없으면 지금처럼 auto
+  const respCases = [
+    ['3.x default 설명만 (GET /user/logout)', '3', { default: { description: 'ok' } }, 'void'],
+    ['3.x 200 설명만', '3', { 200: { description: 'ok' } }, 'void'],
+    ['3.x 204', '3', { 204: { description: 'no content' } }, 'void'],
+    ['3.x 응답 정의 없음', '3', {}, 'auto'],
+    ['3.x json 형식만 · 스키마 없음', '3', { 200: { description: 'ok', content: { 'application/json': {} } } }, 'auto'],
+    ['3.x 스키마 있음', '3', { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'string' } } } } }, 'json'],
+    ['2.0 200 설명만', '2', { 200: { description: 'ok' } }, 'void'],
+    ['2.0 스키마 있음', '2', { 200: { description: 'ok', schema: { type: 'object', properties: { a: { type: 'string' } } } } }, 'json'],
+  ];
+  for (const [name, ver, responses, want] of respCases) {
+    const raw = ver === '3' ? { openapi: '3.0.1', info: { title: 't', version: '1' }, paths: { '/x': { get: { operationId: 'getX', responses } } } } : { swagger: '2.0', info: { title: 't', version: '1' }, paths: { '/x': { get: { operationId: 'getX', responses } } } };
+    const d = readOpenApi(raw);
+    const input = toApiInput(d, d.ops[0]).input;
+    ok(`본문 없는 응답 ${name}`, input.responseKind === want, input.responseKind);
+    if (want === 'void') ok(`본문 없는 응답 ${name}: 조회 결과 null`, buildSpec(input, settings, 3).respKind === 'void', buildSpec(input, settings, 3).respKind);
+  }
+  // 공통 응답 감싸개 — 모양 하나 (안쪽 후보 하나 + 나머지는 모두 공통 정보) · 문서 단위 (객체 응답의 절반 이상) · 설정값 (비움 = 찾은 키, - = 끔)
+  const P = (t) => ({ kind: 'prim', t });
+  const O = (...keys) => ({ kind: 'object', fields: keys.map(([key, shape]) => ({ key, shape, optional: false })) });
+  const obj = O(['id', P('number')]);
+  const wrapCases = [
+    ['{ success, data: 객체 }', O(['success', P('boolean')], ['data', obj]), 'data'],
+    ['{ code, message, data: 배열 }', O(['code', P('number')], ['message', P('string')], ['data', { kind: 'array', item: obj }]), 'data'],
+    ['{ status, payload: 객체 }', O(['status', P('string')], ['payload', obj]), 'payload'],
+    ['{ data: 배열, total } — 목록 정보가 섞임', O(['data', { kind: 'array', item: obj }], ['total', P('number')]), undefined],
+    ['{ data } 혼자 — 공통 정보 없음', O(['data', obj]), undefined],
+    ['{ code, result: 글자 }', O(['code', P('number')], ['result', P('string')]), undefined],
+    ['{ success, data, result } — 후보 둘', O(['success', P('boolean')], ['data', obj], ['result', obj]), undefined],
+  ];
+  for (const [name, shape, want] of wrapCases) ok(`감싸개 ${name}`, wrapperKeyOf(shape) === want, wrapperKeyOf(shape));
+  const wrapped = { type: 'object', properties: { success: { type: 'boolean' }, message: { type: 'string' }, data: { type: 'object', properties: { id: { type: 'integer' } } } } };
+  const plain = { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } };
+  const docOf = (ver, schemas) => {
+    const paths = Object.fromEntries(schemas.map((schema, i) => [`/x${i}`, { get: { operationId: `getX${i}`, responses: { 200: ver === '3' ? { description: 'ok', content: { 'application/json': { schema } } } : { description: 'ok', schema } } } }]));
+    return readOpenApi(ver === '3' ? { openapi: '3.0.1', info: { title: 't', version: '1' }, paths } : { swagger: '2.0', info: { title: 't', version: '1' }, paths });
+  };
+  for (const ver of ['3', '2']) {
+    const v = ver === '3' ? '3.x' : '2.0';
+    const d = docOf(ver, [wrapped, wrapped, plain]);
+    const w = detectWrapper(d);
+    ok(`문서 감싸개 ${v} 2/3`, w?.key === 'data' && w.count === 2 && w.total === 3, JSON.stringify(w));
+    const key = resolveUnwrapKey('', w);
+    const conv = d.ops.map((op) => toApiInput(d, op, undefined, { unwrapKey: key }).input.unwrapKey);
+    ok(`문서 감싸개 ${v}: 감싸개인 응답만 풀기`, conv.join() === 'data,data,', conv.join());
+    ok(`문서 감싸개 ${v} 1/3 은 찾지 않음`, detectWrapper(docOf(ver, [wrapped, plain, plain])) === null, 'found');
+  }
+  ok('래퍼 칸: 비움 = 찾은 키 · - = 끔 · 적은 값 우선', resolveUnwrapKey('', { key: 'data' }) === 'data' && resolveUnwrapKey(' - ', { key: 'data' }) === '' && resolveUnwrapKey('result', { key: 'data' }) === 'result' && resolveUnwrapKey('', null) === '', 'resolve');
+  // 목록 찾기 — 필수 · 선택(required 를 안 적은 문서) · 이름 있는 목록 · 배열 하나 + 숫자 정보 · 자기 id 가 있는 상세
+  const Of = (...keys) => ({ kind: 'object', fields: keys.map(([key, shape, optional]) => ({ key, shape, optional: !!optional })) });
+  const A = { kind: 'array', item: obj };
+  const listCases = [
+    ['필수 items', Of(['items', A], ['total', P('number')]), 'items', 'total'],
+    ['선택 items · 선택 total', Of(['items', A, 1], ['total', P('number'), 1]), 'items', 'total'],
+    ['선택 products + 선택 숫자 정보', Of(['products', A, 1], ['total', P('number'), 1], ['skip', P('number'), 1], ['limit', P('number'), 1]), 'products', 'total'],
+    ['필수 data 가 선택 items 보다 먼저', Of(['items', A, 1], ['data', A]), 'data', undefined],
+    ['필수 total 이 선택 totalCount 보다 먼저', Of(['items', A], ['totalCount', P('number'), 1], ['total', P('number')]), 'items', 'total'],
+    ['자기 id 가 있는 객체 (장바구니) → 상세', Of(['id', P('number'), 1], ['products', A, 1], ['total', P('number'), 1]), undefined, 'total'],
+    ['배열 둘 + 글자 (상품 상세) → 상세', Of(['title', P('string'), 1], ['tags', { kind: 'array', item: P('string') }, 1], ['images', { kind: 'array', item: P('string') }, 1]), undefined, undefined],
+  ];
+  for (const [name, root, wantList, wantTotal] of listCases) {
+    const l = listOf(root);
+    ok(`목록 찾기 ${name}`, l?.field?.key === wantList && totalOf(root)?.key === wantTotal, `${l?.field?.key} / ${totalOf(root)?.key}`);
+  }
+  ok('행 식: 선택 목록은 ?? []', rowsOf('data', { key: 'products', optional: true }) === '(data.products ?? [])' && rowsOf('data', { key: 'items', optional: false }) === 'data.items' && rowsOf('data', undefined) === 'data', 'rowsOf');
+  console.log(fails.length ? `   ✘ 1 → 3단계 경우의 수 ${fails.length}개 실패` : `   ✔ 1 → 3단계 경우의 수 통과 (목 서버 경로 고르기 8 · 모르는 구조 글자 4 · 저장값 본문 채우기 2 · 검색 조건 예시 = 응답 값 · 본문 없는 응답 ${respCases.length} · 감싸개 모양 ${wrapCases.length} · 문서 감싸개 3.x · 2.0 · 목록 찾기 ${listCases.length})`);
   for (const m of fails) console.log(`     - ${m}`);
   if (fails.length) process.exitCode = 1;
 }

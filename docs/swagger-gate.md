@@ -88,7 +88,8 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 | 주소 | `METHOD path?q={q}` |
 | 요청 본문 | `requestBody` 의 JSON 스키마 → 구조 + 예시. multipart/form 은 생성하지 않고 안내 |
 | 응답 | 200 · 201 · 2xx · default 중 첫 번째의 JSON 스키마 → 구조 + 예시, `typeName` = `$ref` 이름에서 `DTO`/`Dto` 제거 (배열이면 요소 이름, 인라인 객체면 `XxxResponse`). text → `text`. 스키마 없음: 변경용은 `void`, 조회용은 안내 |
-| 래퍼 | 프로필의 래퍼 키가 응답 스키마 최상위에 있을 때만 `unwrapKey` 설정 (타입 이름은 안쪽 스키마 이름) |
+| 래퍼 | 프로필의 래퍼 키가 응답 스키마 최상위에 있을 때만 `unwrapKey` 설정 (타입 이름은 안쪽 스키마 이름). 칸을 비우면 `detectWrapper` — 객체 응답의 절반 이상이 `{ success · code · message …, data }` 꼴(`wrapperKeyOf`)이면 그 키, `-` 는 풀지 않음 (`resolveUnwrapKey`) |
+| 본문 없는 응답 | 응답 코드(200 · 204 · default …)는 있는데 content · schema 가 없으면 `responseKind: 'void'` (조회는 `null`), 응답 정의 자체가 없으면 `auto` + 안내 |
 | 설명 | `summary — description` |
 
 스키마 → 구조 (`schemaToShape`):

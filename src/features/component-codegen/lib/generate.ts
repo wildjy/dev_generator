@@ -214,8 +214,14 @@ const shownPage = (c: Ctx) => (PAGE_START(c) === 1 ? 'page' : `page - ${PAGE_STA
 const goPage = (c: Ctx) => (to: string) => `setPage(${PAGE_START(c) === 1 ? to : `${to} + ${PAGE_START(c) - 1}`})`;
 
 /** 응답의 행 배열 식 */
-const rowsExpr = (c: Ctx, data: string) => (c.a.rowsKey ? prop(data, c.a.rowsKey) : data);
-const rowsType = (c: Ctx, data: string) => (c.a.rowsKey ? `${data}[${quote(c.a.rowsKey)}][number]` : `${data}[number]`);
+// 키가 자유로운 객체(Record) 응답은 키 · 값 쌍을 행으로
+// 목록 필드가 선택(?)이면 없을 때 빈 배열 · 타입은 NonNullable
+const rowsExpr = (c: Ctx, data: string) =>
+  c.a.entries ? `Object.entries(${data}).map(([key, value]) => ({ key, value }))` : c.a.rowsKey ? (c.a.rowsOptional ? `(${prop(data, c.a.rowsKey)} ?? [])` : prop(data, c.a.rowsKey)) : data;
+const rowsType = (c: Ctx, data: string) =>
+  c.a.entries ? `{ key: string; value: ${data}[string] }` : c.a.rowsKey ? (c.a.rowsOptional ? `NonNullable<${data}[${quote(c.a.rowsKey)}]>[number]` : `${data}[${quote(c.a.rowsKey)}][number]`) : `${data}[number]`;
+/** 전체 개수 · 전체 페이지 수 식 — 선택 필드면 대신 쓸 값 */
+const totalExpr = (c: Ctx, fallback: string) => (c.a.totalOptional ? `(${prop('data', c.a.totalKey!)} ?? ${fallback})` : prop('data', c.a.totalKey!));
 
 /** 응답 데이터 타입 — 1단계 API 함수의 반환 (훅은 L4+ 에서 select 용 제네릭이라 ReturnType 으로는 unknown) */
 const dataType = (c: Ctx) => `Awaited<ReturnType<typeof ${c.level <= 2 ? c.spec.fnName : `${c.spec.apiObj}.${c.spec.fnName}`}>>`;
@@ -226,8 +232,8 @@ const apiTypeImport = (c: Ctx) => [`import type { ${apiName(c)} } from '${c.apiF
 
 /** 전체 페이지 수 식 */
 function totalPagesExpr(c: Ctx): string {
-  if (c.a.totalPagesKey) return `Math.max(1, ${prop('data', c.a.totalPagesKey)})`;
-  return `Math.max(1, Math.ceil(${prop('data', c.a.totalKey!)} / PAGE_SIZE))`;
+  if (c.a.totalPagesKey) return `Math.max(1, ${c.a.totalPagesOptional ? `${prop('data', c.a.totalPagesKey)} ?? 1` : prop('data', c.a.totalPagesKey)})`;
+  return `Math.max(1, Math.ceil(${totalExpr(c, '0')} / PAGE_SIZE))`;
 }
 
 const ALIGN_RIGHT = new Set(['money', 'number']);
@@ -487,7 +493,7 @@ function listL1(c: Ctx): OutputFile[] {
   const pr = propsOf(c, call, extra);
   const key = rowKey(c);
   const click = sel ? selectClick(sel) : '';
-  const total = c.a.totalKey ? `총 {${prop('data', c.a.totalKey)}}건` : '{rows.length}건';
+  const total = c.a.totalKey ? `총 {${totalExpr(c, 'rows.length')}}건` : '{rows.length}건';
   const body =
     c.shape === 'table'
       ? [
@@ -659,7 +665,7 @@ function listL2(c: Ctx): OutputFile[] {
   const body = c.shape === 'cards' ? cards('flex flex-col gap-2') : L5 ? ['<div className="hidden md:block">', ...ind(table, 2), '</div>', ...cards('flex flex-col gap-2 md:hidden')] : table;
   const useCards = c.shape === 'cards' || L5;
 
-  const total = c.a.totalKey ? `총 {${prop('data', c.a.totalKey)}}건` : `{${rowsVar}.length}건`;
+  const total = c.a.totalKey ? `총 {${totalExpr(c, `${rowsVar}.length`)}}건` : `{${rowsVar}.length}건`;
   const screen = [
     `  const { data, isLoading, isError, error, refetch } = ${s.hookName}(${call.args.join(', ')});`,
     ...(L5 ? [`  const sorted = useMemo(() => sortRows(data ? ${rowsExpr(c, 'data')} : [], sort), [data, sort]);`] : []),

@@ -1,5 +1,5 @@
 /** API(Operation) 하나 → 입력값(ApiInput) — 파라미터 · 요청 본문 · 응답 스키마 · 이름 */
-import { type ApiInput, camelCase, defaultApiInput, emptyParam, isIdent, parseUrl, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName, suggestPurpose } from '@/entities/api';
+import { type ApiInput, camelCase, wrapperKeyOf, defaultApiInput, emptyParam, isIdent, parseUrl, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName, suggestPurpose } from '@/entities/api';
 import type { ConvertOptions, ConvertResult, Json, OpenApiDoc, Operation } from '../model/types';
 import { JS_RESERVED } from '../model/constants';
 import { deref, exampleFromShape, refName, rulesOf, schemaToShape, typeNameOf, typeOfSchema } from './schema';
@@ -71,6 +71,33 @@ function successResponse(doc: Json, op: Operation): { schema?: Json; kind: 'json
   if (r.schema) return { schema: r.schema, kind: 'json', status: code }; // Swagger 2.0
   return { kind: 'none', status: code };
 }
+
+/** 문서에서 찾은 공통 응답 감싸개 — 객체 응답의 절반 이상이 같은 키의 감싸개일 때 */
+export interface DocWrapper {
+  key: string;
+  /** 그 감싸개인 응답 수 / 객체 응답 수 */
+  count: number;
+  total: number;
+}
+
+export function detectWrapper(doc: OpenApiDoc): DocWrapper | null {
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const op of doc.ops) {
+    const res = successResponse(doc.raw, op);
+    if (res.kind !== 'json' || !res.schema) continue;
+    const shape = schemaToShape(doc.raw, res.schema);
+    if (shape.kind !== 'object') continue;
+    total++;
+    const key = wrapperKeyOf(shape);
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const [key, count] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [];
+  return key && count * 2 >= total ? { key, count, total } : null;
+}
+
+/** 연결 설정의 래퍼 칸 → 쓸 키 — 비우면 문서에서 찾은 감싸개, '-' 는 풀지 않음 */
+export const resolveUnwrapKey = (set: string, found: DocWrapper | null): string => (set.trim() === '-' ? '' : set.trim() || found?.key || '');
 
 /** 이 입력이 아직 그 API 인지 — 불러온 뒤 주소 · 메서드를 다른 API 로 고쳤으면 아니다 (출처 표시 schema.from 은 고쳐도 남는다) */
 export const isInputOf = (input: ApiInput, op: Operation): boolean => input.schema?.from === op.key && input.method === op.method && parseUrl(input.url).path === op.path;
@@ -163,7 +190,11 @@ export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defa
     responseKind = 'text';
     responseExample = 'string';
   } else if (purpose === 'mutation') responseKind = 'void';
-  else notes.push('응답 스키마가 없어 응답 타입이 unknown 으로 생성됩니다. 실제 응답을 예시 칸에 붙여 넣으세요.');
+  else if (res.kind === 'none' && res.status) {
+    // 응답(200 · 204 · default …)은 적혀 있는데 본문(content · schema)이 없다 = OpenAPI 규칙상 본문 없음 (예: GET /user/logout)
+    responseKind = 'void';
+    notes.push(`문서의 응답 ${res.status} 에 본문 정의가 없어 응답 없음(void)으로 두었습니다. 실제로 값이 온다면 응답 예시를 붙여 넣고 응답 형식을 json 으로 바꾸세요.`);
+  } else notes.push('응답 스키마가 없어 응답 타입이 unknown 으로 생성됩니다. 실제 응답을 예시 칸에 붙여 넣으세요.');
 
   if (op.deprecated) notes.push('Swagger 에서 deprecated(사용 중단) 로 표시된 API 입니다.');
 

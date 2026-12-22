@@ -114,6 +114,52 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
   const pets = petDoc.ops.map((op) => toApiInput(petDoc, op).input);
   uniqueFnNames(pets);
   inputs.push({ name: 'Swagger │ 펫 목록 (선택 id · 재귀 필드)', input: { ...defaultComponentInput(), ...componentFromApi(pets[0], pets) }, stack: pets });
+  // required 를 안 적은 문서 (DummyJSON 꼴) — { products?: 깊은 객체[], total?, skip?, limit? } 목록 · { id?, products?[], total? } 상세 (3.x · 2.0)
+  const deepItem = (ver) => ({
+    type: 'object',
+    properties: {
+      id: { type: 'integer' }, title: { type: 'string' }, price: { type: 'number' }, tags: { type: 'array', items: { type: 'string' } },
+      dimensions: { type: 'object', properties: { width: { type: 'number' }, height: { type: 'number' } } },
+      reviews: { type: 'array', items: { type: 'object', properties: { rating: { type: 'integer' }, comment: { type: 'string' } } } },
+      meta: { type: 'object', properties: { createdAt: { type: 'string' }, qr: { type: 'object', properties: { url: { type: 'string' } } } } },
+    },
+  });
+  for (const ver of ['3', '2']) {
+    const list = { type: 'object', properties: { products: { type: 'array', items: { $ref: ver === '3' ? '#/components/schemas/Product' : '#/definitions/Product' } }, total: { type: 'integer' }, skip: { type: 'integer' }, limit: { type: 'integer' } } };
+    const cart = { type: 'object', properties: { id: { type: 'integer' }, products: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, quantity: { type: 'integer' } } } }, total: { type: 'number' }, userId: { type: 'integer' } } };
+    const res = (schema) => (ver === '3' ? { 200: { description: 'ok', content: { 'application/json': { schema } } } } : { 200: { description: 'ok', schema } });
+    const q = (name) => ({ name, in: 'query', ...(ver === '3' ? { schema: { type: 'integer' } } : { type: 'integer' }) });
+    const raw = {
+      ...(ver === '3' ? { openapi: '3.0.3', components: { schemas: { Product: deepItem(ver) } } } : { swagger: '2.0', definitions: { Product: deepItem(ver) } }),
+      info: { title: 'opt', version: '1' },
+      paths: {
+        '/products': { get: { tags: ['products'], operationId: 'getAllProducts', parameters: [q('limit'), q('skip')], responses: res(list) } },
+        '/carts/{id}': { get: { tags: ['carts'], operationId: 'getCartById', parameters: [{ name: 'id', in: 'path', required: true, ...(ver === '3' ? { schema: { type: 'integer' } } : { type: 'integer' }) }], responses: res(cart) } },
+      },
+    };
+    const d = readOpenApi(raw);
+    for (const op of d.ops) {
+      const api = toApiInput(d, op).input;
+      inputs.push({ name: `Swagger ${ver === '3' ? '3.x' : '2.0'} │ required 없음 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
+    }
+  }
+  // 키가 자유로운 객체(Record) 응답 — 값이 숫자 · 글자 · 객체 · null 섞임 → 키 · 값 목록
+  const recDoc = readOpenApi({
+    openapi: '3.0.1',
+    info: { title: 'rec', version: '1' },
+    paths: Object.fromEntries(
+      [
+        ['inventory', { type: 'integer', format: 'int32' }],
+        ['labels', { type: 'string' }],
+        ['groups', { type: 'object', properties: { count: { type: 'integer' }, name: { type: 'string' } } }],
+        ['flags', { type: 'boolean', nullable: true }],
+      ].map(([n, value]) => [`/stats/${n}`, { get: { tags: ['stats'], operationId: `get${n[0].toUpperCase()}${n.slice(1)}`, responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', additionalProperties: value } } } } } } }]),
+    ),
+  });
+  for (const op of recDoc.ops) {
+    const api = toApiInput(recDoc, op).input;
+    inputs.push({ name: `Swagger │ 키 · 값 목록 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
+  }
 }
 for (const it of inputs) {
   const errs = validateComponent(it.input);
@@ -360,6 +406,32 @@ let checks = 0;
     const pc = find(/펫 목록/, level, 'sharedui', /\.tsx$/);
     has(`펫 목록 L${level}: key={row.id ?? index} · onSelect 는 id 가 있을 때만`, /key=\{row\.id \?\? index\}/.test(pc) && /if \(row\.id != null\) onSelect\(row\.id\)/.test(pc));
     if (level < 4) has(`펫 목록 L${level}: 재귀 필드 children 은 항목마다 JSON 글자`, /row\.children(\?)?\.map\(\(x\) => \(x == null \? '-' : typeof x === 'object' \? JSON\.stringify\(x\) : String\(x\)\)\)\.join\(', '\)/.test(pc));
+  }
+  // required 없는 문서: 선택 목록 필드도 목록 (빈 배열 · 행 수로 대신), 자기 id 가 있는 객체는 상세
+  for (const it of inputs.filter((i) => /required 없음/.test(i.name))) {
+    const ra = analyzeScreen(it.input.api, it.stack);
+    if (/getAllProducts/.test(it.name)) {
+      has(`${it.name}: 목록 · products · 전체 개수 total (선택)`, ra.kind === 'list' && ra.rowsKey === 'products' && ra.rowsOptional === true && ra.totalKey === 'total' && ra.totalOptional === true);
+      const rc = find(new RegExp(it.name.split('│ ')[1]), 1, 'sharedui', /\.tsx$/);
+      has(`${it.name} L1: (data.products ?? []) · 총 (data.total ?? rows.length)건`, rc.includes('(data.products ?? [])') && rc.includes('총 {(data.total ?? rows.length)}건'));
+    } else has(`${it.name}: 자기 id 가 있는 객체 → 상세`, ra.kind === 'detail');
+  }
+  // 감싸개를 풀지 않은 상세 응답 → 분석 근거에 푸는 법 안내, 푼 응답은 안내 없음
+  {
+    const envDoc = readOpenApi({ openapi: '3.0.1', info: { title: 'e', version: '1' }, paths: { '/orders/{orderId}': { get: { operationId: 'getOrder', parameters: [{ name: 'orderId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean' }, data: { type: 'object', properties: { orderId: { type: 'string' }, amount: { type: 'integer' } } } } } } } } } } } } });
+    const raw = toApiInput(envDoc, envDoc.ops[0]).input;
+    const unwrapped = toApiInput(envDoc, envDoc.ops[0], undefined, { unwrapKey: 'data' }).input;
+    const w1 = analyzeScreen(raw).why.join(' ');
+    const w2 = analyzeScreen(unwrapped);
+    has('감싸개 안 푼 상세: 푸는 법 안내', /공통 감싸개 모양\(\{ …, data \}\)/.test(w1));
+    has('감싸개 푼 상세: 안내 없음 · 안쪽 필드', !/공통 감싸개/.test(w2.why.join(' ')) && w2.fields.map((f) => f.key).join() === 'orderId,amount');
+  }
+  // 키가 자유로운 객체(Record) 응답 → 키 · 값 목록 (행 = Object.entries, key = 키)
+  for (const it of inputs.filter((i) => /키 · 값 목록/.test(i.name))) {
+    const ra = analyzeScreen(it.input.api, it.stack);
+    has(`${it.name}: 목록 · entries · 열 항목 | 값`, ra.kind === 'list' && ra.entries === true && ra.idKey === 'key' && it.input.columns.filter((c) => c.show).map((c) => c.label).join() === '항목,값');
+    const rc = find(new RegExp(it.name.split('│ ')[1]), 1, 'sharedui', /\.tsx$/);
+    has(`${it.name} L1: Object.entries 로 행 · key={row.key}`, /Object\.entries\(data\)\.map\(\(\[key, value\]\) => \(\{ key, value \}\)\)/.test(rc) && /key=\{row\.key\}/.test(rc));
   }
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
   has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
