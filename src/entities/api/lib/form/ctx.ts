@@ -9,7 +9,8 @@ import { directSpec, importSpec } from '@/shared/lib/modulePath';
 import { loadStructure } from '@/shared/lib/project';
 import type { FlavorKind, FormInput, FormSettings, StoreKind } from '../../model/form.types';
 import type { Level, Variants } from '@/shared/lib/generator';
-import { FLAVORS, STORES } from '../../model/form.defaults';
+import { FLAVORS, STORES, UI_KITS } from '../../model/form.defaults';
+import type { UsageFlavor } from '../viewKit';
 import { fieldInfos, type FieldInfo } from './fields';
 
 export interface Names {
@@ -45,6 +46,8 @@ export interface Ctx {
   level: Level;
   flavor: FlavorKind;
   store: StoreKind;
+  /** 화면 예시 부품 (UI 키트) — 기본 sharedUI */
+  kit: UsageFlavor;
   spec: Spec;
   kind: FormInput['kind'];
   /** 입력칸이 없는 검색 조건 → 목록 화면 (화면 상태 = 고른 행) */
@@ -109,6 +112,7 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
   const n = makeNames(input.name);
   const flavor = (FLAVORS.some((f) => f.value === variants.flavor) ? variants.flavor : FLAVORS[0].value) as FlavorKind;
   const store = (STORES.some((s) => s.value === variants.store) ? variants.store : STORES[0].value) as StoreKind;
+  const kit = (UI_KITS.some((k) => k.value === variants.kit) ? variants.kit : UI_KITS[0].value) as UsageFlavor;
   const domain = spec.domain;
   const fill = (p: string) => p.replace(/\{domain\}/g, domain);
   const rule = structureOf(structure ?? loadStructure());
@@ -123,6 +127,7 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
     level,
     flavor,
     store,
+    kit,
     spec,
     kind: input.kind,
     list: input.kind === 'search' && fieldInfos(input).length === 0,

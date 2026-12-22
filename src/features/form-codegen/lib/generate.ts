@@ -7,6 +7,7 @@ import { hookBody, hookLibImports, hookModelNames } from './genHook';
 import { modelBody, modelImports } from './genModel';
 import { storeFiles } from './genStore';
 import { viewParts } from './core';
+import { sharedUiImports } from '@/entities/api';
 import { generateList, listInfo } from './genList';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });
@@ -34,7 +35,7 @@ function warningsOf(c: Ctx): string[] {
 
 function level1(c: Ctx): OutputFile[] {
   const hookLib = hookLibImports(c);
-  const view = viewParts(c);
+  const view = viewParts(c, undefined, { kit: c.kit });
   const rq = c.kind === 'search' ? ["import { useQuery } from '@tanstack/react-query';"] : [];
   return [
     file(c.files.view, [
@@ -43,6 +44,7 @@ function level1(c: Ctx): OutputFile[] {
       ...reactImport([...hookLib.react, ...view.react], hookLib.reactTypes),
       ...hookLib.lines,
       ...rq,
+      ...sharedUiImports(view.shared, c.settings.sharedUiPath),
       ...modelImports(c),
       `import { ${c.spec.fnName} } from '${c.apiFrom(c.files.view)}';`,
       '',
@@ -69,12 +71,13 @@ function split(c: Ctx): OutputFile[] {
     ...hookBody(c),
   ]);
   const st = storeFiles(c);
-  const view = viewParts(c, st.provider);
+  const view = viewParts(c, st.provider, { kit: c.kit });
   const viewModel = c.kind === 'search' ? named([n.toArgs, ...(c.level >= 3 ? [n.toValues] : [])], [n.data], c.imp(c.files.view, c.files.model)) : [];
   const viewFile = file(c.files.view, [
     `'use client';`,
     '',
     ...reactImport(view.react, []),
+    ...sharedUiImports(view.shared, c.settings.sharedUiPath),
     ...(c.kind === 'search' ? [`import { ${c.spec.hookName} } from '${c.hookFrom(c.files.view)}';`] : []),
     `import { ${n.hook} } from '${c.imp(c.files.view, c.files.hook)}';`,
     ...viewModel,

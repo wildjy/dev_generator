@@ -6,6 +6,7 @@ import { at, type FieldInfo, isIdent } from './fields';
 import { ind, jsxText, responseView } from '../respView';
 import type { UsageFlavor } from '../viewKit';
 import { type Ctx, gateProps } from './ctx';
+import { CONTROL_HEIGHT, CONTROL_MIN_HEIGHT } from '@/shared/ui/sharedUI/common/controlSize';
 
 const q = (s: string) => `'${s.replace(/'/g, "\\'")}'`;
 /** JSX 속성 값 */
@@ -105,6 +106,7 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
 
 /**
  * sharedUI 입력칸 — Field(제목 + 칸) 안에 TextInput · TextArea · Select · Radio · CheckBox.
+ * 크기: 한 줄 부품(Button · TextInput · Select)은 모두 size="sm", 체크박스 · 라디오 줄도 같은 높이(CONTROL_HEIGHT.sm) — 검색 줄에서 버튼과 높이가 맞는다.
  * react-hook-form 은 register 를 그대로 펼친다 (React 19 — 부품이 ref 를 input 에 넘김).
  */
 function sharedField(
@@ -117,7 +119,7 @@ function sharedField(
   if (control === 'checkbox') {
     use('CheckBox');
     const box = `<CheckBox label=${attr(o.title)} ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`;
-    return o.inRow ? field([`  <span className="flex h-9 items-center">`, `    ${box}`, `  </span>`], o.title) : [box];
+    return o.inRow ? field([`  <span className="flex ${CONTROL_HEIGHT.sm} items-center">`, `    ${box}`, `  </span>`], o.title) : [box];
   }
   if (control === 'radio' || control === 'checks') {
     use(control === 'radio' ? 'Radio' : 'CheckBox');
@@ -126,12 +128,12 @@ function sharedField(
         ? `    <Radio size="sm" value=${attr(x)} label=${attr(x)} ${rhf ? reg : `name=${attr(key)} checked={${v} === ${q(x)}} onChange={() => setField(${q(key)}, ${q(x)})}`} />`
         : `    <CheckBox value=${attr(x)} label=${attr(x)} ${rhf ? reg : `checked={${v}.includes(${q(x)})} ${set(`e.target.checked ? [...${v}, ${q(x)}] : ${v}.filter((x) => x !== ${q(x)})`)}`} />`,
     );
-    return field([`  <div role="group" aria-label=${attr(o.title)} className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">`, ...each, `  </div>`]);
+    return field([`  <div role="group" aria-label=${attr(o.title)} className="flex ${CONTROL_MIN_HEIGHT.sm} flex-wrap items-center gap-x-4 gap-y-1">`, ...each, `  </div>`]);
   }
   if (control === 'select') {
     use('Select');
     const options = `[${opts.map((x) => `{ value: ${q(x)}, label: ${q(x)} }`).join(', ')}]`;
-    return field([`  <Select label="선택" options={${options}} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} />`]);
+    return field([`  <Select size="sm" label="선택" options={${options}} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} />`]);
   }
   if (control === 'textarea') {
     use('TextArea');

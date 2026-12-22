@@ -312,6 +312,22 @@ let checks = 0;
   const f2 = find(/입력 │ 상품 등록/, 2, 'sharedui', /CreateProductForm\.tsx$/);
   has('상품 등록: sharedUI 입력 부품 (TextInput · TextArea · Radio · CheckBox · 날짜)', ['<TextInput', '<TextArea', '<Radio', '<CheckBox', 'type="date"', '<Button type="submit"'].every((t) => f2.includes(t)));
   has('상품 등록: Select 는 기본 내보내기로 가져옴', !/\{ Select \}/.test(find(/2단계 │ 입력 폼 │ 상품 등록/, 2, 'sharedui', /\.tsx$/)));
+  // 크기 맞춤 — 한 줄 조작 부품은 같은 높이 (sharedUI: Button · TextInput · Select 모두 size, Button 은 sm · 글자 버튼 xs / Tailwind: 입력칸 · 선택 상자 h-9)
+  const sizeBad = [];
+  for (const c of cases) {
+    for (const f of c.files.filter((x) => x.path.endsWith('.tsx'))) {
+      for (const m of f.code.matchAll(/<(Button|TextInput|Select|input|select)\b/g)) {
+        const rest = f.code.slice(m.index);
+        const end = Math.min(...['>\n', '/>'].map((t) => rest.indexOf(t)).filter((i) => i >= 0));
+        const tag = rest.slice(0, end);
+        const size = tag.match(/\bsize="(\w+)"/)?.[1];
+        const bad =
+          m[1] === 'Button' ? !['sm', 'xs'].includes(size) : m[1] === 'TextInput' || m[1] === 'Select' ? size !== 'sm' : !/type="(checkbox|radio)"/.test(tag) && !/\bh-9\b/.test(tag);
+        if (bad) sizeBad.push(`${c.name} │ ${f.path.split('/').pop()} │ ${tag.replace(/\s+/g, ' ').slice(0, 80)}`);
+      }
+    }
+  }
+  has(`크기 맞춤: 버튼 · 입력칸 · 선택 상자 높이가 같음${sizeBad.length ? ` — ${sizeBad.length}곳 어긋남: ${sizeBad.slice(0, 3).join(' / ')}` : ''}`, sizeBad.length === 0);
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
   has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
 }

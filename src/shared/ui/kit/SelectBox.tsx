@@ -31,7 +31,7 @@ export function SelectBox<T extends string>({
       label={placeholder ?? '선택'}
       disabled={disabled}
       options={options}
-      addClass={cn('select-arrow w-full md:w-full h-10 px-3 py-0 pr-8 text-sm leading-10 border-gray-300 bg-white', addClass)}
+      addClass={cn('w-full md:w-full h-10 px-3 py-0 pr-8 text-sm leading-10 border-gray-300 bg-white', addClass)}
       onChange={(e: ChangeEvent<HTMLSelectElement>) => {
         if (e.target.value !== '' || placeholder) onChange(e.target.value as T);
       }}

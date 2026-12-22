@@ -123,10 +123,12 @@ for (const rule of STRUCTURES) {
       const api = generateApi(it.input.api, settings, level);
       // FSD(기본)는 폼 방식 전부, 나머지 구조는 레벨마다 하나씩 번갈아 (import 경로 · 파일 위치 검사가 목적)
       for (const flavor of rule.id === 'fsd' ? flavors : [flavors[level % flavors.length]]) {
-        for (const store of level === 1 ? ['query'] : STORES.map((s) => s.value)) {
+        for (const [si, store] of (level === 1 ? ['query'] : STORES.map((s) => s.value)).entries()) {
+          // UI 키트는 조합마다 번갈아 (sharedUI · Tailwind 둘 다 타입 검사 — 조합 수는 그대로)
+          const kit = ['sharedui', 'tailwind'][(level + si + n) % 2];
           const dir = join(out, 'cases', `f${String(n++).padStart(4, '0')}`);
-          const res = generateForm(it.input, formSettings, level, { flavor, store }, rule.id);
-          const name = `${rule.id} │ ${it.name} / L${level} / ${flavor}${level > 1 ? ` / ${store}` : ''}`;
+          const res = generateForm(it.input, formSettings, level, { flavor, store, kit }, rule.id);
+          const name = `${rule.id} │ ${it.name} / L${level} / ${flavor}${level > 1 ? ` / ${store}` : ''} / ${kit}`;
           const all = [...api.files, ...res.files];
           const paths = new Set(api.files.map((f) => f.path));
           for (const f of res.files) if (paths.has(f.path)) fails.push(`${name}: 1단계 파일과 경로가 겹침 — ${f.path}`);
@@ -156,7 +158,7 @@ write(
         types: ['node', 'react'],
         typeRoots: [join(root, 'node_modules/@types')],
         baseUrl: '.',
-        paths: { '@/shared/api': ['cases/shared/api/index.ts'] },
+        paths: { '@/shared/api': ['cases/shared/api/index.ts'], '@/shared/ui/sharedUI/*': [join(root, 'src/shared/ui/sharedUI/*')], 'next/link': [join(root, 'src/shared/lib/next-link.tsx')] },
       },
       include: ['cases/**/*', 'stubs/*.d.ts'],
     },
@@ -165,10 +167,10 @@ write(
   ),
 );
 
-console.log(`   · 상태 · 폼: 예시 ${inputs.length}개 × 레벨 · 폼 방식 · 화면 상태 × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
+console.log(`   · 상태 · 폼: 예시 ${inputs.length}개 × 레벨 · 폼 방식 · 화면 상태 · UI 키트 × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
 try {
   execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
-  console.log('   ✔ 상태 · 폼 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · react-hook-form · zod · Redux Toolkit · zustand · Next.js 타입).');
+  console.log('   ✔ 상태 · 폼 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · react-hook-form · zod · Redux Toolkit · zustand · Next.js · sharedUI 타입).');
 } catch {
   console.error(`   ✘ 상태 · 폼 생성 코드에 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
   process.exit(1);

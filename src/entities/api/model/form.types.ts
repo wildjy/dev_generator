@@ -73,4 +73,6 @@ export interface FormSettings {
   serverErrorsKey: string;
   serverFieldKey: string;
   serverMessageKey: string;
+  /** UI 키트 sharedUI 일 때 부품을 가져올 경로 */
+  sharedUiPath: string;
 }

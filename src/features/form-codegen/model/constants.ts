@@ -1,5 +1,5 @@
 import type { Level, LevelInfo, VariantGroup } from '@/shared/lib/generator';
-import { CONTROL_OPTIONS, FLAVORS, PARAM_TYPE_OPTIONS, STORES, type FlavorKind, type StoreKind } from '@/entities/api';
+import { CONTROL_OPTIONS, FLAVORS, PARAM_TYPE_OPTIONS, STORES, UI_KITS, type FlavorKind, type StoreKind } from '@/entities/api';
 import type { Control, FieldType, FormKind } from './form';
 
 /** 폼 방식 · 화면 상태 선택지 — 공통(entities/api, 3단계 입력 · 검색 화면도 씀) */
@@ -7,6 +7,7 @@ export { type FlavorKind, type StoreKind, FLAVORS, STORES };
 
 export const FORM_VARIANTS: VariantGroup[] = [
   { key: 'flavor', label: '폼 방식', options: FLAVORS },
+  { key: 'kit', label: 'UI 키트', options: UI_KITS },
   { key: 'store', label: '화면 상태', options: STORES, levels: [2, 3, 4, 5], hiddenNote: 'L1 은 한 파일 안의 useState 로 둡니다. L2 부터 화면 상태(검색 조건 · 열림 등)를 고른 방식의 파일로 나눕니다.' },
 ];
 

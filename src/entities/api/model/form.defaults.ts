@@ -1,4 +1,5 @@
 import type { Control, FlavorKind, FormField, FormInput, FormSettings, StoreKind } from './form.types';
+import type { UsageFlavor } from '../lib/viewKit';
 
 let seq = 0;
 export const newFieldId = () => `f${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -36,7 +37,14 @@ export const defaultFormSettings = (): FormSettings => ({
   serverErrorsKey: 'errors',
   serverFieldKey: 'field',
   serverMessageKey: 'message',
+  sharedUiPath: '@/shared/ui/sharedUI',
 });
+
+/** 화면 부품(UI 키트) 선택지 — 2단계 화면 예시 · 3단계 화면이 같이 쓴다 (같은 키트면 같은 부품 · 같은 모양) */
+export const UI_KITS: { value: UsageFlavor; label: string }[] = [
+  { value: 'sharedui', label: 'sharedUI' },
+  { value: 'tailwind', label: 'Tailwind' },
+];
 
 export const FLAVORS: { value: FlavorKind; label: string }[] = [
   { value: 'state', label: '직접 useState' },

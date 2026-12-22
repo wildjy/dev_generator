@@ -2,6 +2,7 @@
 // import { useId } from 'react';
 import { cn } from "../common/cn";
 import { cva, VariantProps } from "class-variance-authority";
+import { CONTROL_HEIGHT } from "../common/controlSize";
 import { InputHTMLAttributes, FC } from "react";
 
 const InputVariants = cva(
@@ -11,7 +12,7 @@ const InputVariants = cva(
       size: {
         base: 'px-7 py-5',
         sm: `input-sm..
-        px-2 h-[1.375rem] sm:h-[1.875rem] md:h-[2.5rem] lg:h-[2.375rem]
+        px-2 ${CONTROL_HEIGHT.sm}
         text-2xs sm:text-s md:text-base lg:text-s rounded md:rounded-lg`,
         md: 'input-sm..',
         lg: 'input-lg..',

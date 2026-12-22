@@ -10,6 +10,8 @@
 - **push 는 사용자 승인 후에만** (`main`). 로컬 백업 브랜치는 push 금지.
 - **공통 요소 먼저 · 중복 만들지 않기**: UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 공통 요소(`@/shared/ui` — 범용 `sharedUI` · 이 도구 전용 `kit`, `@/shared/lib` · `@/shared/config` · `@/shared/api`, 각 슬라이스 공개 API)에 같은 기능 · 형태가 있는지 먼저 찾아 그대로 쓴다. 없으면 한 화면 전용으로 만들지 말고 공통 자리(FSD 상 가장 낮은 알맞은 계층, 보통 `shared`)에 만들어 여러 곳이 같이 쓰게 한다 (예: API 고르기 드롭다운 `ApiSelect`). 같은 것을 두 곳에서 따로 만들었으면 합친다.
 - **공통 UI 모양은 cva 변형으로**: 공통 컴포넌트의 크기 · 색 · 상태는 `class-variance-authority` 의 `cva` 로 변형(`xxxVariants`)을 만들고 `VariantProps` 로 속성 타입을 잡는다. 화면 파일에서 같은 클래스 묶음을 다시 적지 않는다.
+- **생성 코드의 같은 UI 는 한 곳에서**: 단계가 달라도 같은 UI(입력칸 · 선택 상자 · 버튼 · 검색 줄 등)는 이미 있는 생성 함수(예: `entities/api` 의 `formViewParts` · `viewKit`)와 공통 선택지(`UI_KITS` · `FLAVORS` · `STORES`)를 그대로 써서 만든다. 단계마다 따로 마크업을 새로 쓰지 않는다 — 같은 키트면 2단계 · 3단계 화면이 같은 부품 · 같은 모양이어야 한다.
+- **UI 크기 맞추기**: 한 줄에 놓이는 조작 부품(버튼 · 입력칸 · 선택 상자 · 체크 줄)은 높이를 같게 만든다 — sharedUI 는 같은 `size`(생성 코드는 `sm`, 높이는 `sharedUI/common/controlSize` 의 `CONTROL_HEIGHT`), Tailwind 생성 코드는 `h-9`. 생성기에 부품을 더하면 크기도 함께 정하고, `npm run verify:component` 의 "크기 맞춤" 검사를 통과시킨다.
 - **모바일 = md(768px) 미만**: 화면 너비로 나누는 클래스는 `md:` (기본 = 모바일, `md:` = 태블릿 · PC), JS 는 `MOBILE_QUERY`. `sm:`(480px)은 sharedUI 크기 되돌리기에만 쓴다.
 - **FSD 구조** (app › pages › widgets › features › entities › shared): 아래 계층만 import, 다른 슬라이스는 공개 API(`index.ts`)로만. `npm run check:fsd` 로 검사.
 - 생성 규칙 · 변환기를 바꾸면 `npm run verify`, 화면을 바꾸면 라이트 · 다크로 브라우저 확인 — 수치 점검(가로 넘침 · 콘솔 오류 · 요소 개수)을 먼저 하고, 모양을 꼭 봐야 하는 곳만 1~2장 찍어 본다.

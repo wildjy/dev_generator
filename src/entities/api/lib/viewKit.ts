@@ -4,6 +4,7 @@
  * 클래스 이름은 반드시 통째로 적는다 (Tailwind 가 이 파일에서 클래스를 찾아 앱 CSS 에 넣는다 → 미리보기에서도 같은 모양).
  */
 import type { Field } from '../model/shape';
+import { CONTROL_HEIGHT } from '@/shared/ui/sharedUI/common/controlSize';
 import { cardFields, jsxText } from './respView';
 
 export type UsageFlavor = 'tailwind' | 'sharedui';
@@ -82,7 +83,7 @@ export function tailwindKit(): Kit {
       '{hasNextPage ? (',
       '  <button',
       '    type="button"',
-      '    className="self-center rounded-lg border border-gray-300 px-4 py-2 text-sm disabled:opacity-50"',
+      '    className="h-9 self-center rounded-lg border border-gray-300 px-4 text-sm disabled:opacity-50"',
       '    onClick={() => fetchNextPage()}',
       '    disabled={isFetchingNextPage}',
       '  >',
@@ -95,7 +96,7 @@ export function tailwindKit(): Kit {
     input: (label, type, value, onChange) => [
       '<label className="flex flex-col gap-1 text-sm">',
       `  <span className="text-gray-500">${jsxText(label)}</span>`,
-      `  <input type="${type}" className="rounded-lg border border-gray-300 px-3 py-2" value={${value}} onChange={(e) => ${onChange}} />`,
+      `  <input type="${type}" className="h-9 rounded-lg border border-gray-300 px-3" value={${value}} onChange={(e) => ${onChange}} />`,
       '</label>',
     ],
     checkbox: (label, checked, onChange) => [
@@ -107,14 +108,14 @@ export function tailwindKit(): Kit {
     select: (label, value, options, blank, onChange) => [
       '<label className="flex flex-col gap-1 text-sm">',
       `  <span className="text-gray-500">${jsxText(label)}</span>`,
-      `  <select className="rounded-lg border border-gray-300 px-3 py-2" value={${value}} onChange={(e) => ${onChange}}>`,
+      `  <select className="h-9 rounded-lg border border-gray-300 px-3" value={${value}} onChange={(e) => ${onChange}}>`,
       ...(blank ? ['    <option value="">(선택 안 함)</option>'] : []),
       ...options.map((o) => `    <option value="${o.replace(/"/g, '&quot;')}">${jsxText(o)}</option>`),
       '  </select>',
       '</label>',
     ],
     submit: (label) => [
-      '<button type="submit" className="self-start rounded-lg bg-blue-800 px-5 py-2 text-sm text-white disabled:opacity-50" disabled={isPending}>',
+      '<button type="submit" className="h-9 self-start rounded-lg bg-blue-800 px-5 text-sm text-white disabled:opacity-50" disabled={isPending}>',
       `  {isPending ? '처리 중…' : '${label}'}`,
       '</button>',
     ],
@@ -135,11 +136,11 @@ export function tailwindKit(): Kit {
     ],
     pagination: (current, total, go) => [
       '<nav className="flex items-center justify-center gap-3 text-sm" aria-label="페이지">',
-      `  <button type="button" className="rounded-lg border border-gray-300 px-3 py-1.5 disabled:opacity-50" disabled={${current} <= 1} onClick={() => ${go(`${current} - 1`)}}>`,
+      `  <button type="button" className="h-9 rounded-lg border border-gray-300 px-3 disabled:opacity-50" disabled={${current} <= 1} onClick={() => ${go(`${current} - 1`)}}>`,
       '    이전',
       '  </button>',
       `  <span className="text-gray-500">{${current}} / {${total}}</span>`,
-      `  <button type="button" className="rounded-lg border border-gray-300 px-3 py-1.5 disabled:opacity-50" disabled={${current} >= ${total}} onClick={() => ${go(`${current} + 1`)}}>`,
+      `  <button type="button" className="h-9 rounded-lg border border-gray-300 px-3 disabled:opacity-50" disabled={${current} >= ${total}} onClick={() => ${go(`${current} + 1`)}}>`,
       '    다음',
       '  </button>',
       '</nav>',
@@ -213,7 +214,7 @@ export function sharedUiKit(): Kit {
     select: (label, value, options, blank, onChange) => [
       '<label className="flex flex-col gap-1 text-sm">',
       `  <span className="text-gray-500">${jsxText(label)}</span>`,
-      `  <select className="rounded-lg border border-gray-200 px-2 py-2" value={${value}} onChange={(e) => ${onChange}}>`,
+      `  <select className="${CONTROL_HEIGHT.sm} rounded md:rounded-lg border border-gray-200 px-2 text-2xs sm:text-xs md:text-base lg:text-sm" value={${value}} onChange={(e) => ${onChange}}>`,
       ...(blank ? ['    <option value="">(선택 안 함)</option>'] : []),
       ...options.map((o) => `    <option value="${o.replace(/"/g, '&quot;')}">${jsxText(o)}</option>`),
       '  </select>',

@@ -15,6 +15,9 @@ export function FormSettingsForm({ value: s, onChange }: { value: FormSettings; 
           ...(rule.id === 'flat' ? [] : ['평면 구조일 때만 아래에 1단계 import 경로 칸이 보입니다 (다른 구조는 파일 경로에서 계산).']),
         ]}
       />
+      <Field label="sharedUI 경로 (UI 키트 sharedUI)" hint="화면 예시가 이 폴더 아래 Button · TextInput · Select · Field 등을 가져옵니다 (3단계 UI 컴포넌트와 같은 부품)">
+        <Input mono value={s.sharedUiPath} onChange={(e) => set('sharedUiPath', e.target.value)} placeholder="@/shared/ui/sharedUI" />
+      </Field>
       {rule.id === 'flat' && (
         <>
           <Field label="변경 훅 import 경로 (입력 폼, model/ 기준)" hint="{domain} 은 도메인명으로 치환 — 1단계 queries/{domain}.mutations">

@@ -1,3 +1,4 @@
+import { UI_KITS } from '@/entities/api';
 import type { Level, LevelInfo, VariantGroup } from '@/shared/lib/generator';
 
 export type KitKind = 'sharedui' | 'tailwind';
@@ -7,10 +8,8 @@ export const COMPONENT_VARIANTS: VariantGroup[] = [
   {
     key: 'kit',
     label: 'UI 키트',
-    options: [
-      { value: 'sharedui', label: 'sharedUI' },
-      { value: 'tailwind', label: 'Tailwind' },
-    ],
+    // 2단계 상태 · 폼과 같은 선택지 (같은 키트 = 같은 부품)
+    options: UI_KITS,
   },
   {
     key: 'shape',

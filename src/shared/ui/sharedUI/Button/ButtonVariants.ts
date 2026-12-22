@@ -1,20 +1,21 @@
 import { cva } from 'class-variance-authority';
+import { CONTROL_HEIGHT } from '../common/controlSize';
 
 export const ButtonVariants = cva(
   'w-1/2 md:w-auto grow md:grow-0 inline-flex items-center justify-center leading-none border border-transparent rounded-lg sm:rounded-lg md:rounded-lg',
   {
     variants: {
       size: {
-        auto: `grow-0 px-4 w-auto h-[1.75rem] sm:h-8 md:h-[2.5rem] lg:h-[2.375rem]
+        auto: `grow-0 px-4 w-auto ${CONTROL_HEIGHT.sm}
         text-2xs sm:text-xs md:text-base lg:text-sm leading-none
         rounded sm:rounded md:rounded`,
         xs: `w-auto px-2 min-w-[3rem] h-[1.5rem] sm:h-8 md:min-w-[4.25rem] md:h-[1.875rem] lg:h-7
         text-2xs sm:text-xs md:text-base lg:text-sm leading-none
         rounded sm:rounded md:rounded`,
-        sm: `w-auto min-w-[3.5rem] h-[1.75rem] sm:h-8 md:min-w-[6.25rem] md:h-[2.5rem] lg:h-[2.375rem]
+        sm: `w-auto min-w-[3.5rem] md:min-w-[6.25rem] ${CONTROL_HEIGHT.sm}
         text-2xs sm:text-xs md:text-base lg:text-sm leading-none
         rounded sm:rounded md:rounded`,
-        md: `min-w-[6.75rem] h-10 sm:h-11 md:min-w-[8.75rem] md:h-12
+        md: `min-w-[6.75rem] md:min-w-[8.75rem] ${CONTROL_HEIGHT.md}
         text-sm sm:text-base md:text-base leading-none`,
         lg: 'md:min-w-[10.625rem] h-[3rem] md:px-4 text-base leading-none lg:text-lg',
       },
