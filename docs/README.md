@@ -2,7 +2,7 @@
 
 사용법 요약은 루트 [README.md](../README.md), 여기는 **구조 · 규칙 · 결정 사항을 자세히** 적는 곳입니다.
 
-> 문서 기준 커밋: `da42221` (2026-12-22) — 이 커밋까지의 내용이 반영되어 있습니다.
+> 문서 기준 커밋: `625b7f6` (2026-12-22) — 이 커밋까지의 내용이 반영되어 있습니다.
 > 작업 후에는 [문서 갱신 규칙](#문서-갱신-규칙)대로 이 값과 해당 문서를 함께 고칩니다.
 
 | 문서 | 내용 |
@@ -16,7 +16,7 @@
 | [testing.md](testing.md) | `npm run verify`(FSD 규칙 · 주소 해석 · 타입 · 실행 검사 · 상태 · 폼), API 테스트 페이지, 브라우저 점검 방법 |
 | [decisions.md](decisions.md) | 정해진 방향 · 제약 (공개 저장소, sharedUI, 오프라인 …) |
 | [changelog.md](changelog.md) | 커밋 단위 변경 이력 |
-| [next-steps.md](next-steps.md) | **다음 작업 (이어서 할 일)** — 3단계 3-B · 3-C, 그 뒤 순서 |
+| [next-steps.md](next-steps.md) | **다음 작업 (이어서 할 일)** — 3단계 3-C, 그 뒤 순서 |
 | [roadmap.md](roadmap.md) | 남은 일 · 알려진 한계 |
 | [conditional-branch-patterns.md](conditional-branch-patterns.md) | 조건 분기 · 예외 처리 패턴 조사 (원본 그대로) — 자동화 단계 참고 자료 |
 

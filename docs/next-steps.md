@@ -1,10 +1,11 @@
 # 다음 작업 (이어서 할 일)
 
-> 기록: 2026-12-22 · 기준 커밋 `da42221`. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
+> 기록: 2026-12-22 · 기준 커밋 `625b7f6`. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
 > 작업 규칙은 `CLAUDE.md` · `.claude/skills/dev-generator/SKILL.md` (한국어로만, push 는 승인 후, FSD, 작업 뒤 문서 갱신).
 
 ## 지금까지 (최근 마친 것)
 
+- **3단계 UI 컴포넌트 3-B 완료** (`625b7f6`): 입력 화면(변경 API) · 목록 위 검색 조건 — 2단계 폼 바탕을 `entities/api/lib/form` 으로 내려 2 · 3단계가 같이 씀.
 - **3단계 UI 컴포넌트 3-A 완료** (`da42221`): API 응답 분석(`entities/api/lib/uiPlan.ts`) → 목록 · 상세 화면 생성기 `features/component-codegen`. 자세히 [component-generator.md](component-generator.md).
 - **설명서 반영** (`a4e1b69`): 대기 항목 없음.
 - **D단계 완료** (`c0c8535`): 처음 열 때 폴더 구조 고르기 창, 헤더 "구조" 버튼 · 단계 칩 · 1단계 ⚙ 이 공통 값(`project:structure`, `shared/lib/project`)을 읽고 쓴다.
@@ -14,7 +15,6 @@
 
 ## 1. 남은 메뉴 — [roadmap.md](roadmap.md)
 
-- **3-B 입력 · 검색 화면**: 2단계 폼 훅을 쓰는 sharedUI 입력 화면, 검색 조건 바(분석기의 `search` 후보 — 검색어 → SearchBar, 선택지 → Select, 참거짓 → Toggle, 기간). 2단계 폼 모델(`FormInput` · `fieldInfos`)을 `entities` 로 내려야 3단계가 가져올 수 있다.
 - **3-C 미리 보기 · 정리**: 생성 화면을 목 서버로 그려 보기(`widgets/form-preview` 의 실행기를 넓혀 같이 쓰기), L5 뷰모델 경계값 spec, 같은 도메인 목록 · 상세의 표시 규칙 합치기.
 - 그 뒤 페이지 조립 → 목 데이터 · 테스트. 새 단계는 `.claude/skills/add-generator` 절차. 새 생성기도 경로는 `Generator.generate` 의 `project.structure` 로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact`.
 

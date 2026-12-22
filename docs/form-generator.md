@@ -1,9 +1,9 @@
 # 상태 · 폼 생성기 (2단계)
 
 1단계 "API 연동" 에 쌓은 API 를 가져와 **입력 폼**(변경 API) 또는 **검색 조건 폼**(조회 API)과 **화면 상태**를 만든다.
-코드: `src/features/form-codegen` (생성기 id `state-form`, 메뉴 id `state`).
+코드: `src/features/form-codegen` (생성기 id `state-form`, 메뉴 id `state`). 입력 모델 · 입력칸 정보 · 문맥 · 화면 코드 · 입력 검증은 3단계 UI 컴포넌트도 쓰므로 `src/entities/api` 의 폼 묶음(`model/form.types.ts` · `form.defaults.ts`, `lib/form/`)에 있다 — 2단계 안에서는 `lib/core.ts` 가 짧은 이름(`Ctx` · `makeCtx` …)으로 다시 내보낸다.
 
-## 입력 (`FormInput` — `model/types.ts`)
+## 입력 (`FormInput` — `entities/api/model/form.types.ts`)
 
 | 값 | 뜻 |
 |---|---|
@@ -14,14 +14,14 @@
 | `fixed` | 입력칸이 없는 본문 값(객체 배열 · 깊은 중첩) — 예시 JSON 을 요청 값에 그대로 넣고 경고 |
 | `resetAfterSubmit` | 저장 성공 후 입력을 기본값으로 |
 
-### API → 입력칸 (`lib/fromApi.ts` `formFromApi`)
+### API → 입력칸 (`entities/api/lib/form/fromApi.ts` `formFromApi`)
 
 - 파라미터(path · query · body 행) → 입력칸. `ParamRow.rules` · `enum` 을 규칙 · 선택지로.
 - 본문 예시(스키마) 필드 → 입력칸. 원시 값 · 원시 값 배열만. 필수이고 원시 값만 가진 객체는 한 단계 펼친다(`address.city`). 나머지는 `fixed`.
 - 값 타입으로 입력칸 종류를 고른다: boolean → 체크박스, 선택지 → 선택 상자(배열은 여러 개 체크), 숫자 → 숫자, 날짜 형식 → 날짜, 긴 글(`maxLength` > 200 · description 등) → 여러 줄, 배열 → 쉼표 목록.
 - `kind` 는 API 용도(`purpose`)로, `name` 은 함수명으로 (검색은 Get · Search 등을 떼고 `…Search`).
 
-### 입력 검증 (`lib/validate.ts`)
+### 입력 검증 (`entities/api/lib/form/validate.ts` `validateForm`)
 
 입력 폼은 변경 API, 검색 조건은 조회 API 만. 이름 영문 · 숫자, 입력칸 1개 이상 · 이름 중복 없음 · 중첩 한 단계. 본문이 배열인 API, 본문 필드가 쿼리 파라미터와 이름이 같은 API(`spec.bodyClash` — 한 입력칸 이름이 두 값을 가리킴)는 만들지 않는다. 경로와 같으면 경로 입력칸이 생성 함수와 같은 `currentXxx`(`formFromApi` 가 `spec.pathRenamed` 를 따름 — 예시 '카테고리 코드 변경'). `enabledBy` 가 있는 조회 API 는 아래 "enabled 조건 → 화면 props" 로 만든다.
 
@@ -51,7 +51,7 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 
 ## 폴더 구조 (1단계와 같은 구조)
 
-프레임 공통 폴더 구조(`project:structure`)를 따른다 — 작업 화면이 `generateForm(…, project.structure)` 로 넘기고, 주지 않으면 `loadStructure()` 를 읽는다. 출력 패널 "생성 파일" 위 칩 · 헤더 "구조" 버튼에서 바꾼다. 경로 규칙은 `shared/config/structure.ts` 의 `form` · `formSlice`(`formPathOf`), import 는 `shared/lib/modulePath` `importSpec` 이 경로에서 계산 (`lib/ctx.ts` 의 `files` · `imp` · `hookFrom` · `apiFrom`). 예: 상품 등록 폼(`createProduct`, 도메인 `product`).
+프레임 공통 폴더 구조(`project:structure`)를 따른다 — 작업 화면이 `generateForm(…, project.structure)` 로 넘기고, 주지 않으면 `loadStructure()` 를 읽는다. 출력 패널 "생성 파일" 위 칩 · 헤더 "구조" 버튼에서 바꾼다. 경로 규칙은 `shared/config/structure.ts` 의 `form` · `formSlice`(`formPathOf`), import 는 `shared/lib/modulePath` `importSpec` 이 경로에서 계산 (`entities/api/lib/form/ctx.ts` 의 `files` · `imp` · `hookFrom` · `apiFrom`). 예: 상품 등록 폼(`createProduct`, 도메인 `product`).
 
 | 구조 | 폼 모델 · 폼 훅 · 화면 상태 | 화면 | 공개 API | 1단계 훅 import |
 |---|---|---|---|---|
@@ -75,13 +75,13 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 | L2~3 검색 | `Parameters<typeof useXxx>` (위치 인자) |
 | L4+ 검색 | `Parameters<typeof useXxx>[0]` (Params 객체) |
 
-`to{Name}Args` 의 모양은 `lib/ctx.ts` `argShape` — L4+ 는 Params 객체에 본문 필드를 펼치고, L2~3 변경 훅의 인자가 하나면 그 값 그대로(`single`).
+`to{Name}Args` 의 모양은 `entities/api/lib/form/ctx.ts` `argShape` — L4+ 는 Params 객체에 본문 필드를 펼치고, L2~3 변경 훅의 인자가 하나면 그 값 그대로(`single`).
 
 ## enabled 조건 → 화면 props (조회 API 의 `enabledBy`)
 
 1단계 조회 훅에 enabled 조건 인자(`enabledBy` — 예: `accessToken`)가 있으면, 그 값은 입력칸이 아니라 로그인 상태 · 상위 화면에서 와야 한다. 생성기는 값을 어디서 가져올지 추측하지 않고 **화면이 props 로 받게** 한다 (`Ctx.gate` = `spec.enabledBy`, 검색 조건 · 목록 모드만).
 
-- 화면: `export interface {Name}ViewProps { accessToken: string }` → `{Name}View` · `…Inner`(Provider · Suspense 로 감쌀 때) · 검색 결과 `{Name}Result` 로 넘긴다 (`lib/ctx.ts` `gateProps`).
+- 화면: `export interface {Name}ViewProps { accessToken: string }` → `{Name}View` · `…Inner`(Provider · Suspense 로 감쌀 때) · 검색 결과 `{Name}Result` 로 넘긴다 (`entities/api/lib/form/ctx.ts` `gateProps`).
 - 훅 호출: L2~3 은 위치 인자라 `to{Name}Args(data, accessToken)` 가 1단계와 같은 자리(필수 인자 뒤 · 선택 인자 앞)에 끼운다 — `argShape` 의 `from: 'gate'`, `{Name}Args` 는 그대로 `Parameters<typeof useXxx>`. L4+ 는 `useXxx(to{Name}Args(data), accessToken)`. 목록 모드는 `useXxx(accessToken)`.
 - L1 (1단계 API 함수 + `useQuery`) 은 `enabled: !!accessToken` 을 직접 붙인다.
 - 미리 보기는 props 로 `'test'` 를 넘겨 그리고(`FormPreviewRuntime.props`) 그 사실을 안내 줄로 보여 준다.
@@ -122,7 +122,7 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 - Redux 방식은 store 를 만들어 Provider 로 감싼다 — `slice` 는 생성된 `app/store.ts` 의 `makeStore()`, `rtkQuery` 는 슬라이스로 `configureStore`. context 방식은 화면이 스스로 Provider 를 감싼다.
 - 목 서버 시나리오: 정상 · 느린 응답(1.5초) · 서버 검증 오류(400, 입력 폼만 — `createEnv` 의 `override` 로 설정의 키 이름대로 `{ errors: [{ field: 첫 입력칸, message }] }`) · 500 · 네트워크 오류.
 - 화면 아래 요청 기록(메서드 · 주소 · 상태 · 본문). 검색 L3 + `query` 방식은 주소 막대(이동 · ← 뒤로)로 URL 쿼리 동기화를 본다. L5 는 "화면 다시 열기"(임시 저장 복원), "처음부터"(sessionStorage 의 `draft:` · `last-search:` 도 지움).
-- 그리다 난 오류는 화면 안에 표시(오류 경계). Tailwind 클래스는 `genView.ts` 의 문자열에 있어 앱 CSS 에 포함된다.
+- 그리다 난 오류는 화면 안에 표시(오류 경계). Tailwind 클래스는 `entities/api/lib/form/view.ts` 의 문자열에 있어 앱 CSS 에 포함된다.
 
 ## 입력 화면 (`ui/FormInputForm.tsx`)
 

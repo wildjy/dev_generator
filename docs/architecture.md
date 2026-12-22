@@ -252,7 +252,9 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 값 타입 · 위치 선택지 `PARAM_TYPE_OPTIONS` · `paramInOptions(method)` | `entities/api/model/constants.ts` | API 연동 파라미터 표 · 상태 · 폼 입력칸 |
 | 저장소 읽기 · 쓰기 `loadApiStack` · `loadApiInput` · `loadApiSettings` · `patchApiSettings` · `save…` (기본값 합치기 포함) | `entities/api/model/store.ts` | API 테스트 · Swagger 연결 · 상태 · 폼 · 미리 보기 |
 | 생성 화면 부품 (로딩 · 오류 · 배지 · 페이지 넘김 — sharedUI / Tailwind) `kitOf` · `sharedUiImports` | `entities/api/lib/viewKit.ts` | API 테스트 실사용 화면 · UI 컴포넌트 |
-| 화면 분석 `analyzeScreen` · 필드 역할 `roleOf` · 설계표 맞추기 `mergeColumns` | `entities/api/lib/uiPlan.ts` | UI 컴포넌트 (3-B 입력 · 검색 화면도 쓸 예정) |
+| 화면 분석 `analyzeScreen` · 필드 역할 `roleOf` · 설계표 맞추기 `mergeColumns` · 페이지 · 정렬 파라미터 `isPagingParam` | `entities/api/lib/uiPlan.ts` | UI 컴포넌트 |
+| 폼 바탕 — 입력 모델 `FormInput` · `formFromApi` · 입력칸 정보 `fieldInfos` · 문맥 `makeFormCtx` · 화면 코드 `formViewParts`(Tailwind / sharedUI) · 입력 검증 `validateForm` · `FLAVORS` · `STORES` · `CONTROL_OPTIONS` | `entities/api/model/form.*.ts` · `entities/api/lib/form/` | 상태 · 폼(2단계, 안에서는 `lib/core.ts` 의 짧은 이름) · UI 컴포넌트 입력 · 검색 화면 |
+| 생성기 id `API_QUERY_ID` · `STATE_FORM_ID` · 저장 키 `workspaceKeys` | `shared/config/storage.ts` | 단계 사이 이어받기 (3단계가 2단계 입력 · 출력 방식을 읽음) |
 
 ### 아이콘 목록 (`ICON` — 24×24, 글자색 따름)
 
