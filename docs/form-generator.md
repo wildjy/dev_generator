@@ -114,11 +114,11 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 - 필수가 아닌 입력칸은 비우면 요청에서 뺀다(`undefined`), nullable 이면 `null`. 체크박스(boolean)는 늘 true / false.
 - zod 는 입력칸 글자를 `transform` · `pipe` 로 숫자 · 배열로 바꾼다. 배열 원소 검사(숫자 아님 · 선택지 밖)는 배열 칸 하나의 오류로 낸다 — 원소 경로(`statuses.0`)에 붙으면 화면의 `errors.statuses` 에 안 나온다.
 
-## 미리 보기 (`widgets/form-preview`)
+## 미리 보기 (`widgets/screen-preview`)
 
 출력 패널의 **보기 › 미리 보기** — 생성된 `ui/{Name}View.tsx` 를 브라우저에서 실제로 그린다. 생성기의 `Preview` 로 `app/registry.ts` 에서 끼운다(위젯이 `api-test` 실행기 · `api-codegen` 생성기 · `form-codegen` 을 함께 쓰므로).
 
-- `model/buildFormPreview.ts`: 같은 레벨의 1단계 코드(`generateApi`, "API 연동" 의 프로젝트 설정) + 상태 · 폼 코드를 `makeLoader`(sucrase)로 모듈처럼 불러온다. 외부 모듈 — react · @tanstack/react-query · ky · zod · react-hook-form · @hookform/resolvers/zod · @reduxjs/toolkit · react-redux · zustand 는 앱에 든 진짜, `next/navigation` 은 흉내(`model/navigation.ts`), apiClient 는 목 서버로 가는 ky (`createEnv`).
+- `model/runtime.ts` (UI 컴포넌트 미리 보기와 같이 씀) · `model/buildFormPreview.ts`: 같은 레벨의 1단계 코드(`generateApi`, "API 연동" 의 프로젝트 설정) + 상태 · 폼 코드를 `makeLoader`(sucrase)로 모듈처럼 불러온다. 외부 모듈 — react · @tanstack/react-query · ky · zod · react-hook-form · @hookform/resolvers/zod · @reduxjs/toolkit · react-redux · zustand 는 앱에 든 진짜, `next/navigation` 은 흉내(`model/navigation.ts`), apiClient 는 목 서버로 가는 ky (`createEnv`).
 - Redux 방식은 store 를 만들어 Provider 로 감싼다 — `slice` 는 생성된 `app/store.ts` 의 `makeStore()`, `rtkQuery` 는 슬라이스로 `configureStore`. context 방식은 화면이 스스로 Provider 를 감싼다.
 - 목 서버 시나리오: 정상 · 느린 응답(1.5초) · 서버 검증 오류(400, 입력 폼만 — `createEnv` 의 `override` 로 설정의 키 이름대로 `{ errors: [{ field: 첫 입력칸, message }] }`) · 500 · 네트워크 오류.
 - 화면 아래 요청 기록(메서드 · 주소 · 상태 · 본문). 검색 L3 + `query` 방식은 주소 막대(이동 · ← 뒤로)로 URL 쿼리 동기화를 본다. L5 는 "화면 다시 열기"(임시 저장 복원), "처음부터"(sessionStorage 의 `draft:` · `last-search:` 도 지움).

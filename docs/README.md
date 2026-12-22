@@ -2,7 +2,7 @@
 
 사용법 요약은 루트 [README.md](../README.md), 여기는 **구조 · 규칙 · 결정 사항을 자세히** 적는 곳입니다.
 
-> 문서 기준 커밋: `625b7f6` (2026-12-22) — 이 커밋까지의 내용이 반영되어 있습니다.
+> 문서 기준 커밋: `e0ec903` (2026-12-22) — 이 커밋까지의 내용이 반영되어 있습니다.
 > 작업 후에는 [문서 갱신 규칙](#문서-갱신-규칙)대로 이 값과 해당 문서를 함께 고칩니다.
 
 | 문서 | 내용 |
@@ -11,6 +11,7 @@
 | [api-generator.md](api-generator.md) | API 연동 생성기: 입력 모델, URL · curl 해석, 레벨별 출력, 쌓기 규칙, 타입 생성 |
 | [form-generator.md](form-generator.md) | 상태 · 폼 생성기(2단계): API → 입력칸, 폼 방식 · 화면 상태 탭, 레벨별 출력, 검증 규칙, verify-form |
 | [component-generator.md](component-generator.md) | UI 컴포넌트 생성기(3단계): API 응답 분석 규칙 · 필드 역할, 화면 설계표, 레벨별 출력, 폴더 경로, verify-component |
+| [ui-component-stage3.md](ui-component-stage3.md) | 3단계 전체 설명 (3-A · 3-B · 3-C): 흐름 · 분석기 · 레벨 · 입력 · 검색 · 미리 보기 · L5 경계값 점검 · 파일 지도 · 한계와 수정 후보 |
 | [api-patterns.md](api-patterns.md) | **팀용 API 코드 패턴 가이드** — 레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리 예제 (앱 메뉴 › 안내와 같은 내용, `npm run docs:patterns` 로 생성) |
 | [swagger-gate.md](swagger-gate.md) | 게이트(로컬 중계 서버)와 Swagger → 입력값 변환 규칙 |
 | [testing.md](testing.md) | `npm run verify`(FSD 규칙 · 주소 해석 · 타입 · 실행 검사 · 상태 · 폼), API 테스트 페이지, 브라우저 점검 방법 |

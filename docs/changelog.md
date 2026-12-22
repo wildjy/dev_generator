@@ -2,6 +2,16 @@
 
 새 항목은 **맨 위**에 추가한다. 형식: `## 날짜 · 커밋 — 제목` 아래에 무엇을 · 왜 · 검증. 앱 설명서는 요청 때만 — 평소엔 `설명서 반영 대기:` 한 줄.
 
+## 2026-12-22 · `e0ec903` — UI 컴포넌트(3단계) 3-C: 생성 화면 미리 보기 · L5 경계값 점검
+
+- 왜 (사용자 요청): 3단계 계획 3-C — 생성 화면을 실제로 그려 보고, L5 뷰모델 경계값을 점검한다. 3단계 전체 설명 [ui-component-stage3.md](ui-component-stage3.md) 새로.
+- 미리 보기: `widgets/form-preview` → `widgets/screen-preview` (상태 · 폼과 같이 씀). 공통 실행 준비 `model/runtime.ts` `buildRuntime`, `ComponentPreview` — 입력 · 검색 화면은 2단계 코드를 같은 출력 방식으로 함께 만들어 그림. props 는 `previewProps`, 시나리오 정상 · 느림 · 500 · 네트워크(입력 화면은 서버 검증 오류도). 오류 경계 · 요청 기록은 `ui/parts.tsx`.
+- 공통으로 내림: sharedUI 실행 모듈 표 `sharedUiExternals` (`features/api-test/lib/sharedModules.ts`, 입력 부품 추가), `exampleFromShape` → `entities/api/lib/example.ts`. 분석 결과에 `source`(행 · 응답 구조).
+- L5 목록 · 상세에 `{화면}.view.check.ts` — 경계 경우를 돌려 깨진 화면 값을 모으는 `check…()`. 처음 돌려서 구조를 모르는 필드가 "[object Object]" 가 되는 것을 찾아 고침(객체면 JSON 글자).
+- 남긴 것: 같은 도메인 목록 · 상세의 표시 규칙 합치기 (수정 계획에서 정함).
+- 검증: `npm run verify` 전체 통과 — UI 컴포넌트 1,210개 조합 tsc, 검사 117개(L5 점검 파일 실행 100 포함), 상태 · 폼 실행 2,946. 브라우저 미리 보기: 구조 4 × 예시 4 × L1~L5 × 키트 × 모양 240가지(라이트) + 120가지(다크) — 실패 0, 콘솔 오류 0, 가로 넘침 0. 390 입력 화면 넘침 0.
+- 설명서 반영 대기: 3단계 장에 미리 보기(시나리오 · props 안내) · L5 점검 파일, 미리 보기 새 이미지.
+
 ## 2026-12-22 · `625b7f6` — UI 컴포넌트(3단계) 3-B: 입력 화면 · 목록 위 검색 조건
 
 - 왜 (사용자 요청): 3단계 계획 3-B — 2단계 폼을 이어받아 sharedUI 입력 화면 · 검색 조건을 만든다.

@@ -3,7 +3,7 @@
 1단계에 쌓은 API 를 규칙으로 분석해 화면 컴포넌트를 만든다 — 조회 API 는 목록(+ 위 검색 조건) · 상세, 변경 API 는 입력 화면. UI 키트는 sharedUI 또는 Tailwind 를 쓴다.
 코드는 `src/features/component-codegen` (생성기)에, 분석기는 `src/entities/api/lib/uiPlan.ts` 에 있다. 분석기는 3-B 입력 · 검색 화면도 같이 쓴다.
 
-> 범위: **3-A 목록 · 상세**, **3-B 입력 화면 · 목록 위 검색 조건**(아래 "입력 · 검색 화면"). 3-C 미리 보기는 [next-steps](next-steps.md).
+> 범위: **3-A 목록 · 상세**, **3-B 입력 화면 · 목록 위 검색 조건**(아래 "입력 · 검색 화면"), **3-C 미리 보기 · L5 경계값 점검**(아래 "미리 보기"). 단계 전체 설명은 [ui-component-stage3.md](ui-component-stage3.md).
 
 ## 흐름
 
@@ -75,6 +75,24 @@
 - **검증**: 2단계 `validateForm` 을 그대로 — 2단계가 만들 수 없는 폼(본문 배열 · 보낼 값 없음 · 쿼리 · 본문 이름 겹침)은 3단계도 막는다.
 - FSD: 화면 슬라이스(`widgets`)가 2단계 폼 슬라이스를 공개 API(`@/features/{폼}`)로 가져온다 — 이름들을 한 줄로.
 
+## 미리 보기 (3-C, `widgets/screen-preview`)
+
+출력 패널 "보기 — 미리 보기" 에서 생성 화면을 실제로 그린다. 상태 · 폼 미리 보기와 같은 위젯이다.
+
+- `model/runtime.ts` `buildRuntime`: 같은 레벨의 1단계 코드(`generateApi` · `generateApiStack`) + 넘겨받은 생성 코드를 `makeLoader` 로 불러온다. 외부 모듈은 앱에 든 진짜(react · React Query · rhf · zod · Redux · zustand), `next/navigation` 은 흉내, sharedUI 는 `sharedUiExternals`(`features/api-test/lib/sharedModules.ts` — API 테스트 실사용 화면도 같이 씀), apiClient 는 목 서버. createSlice · Redux Toolkit + React Query 면 store 를 만든다.
+- `model/buildComponentPreview.ts`: 입력 · 검색 화면이면 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다(`generateForm`). 그릴 컴포넌트는 `previewComponent`(검색 조건이 있으면 `{목록}WithSearch`), props 는 `previewProps` — 조회 조건 · enabled 조건을 "실행 테스트" 저장값에서, 없으면 필수 값만 예시(숫자 1 · 선택지 첫째 · 'test'). 행 누르기(`onSelect`)는 알림으로.
+- 목 서버 시나리오: 정상 · 느린 응답(1.5초) · 500 · 네트워크 오류, 입력 화면은 서버 검증 오류(400 — 첫 입력칸)도. 요청 기록 · 처음부터 · 오류 경계는 `ui/parts.tsx` (상태 · 폼과 같이 씀).
+- Swagger 응답 예시는 배열마다 1건이라 여러 행 · 페이지는 "실행 테스트" 응답을 예시로 저장해야 보인다 (화면 안내).
+
+## L5 경계값 점검 (`{화면}.view.check.ts`)
+
+L5 목록 · 상세는 뷰모델 옆에 점검 파일을 하나 더 만든다. 테스트 도구 없이 도는 함수다.
+
+- 원본 예시: 분석 결과의 `source`(목록은 행, 상세는 응답 객체) → `exampleFromShape` (`entities/api/lib/example.ts` — Swagger 가져오기에서 옮김).
+- 경우(`{camel}ViewCases`): 예시 값 + 보이는 열마다 — 비어 있을 수 있으면 null, 숫자 0, 참거짓 false, 상태 선택지가 있으면 모르는 코드, 날짜는 날짜 아닌 글자, 그 밖 글자는 빈 글자.
+- `check{View}()`: 모든 경우를 `to…View` 에 넣어 undefined · "undefined" · "NaN" · "[object Object]" · "Invalid Date" · 빈 배지 라벨을 모은다. 빈 배열이면 통과 — vitest · jest 는 `expect(check…()).toEqual([])`.
+- 처음 돌렸을 때 찾은 것: 구조를 모르는 필드(Swagger `meta` 등)가 `String(값)` 으로 "[object Object]" 가 됨 → `plainExpr` 이 객체면 JSON 글자로.
+
 ## 파일 경로 (`shared/config/structure` 의 `screen`)
 
 | 구조 | 화면 | 표시 규칙 · 뷰모델 | 공개 API | 표기 함수 |
@@ -91,11 +109,12 @@
 - 분석 기대값: 주문 목록(Swagger 선택지) · 상품 목록(예시 JSON) · 상품 상세. 종속 조회는 다른 도메인 상세와 잇지 않는지, 변경 API 는 입력 화면인지, 검색 조건 켬 · 끔(페이지 · 크기뿐이면 끔)도 본다.
 - 입력 30개(3단계 예시 4 · 1단계 예시의 API · 2단계 예시의 입력 폼 · 검색 조건 · Swagger 예시 문서의 상품 목록 · 상세 — 입력 화면 13 · 검색 조건 11) × 레벨 5 × 키트 · 모양(· 폼 방식 · 화면 상태) × 구조 4 → 1,210개 조합. 1단계 코드, 2단계 코드(같은 레벨 · 폼 방식 · 화면 상태)와 함께 tsc 로 검사한다. FSD 는 키트 · 모양 · 폼 방식을 모두(화면 상태는 조합마다 돌려 다섯 가지 모두), 나머지 구조는 레벨마다 하나씩. FSD 계층 규칙도 본다.
 - L4 뷰모델 실행 11개: 0 → "0", 천 단위 쉼표, 날짜 + 시각, 모르는 코드 → 값 그대로 · 회색, 빈 날짜 → "-", null 링크 → null.
+- L5 경계값 점검 파일 실행: FSD 의 L5 목록 · 상세 100개 조합의 `check…()` 가 빈 배열인지 (경우가 예시 하나뿐이어도 실패).
 - 입력 · 검색 화면 글자 6개: 검색에 페이지 · 크기 칸 없음, 결과 자리의 목록 화면, 2단계 공개 API 한 줄, sharedUI 입력 부품, Select 기본 내보내기, L1 은 2단계 한 파일에서.
 
 ## 한계
 
-- 미리 보기(생성 화면을 실제로 그리기)가 아직 없다 (3-C).
+- 미리 보기의 목록은 응답 예시 그대로라 정렬 · 페이지 넘김을 여러 행으로 보려면 응답 예시를 늘려야 한다.
 - 행을 누르는 기능(`onSelect`)은 행에 `onClick` 만 단다. 키보드 이동은 쓰는 쪽에서 더한다.
 - 정렬은 받은 페이지 안에서만 된다. 서버 정렬 파라미터는 다루지 않는다.
 - 선택지 라벨의 기본값은 코드 값 그대로다. 사람이 읽을 라벨은 설계표에서 직접 적는다.

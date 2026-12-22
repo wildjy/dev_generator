@@ -208,7 +208,7 @@ public/
 src/                     # FSD (Feature-Sliced Design) — 위 계층만 아래 계층을 가져옵니다
 ├─ app/                  # 진입(main.tsx) · App(헤더 · 페이지 전환) · registry(생성기 등록) · styles/
 ├─ pages/                # generator(생성기 작업 화면) · swagger · api-test · planned(준비 중)
-├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기 · 코드/미리 보기) · form-preview(상태 · 폼 미리 보기) · app-menu · icon-gallery
+├─ widgets/              # output-panel(레벨 · 탭 · 복사/저장 · 쌓기 · 코드/미리 보기) · screen-preview(상태 · 폼 · UI 컴포넌트 미리 보기) · app-menu · icon-gallery
 ├─ features/
 │  ├─ api-codegen/       # 첫 번째 생성기: ui/ApiForm · ui/sections(입력 화면) · model/useApiForm · model/analyze(URL 분석) · lib/gen* · lib/api · lib/query(레벨별 코드 생성)
 │  ├─ form-codegen/      # 두 번째 생성기(상태 · 폼): ui/FormInputForm · model/types · lib/fromApi(API → 입력칸) · lib/gen*(모델 · 훅 · 화면 상태 · 화면)

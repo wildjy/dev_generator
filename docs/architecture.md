@@ -46,7 +46,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 │  ├─ output-panel/          # OutputPanel · StackBar(쌓기 목록 — 전체 · API 고르기) · FileTree(생성 파일 폴더 트리 · 넣을 경로 · 접기) — 레벨 탭 · 이 API 코드만(작업 영역 focusResult) / 합친 파일(OutputFile.items 로 거름) · 복사/저장
 │  ├─ app-menu/              # MenuDrawer — 우측 메뉴
 │  ├─ doc-viewer/            # DocViewer · DocBlock/DocChapter 타입 · useActiveChapter — 목차 + 블록 문서 화면 (사용 설명서 · 패턴 가이드)
-│  ├─ form-preview/          # FormPreview · model/buildFormPreview · navigation — 상태 · 폼 미리 보기 (api-test 실행기 + 1단계 생성기 + form-codegen) → form-generator.md
+│  ├─ screen-preview/        # FormPreview · ComponentPreview · model/runtime(공통 실행 준비) · buildFormPreview · buildComponentPreview · navigation · ui/parts — 상태 · 폼 / UI 컴포넌트 미리 보기 (api-test 실행기 + 1단계 생성기) → form-generator.md · component-generator.md
 │  ├─ swagger-api-picker/    # SwaggerApiPicker — API 연동 ① 위 Swagger API 드롭다운 (swagger:source 의 문서)
 │  └─ icon-gallery/          # IconGallery — 로컬 아이콘 목록 팝업
 ├─ features/                 # 사용자 기능
@@ -133,7 +133,7 @@ interface Generator<Input, Settings> {
 - **생성 파일**: `OutputFile.path` = 넣을 경로 (출력 패널 폴더 트리), `items` = 그 파일에 든 쌓기 항목 키. API 연동 · 상태 · 폼의 경로는 폴더 구조 규칙표 `shared/config/structure.ts`(`paths` · 폼은 `form` · `formSlice`), import 는 `shared/lib/modulePath.ts` 가 계산 (자세히: api-generator.md "폴더 구조").
 - **폴더 구조 = 프레임 공통 설정** (`shared/lib/project` — `loadStructure` · `saveStructure` · `useStructure`): 작업 화면(`useGeneratorWorkspace`)이 구독해 `generate(…, project)` 로 넘기고, 바뀌면 바로 다시 생성. 처음 열 때(`project:structureChosen` 없음) `App` 이 `widgets/structure-chooser` 의 `StructureDialog` 를 띄우고, 헤더 "구조" 버튼도 같은 창. 칩 `StructurePicker`(`shared/ui`)는 공통 값을 직접 읽고 쓴다. 구조 문구는 `STRUCTURES` 의 `tagline`(핵심 한 줄 — 칩 밑 설명도 이것) · `points`(특징) · `tag`(배지) · `when`(이런 팀에), 창의 폴더 모양은 `structureSample` 경로를 폴더별 한 줄로.
 - **빈 화면 안내**(`emptyGuide`): 출력 전 출력 패널에 보일 순서 (비우면 API 연동 안내).
-- **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. 상태 · 폼은 `app/registry.ts` 에서 `widgets/form-preview` 의 `FormPreview` 를 끼운다.
+- **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. `app/registry.ts` 에서 `widgets/screen-preview` 의 `FormPreview`(상태 · 폼) · `ComponentPreview`(UI 컴포넌트)를 끼운다.
 
 `GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다. `lead`(예시 드롭다운)를 주면 모바일(md 미만)에서 나머지 버튼을 "도구 ▾" 토글로 접고, 펼친 뒤 스크롤하면 자동으로 접는다.
 
@@ -252,6 +252,9 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 값 타입 · 위치 선택지 `PARAM_TYPE_OPTIONS` · `paramInOptions(method)` | `entities/api/model/constants.ts` | API 연동 파라미터 표 · 상태 · 폼 입력칸 |
 | 저장소 읽기 · 쓰기 `loadApiStack` · `loadApiInput` · `loadApiSettings` · `patchApiSettings` · `save…` (기본값 합치기 포함) | `entities/api/model/store.ts` | API 테스트 · Swagger 연결 · 상태 · 폼 · 미리 보기 |
 | 생성 화면 부품 (로딩 · 오류 · 배지 · 페이지 넘김 — sharedUI / Tailwind) `kitOf` · `sharedUiImports` | `entities/api/lib/viewKit.ts` | API 테스트 실사용 화면 · UI 컴포넌트 |
+| 구조 → 예시 값 `exampleFromShape` | `entities/api/lib/example.ts` | Swagger 가져오기 (응답 · 본문 예시) · UI 컴포넌트 L5 경계값 점검 |
+| 생성 코드 실행용 sharedUI 모듈 `sharedUiExternals` | `features/api-test/lib/sharedModules.ts` | API 테스트 실사용 화면 · `widgets/screen-preview` |
+| 생성 화면 미리 보기 실행 준비 `buildRuntime` · 오류 경계 · 요청 기록 | `widgets/screen-preview/model/runtime.ts` · `ui/parts.tsx` | 상태 · 폼 · UI 컴포넌트 미리 보기 |
 | 화면 분석 `analyzeScreen` · 필드 역할 `roleOf` · 설계표 맞추기 `mergeColumns` · 페이지 · 정렬 파라미터 `isPagingParam` | `entities/api/lib/uiPlan.ts` | UI 컴포넌트 |
 | 폼 바탕 — 입력 모델 `FormInput` · `formFromApi` · 입력칸 정보 `fieldInfos` · 문맥 `makeFormCtx` · 화면 코드 `formViewParts`(Tailwind / sharedUI) · 입력 검증 `validateForm` · `FLAVORS` · `STORES` · `CONTROL_OPTIONS` | `entities/api/model/form.*.ts` · `entities/api/lib/form/` | 상태 · 폼(2단계, 안에서는 `lib/core.ts` 의 짧은 이름) · UI 컴포넌트 입력 · 검색 화면 |
 | 생성기 id `API_QUERY_ID` · `STATE_FORM_ID` · 저장 키 `workspaceKeys` | `shared/config/storage.ts` | 단계 사이 이어받기 (3단계가 2단계 입력 · 출력 방식을 읽음) |

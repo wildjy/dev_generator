@@ -15,7 +15,7 @@
 
 ## 1. 남은 메뉴 — [roadmap.md](roadmap.md)
 
-- **3-C 미리 보기 · 정리**: 생성 화면을 목 서버로 그려 보기(`widgets/form-preview` 의 실행기를 넓혀 같이 쓰기), L5 뷰모델 경계값 spec, 같은 도메인 목록 · 상세의 표시 규칙 합치기.
+- 3단계 3-A · 3-B · 3-C 완료 — 전체 설명 [ui-component-stage3.md](ui-component-stage3.md). 사용자 수정 계획을 받아 이어 간다. 남은 정리 후보: 같은 도메인 목록 · 상세의 표시 규칙(라벨 맵) 합치기.
 - 그 뒤 페이지 조립 → 목 데이터 · 테스트. 새 단계는 `.claude/skills/add-generator` 절차. 새 생성기도 경로는 `Generator.generate` 의 `project.structure` 로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact`.
 
 ## 2. 조건 분기 · 예외 처리 자동화 (구상 — 추후)
