@@ -20,6 +20,8 @@ export interface ParamRow {
   rules?: ValueRules;
   /** 선택지 (Swagger enum) — 상태 · 폼 단계의 선택 상자. API 함수 타입에는 아직 쓰지 않는다 */
   enum?: (string | number)[];
+  /** 문서의 예시 값 (Swagger example · examples · x-example · 스키마 example · default — 배열은 쉼표로). 사용 가이드 · API 테스트 처음 값에 쓴다 */
+  example?: string;
 }
 
 /**

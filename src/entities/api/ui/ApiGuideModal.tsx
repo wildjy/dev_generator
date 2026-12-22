@@ -3,7 +3,7 @@
  * API 테스트(context 'api-test'): 지금 넣은 값 점검 열 + "예시 값으로 채우기".
  * 상태 · 폼(context 'state-form'): 이 값들이 입력칸 · 검증 규칙이 되는 흐름.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { cn, CodeBlock, InBadge, MethodPill, Modal, Notice, StatusBadge, ToolButton } from '@/shared/ui';
 import { buildApiGuide, checkGuideValue, GUIDE_WHERE_LABEL, type ApiGuide, type GuideItem, type GuideOverride } from '../lib/guide';
 import { parseExample } from '../lib/inferType';
@@ -96,7 +96,10 @@ function ItemTable({ items, check, showEmpty }: { items: GuideItem[]; check?: (i
                   )}
                   {it.raw.array && it.raw.prim !== 'other' && <div className="text-gray-500">여러 개는 쉼표로 구분</div>}
                 </td>
-                <td className="px-2 py-1.5 font-mono text-blue-800 break-all min-w-[90px]">{it.example}</td>
+                <td className="px-2 py-1.5 font-mono text-blue-800 break-all min-w-[90px]">
+                  {it.example}
+                  {it.exampleFrom && <span className="ml-1 font-sans text-2xs text-gray-500">{it.exampleFrom === 'swagger' ? '(문서 예시)' : '(설명에 적힌 값)'}</span>}
+                </td>
                 {showEmpty && <td className="px-2 py-1.5 text-gray-600 whitespace-nowrap">{it.ifEmpty}</td>}
                 {c && (
                   <td className={cn('px-2 py-1.5 min-w-[120px]', c.tone === 'ok' ? 'text-[#0f766e]' : c.tone === 'bad' ? 'text-red-700' : 'text-gray-400')}>{c.text}</td>
@@ -189,6 +192,18 @@ export function ApiGuideModal({
       }
     : undefined;
   const bad = check ? [...g.required, ...g.optional, ...(g.gate ? [g.gate] : [])].filter((it) => check(it).tone === 'bad').length : 0;
+  /** 채우기 결과 안내 — 바뀐 칸이 없으면 이미 예시 값이라고 알린다 (눌러도 아무 일 없어 보이지 않게) */
+  const [filled, setFilled] = useState<string | null>(null);
+  useEffect(() => setFilled(null), [open, input]);
+  const fill = () => {
+    const changed = Object.keys(g.fill).filter((k) => (current?.[k] ?? '').trim() !== g.fill[k].trim());
+    onFill!(g.fill);
+    setFilled(
+      changed.length
+        ? `${changed.length}개 칸을 예시 값으로 채웠습니다 (${changed.map((k) => (k === '__body' ? '본문' : k)).join(', ')}).`
+        : '이미 모두 예시 값입니다. 실제 서버가 오류를 돌려주면 그 값의 데이터가 서버에 없을 수 있습니다 — 설명 · 응답 예시에서 있는 값을 찾아 넣어 보세요.',
+    );
+  };
 
   return (
     <Modal
@@ -204,8 +219,13 @@ export function ApiGuideModal({
       }
       footer={
         <>
+          {filled && (
+            <span role="status" className="mr-auto text-2xs text-gray-600">
+              {filled}
+            </span>
+          )}
           {onFill && (
-            <ToolButton mode="primary" onClick={() => onFill(g.fill)}>
+            <ToolButton mode="primary" onClick={fill}>
               예시 값으로 채우기
             </ToolButton>
           )}

@@ -7,7 +7,7 @@ import { apiItemKey, generateApiStack } from '@/features/api-codegen';
 import { type ApiInput, type ApiSettings, buildSpec, loadApiInput, loadApiSettings, loadApiStack, patchApiSettings, prefixMissing, saveApiInput, saveApiStack } from '@/entities/api';
 import { checkType, type PreviewOptions, type RunResult, runTest, type Scenario, SCENARIOS, type UsageFlavor } from '@/features/api-test';
 import type { Texts } from './types';
-import { initialTexts, toValues } from '../lib/values';
+import { exampleHints, initialTexts, toValues } from '../lib/values';
 import { asArrayFix, fromBody } from '../lib/fixResponse';
 
 /**
@@ -161,6 +161,11 @@ export function useApiTester() {
             ? `응답 타입이 객체(${cur.spec.respExpr})로 되어 있었는데 실제 서버는 목록(배열)을 보냈습니다. 응답 예시를 배열로 바꿔(Swagger 필드 설명은 그대로) 다시 만들고 다시 실행했습니다 — "API 연동" 의 쌓기 목록에도 저장됨.`
             : `실제 서버 응답이 응답 타입(${cur.spec.respExpr} · 응답 예시 / Swagger 문서)과 달랐습니다 (${bad.slice(0, 3).map((x) => x.path).join(', ')}${bad.length > 3 ? ` 외 ${bad.length - 3}건` : ''}). 받은 응답으로 응답 예시를 바꿔(이름이 같은 필드는 Swagger 설명 유지) 다시 만들고 다시 실행했습니다 — "API 연동" 의 쌓기 목록에도 저장됨.`;
       }
+    }
+    // 실제 서버 HTTP 오류 — 보낸 값이 문서 예시와 다르면 원인 맨 앞에 알린다
+    if (mode === 'real' && !r.ok && r.error?.category === 'http') {
+      const hints = exampleHints(cur.input, cur.spec, texts);
+      if (hints.length) r = { ...r, error: { ...r.error, causes: [...hints, ...r.error.causes] } };
     }
     setLastRun({ at: r.at, ...ran, settings, level, values, mode, scenario, baseUrl, headers });
     setHistory((h) => [r, ...h].slice(0, 20));

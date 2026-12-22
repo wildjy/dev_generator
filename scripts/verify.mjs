@@ -25,7 +25,7 @@ await build({
       "export { readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
       "export { usageViews } from './features/api-test/lib/usage';",
-      "export { buildApiGuide, checkGuideValue, descOptions, ruleTexts } from './entities/api/lib/guide';",
+      "export { buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts } from './entities/api/lib/guide';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
       "export { stackNeeds } from './features/api-codegen/lib/related';",
     ].join('\n'),
@@ -38,7 +38,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { buildApiGuide, checkGuideValue, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -330,6 +330,32 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
     ['규칙 문장 배열 개수', JSON.stringify(ruleTexts({ minItems: 1, maxItems: 5 }, true)), '["1 ~ 5개"]'],
     ['설명에 적힌 값', JSON.stringify(descOptions("정렬 ('latest' | 'price')")), '["latest","price"]'],
     ['설명에 값 하나뿐', JSON.stringify(descOptions("기본값 'latest'")), '[]'],
+    // 설명에 적힌 예시 값 하나 (문서에 example 이 없을 때 — 예: Petstore GET /user/{username} "Use user1 for testing")
+    ...[
+      ['The name that needs to be fetched. Use user1 for testing', 'user1'],
+      ['페이지 크기 (예: 20)', '20'],
+      ['Number of items, e.g., 25.', '25'],
+      ['Start date. example: 2026-01-01', '2026-01-01'],
+      ['eggs count', undefined],
+      ['for example the user name', undefined],
+      ['ID of pet to return', undefined],
+    ].map(([d, want]) => [`설명 예시 "${d}"`, JSON.stringify(descExample(d) ?? null), JSON.stringify(want ?? null)]),
+    // Swagger 파라미터 예시 값 → 가이드 · API 테스트 채우기 값 (example · examples · 스키마 example · default · 배열 항목 · x-example · 설명, 선택지 밖 · 타입 다름은 버림)
+    (() => {
+      const raw = { openapi: '3.0.1', info: { title: 't', version: '1' }, paths: { '/x/{id}': { get: { operationId: 'getX', parameters: [
+        { name: 'id', in: 'path', required: true, schema: { type: 'integer' }, example: 7 },
+        { name: 'a', in: 'query', required: true, schema: { type: 'string' }, examples: { one: { value: 'ex' } } },
+        { name: 'b', in: 'query', required: true, schema: { type: 'string', example: 'sc' } },
+        { name: 'c', in: 'query', required: true, schema: { type: 'integer', default: 5 } },
+        { name: 'd', in: 'query', required: true, schema: { type: 'array', items: { type: 'string', example: 't1' } } },
+        { name: 'e', in: 'query', required: true, schema: { type: 'string', enum: ['A', 'B'] }, example: 'Z' },
+        { name: 'f', in: 'query', required: true, schema: { type: 'integer' }, description: 'Use abc for testing' },
+        { name: 'g', in: 'query', required: true, schema: { type: 'string' }, description: 'Use user1 for testing' },
+      ], responses: { 200: { description: 'ok' } } } } } };
+      const doc = readOpenApi(raw);
+      const input = toApiInput(doc, doc.ops[0]).input;
+      return ['Swagger 파라미터 예시 → 채우기 값', JSON.stringify(buildApiGuide(input, buildSpec(input, settings, 3)).fill), JSON.stringify({ id: '7', a: 'ex', b: 'sc', c: '5', d: 't1', e: 'A', f: '1', g: 'user1' })];
+    })(),
   ];
   for (const [name, got, exp] of unit) if (got !== exp) fails.push(`${name}: ${got} (기대 ${exp})`);
   const item = (p) => ({ name: 'x', where: 'query', type: 'number', required: false, desc: '', rules: [], options: [], example: '', ifEmpty: '', raw: { prim: 'number', array: false }, ...p });

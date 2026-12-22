@@ -33,6 +33,8 @@ export interface GuideItem {
   options: string[];
   /** 넣어 볼 수 있는 예시 값 (입력칸에 넣는 글자 — 배열은 쉼표로) */
   example: string;
+  /** 예시 값이 문서에서 왔는지 — swagger: 문서의 example · default, desc: 설명에 적힌 값 (없으면 이름 · 타입으로 지어낸 값) */
+  exampleFrom?: 'swagger' | 'desc';
   /** 비워 두면 */
   ifEmpty: string;
   /** 점검용 원래 규칙 · 원시 타입 */
@@ -146,6 +148,32 @@ function arrayExample(prim: GuideItem['raw']['prim'], r: ValueRules | undefined,
 }
 
 /**
+ * 설명에 적힌 예시 값 하나 — "Use user1 for testing" · "e.g. 10" · "예: abc" · "example: abc" · "ex) abc".
+ * 문서에 example 이 없을 때 예시 값으로 쓴다 (실제 서버에 있는 값을 알려 주는 경우가 많다)
+ */
+export function descExample(desc: string): string | undefined {
+  const pats = [
+    /\buse\s+['"`]?([^\s'"`,;)]+)['"`]?\s+(?:for|to)\s+test/i,
+    /\be\.\s?g\.?,?\s*[:：]?\s*['"`]?([^\s'"`,;)]+)/i,
+    /(?:^|[\s(])(?:예|예시|예\)|ex\)|example|for example)\s*[:：)]?\s+['"`]?([^\s'"`,;)]+)/i,
+  ];
+  for (const re of pats) {
+    const m = desc.match(re);
+    if (m?.[1] && !/^(for|the|a|an)$/i.test(m[1])) return m[1].replace(/[.。]$/, '');
+  }
+  return undefined;
+}
+
+/** 문서 예시 값이 타입에 맞는지 (숫자 칸에 글자 예시 등은 쓰지 않는다) */
+function fitsType(prim: GuideItem['raw']['prim'], array: boolean, v: string): boolean {
+  const items = array ? v.split(',').map((x) => x.trim()).filter(Boolean) : [v.trim()];
+  if (!items.length || items.some((x) => !x)) return false;
+  if (prim === 'number') return items.every((x) => Number.isFinite(Number(x)));
+  if (prim === 'boolean') return items.every((x) => x === 'true' || x === 'false');
+  return true;
+}
+
+/**
  * 설명에 적힌 값 목록 — "정렬 ('latest' | 'price')" 처럼 따옴표 값이 | 또는 , 로 2개 이상 이어진 경우.
  * 선택지(enum)가 없을 때 예시 값 · 안내에만 쓴다 (점검에는 쓰지 않는다 — 설명은 정확하지 않을 수 있음)
  */
@@ -245,6 +273,11 @@ function fromRow(r: ParamRow): GuideItem {
   // 선택지가 없으면 설명에 적힌 값으로 예시를 고른다
   const hinted = options.length || prim === 'boolean' ? [] : descOptions(r.desc);
   const pick = options.length ? options : hinted;
+  // 문서 예시 값 — Swagger example · default, 없으면 설명에 적힌 값 ("Use user1 for testing"). 선택지에 없거나 타입이 다르면 쓰지 않는다
+  const docEx = [
+    { v: r.example, from: 'swagger' as const },
+    { v: descExample(r.desc), from: 'desc' as const },
+  ].find((x) => x.v !== undefined && fitsType(prim, array, x.v) && (!options.length || x.v.split(',').every((p) => options.includes(p.trim()))));
   return {
     name: r.name,
     where,
@@ -253,7 +286,8 @@ function fromRow(r: ParamRow): GuideItem {
     desc: r.desc,
     rules: [...ruleTexts(r.rules, array), ...(hinted.length ? [`설명에 적힌 값: ${hinted.join(' · ')}`] : [])],
     options,
-    example: array ? arrayExample(prim, r.rules, pick, r.name) : primExample(prim, r.rules, pick, r.name),
+    example: docEx ? docEx.v!.trim() : array ? arrayExample(prim, r.rules, pick, r.name) : primExample(prim, r.rules, pick, r.name),
+    ...(docEx ? { exampleFrom: docEx.from } : {}),
     ifEmpty: required ? '— (요청이 막힘)' : IF_EMPTY[where],
     raw: { rules: r.rules, prim, array },
   };

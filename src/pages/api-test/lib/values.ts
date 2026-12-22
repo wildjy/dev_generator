@@ -1,16 +1,29 @@
 /** 요청 값 입력칸 ↔ 실행 값 (초기값 · 타입 변환 · 검사) */
-import type { ApiInput, ParamRow, Spec } from '@/entities/api';
+import { type ApiInput, buildApiGuide, type ParamRow, type Spec } from '@/entities/api';
 import { defaultValue } from '@/features/api-test';
 import type { Texts } from '../model/types';
 import { pretty } from './format';
 
 export const rowsOf = (s: Spec): ParamRow[] => [...s.pathParams, ...s.queryParams, ...(s.bodyMode === 'rows' ? s.bodyRows : [])];
 
+/**
+ * 실제 서버 HTTP 오류의 단서 — 보낸 값이 문서 예시(Swagger example · 설명에 적힌 값)와 다른 칸.
+ * 없는 데이터를 찾으면 404 대신 500 을 돌려주는 서버도 있어, 오류 원인 옆에 알려 준다
+ */
+export function exampleHints(input: ApiInput, s: Spec, t: Texts): string[] {
+  const g = buildApiGuide(input, s);
+  return [...g.required, ...g.optional]
+    .filter((it) => it.exampleFrom && it.where !== 'body' && (t[it.name] ?? '').trim() && (t[it.name] ?? '').trim() !== it.example)
+    .map((it) => `보낸 값 ${it.name} = ${(t[it.name] ?? '').trim()} 은(는) 문서의 예시 값(${it.example}${it.exampleFrom === 'desc' ? ` — 설명: "${it.desc}"` : ''})과 다릅니다. 서버에 없는 데이터를 찾으면 404 대신 500 을 돌려주는 서버도 있습니다 — 사용 가이드의 "예시 값으로 채우기" 로 바꿔 다시 실행해 보세요.`);
+}
+
+/** 처음 값 — 필수 값은 사용 가이드의 예시 값(문서 example · 설명에 적힌 값 · 선택지 · 규칙에 맞춘 값)과 같게, 선택 값은 비움 */
 export function initialTexts(input: ApiInput, s: Spec): Texts {
   const t: Texts = {};
+  const fill = buildApiGuide(input, s).fill;
   for (const r of rowsOf(s)) {
     const d = defaultValue(r.type);
-    t[r.name] = r.required ? (Array.isArray(d) ? d.join(', ') : String(d)) : '';
+    t[r.name] = r.required ? (fill[r.name] ?? (Array.isArray(d) ? d.join(', ') : String(d))) : '';
   }
   if (s.enabledBy) t[s.enabledBy] = 'test';
   if (s.bodyMode === 'exampleFields' || s.bodyMode === 'exampleWhole') t.__body = pretty(input.bodyExample);

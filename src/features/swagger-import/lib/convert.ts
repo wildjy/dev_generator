@@ -21,13 +21,24 @@ function paramType(doc: Json, p: Json): ParamType {
 }
 
 /** 파라미터의 값 제약 · 선택지 (Swagger 2.0 은 파라미터에 직접, 3.x 는 schema 안에) */
-function paramExtras(doc: Json, p: Json): Pick<ParamRow, 'rules' | 'enum'> {
+/** 원시 값(또는 원시 값 배열) → 입력칸 글자 (배열은 쉼표로). 객체 등은 undefined */
+function exampleText(v: unknown): string | undefined {
+  if (Array.isArray(v)) return v.length && v.every((x) => ['string', 'number', 'boolean'].includes(typeof x)) ? v.map(String).join(', ') : undefined;
+  return ['string', 'number', 'boolean'].includes(typeof v) ? String(v) : undefined;
+}
+
+function paramExtras(doc: Json, p: Json): Pick<ParamRow, 'rules' | 'enum' | 'example'> {
   const schema = deref(doc, p.schema ?? p).schema ?? {};
   const t = typeOfSchema(schema);
   const rules = rulesOf(schema, t);
   const item = t === 'array' ? (deref(doc, schema.items ?? p.items ?? {}).schema ?? {}) : schema;
   const en = Array.isArray(item.enum) ? item.enum.filter((v: unknown) => typeof v === 'string' || typeof v === 'number') : [];
-  return { ...(rules ? { rules } : {}), ...(en.length ? { enum: en } : {}) };
+  // 문서의 예시 값 — 파라미터 example · examples(첫 값) · x-example(Swagger 2.0) · 스키마 example · default · 배열 항목 example 순
+  const examples = p.examples && typeof p.examples === 'object' ? Object.values(p.examples as Record<string, Json>).map((x) => deref(doc, x).schema?.value) : [];
+  const example = [p.example, ...examples, p['x-example'], schema.example, schema.default, t === 'array' && item.example !== undefined ? [item.example] : undefined]
+    .map(exampleText)
+    .find((x) => x !== undefined && x !== '');
+  return { ...(rules ? { rules } : {}), ...(en.length ? { enum: en } : {}), ...(example !== undefined ? { example } : {}) };
 }
 
 /** operationId (예: ProductController_getList) → { domain, fn } */
