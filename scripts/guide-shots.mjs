@@ -236,6 +236,25 @@ try {
   await sleep(500);
   await shot('21-state-preview.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1100)`);
 
+  /* ── UI 컴포넌트(3단계): 예시(상품 목록 → 상세로 이어짐) 출력 · 미리 보기 */
+  await navigate('component');
+  await sleep(300);
+  await ev(`window.__g.pickSample('상품 목록')`);
+  await sleep(300);
+  await click('출력');
+  await sleep(600);
+  await shot('22-component-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('분석 결과 · 이름'), window.__g.section('화면 설계표')], 0, 1500)`);
+  await shot('23-component-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1000)`);
+  await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => (b.getAttribute('title') || b.textContent).trim().startsWith('미리 보기')).click(); true`);
+  // 목록 위 검색 조건(카테고리 ID) → 값을 넣고 검색해야 목록이 나온다
+  await waitFor(`!!document.querySelector('.border-blue-600.border-2')?.querySelector('input')`);
+  await ev(`(() => { const box = document.querySelector('.border-blue-600.border-2'); window.__g.setValue(box.querySelector('input'), '3'); return true; })()`);
+  await sleep(200);
+  await ev(`(() => { const box = document.querySelector('.border-blue-600.border-2'); [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === '검색').click(); return true; })()`);
+  await waitFor(`document.querySelector('.border-blue-600.border-2').innerText.includes('무선 키보드')`);
+  await sleep(600);
+  await shot('24-component-preview.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1100)`);
+
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');
   const connect = async (url) => {
