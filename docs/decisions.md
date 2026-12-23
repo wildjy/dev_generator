@@ -32,6 +32,7 @@
 | 타입 출처 | Swagger 로 가져온 API 는 스키마 그대로, 예시를 고치면 예시 추론 |
 | 인증 | 게이트가 쿠키 보관. 실제 계정 로그인은 사용자가 직접 실행 |
 | push | 사용자 승인 후에만. 로컬 백업 브랜치는 올리지 않는다 |
+| 요청 검토 (2026-12-23) | 작업 전에 이 도구에 필요하고 알맞은 요청인지 확인. 불필요 · 부적합하면 이유와 진행 조건을 제시하고 그 조건으로 진행 (`dev-generator` 스킬 "요청 검토") |
 | 언어 | 화면 · 문서 · 커밋 메시지 한국어 |
 | 문서 | 작업마다 `docs/` 갱신 (docs/README.md 갱신 규칙) |
 | 상태 · 폼 (2단계, 2026-12-15) | 1단계에서 쌓은 API 의 요청 값으로 **입력 폼(변경) · 검색 조건 폼(조회) 둘 다**. 폼 방식은 **직접 useState · react-hook-form + zod** 두 가지를 탭으로 고른다. 화면 상태 관리는 **createSlice · create(zustand) · createContext + useContext · Redux Toolkit + React Query · useQuery(React Query 만)** 다섯 가지를 모두 만들어 탭으로 고른다. URL 쿼리 동기화는 **Next.js**(`next/navigation`). 서버 검증 오류는 일반 예시 `{ errors: [{ field, message }] }` 모양, 키 이름은 설정에서 바꾼다. 값 제약은 Swagger 검증 키워드에서 가져온다 |
