@@ -153,7 +153,7 @@ try {
   await sample('상품 전체 수정');
   await sample('상품 목록');
   // 알림(토스트)은 이미지에서 가린다
-  await ev(`document.head.insertAdjacentHTML('beforeend', '<style>.fixed.bottom-6 { visibility: hidden !important; }</style>'); true`);
+  await ev(`document.head.insertAdjacentHTML('beforeend', '<style>.fixed.bottom-6, .fixed.bottom-20 { visibility: hidden !important; }</style>'); true`);
   await sleep(300);
   await ev(`window.__g.button('L3')?.click(); [...document.querySelectorAll('button')].find((b) => b.innerText.startsWith('L3'))?.click(); scrollTo(0, 0); true`);
   await shot('01-overview.webp');
@@ -205,6 +205,15 @@ try {
   // 팝업이 닫혀야 다음 이미지(16 · 17)가 어두운 배경 없이 찍힌다
   await waitFor(`![...document.querySelectorAll('h2')].some((h) => h.textContent.startsWith('사용 가이드') && window.__g.visible(h))`);
   await sleep(400);
+  // 오류가 난 곳 상자 — 목 서버 400
+  await click('400');
+  await sleep(200);
+  await click('테스트 실행');
+  await waitFor(`!document.body.innerText.includes('실행 중…') && [...document.querySelectorAll('span')].some((e) => e.textContent === '오류가 난 곳')`);
+  await sleep(400);
+  await shot('15b-test-error.webp', `window.__g.rect([[...document.querySelectorAll('span')].find((e) => e.textContent === '오류가 난 곳').closest('.flex-col')], 8)`);
+  await click('정상');
+  await sleep(200);
   await click('시나리오 전체');
   await waitFor(`!document.body.innerText.includes('실행 중…') && document.body.innerText.includes('시나리오 전체 —')`, 60000);
   await sleep(400);

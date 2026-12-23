@@ -145,3 +145,35 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
   const name = kind === 'search' && !fields.length ? listBaseName(api) : formBaseName(api, kind);
   return { api, kind, name, description: api.description, fields, fixed };
 }
+
+/**
+ * 1단계에서 API 정보가 바뀌었을 때 폼 입력을 맞춘다 — 다듬은 입력칸은 지키고, 새로 생긴 값은 더하고, 없어진 값은 뺀다.
+ * (사용자가 뺀 입력칸은 되살리지 않는다. 입력 폼이 통째로 비어 있으면 새로 채운다)
+ */
+export function mergeFormApi(cur: FormInput, api: ApiInput): FormInput {
+  const after = formFromApi(api);
+  if (!cur.api || cur.kind !== after.kind) return { ...cur, api };
+  if (cur.kind === 'form' && !cur.fields.length && !cur.fixed.length) return { ...cur, api, fields: after.fields, fixed: after.fixed };
+  const before = formFromApi(cur.api);
+  const key = (f: FormField) => `${f.in}:${f.name.trim()}`;
+  const [oldKeys, newKeys] = [new Set(before.fields.map(key)), new Set(after.fields.map(key))];
+  const kept = cur.fields.filter((f) => !oldKeys.has(key(f)) || newKeys.has(key(f)));
+  const names = new Set(kept.map((f) => f.name.trim()));
+  const [oldFixed, newFixed] = [new Set(before.fixed.map((x) => x.name)), new Set(after.fixed.map((x) => x.name))];
+  return {
+    ...cur,
+    api,
+    // 이름을 손대지 않았으면 이름도 새것으로 (조건 없는 목록 ↔ 검색)
+    name: cur.name === before.name ? after.name : cur.name,
+    fields: [...kept, ...after.fields.filter((f) => !oldKeys.has(key(f)) && !names.has(f.name.trim()))],
+    fixed: [...cur.fixed.filter((x) => !oldFixed.has(x.name) || newFixed.has(x.name)), ...after.fixed.filter((x) => !oldFixed.has(x.name) && !cur.fixed.some((y) => y.name === x.name))],
+  };
+}
+
+/** 입력칸이 되지 못한 본문 값의 모양 (안내 문구) */
+export function fixedReason(json: string): string {
+  const v: unknown = JSON.parse(json);
+  if (Array.isArray(v)) return !v.length ? '빈 배열' : v.some((x) => x && typeof x === 'object' && !Array.isArray(x)) ? '객체 목록' : '입력칸이 없는 목록';
+  if (v && typeof v === 'object') return Object.keys(v).length ? '중첩 객체' : '빈 객체';
+  return v === null ? '값 모양을 모름' : '입력칸이 없는 값';
+}

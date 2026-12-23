@@ -23,7 +23,7 @@ await build({
       "export { validateForm } from './entities/api/lib/form/validate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { FLAVORS, STORES } from './features/form-codegen/model/constants';",
-      "export { formFromApi, defaultFormInput, defaultFormSettings } from './features/form-codegen/model/form';",
+      "export { formFromApi, mergeFormApi, defaultFormInput, defaultFormSettings } from './features/form-codegen/model/form';",
       "export { generateApi } from './features/api-codegen/lib/generate';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
@@ -38,7 +38,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateForm, fieldInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateForm, fieldInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, mergeFormApi, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const apiSettings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -195,6 +195,47 @@ const rt = await runFormRuntime({ out, cases: cases.filter((c) => c.structure ==
   const qerrs = validateForm({ ...defaultFormInput(), ...formFromApi(api) });
   if (!qerrs.some((e) => e.includes('쿼리 파라미터와 본문 필드의 이름이 같아(version)'))) fails.push(`이름 겹침 폼(쿼리): 이유를 알리는 오류가 없음 — ${qerrs.join(' / ') || '(오류 없음)'}`);
   if (qerrs.some((e) => e.includes('두 번 있습니다'))) fails.push('이름 겹침 폼(쿼리): "두 번 있습니다" 문구가 함께 나옴');
+}
+// 입력칸이 없는 API 의 이유 안내 · 1단계가 바뀌었을 때 입력칸 맞추기
+{
+  const base = FORM_SAMPLES[0].input().api;
+  const mk = (bodyExample, x = {}) => ({ ...base, url: 'POST /api/v1/orders', method: 'POST', purpose: 'mutation', fnName: 'createOrder', params: [], schema: undefined, bodyExample, ...x });
+  const form = (api) => ({ ...defaultFormInput(), ...formFromApi(api) });
+  const q = { purpose: 'query', fnName: 'getResult' };
+  const row = (name, type, where, required = true) => ({ ...base.params[0], id: name, name, type, in: where, required, desc: '' });
+  const E = (name, api, ...want) => {
+    const errs = validateForm(form(api));
+    if (want.length ? errs.length !== 1 || !want.every((w) => errs[0].includes(w)) : errs.length) fails.push(`입력칸 없음(${name}): ${errs.join(' / ') || '(오류 없음)'}`);
+  };
+  const items = '{"items":[{"productId":1,"count":2}]}';
+  E('객체 목록', mk(items), 'items(객체 목록)', 'useCreateOrderMutation');
+  E('깊은 중첩', mk('{"order":{"address":{"city":"a"}}}'), 'order(중첩 객체)', '1단계 훅');
+  E('빈 배열', mk('{"ids":[]}'), 'ids(빈 배열)', '예시에 값을');
+  E('본문 전체가 배열', mk('[{"productId":1}]'), '본문이 배열', '1단계 훅');
+  E('빈 객체', mk('{}'), '1단계');
+  E('보낼 값 없음', mk(''), '보낼 값', '1단계 훅');
+  E('조회 · 객체 목록', mk(items, q), 'items(객체 목록)', 'useResult');
+  E('조회 · 본문 전체가 배열', mk('[1]', q), '본문이 배열');
+  E('조회 · 보낼 값 없음', mk('', q));
+  E('객체 목록 + 글자', mk('{"memo":"a","items":[{"productId":1}]}'));
+  E('객체 목록 + 경로', mk(items, { url: 'POST /api/v1/orders/{id}', params: [row('id', 'number', 'path')] }));
+  const M = (name, cur, api, exp) => {
+    const r = mergeFormApi(cur, api);
+    const got = `${r.fields.map((f) => `${f.in}:${f.name}`).join()}|${r.fixed.map((x) => x.name).join()}`;
+    if (got !== exp || r.api !== api) fails.push(`1단계 변경 맞추기(${name}): ${got} (기대 ${exp})`);
+    return r;
+  };
+  const ab = mk('{"a":"x","b":1}');
+  M('본문을 나중에 채움', form(mk('')), ab, 'body:a,body:b|');
+  M('이미 빈 채로 저장된 입력', { ...form(mk('')), api: ab }, ab, 'body:a,body:b|');
+  M('경로만 있다가 본문 추가', form(mk('', { params: [row('id', 'number', 'path')], url: 'POST /api/v1/orders/{id}' })), mk('{"a":"x"}', { params: [row('id', 'number', 'path')], url: 'POST /api/v1/orders/{id}' }), 'path:id,body:a|');
+  M('필드가 없어짐', form(ab), mk('{"a":"x"}'), 'body:a|');
+  M('빈 배열에 값을 채움', form(mk('{"ids":[]}')), mk('{"ids":[1]}'), 'body:ids|');
+  M('글자가 객체 목록이 됨', form(mk('{"a":"x","items":"y"}')), mk('{"a":"x","items":[{"id":1}]}'), 'body:a|items');
+  const cut = form(ab);
+  cut.fields = cut.fields.filter((f) => f.name !== 'b').map((f) => ({ ...f, label: '다듬은 라벨' }));
+  const r = M('사용자가 뺀 칸은 그대로', cut, mk('{"a":"x","b":1,"c":2}'), 'body:a,body:c|');
+  if (r.fields[0].label !== '다듬은 라벨') fails.push('1단계 변경 맞추기: 다듬은 라벨이 사라짐');
 }
 fails.push(...rt.failures);
 if (fails.length) {

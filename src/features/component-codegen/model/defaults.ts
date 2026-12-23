@@ -1,4 +1,4 @@
-import { type ApiInput, analyzeScreen, isPagingParam, apiItemKey, defaultFormInput, FLAVORS, formBaseName, formFromApi, type FormInput, pascalCase, singular, STORES } from '@/entities/api';
+import { type ApiInput, analyzeScreen, isPagingParam, apiItemKey, defaultFormInput, FLAVORS, formBaseName, formFromApi, type FormInput, mergeFormApi, pascalCase, singular, STORES } from '@/entities/api';
 import type { ComponentInput, ComponentSettings } from './types';
 
 export const defaultComponentInput = (): ComponentInput => ({
@@ -34,7 +34,7 @@ export function screenName(api: ApiInput, kind: 'list' | 'detail' | 'form' | 'fi
  * API 사본은 지금 것으로 맞춘다
  */
 export function formFor(api: ApiInput, saved?: FormInput | null): FormInput {
-  if (saved?.api && apiItemKey(saved.api) === apiItemKey(api) && saved.kind === (api.purpose === 'query' ? 'search' : 'form')) return { ...saved, api };
+  if (saved?.api && apiItemKey(saved.api) === apiItemKey(api) && saved.kind === (api.purpose === 'query' ? 'search' : 'form')) return mergeFormApi(saved, api);
   return { ...defaultFormInput(), ...formFromApi(api) };
 }
 

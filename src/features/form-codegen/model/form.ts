@@ -16,4 +16,5 @@ export {
   formBaseName,
   listBaseName,
   formFromApi,
+  mergeFormApi,
 } from '@/entities/api';

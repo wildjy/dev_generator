@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, loadApiStack, mergeColumns, STORES, TONES, type Tone } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, loadApiStack, mergeColumns, mergeFormApi, STORES, TONES, type Tone } from '@/entities/api';
 import { COMPONENT_ID, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import type { Variants } from '@/shared/lib/generator';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
@@ -20,7 +20,7 @@ const DRAFTS = workspaceKeys(COMPONENT_ID).drafts;
 function freshen(cur: ComponentInput, list: ApiInput[]): ComponentInput {
   if (!cur.api) return cur;
   const fresh = list.find((a) => apiItemKey(a) === apiItemKey(cur.api!));
-  const next = fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api) ? { ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns), form: cur.form ? { ...cur.form, api: fresh } : null } : cur;
+  const next = fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api) ? { ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns), form: cur.form ? mergeFormApi(cur.form, fresh) : null } : cur;
   return followSaved(next);
 }
 

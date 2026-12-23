@@ -4,7 +4,7 @@ import { withTestValues } from '../model/testValues';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { readDraft, stashDraft } from '@/shared/lib/drafts';
 import { stripOrigin } from '@/shared/lib/url';
-import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
+import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi, mergeFormApi } from '../model/form';
 import { STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import { ApiSelect, ChipGroup, cn, Field, Input, MethodPill, Notice, RemoveButton, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
@@ -37,6 +37,9 @@ function RulesInput({ field, onChange }: { field: FormField; onChange: (p: Parti
 }
 
 /** 상태 · 폼 입력 — ① API 가져오기 ② 종류 · 이름 ③ 입력칸 ④ 입력칸 없는 값 */
+/** 1단계 정보가 바뀌었거나, 입력 폼이 통째로 비어 있어 다시 채울 때 */
+const needsMerge = (cur: FormInput, api: ApiInput) => JSON.stringify(api) !== JSON.stringify(cur.api) || (cur.kind === 'form' && !cur.fields.length && !cur.fixed.length);
+
 export function FormInputForm({ value: v, onChange }: { value: FormInput; onChange: (next: FormInput) => void; settings: FormSettings }) {
   const [stack, setStack] = useState<ApiInput[]>(loadApiStack);
   const [picked, setPicked] = useState('');
@@ -72,7 +75,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
     onChange({ ...v, ...formFromApi(api) });
   };
   // 가져온 API 는 복사본(v.api)이라, 쌓기 목록의 같은 API(도메인 + 함수명)가 바뀌면 — API 테스트의 "받은 응답을 응답 예시로 저장" 등 —
-  // 그 최신 정보로 맞춘다 (입력칸 설정은 그대로). 맞추지 않으면 미리 보기가 예전 응답 예시(Swagger 예시는 배열마다 1건)로 그린다.
+  // 그 최신 정보로 맞춘다 (다듬은 입력칸은 그대로, 새 값은 더하고 없어진 값은 뺀다 — mergeFormApi). 맞추지 않으면 미리 보기가 예전 응답 예시(Swagger 예시는 배열마다 1건)로 그린다.
   // 다른 단계에서 API 를 들고 왔으면 그 API 를 가져온다 (이미 같은 API 면 입력칸은 지키고 API 정보만 최신으로)
   const latest = useRef({ v, onChange });
   latest.current = { v, onChange };
@@ -83,7 +86,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
       const { v: cur, onChange: change } = latest.current;
       if (!cur.api) return;
       const fresh = list.find((a) => apiItemKey(a) === apiItemKey(cur.api!));
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api)) change({ ...cur, api: fresh });
+      if (fresh && needsMerge(cur, fresh)) change(mergeFormApi(cur, fresh));
     };
     const take = () => {
       const key = loadRaw<string>(STORAGE_KEY.form.pick, '');
@@ -99,9 +102,9 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         // 하던 입력은 API 별로 보관하고, 들고 온 API 를 전에 다듬었으면 그 입력을 되살린다
         if (cur.api) stashDraft(DRAFTS, apiItemKey(cur.api), cur);
         const kept = readDraft<FormInput>(DRAFTS, key);
-        change(kept ? { ...kept, api: list[i] } : { ...cur, ...formFromApi(list[i]) });
+        change(kept ? mergeFormApi(kept, list[i]) : { ...cur, ...formFromApi(list[i]) });
       }
-      else if (JSON.stringify(list[i]) !== JSON.stringify(cur.api)) change({ ...cur, api: list[i] });
+      else if (needsMerge(cur, list[i])) change(mergeFormApi(cur, list[i]));
     };
     if (loadRaw<string>(STORAGE_KEY.form.pick, '')) take();
     else sync();

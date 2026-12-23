@@ -21,9 +21,13 @@
 - 값 타입으로 입력칸 종류를 고른다: boolean → 체크박스, 선택지 → 선택 상자(배열은 여러 개 체크), 숫자 → 숫자, 날짜 형식 → 날짜, 긴 글(`maxLength` > 200 · description 등) → 여러 줄, 배열 → 쉼표 목록.
 - `kind` 는 API 용도(`purpose`)로, `name` 은 함수명으로 (검색은 Get · Search 등을 떼고 `…Search`).
 
+### 1단계 변경 맞추기 (`entities/api/lib/form/fromApi.ts` `mergeFormApi`)
+
+가져온 API 의 1단계 정보가 바뀌면 이전 · 새 API 로 만든 입력칸을 비교해 새 값은 더하고 없어진 값은 뺀다. 다듬은 칸과 사용자가 뺀 칸은 그대로. 입력 폼이 통째로 비어 있으면 새로 채운다. 3단계(`formFor` · `freshen`)도 같이 쓴다.
+
 ### 입력 검증 (`entities/api/lib/form/validate.ts` `validateForm`)
 
-입력 폼은 변경 API, 검색 조건은 조회 API 만. 이름 영문 · 숫자, 입력칸 1개 이상 · 이름 중복 없음 · 중첩 한 단계. 본문이 배열인 API, 본문 필드가 쿼리 파라미터와 이름이 같은 API(`spec.bodyClash` — 한 입력칸 이름이 두 값을 가리킴)는 만들지 않는다. 경로와 같으면 경로 입력칸이 생성 함수와 같은 `currentXxx`(`formFromApi` 가 `spec.pathRenamed` 를 따름 — 예시 '카테고리 코드 변경'). `enabledBy` 가 있는 조회 API 는 아래 "enabled 조건 → 화면 props" 로 만든다.
+입력 폼은 변경 API, 검색 조건은 조회 API 만. 이름 영문 · 숫자, 입력칸 1개 이상(없으면 이유 — 객체 목록 · 중첩 객체 · 빈 배열 · 보낼 값 없음 — 과 1단계 훅 이름을 알림, `noFieldReason`. 조회도 본문 · 필수 값이 있으면 막음) · 이름 중복 없음 · 중첩 한 단계. 본문이 배열인 API, 본문 필드가 쿼리 파라미터와 이름이 같은 API(`spec.bodyClash` — 한 입력칸 이름이 두 값을 가리킴)는 만들지 않는다. 경로와 같으면 경로 입력칸이 생성 함수와 같은 `currentXxx`(`formFromApi` 가 `spec.pathRenamed` 를 따름 — 예시 '카테고리 코드 변경'). `enabledBy` 가 있는 조회 API 는 아래 "enabled 조건 → 화면 props" 로 만든다.
 
 ## 출력 방식 탭 (`FORM_VARIANTS` — 프레임의 `Generator.variants`)
 
