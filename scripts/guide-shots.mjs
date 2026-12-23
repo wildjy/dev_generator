@@ -182,7 +182,7 @@ try {
   await click('출력');
   await sleep(500);
   await shot('09-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1300)`);
-  await shot('10-stack.webp', `window.__g.rect([window.__g.smallest(['쌓인 API', '실행 테스트', '비우기', '전체'])], 2)`);
+  await shot('10-stack.webp', `window.__g.rect([window.__g.smallest(['쌓인 API', '비우기', '전체'])], 2)`);
   await click('⚙ 프로젝트 설정');
   await sleep(600);
   await shot('11-settings.webp', `(() => { let e = window.__g.smallest(['apiClient import 문']); while (e && !(e.innerText.includes('기본값으로') && e.innerText.includes('프로젝트 설정'))) e = e.parentElement; return window.__g.rect([e]); })()`);
@@ -190,7 +190,7 @@ try {
   await sleep(400);
 
   /* ── API 테스트 */
-  await click('실행 테스트');
+  await click('다음 단계');
   await sleep(800);
   await click('테스트 실행');
   await waitFor(`!document.body.innerText.includes('실행 중…') && document.body.innerText.includes('실행 순서')`);

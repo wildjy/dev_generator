@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { apiItemKey, loadApiStack } from '@/entities/api';
 import { workspaceKeys } from '@/shared/config/storage';
 import { downloadText, load, loadRaw, pickTextFile, save } from '@/shared/lib/io';
 import { useStructure } from '@/shared/lib/project';
@@ -219,10 +220,20 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
     }
   };
 
+  /** 단계 이동 때 넘길 API 키 — 1단계 쌓기 목록에 있는 API 만 (예시로 불러온 API 는 넘겨도 받을 화면에 없다) */
+  const ownKey = gen.apiKeyOf?.(input) ?? null;
+  const stepApiKey = useMemo(() => {
+    if (canStack) return focusItem ? focus : currentIndex >= 0 ? keyOf(input) : null;
+    return ownKey && loadApiStack().some((a) => apiItemKey(a) === ownKey) ? ownKey : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canStack, focusItem, focus, currentIndex, input, ownKey]);
+  /** 지금 입력을 출력했는지 — 다음 단계 버튼은 출력한 뒤에만 보인다 */
+  const outputDone = !errors.length && !!result && (canStack ? currentIndex >= 0 : snapshot !== null);
+
   const Form = gen.Form;
   const SettingsForm = gen.SettingsForm;
 
   /** 마지막으로 출력한 입력 (미리 보기용 — 쌓기 생성기는 지금 입력) */
   const generatedInput = useMemo(() => (canStack ? input : snapshot ? JSON.parse(snapshot) : null), [canStack, input, snapshot]);
-  return { loadSeq, outputSeq, focusResult, generatedInput, stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
+  return { stepApiKey, outputDone, loadSeq, outputSeq, focusResult, generatedInput, stackCount: canStack ? stack.length : 0, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm };
 }

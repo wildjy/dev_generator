@@ -50,11 +50,11 @@ export const STORAGE_KEY = {
     values: 'tester:values',
   },
   form: {
-    /** API 테스트의 "이 API 로 상태 · 폼" · 1단계 "폼 만들기" · 3단계 "2단계에서 다듬기" 가 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
+    /** API 테스트의 다음 단계 버튼(NextStepLink) · 3단계 "2단계에서 다듬기" 가 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
     pick: 'form:pick',
   },
   component: {
-    /** 2단계 상태 · 폼의 "3단계 UI 컴포넌트" 가 넘긴 API 키(apiItemKey) — UI 컴포넌트가 열리며 그 API 를 가져오고 지운다 */
+    /** 2단계 상태 · 폼의 다음 단계 버튼(NextStepLink)이 넘긴 API 키(apiItemKey) — UI 컴포넌트가 열리며 그 API 를 가져오고 지운다 */
     pick: 'component:pick',
   },
   swagger: {

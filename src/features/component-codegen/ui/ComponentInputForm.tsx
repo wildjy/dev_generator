@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, loadApiStack, mergeColumns, STORES, TONES, type Tone } from '@/entities/api';
-import { API_QUERY_ID, menuHref, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
+import { STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import type { Variants } from '@/shared/lib/generator';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { stripOrigin } from '@/shared/lib/url';
-import { ApiSelect, cn, Field, IconLabel, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton, ToolLink } from '@/shared/ui';
+import { ApiSelect, cn, Field, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
 import { FormSource } from './FormSource';
-import { FormStepLink } from './FormStepLink';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 
 const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
@@ -85,7 +84,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
   };
 
   // 쌓기 목록의 같은 API 가 바뀌면 (응답 예시를 고치는 등) 그 최신 정보로 — 설계표는 지키고 새 필드만 숨김으로 더한다
-  // 2단계 상태 · 폼의 입력 · 출력 방식이 바뀌면 입력칸도 따라간다. 2단계의 "3단계 UI 컴포넌트" 로 왔으면 그 API 를 가져온다
+  // 2단계 상태 · 폼의 입력 · 출력 방식이 바뀌면 입력칸도 따라간다. 2단계의 다음 단계 버튼으로 왔으면 그 API 를 가져온다
   const latest = useRef({ v, onChange });
   latest.current = { v, onChange };
   useEffect(() => {
@@ -138,19 +137,13 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
         title="API 가져오기"
         desc="1단계 API 연동에 쌓은 API 를 고릅니다 — 조회는 목록 · 상세, 변경은 입력 화면"
         aside={
-          <div className="flex flex-wrap items-center gap-2">
-            <ToolButton mode="tertiary" onClick={() => setStack(loadApiStack())}>
-              목록 새로 읽기
-            </ToolButton>
-            <ToolLink href={menuHref(API_QUERY_ID)}>
-              <IconLabel icon="arrow" size="sm">1단계 API 연동</IconLabel>
-            </ToolLink>
-            <FormStepLink api={v.api} label="2단계 상태 · 폼" />
-          </div>
+          <ToolButton mode="tertiary" onClick={() => setStack(loadApiStack())}>
+            목록 새로 읽기
+          </ToolButton>
         }
       >
         {queries.length === 0 ? (
-          <Notice tone="warn" items={['쌓인 API 가 없습니다. 오른쪽 위 "1단계 API 연동" 에서 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 주문 목록 · 상품 목록 · 상품 상세 · 상품 등록 예시를 불러와 볼 수도 있습니다.']} />
+          <Notice tone="warn" items={['쌓인 API 가 없습니다. 맨 위 단계 줄의 "1 API 연동" 에서 API 를 출력(쌓기)한 뒤 다시 오세요.', '위 "예시" 에서 주문 목록 · 상품 목록 · 상품 상세 · 상품 등록 예시를 불러와 볼 수도 있습니다.']} />
         ) : (
           <div className="flex flex-col gap-2 md:flex-row md:items-start">
             <ApiSelect value={picked} placeholder="API 선택" options={queries.map((a, i) => ({ value: String(i), method: a.method, path: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />

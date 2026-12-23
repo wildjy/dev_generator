@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { cn } from '@/shared/ui/sharedUI/common/cn';
-import { menuHref, STATE_FORM_MENU_ID, STORAGE_KEY } from '@/shared/config/storage';
-import { ButtonLink } from '@/shared/ui/sharedUI/Button';
-import { save } from '@/shared/lib/io';
 import { MOBILE_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
-import { ChipSwiper, Icon, IconLabel } from '@/shared/ui';
+import { ChipSwiper, Icon } from '@/shared/ui';
 import type { StackProps } from '../model/types';
 
 /** 쌓인 목록 — 출력할 때마다 추가/갱신, 같은 도메인은 한 파일로 합쳐진다 */
@@ -14,47 +11,18 @@ export function StackBar({ stack }: { stack: StackProps }) {
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
   /** 모바일은 터치로 좌우 넘기기 — 끌어 놓기는 끈다 */
   const mobile = useMediaQuery(MOBILE_QUERY);
-  /** API 테스트 링크를 누를 때 — 지금 입력 중인 API 를 선택해 둔다 (전에 고른 API 가 남아 엉뚱한 API 가 실행되지 않게). 이동은 링크(#/api-test)가 한다 */
-  const pickCurrent = () => {
-    if (currentIndex >= 0) save(STORAGE_KEY.tester.selected, items[currentIndex].key);
-  };
-  /** 2단계 링크 — 고른 칩(없으면 지금 입력 중인) API 를 2단계가 가져오게 넘긴다 */
-  const formPick = () => {
-    const key = focusKey ?? (currentIndex >= 0 ? items[currentIndex].key : null);
-    if (key) save(STORAGE_KEY.form.pick, key);
-  };
   return (
     <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-grayBlue-200 bg-grayBlue-50">
-      {/* 머리 — 모바일은 설명을 숨기고, 링크 묶음이 모자라면 다음 줄로 */}
+      {/* 머리 — 모바일은 설명을 숨기고, 자리가 모자라면 다음 줄로 */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-2xs text-gray-600">
           <b className="text-gray-900">쌓인 API {items.length}개</b>
           <span className="hidden md:inline"> · 누르면 입력창에 불러오고 아래에 그 API 의 파일만 보입니다. 같은 도메인은 한 파일로 합쳐지고, 끌어서(또는 고른 칩의 ‹ ›) 순서를 바꿉니다</span>
         </span>
         {items.length > 0 && (
-          <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
-            <ButtonLink
-              tag="a"
-              href={menuHref('api-test')}
-              mode="text"
-              onClick={pickCurrent}
-              addClass="w-auto h-auto min-w-0 grow-0 sm:h-auto sm:text-2xs md:w-auto md:h-auto md:min-w-0 p-0 border-0 rounded-none leading-normal text-2xs md:text-2xs lg:text-2xs font-semi text-blue-800"
-            >
-              <IconLabel icon="arrow" size="xs">실행 테스트</IconLabel>
-            </ButtonLink>
-            <ButtonLink
-              tag="a"
-              href={menuHref(STATE_FORM_MENU_ID)}
-              mode="text"
-              onClick={formPick}
-              addClass="w-auto h-auto min-w-0 grow-0 sm:h-auto sm:text-2xs md:w-auto md:h-auto md:min-w-0 p-0 border-0 rounded-none leading-normal text-2xs md:text-2xs lg:text-2xs font-semi text-blue-800"
-            >
-              <IconLabel icon="arrow" size="xs">폼 만들기</IconLabel>
-            </ButtonLink>
-            <button type="button" onClick={stack.onClear} className="text-2xs text-gray-500 underline hover:text-red-700">
-              모두 비우기
-            </button>
-          </span>
+          <button type="button" onClick={stack.onClear} className="ml-auto text-2xs text-gray-500 underline hover:text-red-700">
+            모두 비우기
+          </button>
         )}
       </div>
       {items.length > 0 && (

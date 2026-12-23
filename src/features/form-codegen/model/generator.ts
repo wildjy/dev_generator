@@ -3,7 +3,7 @@ import { STATE_FORM_ID } from '@/shared/config/storage';
 import { StructurePickerCompact } from '@/shared/ui';
 import { type FormInput, type FormSettings, defaultFormInput, defaultFormSettings } from './form';
 import { generateForm } from '../lib/generate';
-import { validateForm } from '@/entities/api';
+import { apiItemKey, validateForm } from '@/entities/api';
 import { FormInputForm } from '../ui/FormInputForm';
 import { FormSettingsForm } from '../ui/FormSettingsForm';
 import { FORM_LEVELS, FORM_VARIANTS } from './constants';
@@ -23,6 +23,7 @@ export const stateFormGenerator: Generator<FormInput, FormSettings> = {
   // 폴더 구조는 프레임 공통 값(project) — 1단계와 같은 구조로 파일 경로 · import 를 정한다
   generate: (input, settings, level, variants, project) => generateForm(input, settings, level, variants, project?.structure),
   validate: validateForm,
+  apiKeyOf: (input) => (input.api ? apiItemKey(input.api) : null),
   samples: FORM_SAMPLES,
   variants: FORM_VARIANTS,
   FilesAside: StructurePickerCompact,

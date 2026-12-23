@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { cva } from 'class-variance-authority';
 import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { cn } from '../sharedUI/common/cn';
+import { StickyActions } from './layout';
 
 /** 입력 | 결과 같은 전환 탭 하나 — 고른 탭은 파란 바탕, 아닌 탭은 흰 바탕 테두리 (툴바 · 내용과 구분되는 띠 위에 놓인다) */
 export const segmentTabVariants = cva('flex-1 rounded-lg px-3 py-2 text-sm transition-colors', {
@@ -28,6 +29,7 @@ export function SplitPanes({
   showRightKey,
   showLeftKey = 0,
   rightClass,
+  rightFooter,
 }: {
   left: ReactNode;
   right: ReactNode;
@@ -38,6 +40,8 @@ export function SplitPanes({
   /** 바뀔 때마다 입력 쪽으로 (예: 결과 화면의 "예시에서 불러오기" — 출력 은 입력 쪽에 있으므로) */
   showLeftKey?: number;
   rightClass?: string;
+  /** 결과 쪽 아래 고정 줄 — 좁은 화면만 (실행하면 결과로 넘어가 입력 쪽 버튼이 가려지므로, 예: 다음 단계 버튼) */
+  rightFooter?: ReactNode;
 }) {
   const stacked = useMediaQuery(STACKED_QUERY);
   const [pane, setPane] = useState<'left' | 'right'>('left');
@@ -96,7 +100,10 @@ export function SplitPanes({
       )}
       <div className={cn('split', stacked && 'overflow-x-clip')}>
         <div className={cn('min-w-0', stacked && (pane === 'left' ? anim : 'hidden'))}>{left}</div>
-        <div className={cn('min-w-0', rightClass, stacked && (pane === 'right' ? anim : 'hidden'))}>{right}</div>
+        <div className={cn('min-w-0', rightClass, stacked && (pane === 'right' ? anim : 'hidden'))}>
+          {right}
+          {stacked && rightFooter && <StickyActions>{rightFooter}</StickyActions>}
+        </div>
       </div>
     </>
   );

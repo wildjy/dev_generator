@@ -1,5 +1,7 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
-import { Field, IconLabel, Input, Modal, Notice, PageToolbar, PrimaryButton, SplitPanes, StickyActions, ToolButton } from '@/shared/ui';
+import { Field, IconLabel, Input, Modal, NextStepLink, Notice, PageToolbar, PrimaryButton, SplitPanes, StepNav, StickyActions, TOAST_ABOVE_ACTIONS, ToolButton } from '@/shared/ui';
+import { MENU_ITEMS } from '@/shared/config/menu';
+import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { OutputPanel } from '@/widgets/output-panel';
 import { useGeneratorWorkspace } from '../model/useGeneratorWorkspace';
@@ -10,12 +12,17 @@ import { SamplePicker } from './SamplePicker';
  * 어떤 생성기(Generator 플러그인)든 같은 화면으로 돌린다.
  */
 export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
-  const { loadSeq, outputSeq, focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
+  const { stepApiKey, outputDone, loadSeq, outputSeq, focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
+  const menuId = MENU_ITEMS.find((m) => m.generatorId === gen.id)?.id ?? gen.id;
+  const stacked = useMediaQuery(STACKED_QUERY);
+  /** 출력한 뒤에만 — 넓은 화면은 출력 버튼 오른쪽, 좁은 화면은 (출력하면 넘어가는) 결과 쪽 아래 */
+  const nextStep = outputDone && <NextStepLink current={menuId} apiKey={stepApiKey} addClass={stacked ? 'w-full md:w-full' : undefined} />;
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
       <PageToolbar
+        nav={<StepNav current={menuId} apiKey={stepApiKey} />}
         lead={
           <SamplePicker
             samples={gen.samples}
@@ -43,6 +50,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
       <SplitPanes
         showRightKey={outputSeq}
         showLeftKey={loadSeq}
+        rightFooter={nextStep}
         leftLabel="입력"
         rightLabel={<>결과{stackCount > 0 && <span className="ml-1.5 rounded-full bg-blue-800 px-1.5 text-2xs font-semi text-white">{stackCount}</span>}</>}
         rightClass="lg:sticky lg:top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)]"
@@ -54,6 +62,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
                 <IconLabel icon="arrow">출력</IconLabel>{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
                 <span className="ml-2 hidden md:inline text-2xs font-normal opacity-70">Ctrl + Enter</span>
               </PrimaryButton>
+              {!stacked && nextStep}
             </StickyActions>
           </div>
         }
@@ -173,7 +182,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
         </p>
       </Modal>
 
-      <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass="fixed bottom-6 z-[120] text-sm md:text-sm lg:text-sm">
+      <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass={TOAST_ABOVE_ACTIONS}>
         {toast}
       </ToastPopup>
     </div>

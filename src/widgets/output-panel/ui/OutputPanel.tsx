@@ -2,7 +2,7 @@ import Tab from '@/shared/ui/sharedUI/Tab/Tab';
 import { useMemo, useState } from 'react';
 import { InfoBox } from '@/shared/ui/sharedUI/Info/InfoBox';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
-import { ChipGroup, cn, CodeBlock, IconLabel, InfoText, Notice, StatusBadge, ToolButton } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, IconLabel, InfoText, Notice, StatusBadge, ToolButton, TOAST_ABOVE_ACTIONS } from '@/shared/ui';
 import { copyText, downloadText } from '@/shared/lib/io';
 import { menuHref } from '@/shared/config/storage';
 import { ButtonLink } from '@/shared/ui/sharedUI/Button';
@@ -221,7 +221,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
           )}
         </>
       )}
-      <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass="fixed bottom-6 z-[120] text-sm md:text-sm lg:text-sm">
+      <ToastPopup child isActive={toastOn} setToast={setToastOn} addClass={TOAST_ABOVE_ACTIONS}>
         {toast}
       </ToastPopup>
     </div>

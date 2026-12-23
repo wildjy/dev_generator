@@ -1,4 +1,4 @@
-import { analyzeScreen } from '@/entities/api';
+import { analyzeScreen, apiItemKey } from '@/entities/api';
 import type { Generator } from '@/shared/lib/generator';
 import { StructurePickerCompact } from '@/shared/ui';
 import { generateComponent } from '../lib/generate';
@@ -25,6 +25,7 @@ export const componentGenerator: Generator<ComponentInput, ComponentSettings> = 
   // 폴더 구조는 프레임 공통 값(project) — 1 · 2단계와 같은 구조로 파일 경로 · import 를 정한다
   generate: (input, settings, level, variants, project) => generateComponent(input, settings, level, variants, project?.structure),
   validate: validateComponent,
+  apiKeyOf: (input) => (input.api ? apiItemKey(input.api) : null),
   samples: COMPONENT_SAMPLES,
   variants: COMPONENT_VARIANTS,
   // 표 · 카드 모양은 목록 · 상세 화면에서 쓴다 — 입력 · 이미지 화면에는 안내만

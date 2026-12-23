@@ -99,6 +99,8 @@ export interface Generator<Input, Settings> {
   generateMany?: (inputs: Input[], settings: Settings, level: Level, variants: Variants, project?: ProjectInfo) => GenerateResult;
   /** 쌓기 목록에서 같은 항목으로 볼 기준 (같으면 새로 쌓지 않고 갱신) */
   itemKey?: (input: Input) => string;
+  /** (2단계부터) 입력이 가져온 1단계 API 키(apiItemKey) — 단계 이동 때 넘긴다. 쌓기 생성기는 itemKey 가 그 키 */
+  apiKeyOf?: (input: Input) => string | null;
   /** 쌓기 목록에 보일 이름 */
   itemLabel?: (input: Input) => string;
   /** (선택) 출력 방식 탭 — 레벨과 따로 고른다 */

@@ -4,9 +4,9 @@
  */
 import { useMemo, useState } from 'react';
 import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
-import { BackLink, ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StickyActions, TextArea, ToolButton, ToolLink } from '@/shared/ui';
-import { DEFAULT_TEST_SERVER, menuHref, STATE_FORM_MENU_ID, STORAGE_KEY } from '@/shared/config/storage';
-import { save } from '@/shared/lib/io';
+import { ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, NextStepLink, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StepNav, StickyActions, TextArea, ToolButton } from '@/shared/ui';
+import { DEFAULT_TEST_SERVER } from '@/shared/config/storage';
+import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import type { Level } from '@/shared/lib/generator';
 import { apiItemKey } from '@/features/api-codegen';
 import { hasGate } from '@/shared/api/gate';
@@ -33,20 +33,18 @@ export function ApiTestPage() {
     .filter((it) => it.where !== 'body' || cur.spec.bodyMode === 'rows')
     .filter((it) => checkGuideValue(it, texts[it.name]) !== null);
 
+  const stacked = useMediaQuery(STACKED_QUERY);
+  /** 실행한 뒤에만 — 지금 고른 API 로 상태 · 폼. 넓은 화면은 실행 버튼 오른쪽, 좁은 화면은 결과 쪽 아래 */
+  const nextStep = (history.length > 0 || matrix) && !running && <NextStepLink current="api-test" apiKey={stack.length ? apiItemKey(cur.input) : null} addClass={stacked ? 'w-full md:w-full' : undefined} />;
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
-      <PageToolbar>
-        <BackLink />
-        <span className="hidden md:inline text-2xs text-gray-500">메뉴나 "실행 테스트" 로 오기 전 화면으로 돌아갑니다</span>
-        {/* 지금 고른 API 로 상태 · 폼 만들기 — 상태 · 폼이 열리며 이 API 를 가져온다 */}
-        <ToolLink href={menuHref(STATE_FORM_MENU_ID)} onClick={() => save(STORAGE_KEY.form.pick, apiItemKey(cur.input))} addClass="ml-auto">
-          <IconLabel icon="arrow" size="sm">이 API 로 상태 · 폼</IconLabel>
-        </ToolLink>
-      </PageToolbar>
+      <PageToolbar nav={<StepNav current="api-test" />} />
       {/* 설정 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 테스트 실행 하면 결과가 밀려 들어오며 맨 위로 */}
       <SplitPanes
         showRightKey={runSeq}
+        rightFooter={nextStep}
         leftLabel="설정"
         rightLabel={<>결과{history.length > 0 && <span className="ml-1.5 rounded-full bg-blue-800 px-1.5 text-2xs font-semi text-white">{history.length}</span>}</>}
         left={
@@ -231,9 +229,18 @@ export function ApiTestPage() {
                   onChange={setMode}
                 />
                 {mode === 'mock' ? (
-                  <Field label="응답 시나리오" hint={SCENARIOS.find((s) => s.id === scenario)?.desc}>
-                    <ChipGroup options={SCENARIOS.map((s) => ({ value: s.id, label: s.label }))} value={scenario} onChange={setScenario} />
-                  </Field>
+                  <>
+                    <Field label="응답 시나리오" hint={SCENARIOS.find((s) => s.id === scenario)?.desc}>
+                      <ChipGroup options={SCENARIOS.map((s) => ({ value: s.id, label: s.label }))} value={scenario} onChange={setScenario} />
+                    </Field>
+                    {/* 고른 시나리오와 상관없이 목 서버로 전부 — 아래 고정 줄은 실행 · 다음 단계만 */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ToolButton onClick={runAll} disabled={!!running} addClass="shrink-0">
+                        {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
+                      </ToolButton>
+                      <span className="text-2xs text-gray-500">위 시나리오를 차례로 모두 실행해 표로 비교합니다</span>
+                    </div>
+                  </>
                 ) : (
                   <>
                     <Field label="서버 주소 (origin)" hint={`요청 주소 = 서버 주소 + ${settings.stripPrefix || ''}/ + 경로`}>
@@ -259,9 +266,7 @@ export function ApiTestPage() {
                 <PrimaryButton scale="lg" onClick={run} disabled={!!running}>
                   {running === 'run' ? '실행 중…' : <IconLabel icon="arrow">테스트 실행</IconLabel>}
                 </PrimaryButton>
-                <ToolButton scale="lg" onClick={runAll} disabled={!!running} addClass="shrink-0">
-                  {running === 'all' ? '실행 중…' : `시나리오 전체 (${SCENARIOS.length})`}
-                </ToolButton>
+                {!stacked && nextStep}
               </StickyActions>
             </div>
           </>

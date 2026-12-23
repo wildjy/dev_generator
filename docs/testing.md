@@ -47,7 +47,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 
 ## ② API 테스트 페이지 (`src/pages/api-test` 화면 + `src/features/api-test` 실행기)
 
-메뉴 › 검증 › API 테스트, 또는 출력 패널의 "실행 테스트 ▶". 쌓인 API 의 **생성 코드를 브라우저에서 그대로 실행**한다.
+메뉴 › 검증 › API 테스트, 맨 위 단계 줄, 또는 1단계 출력 옆 "다음 단계: API 테스트". 쌓인 API 의 **생성 코드를 브라우저에서 그대로 실행**한다.
 
 - 실행기 (`features/api-test`): `model/runTest.ts`(실행 흐름) · `lib/loader.ts`(모듈 해석) · `lib/mock.ts`(목 서버) · `lib/classify.ts`(오류 분류) · `lib/checkType.ts`(응답 타입 검사) · `lib/args.ts`(훅 인자 · 기본값), 상수 `model/constants.ts`(`SCENARIOS` · `KY_TIMEOUT` · `RUNNER_TIMEOUT`), 타입 `model/types.ts`. 화면 상태 · 동작은 `pages/api-test/model/useApiTester.ts`, 결과 화면은 `ui/ResultView.tsx` · `ui/ExchangeView.tsx`.
 - 실행 방식: 생성 파일을 `sucrase` 로 TS → CJS 변환 후 `new Function` 으로 실행. 모듈 해석 — 상대경로, `apiImportPath`, 타입 경로, 외부(`ky`, react-query shim, `react`), apiClient 모듈(Proxy, 호출 · ky 메서드 모두 가능).
@@ -59,7 +59,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 - **요청 값 저장**: ② 요청 값의 **저장** → `tester:values` 에 API 키별로 저장, 다른 화면에 다녀오거나 새로 고침해도 그 값으로 채운다 (저장 안 한 값은 화면을 떠나면 기본값). 입력칸 = 입력 중 값 → 저장값 → 기본값 순. 상태 안내: 저장 안 함 · 저장한 값 · 저장 후 바뀜. **저장 해제** 는 저장값만 지우고 지금 입력칸은 그대로. "기본값으로" 는 입력칸만 기본값으로.
 - **사용 가이드** (`entities/api` `ApiGuideModal`, context `api-test`): ① 목록 행마다 **책 아이콘**(`IconButton`), ② 요청 값 머리 **사용 가이드**. 한눈에 보기(조회 / 변경 · 필수 · 선택 개수 · 응답 모양 · 예시 요청 주소) · 따라하기 · 꼭 넣을 값 / 선택 값 표(규칙 문장 · 선택지 · 예시 값 · 비워 두면) · 조건 · 본문 · 응답 필드. **지금 넣은 값** 열이 입력칸(본문 필드는 본문 JSON 안의 값)을 규칙과 비교, **예시 값으로 채우기** 가 `fill` 을 입력칸 · 본문에 넣는다. ② 입력칸 안내에 규칙 · 선택지, 규칙에 맞지 않는 값은 요청 값 아래 한 줄(본문 JSON 안 필드는 팝업에서만).
 - **반환값 복사**: 실행 결과의 "반환값 — 훅의 data" 카드 오른쪽 위 **복사** → `JSON.stringify(data, null, 2)` (복사됨 ✓ 1.5초).
-- **열 때 선택**: 출력 패널의 "실행 테스트 ▶" 는 지금 입력 중인 API 를 `tester:selected` 에 넣고 이동한다. 위의 "← 이전 화면" 은 직전 메뉴로 돌아간다.
+- **열 때 선택**: 단계 줄 · 다음 단계 버튼은 지금 API 를 `tester:selected` 에 넣고 이동한다. 실행한 뒤 나오는 "다음 단계: 상태 · 폼" 은 고른 API 를 2단계에 넘긴다.
 - **목 서버 시나리오 11개**: 정상 · 느린 응답(1.5초) · 구조 다름(첫 키 제거 + 숫자 → 문자열) · 빈 응답(204) · HTML · 400 · 401 · 404 · 500 · 네트워크 오류 · 시간 초과. "시나리오 전체" = 비교표.
 - **실제 서버**: 서버 주소 + 헤더 (값이 빈 줄 · `Bearer` 처럼 토큰 없이 인증 방식 이름만 있는 줄은 보내지 않음). 게이트로 열었으면 `gateFetch` 로 중계 (CORS 없음, 보관 쿠키 전송).
 - **오류 분류** (`classify`): `HTTPError`(서버 본문 포함) · L1 `요청 실패: NNN` · `TimeoutError` · `RunnerTimeout` · `AbortError` · `TypeError`(네트워크 · CORS · 게이트 연결 실패) · `SyntaxError`(파싱) · "Query data cannot be undefined" · 그 밖의 `TypeError`(코드). 각각 원인 · 화면 처리 예시 코드.
