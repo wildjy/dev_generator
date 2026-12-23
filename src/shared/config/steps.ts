@@ -9,12 +9,12 @@ export interface WorkStep {
   /** 모바일 단계 줄의 짧은 이름 */
   short: string;
   /** 이 화면이 열릴 때 읽는 API 키(apiItemKey) 저장 자리 */
-  pickKey?: string;
+  pickKey: string;
 }
 
-/** 작업 순서 — 단계 줄(StepNav) · 다음 단계 버튼(NextStepLink)이 같이 쓴다. 단계를 더하면 여기에 */
+/** 작업 순서 — 단계 줄(StepNav) · 이전 · 다음 단계 버튼(PrevStepLink · NextStepLink)이 같이 쓴다. 단계를 더하면 여기에 */
 export const WORK_STEPS: WorkStep[] = [
-  { id: API_QUERY_ID, no: 1, label: 'API 연동', short: 'API' },
+  { id: API_QUERY_ID, no: 1, label: 'API 연동', short: 'API', pickKey: STORAGE_KEY.apiQuery.pick },
   { id: 'api-test', label: 'API 테스트', short: '테스트', pickKey: STORAGE_KEY.tester.selected },
   { id: STATE_FORM_MENU_ID, no: 2, label: '상태 · 폼', short: '폼', pickKey: STORAGE_KEY.form.pick },
   { id: COMPONENT_ID, no: 3, label: 'UI 컴포넌트', short: 'UI', pickKey: STORAGE_KEY.component.pick },

@@ -2,12 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, loadSavedTestValues, paramInOptions } from '@/entities/api';
 import { withTestValues } from '../model/testValues';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
+import { readDraft, stashDraft } from '@/shared/lib/drafts';
 import { stripOrigin } from '@/shared/lib/url';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi } from '../model/form';
-import { STORAGE_KEY } from '@/shared/config/storage';
+import { STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import { ApiSelect, ChipGroup, cn, Field, Input, MethodPill, Notice, RemoveButton, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
+
+/** API 별 입력 보관 자리 */
+const DRAFTS = workspaceKeys(STATE_FORM_ID).drafts;
 
 const IN_OPTIONS = paramInOptions();
 
@@ -63,11 +67,13 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
   };
   const importApi = () => {
     const api = stack[Number(picked)];
-    if (api) onChange({ ...v, ...formFromApi(api) });
+    if (!api) return;
+    if (v.api && apiItemKey(v.api) !== apiItemKey(api)) stashDraft(DRAFTS, apiItemKey(v.api), v);
+    onChange({ ...v, ...formFromApi(api) });
   };
   // 가져온 API 는 복사본(v.api)이라, 쌓기 목록의 같은 API(도메인 + 함수명)가 바뀌면 — API 테스트의 "받은 응답을 응답 예시로 저장" 등 —
   // 그 최신 정보로 맞춘다 (입력칸 설정은 그대로). 맞추지 않으면 미리 보기가 예전 응답 예시(Swagger 예시는 배열마다 1건)로 그린다.
-  // API 테스트의 다음 단계 버튼으로 왔으면 그 API 를 가져온다 (이미 같은 API 면 입력칸은 지키고 API 정보만 최신으로)
+  // 다른 단계에서 API 를 들고 왔으면 그 API 를 가져온다 (이미 같은 API 면 입력칸은 지키고 API 정보만 최신으로)
   const latest = useRef({ v, onChange });
   latest.current = { v, onChange };
   useEffect(() => {
@@ -89,7 +95,12 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
       if (i < 0) return;
       setPicked(String(i));
       const { v: cur, onChange: change } = latest.current;
-      if (!cur.api || apiItemKey(cur.api) !== key) change({ ...cur, ...formFromApi(list[i]) });
+      if (!cur.api || apiItemKey(cur.api) !== key) {
+        // 하던 입력은 API 별로 보관하고, 들고 온 API 를 전에 다듬었으면 그 입력을 되살린다
+        if (cur.api) stashDraft(DRAFTS, apiItemKey(cur.api), cur);
+        const kept = readDraft<FormInput>(DRAFTS, key);
+        change(kept ? { ...kept, api: list[i] } : { ...cur, ...formFromApi(list[i]) });
+      }
       else if (JSON.stringify(list[i]) !== JSON.stringify(cur.api)) change({ ...cur, api: list[i] });
     };
     if (loadRaw<string>(STORAGE_KEY.form.pick, '')) take();

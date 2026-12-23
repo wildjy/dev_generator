@@ -102,7 +102,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 
 페이지 이동:
 - **이동만 하는 버튼은 링크** — `<a href={menuHref('<메뉴 id>')}>` (`#/<메뉴 id>`, `shared/config/storage.ts`). sharedUI `ButtonLink`(`tag="a"`)로 만들고, 보조 버튼 모양은 래퍼 `ToolLink`. `App` 이 `hashchange` 로 해시를 읽어 `goTo` 하고 해시는 바로 지운다(`history.replaceState` — 같은 링크를 다시 눌러도 동작, 새로 고침은 저장된 메뉴로). 시작할 때 해시가 있으면 그 메뉴로 열어 Ctrl+클릭 · 새 탭도 된다. 쓰는 곳: 헤더 제목(API 연동) · 설명서, 메뉴 서랍 항목(도구 팝업은 버튼), 문서 화면의 "… 열기 ▶", 작업 화면의 단계 줄 · 다음 단계 버튼(아래), 문서 화면의 "← 이전 화면"(기본 주소는 API 연동, 그냥 누르면 아래 뒤로 이벤트).
-- **작업 단계 이동은 두 곳뿐** (순서 = `shared/config/steps.ts` `WORK_STEPS`: 1 API 연동 › API 테스트 › 2 상태 · 폼 › 3 UI 컴포넌트). ① 툴바 맨 위 **단계 줄** `StepNav` — 이동만 (2 · 3단계 입력을 바꾸지 않음, API 테스트만 지금 API 를 고른 채로). ② 출력 · 테스트 실행 뒤 실행 버튼 오른쪽 **다음 단계** `NextStepLink` — 지금 API 를 다음 화면에 넘김 (`tester:selected` · `form:pick` · `component:pick`). 1100px 이하는 결과 쪽 아래 고정 줄(`SplitPanes` `rightFooter`). 화면 안에 이동 버튼을 따로 두지 않는다.
+- **작업 단계 이동은 두 곳뿐** (순서 = `shared/config/steps.ts` `WORK_STEPS`: 1 API 연동 › API 테스트 › 2 상태 · 폼 › 3 UI 컴포넌트). ① 툴바 맨 위 **단계 줄** `StepNav`. ② 아래 고정 줄 `이전 단계 | 출력(실행) | 다음 단계` — `PrevStepLink` 는 늘, `NextStepLink` 는 출력 · 실행 뒤에만. 모두 지금 API 를 들고 간다 (`api-query:pick` · `tester:selected` · `form:pick` · `component:pick`). 어떤 API 인지만 넘기고 테스트 값은 옮기지 않는다. 받는 쪽이 다른 API 를 하던 중이면: 2 · 3단계는 하던 입력을 `<생성기>:drafts` 에 API 별로 보관했다가 돌아오면 되살리고(`shared/lib/drafts.ts`), 1단계는 출력하지 않은 입력이 있으면 입력창을 지키고 알림만. 출력 결과(snapshot) · 저장 안 한 테스트 값은 탭이 열려 있는 동안 메모리에만. 1100px 이하는 결과 쪽 아래 고정 줄(`SplitPanes` `rightFooter`). 화면 안에 이동 버튼을 따로 두지 않는다.
 - **다른 일을 하고 이동하는 버튼**은 버튼 + 이벤트 `window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: '<메뉴 id>' }))` (`NAVIGATE_EVENT` = `'dev-generator:navigate'`) — 예: Swagger 페이지의 "쌓고 API 연동으로 ▶".
 - 페이지는 `key` 로 매번 새로 마운트되어 localStorage 를 다시 읽는다.
 뒤로: `NAVIGATE_BACK_EVENT`(`'dev-generator:navigate-back'`) — `App` 이 지나온 메뉴를 기억해(탭이 열려 있는 동안, 최대 20개) 직전 메뉴로, 기록이 없으면 "API 연동"으로. 공통 `BackLink`("← 이전 화면", `shared/ui/kit/buttons.tsx`)가 쓴다 — API 테스트 툴바, 문서 화면 `DocViewer`(목차 위 · 좁은 화면은 위에 붙는 목차 줄). 생성기 화면은 출력 패널에서 고른 API(`lastFocus`)를 탭이 열려 있는 동안 기억한다.
@@ -162,6 +162,8 @@ interface Generator<Input, Settings> {
 | `swagger:base` | (선택) 변환 시 기본으로 깔 입력값 |
 | `tester:level` / `:selected` / `:mode` / `:baseUrl` / `:headers` | API 테스트 페이지 상태 (`:selected` 는 단계 줄 · 다음 단계 버튼이 현재 API 로 바꿔 둔다) |
 | `form:pick` | API 테스트의 다음 단계 버튼이 넘긴 API 키 — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 (같은 API 를 이미 가져왔으면 입력칸 유지). 반대 방향은 단계 줄의 API 테스트가 `tester:selected` 에 저장 |
+| `api-query:pick` · `component:pick` | 단계 이동으로 넘어온 API 키 — 그 화면이 열리며 불러오고 지운다 |
+| `state-form:drafts` · `component:drafts` | API 별로 보관한 입력 (최대 30개, 초기화하면 지움) |
 | `tester:values` | ② 요청 값 "저장" 한 값 — API 키(`apiItemKey`) → 입력칸 글자. "저장 해제" 로 지운다 |
 
 다른 페이지가 서로의 키를 읽고 쓴다: Swagger 페이지 → `api-query:stack`, `api-query:input`, `api-query:settings`(stripPrefix), `tester:baseUrl`. API 테스트 → `api-query:stack` 읽기 · 순서 바꾸기 · 빼기 저장, `:settings` · `:input` · `:level` 읽기. 상태 · 폼 → `api-query:stack` 읽기 (① API 가져오기).
@@ -247,7 +249,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 화면 나누기 `SplitPanes` | `shared/ui/kit/SplitPanes.tsx` | 각 작업 화면 |
 | 섹션 `Section` · 알림 `Notice` · 라벨 묶음 `Field` · 여러 줄 입력 `TextArea` · 칩 `ChipGroup` · `ChipSwiper` | `shared/ui/sharedUI/` 의 `Layout` · `Info` · `Input` · `Chip` · `Swiper` | 각 작업 화면 |
 | 아래 고정 실행 줄 `StickyActions` (notice = 위 안내) + 버튼 `scale="lg"` (`buttonScaleVariants` — 모바일 40px · text-md, PC 는 sharedUI 크기) | `shared/ui/kit/layout.tsx` · `buttons.tsx` | 생성기 출력 ▶ · API 테스트 실행 ▶ |
-| 작업 단계 이동 `StepNav` · `NextStepLink` (`stepLinkVariants`), 순서 `WORK_STEPS` | `shared/ui/kit/StepNav.tsx` · `shared/config/steps.ts` | 생성기 세 화면 · API 테스트 |
+| 작업 단계 이동 `StepNav` · `PrevStepLink` · `NextStepLink` (`stepLinkVariants`), 순서 `WORK_STEPS` | `shared/ui/kit/StepNav.tsx` · `shared/config/steps.ts` | 생성기 세 화면 · API 테스트 |
 | 알림 자리 `TOAST_ABOVE_ACTIONS` (고정 실행 줄 위) | `shared/ui/kit/layout.tsx` | 생성기 · 출력 패널 |
 | 모바일 화면 이름 줄 (STEP · 제목 · 설명, md 미만 헤더 둘째 줄) | `app/App.tsx` | 모든 화면 |
 | 파일 형식 `isFileMedia` · `isTextualMedia` · `byteSize` | `shared/lib/media.ts` | Swagger 변환 · API 테스트 |

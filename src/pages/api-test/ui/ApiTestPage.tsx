@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
-import { ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, NextStepLink, Notice, PageToolbar, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StepNav, StickyActions, TextArea, ToolButton } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, NextStepLink, Notice, PageToolbar, PrevStepLink, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StepNav, StickyActions, TextArea, ToolButton } from '@/shared/ui';
 import { DEFAULT_TEST_SERVER } from '@/shared/config/storage';
 import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import type { Level } from '@/shared/lib/generator';
@@ -34,17 +34,19 @@ export function ApiTestPage() {
     .filter((it) => checkGuideValue(it, texts[it.name]) !== null);
 
   const stacked = useMediaQuery(STACKED_QUERY);
+  const stepApiKey = stack.length ? apiItemKey(cur.input) : null;
+  const prevStep = <PrevStepLink current="api-test" apiKey={stepApiKey} />;
   /** 실행한 뒤에만 — 지금 고른 API 로 상태 · 폼. 넓은 화면은 실행 버튼 오른쪽, 좁은 화면은 결과 쪽 아래 */
-  const nextStep = (history.length > 0 || matrix) && !running && <NextStepLink current="api-test" apiKey={stack.length ? apiItemKey(cur.input) : null} addClass={stacked ? 'w-full md:w-full' : undefined} />;
+  const nextStep = (history.length > 0 || matrix) && !running && <NextStepLink current="api-test" apiKey={stepApiKey} addClass={stacked ? 'grow md:w-auto' : undefined} />;
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* 툴바 — 스크롤해도 헤더 아래에 붙어 있다 */}
-      <PageToolbar nav={<StepNav current="api-test" />} />
+      <PageToolbar nav={<StepNav current="api-test" apiKey={stepApiKey} />} />
       {/* 설정 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 테스트 실행 하면 결과가 밀려 들어오며 맨 위로 */}
       <SplitPanes
         showRightKey={runSeq}
-        rightFooter={nextStep}
+        rightFooter={nextStep && <>{prevStep}{nextStep}</>}
         leftLabel="설정"
         rightLabel={<>결과{history.length > 0 && <span className="ml-1.5 rounded-full bg-blue-800 px-1.5 text-2xs font-semi text-white">{history.length}</span>}</>}
         left={
@@ -194,7 +196,7 @@ export function ApiTestPage() {
                     </ToolButton>
                     <span className={cn('text-2xs', saveState === 'changed' ? 'text-[#8a5a00]' : 'text-gray-500')}>
                       {saveState === 'none'
-                        ? '저장하면 다른 화면에 다녀와도 이 값으로 채워집니다 (userId 처럼 계속 쓰는 값).'
+                        ? '저장하면 새로 고쳐도 이 값으로 채워집니다 (userId 처럼 계속 쓰는 값).'
                         : saveState === 'saved'
                           ? '저장한 값입니다 — 다른 화면에 다녀와도 · 새로 고침해도 유지됩니다.'
                           : '저장한 뒤 바뀐 값이 있습니다 — "저장" 을 눌러야 유지됩니다.'}
@@ -263,6 +265,7 @@ export function ApiTestPage() {
               </Section>
 
               <StickyActions notice={formErrors.length > 0 && <Notice tone="error" items={formErrors} />}>
+                {prevStep}
                 <PrimaryButton scale="lg" onClick={run} disabled={!!running}>
                   {running === 'run' ? '실행 중…' : <IconLabel icon="arrow">테스트 실행</IconLabel>}
                 </PrimaryButton>

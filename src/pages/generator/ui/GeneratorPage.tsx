@@ -1,5 +1,5 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
-import { Field, IconLabel, Input, Modal, NextStepLink, Notice, PageToolbar, PrimaryButton, SplitPanes, StepNav, StickyActions, TOAST_ABOVE_ACTIONS, ToolButton } from '@/shared/ui';
+import { Field, IconLabel, Input, Modal, NextStepLink, Notice, PageToolbar, PrevStepLink, PrimaryButton, SplitPanes, StepNav, StickyActions, TOAST_ABOVE_ACTIONS, ToolButton } from '@/shared/ui';
 import { MENU_ITEMS } from '@/shared/config/menu';
 import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
@@ -15,8 +15,9 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
   const { stepApiKey, outputDone, loadSeq, outputSeq, focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
   const menuId = MENU_ITEMS.find((m) => m.generatorId === gen.id)?.id ?? gen.id;
   const stacked = useMediaQuery(STACKED_QUERY);
+  const prevStep = <PrevStepLink current={menuId} apiKey={stepApiKey} />;
   /** 출력한 뒤에만 — 넓은 화면은 출력 버튼 오른쪽, 좁은 화면은 (출력하면 넘어가는) 결과 쪽 아래 */
-  const nextStep = outputDone && <NextStepLink current={menuId} apiKey={stepApiKey} addClass={stacked ? 'w-full md:w-full' : undefined} />;
+  const nextStep = outputDone && <NextStepLink current={menuId} apiKey={stepApiKey} addClass={stacked ? 'grow md:w-auto' : undefined} />;
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -50,7 +51,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
       <SplitPanes
         showRightKey={outputSeq}
         showLeftKey={loadSeq}
-        rightFooter={nextStep}
+        rightFooter={nextStep && <>{prevStep}{nextStep}</>}
         leftLabel="입력"
         rightLabel={<>결과{stackCount > 0 && <span className="ml-1.5 rounded-full bg-blue-800 px-1.5 text-2xs font-semi text-white">{stackCount}</span>}</>}
         rightClass="lg:sticky lg:top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)]"
@@ -58,9 +59,10 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
           <div className="flex flex-col gap-3 min-w-0">
             <Form value={input} onChange={setInput} settings={settings} onSettingsChange={setSettings} />
             <StickyActions notice={errors.length > 0 && <Notice tone="error" items={errors} />}>
+              {prevStep}
               <PrimaryButton scale="lg" onClick={generate}>
                 <IconLabel icon="arrow">출력</IconLabel>{canStack && <span className="ml-1.5">{currentIndex >= 0 ? '목록 갱신' : '목록에 추가'}</span>}
-                <span className="ml-2 hidden md:inline text-2xs font-normal opacity-70">Ctrl + Enter</span>
+                <span className="ml-2 hidden xl:inline text-2xs font-normal opacity-70">Ctrl + Enter</span>
               </PrimaryButton>
               {!stacked && nextStep}
             </StickyActions>

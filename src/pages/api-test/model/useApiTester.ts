@@ -14,7 +14,7 @@ import { asArrayFix, fromBody } from '../lib/fixResponse';
  * API 테스트 화면의 상태와 동작.
  * - 쌓인 API · 설정 읽기, 선택 · 레벨 · 모드 · 서버 주소 · 헤더 저장
  * - 쌓인 API 순서 바꾸기 (moveApi) · 빼기 (removeApi) — "API 연동" 의 쌓기 목록에 그대로 저장
- * - 요청 값 저장 · 저장 해제 (saveTexts · unsaveTexts) — 저장한 값은 다른 화면에 다녀와도 그 값으로 채운다
+ * - 요청 값 저장 · 저장 해제 (saveTexts · unsaveTexts) — 저장한 값은 새로 고쳐도 그 값으로 채운다
  * - 요청 값 → 실행(run) · 시나리오 전체 실행(runAll) · 결과 기록
  * - 실제 서버 응답을 응답 예시로 반영 (applyRealResponse) — 타입 · 훅 · 실사용 화면을 실제 응답 모양으로 다시 만든다
  *   조회를 실제 서버로 실행했는데 응답이 타입과 다르면(누락 · 타입 다름 · 타입에 없는 필드) 실행할 때 자동으로 고치고 다시 실행한다 —
@@ -22,6 +22,9 @@ import { asArrayFix, fromBody } from '../lib/fixResponse';
  */
 /** 토큰 없이 인증 방식 이름만 있는 헤더 값 — 보내지 않는다 */
 const EMPTY_AUTH = /^(bearer|basic|token|digest)$/i;
+
+/** 저장하지 않은 요청 값 — 다른 단계에 다녀와도 그대로 (탭이 열려 있는 동안만, 브라우저에 저장하지 않는다) */
+let keptTexts: Record<string, Texts> = {};
 
 export function useApiTester() {
   const [savedSettings, setSettings] = useState<ApiSettings>(loadApiSettings);
@@ -70,7 +73,8 @@ export function useApiTester() {
   const [scenario, setScenario] = useState<Scenario>('ok');
   const [baseUrl, setBaseUrl] = useState(() => loadRaw(STORAGE_KEY.tester.baseUrl, DEFAULT_TEST_SERVER));
   const [headersText, setHeadersText] = useState(() => loadRaw(STORAGE_KEY.tester.headers, 'Authorization: Bearer '));
-  const [textsByApi, setTextsByApi] = useState<Record<string, Texts>>({});
+  const [textsByApi, setTextsByApi] = useState<Record<string, Texts>>(() => keptTexts);
+  useEffect(() => void (keptTexts = textsByApi), [textsByApi]);
   /** "저장" 한 요청 값 (API 키별) */
   const [savedTexts, setSavedTexts] = useState<Record<string, Texts>>(() => loadRaw(STORAGE_KEY.tester.values, {}));
   const [history, setHistory] = useState<RunResult[]>([]);
@@ -101,7 +105,7 @@ export function useApiTester() {
   const cur = all[idx];
   const curKey = apiItemKey(cur.input);
   // 입력 중 값 → 저장한 값(지금 입력칸에 있는 것만 덮어씀) → 기본값
-  const texts = textsByApi[curKey] ?? { ...initialTexts(cur.input, cur.spec), ...savedTexts[curKey] };
+  const texts = { ...initialTexts(cur.input, cur.spec), ...(textsByApi[curKey] ?? savedTexts[curKey]) };
   const saved = savedTexts[curKey];
   /** 저장 상태: none 저장 안 함 · saved 저장한 값 그대로 · changed 저장 후 바뀜 */
   const saveState: 'none' | 'saved' | 'changed' = !saved ? 'none' : JSON.stringify(saved) === JSON.stringify(texts) ? 'saved' : 'changed';
@@ -110,7 +114,7 @@ export function useApiTester() {
     save(STORAGE_KEY.tester.values, next);
   };
   const saveTexts = () => persistSaved({ ...savedTexts, [curKey]: texts });
-  /** 저장 해제 — 저장값만 지우고 지금 입력칸은 그대로 (화면을 떠나면 기본값으로) */
+  /** 저장 해제 — 저장값만 지우고 지금 입력칸은 그대로 (새로 고치면 기본값으로) */
   const unsaveTexts = () => {
     const next = { ...savedTexts };
     delete next[curKey];

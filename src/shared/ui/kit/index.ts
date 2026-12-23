@@ -1,7 +1,7 @@
 /**
  * 이 도구 전용 UI — 범용 컴포넌트는 sharedUI 에 만든다.
  *   - API 표시: ApiSelect · MethodPill · InBadge · 색 규칙(tone.ts)
- *   - 화면 틀: SplitPanes · PageToolbar · StickyActions · 단계 이동 StepNav · NextStepLink
+ *   - 화면 틀: SplitPanes · PageToolbar · StickyActions · 단계 이동 StepNav · PrevStepLink · NextStepLink
  *   - sharedUI 를 이 도구 크기로 맞춘 얇은 래퍼: ToolButton · ToolLink · PrimaryButton · Input · SelectBox · Modal
  * 화면은 '@/shared/ui' 에서 가져온다 (sharedUI 와 kit 을 함께 내보낸다).
  */

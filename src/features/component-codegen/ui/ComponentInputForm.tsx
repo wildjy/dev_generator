@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, loadApiStack, mergeColumns, STORES, TONES, type Tone } from '@/entities/api';
-import { STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
+import { COMPONENT_ID, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import type { Variants } from '@/shared/lib/generator';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
+import { readDraft, stashDraft } from '@/shared/lib/drafts';
 import { stripOrigin } from '@/shared/lib/url';
 import { ApiSelect, cn, Field, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
@@ -13,8 +14,22 @@ const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
 const ROLE_OPTIONS = FIELD_ROLES.map((r) => ({ value: r.value, label: r.label }));
 const KIND_LABEL = { list: '목록 화면', detail: '상세 화면', form: '입력 화면', file: '이미지 · 파일 화면', none: '그릴 수 없음' } as const;
 
+/** API 별 입력 보관 자리 */
+const DRAFTS = workspaceKeys(COMPONENT_ID).drafts;
+/** 1단계 쌓기 목록의 최신 정보 · 2단계 입력에 맞춘다 — 설계표는 지키고 새 필드만 더한다 (바뀐 것이 없으면 그대로) */
+function freshen(cur: ComponentInput, list: ApiInput[]): ComponentInput {
+  if (!cur.api) return cur;
+  const fresh = list.find((a) => apiItemKey(a) === apiItemKey(cur.api!));
+  const next = fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api) ? { ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns), form: cur.form ? { ...cur.form, api: fresh } : null } : cur;
+  return followSaved(next);
+}
+
 /** 2단계 상태 · 폼에 저장된 입력 · 출력 방식 (입력 · 검색 화면의 바탕) */
-const savedForm = () => loadRaw<FormInput | null>(workspaceKeys(STATE_FORM_ID).input, null);
+const savedForm = (api: ApiInput): FormInput | null => {
+  const cur = loadRaw<FormInput | null>(workspaceKeys(STATE_FORM_ID).input, null);
+  // 2단계가 지금 다른 API 를 하고 있으면 이 API 로 보관해 둔 입력
+  return cur?.api && apiItemKey(cur.api) === apiItemKey(api) ? cur : (readDraft<FormInput>(workspaceKeys(STATE_FORM_ID).drafts, apiItemKey(api)) ?? cur);
+};
 function savedVariants(): Pick<ComponentInput, 'flavor' | 'store'> | null {
   const x = loadRaw<Variants>(workspaceKeys(STATE_FORM_ID).variants, {});
   const flavor = FLAVORS.find((o) => o.value === x.flavor)?.value;
@@ -23,18 +38,18 @@ function savedVariants(): Pick<ComponentInput, 'flavor' | 'store'> | null {
 }
 /** 입력칸이 2단계 저장 입력에서 왔는지 */
 const fromSaved = (v: ComponentInput) => {
-  const s = savedForm();
+  const s = v.form?.api ? savedForm(v.form.api) : null;
   return !!(s?.api && v.form?.api && apiItemKey(s.api) === apiItemKey(v.form.api) && s.kind === v.form.kind);
 };
 /** 2단계에 이 API(같은 종류)의 입력이 저장돼 있는지 — formFor 가 저장 입력을 쓰는 조건과 같다 */
 const hasSavedFor = (api: ApiInput) => {
-  const s = savedForm();
+  const s = savedForm(api);
   return !!(s?.api && apiItemKey(s.api) === apiItemKey(api) && s.kind === (api.purpose === 'query' ? 'search' : 'form'));
 };
 /** 2단계 저장 입력 · 출력 방식으로 입력칸을 다시 채운다 (저장된 것이 이 API 것이 아니면 처음 분석대로) */
 function withSavedForm(v: ComponentInput): ComponentInput {
   if (!v.api) return v;
-  const form = formFor(v.api, savedForm());
+  const form = formFor(v.api, savedForm(v.api));
   return { ...v, form, withSearch: v.api.purpose === 'query' ? v.withSearch && hasSearchFields(v.api, form) : false, ...savedVariants() };
 }
 /** 2단계 입력을 따라간다 — 입력칸은 여기서 고치지 않으므로, 2단계에 이 API 입력이 있으면 늘 그 값으로 (바뀐 것이 없으면 그대로) */
@@ -80,11 +95,13 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
   };
   const importApi = () => {
     const api = queries[Number(picked)];
-    if (api) onChange({ ...v, ...componentFromApi(api, stack, savedForm()), ...savedVariants() });
+    if (!api) return;
+    if (v.api && apiItemKey(v.api) !== apiItemKey(api)) stashDraft(DRAFTS, apiItemKey(v.api), v);
+    onChange({ ...v, ...componentFromApi(api, stack, savedForm(api)), ...savedVariants() });
   };
 
   // 쌓기 목록의 같은 API 가 바뀌면 (응답 예시를 고치는 등) 그 최신 정보로 — 설계표는 지키고 새 필드만 숨김으로 더한다
-  // 2단계 상태 · 폼의 입력 · 출력 방식이 바뀌면 입력칸도 따라간다. 2단계의 다음 단계 버튼으로 왔으면 그 API 를 가져온다
+  // 2단계 상태 · 폼의 입력 · 출력 방식이 바뀌면 입력칸도 따라간다. 다른 단계에서 API 를 들고 왔으면 그 API 를 가져온다
   const latest = useRef({ v, onChange });
   latest.current = { v, onChange };
   useEffect(() => {
@@ -92,11 +109,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
       const list = loadApiStack();
       setStack(list);
       const { v: cur, onChange: change } = latest.current;
-      if (!cur.api) return;
-      let next = cur;
-      const fresh = list.find((a) => apiItemKey(a) === apiItemKey(cur.api!));
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(cur.api)) next = { ...cur, api: fresh, columns: mergeColumns(cur.columns, analyzeScreen(fresh, list).columns), form: cur.form ? { ...cur.form, api: fresh } : null };
-      next = followSaved(next);
+      const next = freshen(cur, list);
       if (next !== cur) change(next);
     };
     const take = () => {
@@ -113,7 +126,10 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
       }
       setStack(list);
       setPicked(String(i));
-      change({ ...cur, ...componentFromApi(list[i], list, savedForm()), ...savedVariants() });
+      // 하던 입력은 API 별로 보관하고, 들고 온 API 를 전에 다듬었으면 그 설계표를 되살린다
+      if (cur.api) stashDraft(DRAFTS, apiItemKey(cur.api), cur);
+      const kept = readDraft<ComponentInput>(DRAFTS, key);
+      change(kept ? freshen(kept, list) : { ...cur, ...componentFromApi(list[i], list, savedForm(list[i])), ...savedVariants() });
     };
     if (loadRaw<string>(STORAGE_KEY.component.pick, '')) take();
     else refresh();

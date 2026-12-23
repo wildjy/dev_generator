@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiItemKey, loadApiStack } from '@/entities/api';
 import { workspaceKeys } from '@/shared/config/storage';
-import { downloadText, load, loadRaw, pickTextFile, save } from '@/shared/lib/io';
+import { downloadText, load, loadRaw, pickTextFile, remove, save } from '@/shared/lib/io';
 import { useStructure } from '@/shared/lib/project';
 import type { AnyGenerator, GenerateResult, Level, ProjectInfo, Variants } from '@/shared/lib/generator';
 import type { Dialog, Preset } from './types';
 
 /** 생성기별로 마지막에 고른 쌓기 항목 — 설명서 등에 다녀와도 보던 API 가 그대로 (탭이 열려 있는 동안만) */
 const lastFocus = new Map<string, string | null>();
+/** 생성기별로 마지막에 출력한 입력(snapshot) — 다른 단계에 다녀와도 출력 결과가 그대로 (탭이 열려 있는 동안만) */
+const lastSnapshot = new Map<string, string | null>();
 
 /**
  * 생성기 작업 화면의 상태와 동작 — 어떤 생성기(Generator 플러그인)든 같다.
@@ -29,7 +31,8 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
     return Object.fromEntries((gen.variants ?? []).map((g) => [g.key, g.options.some((o) => o.value === saved[g.key]) ? saved[g.key] : g.options[0].value]));
   });
   const setVariant = (key: string, value: string) => setVariants((v) => ({ ...v, [key]: value }));
-  const [snapshot, setSnapshot] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<string | null>(() => lastSnapshot.get(gen.id) ?? null);
+  useEffect(() => void lastSnapshot.set(gen.id, snapshot), [gen.id, snapshot]);
   const [errors, setErrors] = useState<string[]>([]);
   const [presets, setPresets] = useState<Preset[]>(() => loadRaw(keys.presets, []));
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -91,6 +94,7 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
     const errs = gen.validate(input);
     setErrors(errs);
     if (errs.length) return;
+    restored.current = false;
     setOutputSeq((n) => n + 1);
     if (!canStack) {
       setSnapshot(JSON.stringify(input));
@@ -171,6 +175,7 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
     setInput(gen.defaultInput());
     setSnapshot(null);
     setErrors([]);
+    remove(keys.drafts);
     if (canStack) setStack([]);
     setDialog(null);
     notify(canStack && stack.length ? `입력과 쌓인 API ${stack.length}개 · 출력 결과를 초기화했습니다.` : '입력과 출력 결과를 초기화했습니다.');
@@ -228,7 +233,28 @@ export function useGeneratorWorkspace(gen: AnyGenerator) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canStack, focusItem, focus, currentIndex, input, ownKey]);
   /** 지금 입력을 출력했는지 — 다음 단계 버튼은 출력한 뒤에만 보인다 */
-  const outputDone = !errors.length && !!result && (canStack ? currentIndex >= 0 : snapshot !== null);
+  const snapshotKey = useMemo(() => (snapshot ? (gen.apiKeyOf?.(JSON.parse(snapshot)) ?? null) : null), [gen, snapshot]);
+  const outputDone = !errors.length && !!result && (canStack ? currentIndex >= 0 : snapshot !== null && snapshotKey === ownKey);
+  // 되살린 출력 결과가 단계 이동으로 들고 온 API 것이 아니면 비운다 (이 화면에서 새로 출력한 뒤에는 그대로 — "입력이 바뀜" 안내로 충분)
+  const restored = useRef(snapshot !== null);
+  useEffect(() => {
+    if (restored.current && snapshotKey !== ownKey) setSnapshot(null);
+  }, [snapshotKey, ownKey]);
+
+  // 다른 단계에서 들고 온 API (1단계) — 쌓인 그 API 를 고르고 입력창에 불러온다. 출력하지 않은 입력이 있으면 입력창은 지킨다
+  useEffect(() => {
+    const key = canStack ? loadRaw<string>(keys.pick, '') : '';
+    if (!key) return;
+    remove(keys.pick);
+    const item = stack.find((it) => keyOf(it) === key);
+    if (!item) return;
+    setFocus(key);
+    if (keyOf(input) === key) return;
+    const unsaved = JSON.stringify(input) !== JSON.stringify(gen.defaultInput()) && (currentIndex < 0 || currentChanged);
+    if (unsaved) notify(`출력하지 않은 입력이 있어 입력창은 그대로 두었습니다. "${labelOf(item)}" 은(는) 쌓인 목록에서 누르면 불러옵니다.`);
+    else setInput(JSON.parse(JSON.stringify(item)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const Form = gen.Form;
   const SettingsForm = gen.SettingsForm;

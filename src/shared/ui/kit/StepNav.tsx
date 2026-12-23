@@ -1,8 +1,8 @@
-/** 작업 단계 이동 — 위쪽 단계 줄(StepNav)과 실행 버튼 옆 다음 단계(NextStepLink). 순서는 shared/config/steps */
+/** 작업 단계 이동 — 위쪽 단계 줄(StepNav)과 실행 버튼 옆 이전 · 다음 단계(PrevStepLink · NextStepLink). 순서는 shared/config/steps */
 import { Fragment } from 'react';
 import { cva } from 'class-variance-authority';
-import { menuHref, STORAGE_KEY } from '@/shared/config/storage';
-import { WORK_STEPS } from '@/shared/config/steps';
+import { menuHref } from '@/shared/config/storage';
+import { WORK_STEPS, type WorkStep } from '@/shared/config/steps';
 import { save } from '@/shared/lib/io';
 import { ButtonLink } from '../sharedUI/Button';
 import { cn } from '../sharedUI/common/cn';
@@ -30,9 +30,12 @@ interface StepProps {
   apiKey?: string | null;
 }
 
+/** 지금 API 를 그 화면에 넘긴다 — 어떤 API 인지만. 테스트 값 등 단계마다 뜻이 다른 값은 옮기지 않는다 */
+const carry = (to: WorkStep, apiKey?: string | null) => apiKey && save(to.pickKey, apiKey);
+
 /**
  * 단계 줄 — 1 API 연동 › API 테스트 › 2 상태 · 폼 › 3 UI 컴포넌트. 네 화면 모두 툴바 맨 위 같은 자리 (PageToolbar 의 nav).
- * 이동만 한다: 2 · 3단계에서 하던 입력은 그대로 둔다 (API 테스트만 지금 API 를 고른 채로 연다 — 고르기뿐이라 잃는 값이 없다).
+ * 지금 API 를 들고 간다. 받는 화면이 다른 API 를 하던 중이면 그 입력은 API 별로 보관된다 (shared/lib/drafts).
  */
 export function StepNav({ current, apiKey }: StepProps) {
   return (
@@ -48,7 +51,7 @@ export function StepNav({ current, apiKey }: StepProps) {
               href={menuHref(s.id)}
               aria-current={on ? 'step' : undefined}
               aria-label={`${s.no ? `${s.no}단계 ` : ''}${s.label}`}
-              onClick={() => apiKey && s.pickKey === STORAGE_KEY.tester.selected && save(s.pickKey, apiKey)}
+              onClick={() => !on && carry(s, apiKey)}
               addClass={stepLinkVariants({ active: on })}
             >
               {s.no && <b>{s.no}</b>}
@@ -62,17 +65,28 @@ export function StepNav({ current, apiKey }: StepProps) {
   );
 }
 
-/** 다음 단계 버튼 — 출력 · 테스트 실행을 마친 뒤 실행 버튼 오른쪽에. 지금 API 를 다음 화면에 넘긴다. 마지막 단계면 그리지 않는다 */
+const actionLink = cn(buttonScaleVariants({ scale: 'lg' }), 'shrink-0 whitespace-nowrap');
+
+/** 이전 단계 버튼 — 실행 버튼 왼쪽에 늘. 지금 API 를 들고 간다. 첫 단계면 그리지 않는다 */
+export function PrevStepLink({ current, apiKey }: StepProps) {
+  const prev = WORK_STEPS[WORK_STEPS.findIndex((s) => s.id === current) - 1];
+  if (!prev) return null;
+  return (
+    <ToolLink href={menuHref(prev.id)} title={`이전 단계: ${prev.label}`} aria-label={`이전 단계: ${prev.label}`} onClick={() => carry(prev, apiKey)} addClass={actionLink}>
+      <span className="inline-flex items-center gap-1.5">
+        <Icon name="arrow" addClass="rotate-180" />
+        이전 단계
+      </span>
+    </ToolLink>
+  );
+}
+
+/** 다음 단계 버튼 — 출력 · 테스트 실행을 마친 뒤 실행 버튼 오른쪽에. 지금 API 를 들고 간다. 마지막 단계면 그리지 않는다 */
 export function NextStepLink({ current, apiKey, addClass }: StepProps & { addClass?: string }) {
   const next = WORK_STEPS[WORK_STEPS.findIndex((s) => s.id === current) + 1];
   if (!next) return null;
   return (
-    <ToolLink
-      mode="tertiary"
-      href={menuHref(next.id)}
-      onClick={() => apiKey && next.pickKey && save(next.pickKey, apiKey)}
-      addClass={cn(buttonScaleVariants({ scale: 'lg' }), 'shrink-0 whitespace-nowrap', addClass)}
-    >
+    <ToolLink mode="tertiary" href={menuHref(next.id)} onClick={() => carry(next, apiKey)} addClass={cn(actionLink, addClass)}>
       <IconLabel icon="arrow">{`다음 단계: ${next.label}`}</IconLabel>
     </ToolLink>
   );

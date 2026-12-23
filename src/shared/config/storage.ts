@@ -12,6 +12,10 @@ export const workspaceKeys = (genId: string) => ({
   presets: `${genId}:presets`,
   stack: `${genId}:stack`,
   variants: `${genId}:variants`,
+  /** 단계 이동으로 넘어온 API 키 — 1단계가 열리며 그 API 를 불러오고 지운다 (2 · 3단계는 아래 form.pick · component.pick) */
+  pick: `${genId}:pick`,
+  /** API 별로 보관한 입력 (2 · 3단계, shared/lib/drafts) */
+  drafts: `${genId}:drafts`,
 });
 
 /** "API 연동" 생성기 id (features/api-codegen 의 apiQueryGenerator.id 와 같아야 한다) */
@@ -50,11 +54,11 @@ export const STORAGE_KEY = {
     values: 'tester:values',
   },
   form: {
-    /** API 테스트의 다음 단계 버튼(NextStepLink) · 3단계 "2단계에서 다듬기" 가 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
+    /** 단계 이동(StepNav · 이전 / 다음 단계 버튼) · 3단계 "2단계에서 다듬기" 가 넘긴 API 키(apiItemKey) — 상태 · 폼이 열리며 그 API 를 가져오고 지운다 */
     pick: 'form:pick',
   },
   component: {
-    /** 2단계 상태 · 폼의 다음 단계 버튼(NextStepLink)이 넘긴 API 키(apiItemKey) — UI 컴포넌트가 열리며 그 API 를 가져오고 지운다 */
+    /** 단계 이동(StepNav · 다음 단계 버튼)이 넘긴 API 키(apiItemKey) — UI 컴포넌트가 열리며 그 API 를 가져오고 지운다 */
     pick: 'component:pick',
   },
   swagger: {
