@@ -2,11 +2,13 @@
  * next/navigation 흉내 — 미리 보기 안에서 useRouter · usePathname · useSearchParams · useParams 가 동작하게.
  * 주소는 진짜 브라우저 주소가 아니라 이 객체 안에만 있고, 미리 보기 위의 주소 막대에 보인다.
  */
-import { useSyncExternalStore } from 'react';
+import { createElement, type AnchorHTMLAttributes, useSyncExternalStore } from 'react';
 
 export interface PreviewNavigation {
   /** 생성 코드가 import 하는 'next/navigation' 자리 */
   module: Record<string, unknown>;
+  /** 'next/link' 자리 — 안쪽 주소는 미리 보기 안에서만 옮기고, 바깥 주소는 새 탭으로 */
+  linkModule: Record<string, unknown>;
   subscribe: (fn: () => void) => () => void;
   /** 지금 주소 (/preview?… · /products/101) */
   getUrl: () => string;
@@ -69,7 +71,10 @@ export function createNavigation({ start = '/preview', routes }: NavigationOptio
   };
   // replace 도 기록에 남겨 "뒤로" 로 이전 조건을 다시 볼 수 있게 한다 (미리 보기 편의)
   const router = { push: (h: string) => set(h, true), replace: (h: string) => set(h, true), back, forward: () => {}, refresh: () => {}, prefetch: () => {} };
+  const Link = ({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) =>
+    createElement('a', /^https?:/i.test(href) ? { ...rest, href, target: '_blank', rel: 'noreferrer' } : { ...rest, href, onClick: (e: { preventDefault: () => void }) => (e.preventDefault(), router.push(href)) });
   return {
+    linkModule: { __esModule: true, default: Link },
     module: {
       __esModule: true,
       useRouter: () => router,

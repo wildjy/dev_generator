@@ -2,13 +2,13 @@
  * 목 서버의 목록 흉내 (UI 컴포넌트 미리 보기) — 정렬 값대로 줄을 세우고, 페이지 · 크기대로 잘라 준다.
  * 응답 예시의 행만 쓴다 (없는 행을 지어내지 않음). 정렬 값에서 필드를 알 수 없거나 행이 한 페이지보다 적으면 그대로.
  */
-import { isPageParam, isSizeParam, type Spec } from '@/entities/api';
+import { isOffsetParam, isPageParam, isSizeParam, type Spec } from '@/entities/api';
 import { isObj, listKeyOf, type Obj, PAGES_KEYS } from './listShape';
 
 /** "데이터 개수" 를 정했는데 요청에 크기가 없을 때 한 페이지 개수 */
 export const DEFAULT_SIZE = 10;
 
-const SORT = /^(sort|sorting|sortBy|sortType|sortKey|orderBy|ordering|order)$/i;
+const SORT = /^(sort|sorting|sort_?by|sortType|sortKey|sort_?field|order_?by|ordering|order)$/i;
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** 정렬 값 → 필드 · 방향 — priceAsc · price,desc · -price · latest (없는 필드면 null) */
@@ -65,19 +65,23 @@ export interface ListMockOptions {
 export function listBody(spec: Spec, body: string, url: URL, o: ListMockOptions): string {
   if (!body) return body;
   // 필드와 방향을 따로 받는 API (sortBy=price & order=desc) 는 합쳐서 본다
-  const isDir = (n: string, v: string) => /^(sort|order)?(dir|direction|order)$/i.test(n) && /^(asc|desc)$/i.test(v);
+  const isDir = (n: string, v: string) => (SORT.test(n) || /^(sort|order)?_?(dir|direction|order)$/i.test(n)) && /^(asc|desc)(ending)?$/i.test(v);
   const field = asked(url, o.reqBody, (n, v) => SORT.test(n) && !isDir(n, v));
   const dir = asked(url, o.reqBody, isDir);
-  const sort = field && dir && !/(asc|desc)$/i.test(field) ? `${field},${dir}` : field;
+  const sort = field && dir && !/(asc|desc)$/i.test(field) ? `${field},${/^d/i.test(dir) ? 'desc' : 'asc'}` : field;
   const pageAsked = asked(url, o.reqBody, isPageParam);
-  const size = askedSize(url, o.reqBody) || (o.counted && pageAsked ? DEFAULT_SIZE : 0);
-  const page = Number(pageAsked || o.pageStart) - o.pageStart;
-  const cut = (rows: unknown[]) => (o.slice && size > 0 && rows.length > size ? rows.slice(page * size, (page + 1) * size) : rows);
+  const skipAsked = pageAsked ? '' : asked(url, o.reqBody, isOffsetParam);
+  const size = askedSize(url, o.reqBody) || (o.counted && (pageAsked || skipAsked) ? DEFAULT_SIZE : 0);
+  // 건너뛸 개수(skip · offset)를 받는 API 는 그만큼 뒤부터
+  const from = Math.max(0, skipAsked ? Number(skipAsked) || 0 : (Number(pageAsked || o.pageStart) - o.pageStart) * size);
+  const page = size > 0 ? Math.floor(from / size) : 0;
+  const cut = (rows: unknown[]) => (o.slice && size > 0 && rows.length > size ? rows.slice(from, from + size) : rows);
   const holder = (h: Obj): Obj => {
     const key = listKeyOf(h);
     if (!key) return h;
     const rows = sorted(h[key] as unknown[], sort);
     const out: Obj = { ...h, [key]: cut(rows) };
+    for (const k of Object.keys(out)) if (skipAsked && typeof out[k] === 'number') out[k] = isOffsetParam(k) ? from : isSizeParam(k) && size ? size : out[k];
     if (o.slice && size > 0 && (o.counted || rows.length > size)) {
       const pages = Math.ceil(rows.length / size);
       for (const k of PAGES_KEYS) if (typeof out[k] === 'number') out[k] = pages;

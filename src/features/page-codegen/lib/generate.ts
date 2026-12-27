@@ -9,8 +9,10 @@ import { pagePathOf, screenPathOf, structureOf, type StructureId, type Structure
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
 import { loadStructure } from '@/shared/lib/project';
+import { blocksOf } from '../model/blocks';
 import { type PageInput, type PageSettings, type Slot, SLOTS } from '../model/types';
-import { detailParam, linkState } from './plan';
+import { attrText, type BlockUses, blockJsx, constLines, newBlockUses, tipJsx } from './blocks';
+import { asPopup, detailParam, linkState } from './plan';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n' });
 const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -33,7 +35,7 @@ export function makePages(v: PageInput): PageInfo[] {
   const root = base ? `${base}/` : '';
   return SLOTS.flatMap((slot) => {
     const screen = v[slot];
-    if (!screen?.api) return [];
+    if (!screen?.api || (slot === 'detail' && asPopup(v))) return [];
     const name = pascalCase(screen.name) || 'Screen';
     const dir = slot === 'main' ? root : slot === 'form' ? `${root}new/` : `${root}[${detailParam(screen).name}]/`;
     return [{ slot, screen, title: v.titles[slot].trim() || name, page: `${slot === 'form' ? name.replace(/Form$/, '') || name : name}Page`, dir, url: `/${dir.replace(/\/$/, '')}` }];
@@ -50,6 +52,8 @@ interface Ctx {
   has: (s: Slot) => boolean;
   /** 행 → 상세 */
   link: boolean;
+  /** 상세를 목록 위 레이어 팝업으로 — 주소 · 라우트 파일이 없다 */
+  popup: { screen: ComponentInput; title: string; /** 상세가 받는 경로 값 */ name: string; num: boolean } | null;
   /** 경로 상수 이름 (PRODUCT_ROUTES) · 파일 (L3+) */
   routes: string;
   routesFile: string;
@@ -63,7 +67,8 @@ function makeCtx(v: PageInput, settings: PageSettings, level: Level, variants: V
   // 경로 상수 이름은 주소에서 — 같은 도메인으로 페이지 묶음을 여러 개 만들어도 겹치지 않게 (/admin/orders → adminOrders)
   const key = pascalCase(v.base.replace(/[^A-Za-z0-9]+/g, ' ').trim()) || 'Home';
   const camel = key.charAt(0).toLowerCase() + key.slice(1);
-  const p = v.detail?.api ? detailParam(v.detail) : null;
+  const popup = asPopup(v);
+  const p = v.detail?.api && !popup ? detailParam(v.detail) : null;
   return {
     v,
     level,
@@ -73,6 +78,7 @@ function makeCtx(v: PageInput, settings: PageSettings, level: Level, variants: V
     pages,
     has: (s) => pages.some((x) => x.slot === s),
     link: linkState(v).on,
+    popup: popup && linkState(v).on ? { screen: v.detail!, title: v.titles.detail.trim() || pascalCase(v.detail!.name), name: detailParam(v.detail!).name, num: detailParam(v.detail!).type === 'number' } : null,
     routes: `${kebab(key).replace(/-/g, '_').toUpperCase()}_ROUTES`,
     routesFile: pagePathOf(rule, 'routes', { name: `${camel}.routes.ts` })!,
     id: p ? { name: p.name, local: /^[A-Za-z_$][\w$]*$/.test(p.name) && !['params', 'raw', 'router', 'id'].includes(p.name) ? p.name : 'detailId', num: p.type === 'number', parse: `parse${pascalCase(p.name)}` } : null,
@@ -81,14 +87,15 @@ function makeCtx(v: PageInput, settings: PageSettings, level: Level, variants: V
 
 /** 폴더에 공개 API 가 있으면 그리로, 없으면 파일을 바로 */
 const importFrom = (c: Ctx, from: string, to: string, index: boolean) => (index ? importSpec(c.rule, from, to) : directSpec(from, to));
-const domainOf = (p: PageInfo) => screenCall(p.screen, 3).spec.domain;
+const screenDomain = (s: ComponentInput) => screenCall(s, 3).spec.domain;
+const domainOf = (p: PageInfo) => screenDomain(p.screen);
 const viewPath = (c: Ctx, p: PageInfo) => pagePathOf(c.rule, 'view', { f: kebab(p.page.replace(/Page$/, '')), d: domainOf(p), name: `${p.page}.tsx` })!;
 const routePath = (c: Ctx, dir: string, name = 'page.tsx') => pagePathOf(c.rule, 'route', { r: dir, name })!;
 
 /** 화면 컴포넌트 import — 3단계가 놓은 자리에서 */
-function screenImport(c: Ctx, p: PageInfo, from: string): string {
-  const comp = screenComponent(p.screen);
-  const to = screenPathOf(c.rule, 'view', { f: kebab(pascalCase(p.screen.name) || 'Screen'), d: domainOf(p), name: `${comp}.tsx` })!;
+function screenImport(c: Ctx, screen: ComponentInput, from: string): string {
+  const comp = screenComponent(screen);
+  const to = screenPathOf(c.rule, 'view', { f: kebab(pascalCase(screen.name) || 'Screen'), d: screenDomain(screen), name: `${comp}.tsx` })!;
   return `import { ${comp} } from '${importFrom(c, from, to, !!c.rule.screen.index)}';`;
 }
 
@@ -102,8 +109,37 @@ function hrefDetail(c: Ctx, id: string): string {
   return `\`${url.replace(/\[[^\]]+\]$/, `\${${c.id!.num ? id : `encodeURIComponent(${id})`}}`)}\``;
 }
 
-/** 페이지 컴포넌트 — path = 놓일 파일 (L1 은 라우트 파일) */
-function pageBody(c: Ctx, p: PageInfo, path: string): string[] {
+/** 상세 화면 → 목록 위 레이어 팝업. 고른 행의 값(selected)이 있을 때만 그린다 */
+function popupJsx(c: Ctx, u: BlockUses, id: string): string[] {
+  const { screen, title, name } = c.popup!;
+  u.shared.add('LayerPopup');
+  u.shared.add('CloseButton');
+  const props = screenCall(screen, c.level).props;
+  const attr = c.level >= 4 && props.some((x) => x.name === 'params') ? `params={{ ${propKey(name)}: selected }}` : `${name}={selected}`;
+  const blocks = blocksOf(c.v, 'detail');
+  const at = (where: 'top' | 'bottom') => blocks.filter((b) => b.at === where).flatMap((b) => blockJsx(b, u, `${id}-detail-${b.id}`));
+  const tip = c.v.tips?.detail;
+  const heading = `<h2 className="min-w-0 text-lg font-semibold">${jsxText(title)}</h2>`;
+  return [
+    '{selected !== null && (',
+    // 높이는 화면의 80%, 큰 화면에서도 560px 까지 — 제목 · 닫기는 위에 고정하고 내용만 스크롤 (LayerPopup 은 가로 화면 높이를 따로 정해 landscape 도 적는다)
+    `  <LayerPopup isOpen OpenEvent={() => setSelected(null)} outClose close={false} role="dialog" aria-modal="true" aria-label=${attrText(title)} addClass="w-[90vw] max-h-[min(80dvh,560px)] landscape:max-h-[min(80dvh,560px)] md:w-[640px] md:px-6 md:py-5">`,
+    '    <LayerPopup.Header addClass="mb-3 flex shrink-0 items-center justify-between gap-3">',
+    ...(tip ? ['      <div className="flex min-w-0 items-center gap-2">', `        ${heading}`, ...ind(tipJsx(tip, u.shared, true), 8), '      </div>'] : [`      ${heading}`]),
+    '      <CloseButton onClick={() => setSelected(null)} addClass="h-8 w-8 shrink-0 bg-[length:50%_50%] sm:h-8 sm:w-8 md:h-8 md:w-8" />',
+    '    </LayerPopup.Header>',
+    '    <LayerPopup.Body addClass="min-h-0 overscroll-contain">',
+    ...(blocks.length
+      ? ['      <div className="flex flex-col gap-4">', ...ind([...at('top'), `<${screenComponent(screen)} ${attr} />`, ...at('bottom')], 8), '      </div>']
+      : [`      <${screenComponent(screen)} ${attr} />`]),
+    '    </LayerPopup.Body>',
+    '  </LayerPopup>',
+    ')}',
+  ];
+}
+
+/** 페이지 컴포넌트 — path = 놓일 파일 (L1 은 라우트 파일). content = 블록 내용 상수를 나눠 둘 파일 (L3+) */
+function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: string | null): string[] {
   const L1 = c.level === 1;
   const comp = screenComponent(p.screen);
   const ui = { kit: c.kit, used: new Set<string>() };
@@ -118,7 +154,14 @@ function pageBody(c: Ctx, p: PageInfo, path: string): string[] {
     if (c.level >= 4 && x.name === 'params') attrs.push(p.slot === 'detail' ? `params={{ ${c.id!.name === c.id!.local ? c.id!.name : `${propKey(c.id!.name)}: ${c.id!.local}`} }}` : 'params={{}}');
     else if (p.slot === 'detail' && x.name === c.id!.name) attrs.push(`${x.name}={${c.level >= 4 ? c.id!.local : c.id!.num ? `Number(${c.id!.local})` : `decodeURIComponent(${c.id!.local})`}}`);
   }
-  if (p.slot === 'main' && c.link) {
+  const popup = p.slot === 'main' ? c.popup : null;
+  if (popup) {
+    // 행의 값과 상세가 받는 값의 타입이 다르면 바꿔 넣는다
+    const row = screenCall(p.screen, 3).select!.shape;
+    const same = row.kind === 'prim' && row.t === (popup.num ? 'number' : 'string');
+    lines.push(`  const [selected, setSelected] = useState<${popup.num ? 'number' : 'string'} | null>(null);`);
+    attrs.push(`onSelect={${same ? 'setSelected' : `(id) => setSelected(${popup.num ? 'Number' : 'String'}(id))`}}`);
+  } else if (p.slot === 'main' && c.link) {
     push = true;
     attrs.push(`onSelect={(id) => router.push(${hrefDetail(c, 'id')})}`);
   }
@@ -141,7 +184,17 @@ function pageBody(c: Ctx, p: PageInfo, path: string): string[] {
     } else lines.push(`  // 주소의 값은 늘 글자다${num ? ' — 숫자로 바꿔 넘긴다' : ' — 한글 · 기호는 풀어서 넘긴다'}`, take(local));
   }
   const jsx = `<${comp}${attrs.map((x) => ` ${x}`).join('')} />`;
-  const heading = `<h1 className="min-w-0 text-xl font-semibold">${jsxText(p.title)}</h1>`;
+  const id = kebab(p.page.replace(/Page$/, ''));
+  const blocks = blocksOf(c.v, p.slot);
+  const at = (where: 'top' | 'bottom') => blocks.filter((b) => b.at === where).flatMap((b) => blockJsx(b, u, `${id}-${b.id}`));
+  const top = at('top');
+  const bottom = at('bottom');
+  const layer = popup ? popupJsx(c, u, id) : [];
+  const h1 = `<h1 className="min-w-0 text-xl font-semibold">${jsxText(p.title)}</h1>`;
+  const tip = c.v.tips?.[p.slot];
+  const heading = tip ? ['<div className="flex min-w-0 items-center gap-2">', `  ${h1}`, ...ind(tipJsx(tip, u.shared, false), 2), '</div>'] : [h1];
+  // 버튼은 고른 키트로, 블록 · 팝업은 늘 sharedUI
+  const shared = new Set([...ui.used, ...u.shared]);
   const nav = [...(p.slot === 'detail' ? ['useParams'] : []), ...(push ? ['useRouter'] : [])];
   const usesRoutes = c.level >= 3 && (push || (p.slot === 'detail' && c.level >= 4));
   const fromRoutes = [...(push ? [c.routes] : []), ...(p.slot === 'detail' && c.level >= 4 ? [c.id!.parse] : [])];
@@ -149,10 +202,16 @@ function pageBody(c: Ctx, p: PageInfo, path: string): string[] {
     `'use client';`,
     '',
     ...(nav.length ? [`import { ${nav.join(', ')} } from 'next/navigation';`] : []),
-    ...(ui.used.size ? sharedUiImports(ui.used, c.sharedUi) : []),
-    screenImport(c, p, path),
+    ...(popup ? [`import { useState } from 'react';`] : []),
+    ...(u.link ? [`import Link from 'next/link';`] : []),
+    ...(u.swiper ? [`import { SwiperSlide } from 'swiper/react';`] : []),
+    ...(shared.size ? sharedUiImports(shared, c.sharedUi) : []),
+    screenImport(c, p.screen, path),
+    ...(popup ? [screenImport(c, popup.screen, path)] : []),
     ...(usesRoutes ? [`import { ${fromRoutes.join(', ')} } from '${directSpec(path, c.routesFile)}';`] : []),
+    ...(content && u.consts.size ? [`import { ${[...u.consts.keys()].join(', ')} } from '${directSpec(path, content)}';`] : []),
     '',
+    ...(content ? [] : constLines(u, false)),
     `/** ${p.title} — ${p.url}. 불러오는 중 · 오류 · 빈 화면 처리는 ${comp} 안에 있다 */`,
     `export ${L1 ? 'default ' : ''}function ${p.page}() {`,
     ...(push ? ['  const router = useRouter();'] : []),
@@ -160,8 +219,10 @@ function pageBody(c: Ctx, p: PageInfo, path: string): string[] {
     '',
     '  return (',
     '    <section className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">',
-    ...(button.length ? ['      <div className="flex items-center justify-between gap-3">', `        ${heading}`, '        <div className="shrink-0">', ...ind(button, 10), '        </div>', '      </div>'] : [`      ${heading}`]),
+    ...(button.length ? ['      <div className="flex items-center justify-between gap-3">', ...ind(heading, 8), '        <div className="shrink-0">', ...ind(button, 10), '        </div>', '      </div>'] : ind(heading, 6)),
+    ...ind(top, 6),
     ...(guard.length ? [...guard, `        ${jsx}`, '      )}'] : [`      ${jsx}`]),
+    ...ind([...bottom, ...layer], 6),
     '    </section>',
     '  );',
     '}',
@@ -257,13 +318,17 @@ export function generatePage(v: PageInput, settings: PageSettings, level: Level,
   const c = makeCtx(v, settings, level, variants, structure);
   if (!c.pages.length) return { files: [], warnings: ['① 에서 화면을 고르세요.'] };
   const files: OutputFile[] = [];
+  let swiper = false;
   for (const p of c.pages) {
     const route = routePath(c, p.dir);
+    const u = newBlockUses(new Set());
     if (level === 1) {
-      files.push(file(route, pageBody(c, p, route)));
+      files.push(file(route, pageBody(c, p, route, u, null)));
+      swiper ||= u.swiper;
       continue;
     }
     const view = viewPath(c, p);
+    const content = level >= 3 ? view.replace(/\.tsx$/, '.content.ts') : null;
     files.push(
       file(route, [
         ...(level >= 3 ? [`import type { Metadata } from 'next';`] : []),
@@ -275,8 +340,10 @@ export function generatePage(v: PageInput, settings: PageSettings, level: Level,
         `  return <${p.page} />;`,
         '}',
       ]),
-      file(view, pageBody(c, p, view)),
+      file(view, pageBody(c, p, view, u, content)),
     );
+    if (content && u.consts.size) files.push(file(content, [`/** ${p.page} 에 적은 글 · 이미지 — 내용만 바꿀 때는 이 파일만 */`, '', ...constLines(u, true)]));
+    swiper ||= u.swiper;
     const index = pagePathOf(c.rule, 'index', { f: kebab(p.page.replace(/Page$/, '')) });
     if (index) files.push(file(index, [`/** ${p.page} 공개 API */`, `export { ${p.page} } from '${directSpec(index, view).replace(/^@\/pages\/[^/]+/, '.')}';`]));
   }
@@ -288,6 +355,7 @@ export function generatePage(v: PageInput, settings: PageSettings, level: Level,
   const keep = pagePathOf(c.rule, 'keep');
   if (keep && level >= 2) files.push(file(keep, KEEP));
   const warnings: string[] = [];
+  if (swiper) warnings.push('슬라이더는 swiper 패키지를 씁니다 — 프로젝트에 없으면 설치하세요 (npm install swiper).');
   const main = v.main?.api;
   const form = v.form?.api;
   if (main && form && level >= 3 && v.afterSave === 'list' && !form.invalidateKeys.split(/[\s,]+/).includes(main.fnName)) warnings.push(`등록한 뒤 목록에 새 항목이 바로 안 보일 수 있습니다 (캐시가 남은 동안) — 1단계 ${form.fnName} 의 "무효화할 조회 함수명" 에 ${main.fnName} 을(를) 넣으세요.`);

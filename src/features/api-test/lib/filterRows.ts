@@ -4,7 +4,7 @@
  * 이을 필드가 없는 조건(field: null)은 거르지 않고 화면에 알린다. API 테스트 페이지는 같은 값만 보는 check.ts 의 filterBody 를 그대로 쓴다
  * (거기서는 'test' 같은 임시 값을 자동으로 보내므로 검색어까지 거르면 늘 빈 목록이 된다).
  */
-import { analyzeScreen, type ApiInput, type FieldRole, isPagingParam, type Spec } from '@/entities/api';
+import { analyzeScreen, type ApiInput, type FieldRole, isDelayParam, isFieldsParam, isOffsetParam, isPagingParam, type Spec, DATE_WORDS, nameWords, periodOf, sameWords } from '@/entities/api';
 import { isObj, listKeyOf, type Obj, TOTAL_KEYS } from './listShape';
 
 type How = 'same' | 'contains' | 'keyword' | 'from' | 'to' | 'min' | 'max' | 'day' | 'year' | 'month';
@@ -18,17 +18,10 @@ export interface FilterRule {
 
 const KEYWORD = /^(q|keyword|search|query|term|searchText|searchWord|searchKeyword|kwd)$/i;
 const SORTING = /^(sort|order)(ing|By|Type|Key|Order|Dir|Direction)?$|^(dir|direction|ordering)$/i;
-const START = new Set(['from', 'start', 'begin', 'since', 'after', 'min', 'gte', 'gt']);
-const END = new Set(['to', 'end', 'until', 'before', 'max', 'lte', 'lt']);
-/** 줄임말은 날짜 낱말과 함께일 때만 (stDt · bgnDe · edDt) */
-const SHORT_START = new Set(['st', 'str', 'strt', 'bgn', 'fr', 'frm']);
-const SHORT_END = new Set(['ed', 'en']);
-const DATE_WORDS = new Set(['date', 'at', 'day', 'dt', 'de', 'time', 'datetime', 'ymd']);
 const NUMERIC = new Set(['min', 'max', 'gte', 'lte', 'gt', 'lt']);
 const TEXT_ROLES: FieldRole[] = ['id', 'title', 'text', 'longText', 'email', 'phone'];
 
-const words = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-const plain = (s: string) => words(s).join('');
+const plain = (s: string) => nameWords(s).join('');
 const singular = (s: string) => s.replace(/ies$/, 'y').replace(/(s|x|z|ch|sh)es$/, '$1').replace(/([^s])s$/, '$1');
 
 interface Column {
@@ -53,21 +46,23 @@ function ruleFor(name: string, type: string, hasOptions: boolean, format: string
   }
   if (exact) return to('same', exact);
   // 2) 기간 · 범위
-  const ws = words(name);
+  const ws = nameWords(name);
   const dated = ws.some((w) => DATE_WORDS.has(w));
-  const start = ws.find((w) => START.has(w) || (dated && SHORT_START.has(w)));
-  const end = ws.find((w) => END.has(w) || (dated && SHORT_END.has(w)));
+  const period = periodOf(name);
   const dates = cols.filter((c) => c.role === 'date');
   const numbers = cols.filter((c) => c.role === 'money' || c.role === 'number');
   /** 이름에 든 낱말로 필드 고르기 — createdFrom → createdAt, minPrice → totalPrice. 낱말이 없으면 첫 필드, 있는데 못 찾으면 후보가 하나뿐일 때만 */
   const near = (list: Column[], base: string[]) => {
     const b = base.join('');
     if (!b) return list[0];
-    return list.find((c) => plain(c.key).includes(b)) ?? (list === dates && list.length === 1 ? list[0] : undefined);
+    // 뜻이 같은 이름도 (modifiedAfter → updatedAt · meta.updatedAt)
+    const alike = base.length === 1 ? sameWords(base[0]) : [b];
+    const hit = alike.map((w) => list.find((c) => plain(c.key).includes(w))).find(Boolean);
+    return hit ?? (list === dates && list.length === 1 ? list[0] : undefined);
   };
-  if (start || end) {
-    const word = (start ?? end)!;
-    const base = ws.filter((w) => w !== word && !DATE_WORDS.has(w) && w !== 'range' && w !== 'period' && w !== 'search');
+  if (period) {
+    const { word, base } = period;
+    const start = period.edge === 'start';
     const asNumber = type === 'number' || (NUMERIC.has(word) && !dated && format !== 'date' && format !== 'date-time' && !near(dates, base.length ? base : ['?']));
     return asNumber ? to(start ? 'min' : 'max', near(numbers, base)) : to(start ? 'from' : 'to', near(dates, base));
   }
@@ -84,9 +79,9 @@ export function filterRules(input: ApiInput, spec: Spec): FilterRule[] {
   if (input.purpose !== 'query' || a.kind !== 'list' || a.entries) return [];
   const numeric = new Set(a.fields.filter((f) => f.shape.kind === 'prim' && f.shape.t === 'number').map((f) => f.key));
   const cols: Column[] = a.columns.map((c) => ({ key: c.key, role: c.role, numeric: numeric.has(c.key) }));
-  const skip = (n: string) => isPagingParam(n) || SORTING.test(n) || n === spec.infinite?.param.name;
+  const skip = (n: string) => isPagingParam(n) || isOffsetParam(n) || SORTING.test(n) || n === spec.infinite?.param.name;
   const out: FilterRule[] = [];
-  for (const r of [...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])]) if (!skip(r.name)) out.push(ruleFor(r.name, r.type.replace('[]', ''), !!r.enum?.length, r.rules?.format, cols));
+  for (const r of [...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])]) if (!skip(r.name) && !isDelayParam(r) && !isFieldsParam(r)) out.push(ruleFor(r.name, r.type.replace('[]', ''), !!r.enum?.length, r.rules?.format, cols));
   // 본문 예시(JSON) — 한 단계 안쪽까지 (priceRange.min)
   if (spec.method !== 'GET' && spec.bodyMode !== 'rows') {
     try {
@@ -116,15 +111,17 @@ function pass(row: unknown, rule: FilterRule, wanted: string[]): boolean {
   const q = digits(w);
   /** 입력한 자리까지만 견준다 — 종료일 2026-12-20 은 그날 끝까지 포함 */
   const head = (v: unknown) => digits(v).slice(0, q.length);
+  /** 시각까지 보낸 값은 시각으로 견준다 — 세계 표준시(Z)로 보내도 시간대 없는 응답 값과 맞게 */
+  const at = (v: unknown) => (/T\d{2}:\d{2}/.test(w) ? (typeof v === 'number' ? v : Date.parse(String(v))) : NaN);
   const has = (v: unknown) => String(v).toLowerCase().includes(w.trim().toLowerCase());
   switch (rule.how) {
     case 'keyword':
     case 'contains':
       return got.some((v) => wanted.length > 1 && rule.how === 'contains' ? wanted.includes(String(v)) : has(v));
     case 'from':
-      return got.some((v) => head(v) >= q);
+      return got.some((v) => (Number.isNaN(at(v)) ? head(v) >= q : at(v) >= at(w)));
     case 'to':
-      return got.some((v) => head(v) <= q);
+      return got.some((v) => (Number.isNaN(at(v)) ? head(v) <= q : at(v) <= at(w)));
     case 'day':
       return got.some((v) => head(v) === q);
     case 'year':

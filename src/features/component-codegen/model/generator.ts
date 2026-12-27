@@ -1,4 +1,4 @@
-import { analyzeScreen, apiItemKey } from '@/entities/api';
+import { analyzeScreen, apiItemKey, refreshScreenLabels } from '@/entities/api';
 import type { Generator } from '@/shared/lib/generator';
 import { StructurePickerCompact } from '@/shared/ui';
 import { generateComponent } from '../lib/generate';
@@ -18,6 +18,7 @@ export const componentGenerator: Generator<ComponentInput, ComponentSettings> = 
   name: 'UI 컴포넌트 — 목록 · 상세 · 입력 화면',
   description: '1단계 API 를 분석해 sharedUI(또는 Tailwind)로 조립한 목록(표 · 카드 · 페이지 번호 · 위 검색 조건) · 상세(항목 : 값 표 · 카드) · 입력(2단계 폼 훅) 화면을 생성',
   defaultInput: defaultComponentInput,
+  fixInput: refreshScreenLabels,
   defaultSettings: defaultComponentSettings,
   Form: ComponentInputForm,
   SettingsForm: ComponentSettingsForm,

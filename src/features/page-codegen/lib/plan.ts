@@ -1,5 +1,6 @@
 /** 어떤 화면을 어느 자리에 놓을 수 있는지 · 화면끼리 이어지는지 (입력 화면 · 검증 · 생성이 같이 쓴다) */
-import { analyzeScreen, type ComponentInput, isDirectForm, propInfos, screenCall } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, type ComponentInput, hasSearchFields, isDirectForm, isLoginApi, propInfos, screenCall } from '@/entities/api';
+import { stripOrigin } from '@/shared/lib/url';
 import type { PageInput, Slot } from '../model/types';
 
 /** 상세 주소에 넣을 값 — 경로 파라미터 하나 */
@@ -19,7 +20,7 @@ export function slotReason(slot: Slot, screen: ComponentInput): string | null {
     return null;
   }
   if (kind !== 'detail' && !(slot === 'main' && kind === 'list')) return slot === 'main' ? '목록 · 요약 화면이 아닙니다.' : '상세 화면이 아닙니다.';
-  const { spec, rows, search } = screenCall(screen, 3);
+  const { spec, rows, search, props } = screenCall(screen, 3);
   if (spec.enabledBy) return `조회 조건 ${spec.enabledBy} 을(를) 페이지가 알 수 없습니다 — 로그인 상태에서 꺼내는 코드는 프로젝트마다 달라 직접 넘겨야 합니다.`;
   // 상세는 경로 값 하나를 주소에서 받는다. 첫 화면은 주소에서 받을 값이 없다
   const taken = slot === 'detail' ? spec.pathParams[0]?.name : undefined;
@@ -29,6 +30,8 @@ export function slotReason(slot: Slot, screen: ComponentInput): string | null {
     if (!['string', 'number'].includes(spec.pathParams[0].type)) return `경로 값 ${taken} 이(가) 글자 · 숫자가 아닙니다.`;
   }
   const must = rows.filter((r) => r.required && r.name !== taken).map((r) => r.name);
+  // POST 조회의 본문(JSON) — 화면이 정하는 값만 있으면 props 가 없다
+  if (props.some((x) => x.name === 'body')) must.push('요청 본문');
   const inPath = spec.pathParams.filter((p) => p.name !== taken).map((p) => p.name);
   // 필수 검색 조건은 검색 화면이 받는다 (검색한 뒤 목록). 경로 값은 검색으로 받지 않는다
   if (inPath.length) return `경로 값 ${inPath.join(' · ')} 이(가) 필요한 화면입니다 — 첫 화면은 주소에서 받을 값이 없습니다.`;
@@ -45,3 +48,75 @@ export function linkState(v: PageInput): { on: boolean; why?: string } {
   if (v.main.detail!.fnName !== v.detail.api.fnName) return { on: false, why: `목록의 행은 ${v.main.detail!.fnName} 로 이어지는데 상세는 ${v.detail.api.fnName} 입니다.` };
   return { on: true };
 }
+
+/** 상세를 목록 위 레이어 팝업으로 여는지 — 그러면 상세 페이지(주소)는 만들지 않는다 */
+export const asPopup = (v: PageInput) => v.detailAs === 'popup' && !!v.main?.api && !!v.detail?.api;
+
+/* ───────── 고치면 되는 것 · 추천 ───────── */
+
+/** 이유가 화면 설정 하나 때문이면 그 설정을 켠 화면 — "처음부터 열기" · "검색 조건". 고칠 수 없으면 null */
+export function slotFix(slot: Slot, screen: ComponentInput): { screen: ComponentInput; label: string } | null {
+  if (!screen.api || !slotReason(slot, screen)) return null;
+  const tries: { screen: ComponentInput; label: string }[] =
+    slot === 'form'
+      ? [{ screen: { ...screen, openForm: true }, label: '"처음부터 열기" 켜기' }]
+      : slot === 'main' && hasSearchFields(screen.api, screen.form, [screen.tabs?.param, screen.sort?.param])
+        ? [{ screen: { ...screen, withSearch: true }, label: '"검색 조건" 켜기' }]
+        : [];
+  return tries.find((t) => !slotReason(slot, t.screen)) ?? null;
+}
+
+/** 목록을 그 상세로 잇는다 (행에서 넘길 값이 있을 때) — 이을 수 없으면 null */
+export function linkTo(main: ComponentInput, detail: ApiInput): ComponentInput | null {
+  if (analyzeScreen(main.api!).kind !== 'list') return null;
+  const link = analyzeScreen(main.api!, [main.api!, detail]).detail;
+  if (!link || link.fnName !== detail.fnName) return null;
+  return main.linkDetail && main.detail?.fnName === link.fnName && main.detail.field === link.field ? main : { ...main, detail: link, linkDetail: true };
+}
+
+/** 등록 API 로 볼 이름 */
+const CREATE = /^(create|add|register|insert|save|write|post|upload)/i;
+
+/** API 주소 → 페이지 주소 — GET /api/v1/admin/orders?page=… → /admin/orders (api · v1 · 경로 값은 뺀다) */
+export function baseOf(api: ApiInput): string {
+  const path = stripOrigin(api.url.replace(/^[A-Z]+\s+/, '')).split(/[?#]/)[0];
+  const segs = path.split('/').filter((s) => s && !/^(api|v\d+)$/i.test(s) && !/[{}:]/.test(s));
+  return `/${segs.map((s) => s.replace(/[^\w-]/g, '')).filter(Boolean).join('/')}`;
+}
+
+/** 첫 화면과 짝이 되는 등록 — 같은 도메인의 POST. 같은 주소로 보내는 것을 먼저 */
+export const createsFor = (main: ApiInput, stack: ApiInput[]) =>
+  stack
+    .filter((a) => a.method === 'POST' && a.purpose === 'mutation' && a.domain === main.domain && CREATE.test(a.fnName) && !isLoginApi(a))
+    .sort((a, b) => Number(baseOf(b) === baseOf(main)) - Number(baseOf(a) === baseOf(main)));
+
+export interface Candidate {
+  api: ApiInput;
+  /** 첫 화면과 짝이 맞는 것 */
+  best: boolean;
+  /** 추천 이유 · 고를 수 없는 이유 */
+  note?: string;
+  disabled: boolean;
+}
+
+/** 그 자리에 고를 API — 추천 먼저, 그다음 고를 수 있는 것, 고를 수 없는 것은 이유와 함께 맨 뒤 */
+export function candidates(slot: Slot, main: ComponentInput | null, stack: ApiInput[], screenOf: (a: ApiInput) => ComponentInput): Candidate[] {
+  const linked = main?.api ? analyzeScreen(main.api, stack).detail?.fnName : undefined;
+  const bestForm = slot === 'form' && main?.api ? createsFor(main.api, stack).find((a) => !slotReason('form', { ...screenOf(a), openForm: true })) : undefined;
+  const list = stack.flatMap((api): Candidate[] => {
+    const kind = analyzeScreen(api).kind;
+    if (slot === 'form' ? kind !== 'form' : kind !== 'detail' && !(slot === 'main' && kind === 'list')) return [];
+    const screen = screenOf(api);
+    const why = slotReason(slot, screen);
+    if (why && !slotFix(slot, screen)) return [{ api, best: false, note: why, disabled: true }];
+    if (slot === 'main' || !main?.api) return [{ api, best: false, disabled: false }];
+    if (slot === 'form') return [{ api, best: api === bestForm, note: api === bestForm ? (baseOf(api) === baseOf(main.api) ? '첫 화면과 같은 주소로 보내는 등록' : '첫 화면과 같은 도메인의 등록') : undefined, disabled: false }];
+    const to = linkTo(main, api);
+    if (!to) return [{ api, best: false, note: analyzeScreen(main.api).kind === 'list' ? `첫 화면 목록의 행에 ${detailParam(screen).name}(으)로 넘길 값이 없습니다.` : '첫 화면이 목록이 아니라 누를 행이 없습니다.', disabled: true }];
+    return [{ api, best: api.fnName === linked, note: `행의 ${to.detail!.field} 값으로 엽니다`, disabled: false }];
+  });
+  const rank = (c: Candidate) => (c.disabled ? 2 : c.best ? 0 : 1);
+  return list.sort((a, b) => rank(a) - rank(b));
+}
+
+export const sameApi = (a: ApiInput | null | undefined, b: ApiInput | null | undefined) => !!a && !!b && apiItemKey(a) === apiItemKey(b);

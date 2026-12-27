@@ -1,5 +1,5 @@
 import type { Level, LevelInfo, VariantGroup } from '@/shared/lib/generator';
-import { CONTROL_OPTIONS, FLAVORS, PARAM_TYPE_OPTIONS, STORES, UI_KITS, type FlavorKind, type StoreKind } from '@/entities/api';
+import { CONTROL_OPTIONS, FLAVORS, PARAM_TYPE_OPTIONS, SEND_AS_OPTIONS, STORES, UI_KITS, type FlavorKind, type StoreKind } from '@/entities/api';
 import type { Control, FieldType, FormKind } from './form';
 
 /** 폼 방식 · 화면 상태 선택지 — 공통(entities/api, 3단계 입력 · 검색 화면도 씀) */
@@ -28,4 +28,4 @@ export const KIND_OPTIONS: { value: FormKind; label: string }[] = [
 export const TYPE_OPTIONS: { value: FieldType; label: string }[] = PARAM_TYPE_OPTIONS;
 
 /** 입력칸 종류 선택지 — 공통(entities/api, 3단계 입력칸 요약도 씀) */
-export { CONTROL_OPTIONS };
+export { CONTROL_OPTIONS, SEND_AS_OPTIONS };

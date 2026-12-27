@@ -14,6 +14,9 @@ export interface ApiSelectOption<T extends string> {
   /** 호스트 뺀 경로 */
   path: string;
   marks?: ApiSelectMark[];
+  /** 펼친 목록에서 경로 밑의 작은 글 — 추천 이유 · 고를 수 없는 이유 */
+  desc?: string;
+  disabled?: boolean;
 }
 
 /**
@@ -32,6 +35,8 @@ export function ApiSelect<T extends string>({ options, float = true, singleLine 
       options={options.map((o) => ({
         value: o.value,
         label: o.path,
+        desc: o.desc,
+        disabled: o.disabled,
         lead: (
           <span className="flex flex-wrap items-center gap-1.5">
             {o.marks?.map((m) => (

@@ -52,7 +52,7 @@ const josa = (word: string, a: string, b: string) => {
   if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 ? a : b;
   return `${a.length === 1 ? `${a}(${b})` : a}`;
 };
-const eun = (w: string) => `${w}${josa(w, '은', '는')}`;
+export const eun = (w: string) => `${w}${josa(w, '은', '는')}`;
 const eul = (w: string) => `${w}${josa(w, '을', '를')}`;
 
 const FORMAT_LABEL: Record<string, string> = { email: '이메일', uri: 'URL', url: 'URL', uuid: 'UUID', date: '날짜(YYYY-MM-DD)', 'date-time': '날짜 · 시간' };
@@ -71,7 +71,7 @@ function messages(f: FormField, label: string): Messages {
     minLength: m(`${eun(label)} ${r.minLength}자 이상 입력하세요.`),
     maxLength: m(`${eun(label)} ${r.maxLength}자 이하로 입력하세요.`),
     pattern: m(`${label} 형식이 올바르지 않습니다.`),
-    format: m(`${FORMAT_LABEL[r.format ?? ''] ?? label} 형식이 올바르지 않습니다.`),
+    format: m(`${FORMAT_LABEL[sendsTime(f) ? 'date' : (r.format ?? '')] ?? label} 형식이 올바르지 않습니다.`),
     option: m(`${label}: 목록에 있는 값을 고르세요.`),
     minItems: m(`${eun(label)} ${r.minItems}개 이상이어야 합니다.`),
     maxItems: m(`${eun(label)} ${r.maxItems}개 이하여야 합니다.`),
@@ -88,7 +88,17 @@ export const FORMAT_RE: Record<string, string> = {
   uuid: '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i',
   date: '/^\\d{4}-\\d{2}-\\d{2}$/',
 };
-export const formatRe = (f: FormField) => FORMAT_RE[f.rules.format ?? ''];
+/** 날짜 칸이고 시각으로 바꿔 보내는 값 — 화면 · 주소에는 날짜 그대로 있다 */
+export const sendsTime = (f: FormField) => f.control === 'date' && f.type === 'string' && !!f.sendAs;
+export const formatRe = (f: FormField) => FORMAT_RE[sendsTime(f) ? 'date' : (f.rules.format ?? '')];
+/** 요청에 넣는 식 — d 는 검증한 값의 식 */
+export function sendExpr(i: FieldInfo, d: string): string {
+  if (!sendsTime(i.f)) return d;
+  const clock = i.f.sendAs!.startsWith('start') ? 'T00:00:00' : 'T23:59:59';
+  const text = `\`\${${d}}${clock}\``;
+  const v = i.f.sendAs!.endsWith('Local') ? text : `new Date(${text}).toISOString()`;
+  return i.optional ? `${d} ? ${v} : ${i.f.nullable ? 'null' : 'undefined'}` : v;
+}
 /** 파일 하나의 규칙 — ok = 지키는 식, bad = 어기는 식 (file = File 식) */
 export function fileRules(i: FieldInfo, file: string): { ok: string; bad: string; msg: string }[] {
   const { accept, maxMb } = i.f.rules;

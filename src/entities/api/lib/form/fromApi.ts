@@ -10,7 +10,9 @@ import { defaultApiSettings } from '../../model/defaults';
 import { infer, parseExample } from '../inferType';
 import { pascalCase } from '../naming';
 import { isFileType, schemaShape, usesFormData } from '../params';
-import { isPageParam, isPagingParam, isSizeParam } from '../uiPlan';
+import { isEnglish, isFieldsParam, koLabel } from '../koLabel';
+import { dayParam, isDelayParam } from '../period';
+import { isOffsetParam, isPageParam, isPagingParam, isSizeParam } from '../uiPlan';
 import { emptyField } from '../../model/form.defaults';
 import type { Control, FieldType, FixedValue, FormField, FormInput, FormKind } from '../../model/form.types';
 
@@ -25,7 +27,15 @@ function unwrapNull(s: Shape): { shape: Shape; nullable: boolean } {
   return { shape: s, nullable };
 }
 
-const cleanLabel = (desc: string | undefined, name: string) => (desc ?? '').replace(/\s*\(.*\)\s*$/, '').trim() || name;
+/** 라벨로 쓸 수 있는 길이 — 넘치는 설명은 첫 마디만, 그래도 길면 이름 */
+const LABEL_MAX = 30;
+const cleanLabel = (desc: string | undefined, name: string, options: readonly unknown[] = []) => (isEnglish(desc) && koLabel(name, desc, options)) || docLabel(desc, name);
+const docLabel = (desc: string | undefined, name: string) => {
+  const text = (desc ?? '').replace(/\s*\(.*\)\s*\.?\s*$/, '').trim();
+  if (text.length <= LABEL_MAX) return text || name;
+  const head = text.split(/[;\n]|[.,。]\s|\s[—-]\s/)[0].trim();
+  return head && head.length <= LABEL_MAX ? head : name;
+};
 
 /** 원시 값 · 원시 값 배열이면 { type, options, rules } */
 function valueOf(s: Shape): { type: FieldType; options: (string | number | boolean)[]; rules: ValueRules } | undefined {
@@ -60,7 +70,7 @@ const fieldFrom = (name: string, s: Shape, required: boolean, nullable: boolean,
   const options = v.options.filter((o) => typeof o !== 'boolean').map(String);
   return emptyField({
     name,
-    label: cleanLabel(desc, name),
+    label: cleanLabel(desc, name, options),
     type: v.type,
     control: controlFor(v.type, name, options, v.rules),
     in: where,
@@ -99,11 +109,16 @@ export function listBaseName(api: ApiInput): string {
  * (선택 값은 비워 두면 요청에서 빠지므로 그대로)
  */
 function pagingDefault(p: ParamRow, api: ApiInput): string {
-  if (!p.required || p.type.endsWith('[]') || !isPagingParam(p.name)) return '';
+  if (!p.required || p.type.endsWith('[]')) return '';
+  if (isOffsetParam(p.name)) return '0';
+  if (!isPagingParam(p.name)) return '';
   if (p.enum?.length) return String(p.enum[0]);
   if (isPageParam(p.name)) return api.infiniteStart?.trim() || (/0\s*부터/.test(p.desc) ? '0' : '1');
   return isSizeParam(p.name) ? '20' : '';
 }
+
+/** 검색 조건이 아닌 선택 값 — 개발용 응답 지연 · 응답 필드 고르기. 필요하면 2단계 "+ 추가" 로 넣는다 */
+const notCondition = (p: Pick<ParamRow, 'name' | 'type' | 'desc' | 'required'>) => isDelayParam(p) || isFieldsParam(p);
 
 /** ApiInput → 폼 입력 (필드 · 고정 값 · 종류 · 이름) */
 export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'name' | 'description' | 'fields' | 'fixed'> {
@@ -114,20 +129,25 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
   const renamed = buildSpec(api, defaultApiSettings(), 4).pathRenamed ?? {};
   for (const p of api.params) {
     if (!p.name.trim()) continue;
+    if (kind === 'search' && notCondition(p)) continue;
     const options = (p.enum ?? []).map(String);
+    const day = kind === 'search' && p.in !== 'path' ? dayParam(p) : null;
     fields.push(
       emptyField({
         name: (p.in === 'path' && renamed[p.name.trim()]) || p.name,
-        label: cleanLabel(p.desc, p.name),
+        // 한국어 설명은 그대로 라벨로, 영어 문장이면 "수정일 시작" 처럼 짧게
+        label: day && isEnglish(p.desc) ? day.label : cleanLabel(p.desc, p.name, options),
         type: p.type,
-        control: controlFor(p.type, p.name, options, p.rules ?? {}),
+        control: day ? 'date' : controlFor(p.type, p.name, options, p.rules ?? {}),
+        ...(day?.sendAs ? { sendAs: day.sendAs } : {}),
         in: p.in,
         // 무엇을 고치고 지울지는 화면이 이미 안다 — 사용자에게 입력받지 않는다
         ...(kind === 'form' && p.in === 'path' ? { fromProps: true } : {}),
         required: p.required,
         defaultValue: p.type === 'boolean' ? 'false' : pagingDefault(p, api),
         options: options.join(', '),
-        rules: { ...(p.rules ?? {}) },
+        // 시각으로 바꿔 보내는 칸은 날짜만 고른다 — 시각의 길이 · 패턴 규칙은 걸지 않는다
+        rules: day?.sendAs ? { format: 'date-time' } : { ...(p.rules ?? {}) },
       }),
     );
   }
@@ -145,7 +165,12 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
           if (row) {
             // 본문의 필수 페이지 · 크기 · 정렬도 검색 화면에 그리지 않으므로 예시 값으로 채운다
             const ex = pick(pr.value, f.key);
-            if (kind === 'search' && row.required && isPagingParam(f.key) && ['string', 'number'].includes(typeof ex)) row.defaultValue = String(ex);
+            if (kind === 'search' && notCondition({ name: f.key, type: row.type, desc: f.desc ?? '', required: row.required })) continue;
+            const day = kind === 'search' ? dayParam({ name: f.key, type: row.type, desc: f.desc ?? '', enum: row.options ? [row.options] : undefined, rules: row.rules }) : null;
+            if (day) Object.assign(row, { control: 'date' }, day.sendAs ? { sendAs: day.sendAs } : {}, isEnglish(f.desc) ? { label: day.label } : {});
+            if (kind === 'search' && row.required && (isPagingParam(f.key) || isOffsetParam(f.key)) && ['string', 'number'].includes(typeof ex))
+              // Swagger 구조로 만든 예시는 모두 0 — 크기 0 · 1부터 세는 서버의 0쪽을 요청하지 않게 (붙여 넣은 예시의 page: 0 은 그대로)
+              row.defaultValue = isSizeParam(f.key) && !Number(ex) ? '20' : isPageParam(f.key) && ex === 0 && api.schema?.body && !/0\s*부터/.test(f.desc ?? '') ? '1' : String(ex);
             fields.push(row);
             continue;
           }
@@ -168,11 +193,59 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
   return { api, kind, name, description: api.description, fields, fixed };
 }
 
+/** 영어 설명을 그대로 붙이던 예전 라벨인지 — 손대지 않은 라벨만 새 라벨로 바꾼다 */
+export const isRawLabel = (label: string, desc: string | undefined, name: string): boolean =>
+  isEnglish(desc) && [(desc ?? '').replace(/\s*\(.*\)\s*$/, '').trim(), docLabel(desc, name)].includes(label);
+
+/** 요청 값의 문서 설명 (위치:이름 → 설명) */
+function descsOf(api: ApiInput): Map<string, string> {
+  const out = new Map(api.params.map((p) => [`${p.in}:${p.name.trim()}`, p.desc ?? '']));
+  const shape = api.bodyExample.trim() ? schemaShape(api.schema?.body, api.bodyExample) : undefined;
+  if (shape?.kind !== 'object') return out;
+  for (const f of shape.fields) {
+    out.set(`body:${f.key}`, f.desc ?? '');
+    const s = unwrapNull(f.shape).shape;
+    if (s.kind === 'object') for (const c of s.fields) out.set(`body:${f.key}.${c.key}`, c.desc ?? '');
+  }
+  return out;
+}
+
+/**
+ * 예전에 저장한 입력의 영어 설명 라벨을 새 규칙으로 — 직접 고친 라벨은 그대로 (바뀐 것이 없으면 받은 것 그대로).
+ * 라벨을 손대지 않은 칸은 그때 몰랐던 것도 따라간다: 기간 글자 칸 → 날짜 칸, 조건이 아닌 칸(지연 · 응답 필드 고르기)은 뺀다
+ */
+export function refreshFormLabels(form: FormInput): FormInput {
+  if (!form.api) return form;
+  const descs = descsOf(form.api);
+  const descOf = (f: FormField) => descs.get(`${f.in}:${f.name.trim()}`) ?? '';
+  const auto1 = (f: FormField) => cleanLabel(descOf(f), f.name.trim());
+  const unwanted = (f: FormField) => form.kind === 'search' && !!descOf(f) && !f.defaultValue.trim() && notCondition({ name: f.name.trim(), type: f.type, desc: descOf(f), required: f.required });
+  // 조건이 아닌 칸은 자동 라벨(한국어로 바뀐 것 포함)이면 손대지 않은 것으로 본다
+  const stale = (f: FormField) => isRawLabel(f.label, descOf(f), f.name.trim()) || (unwanted(f) && f.label === auto1(f));
+  if (!form.fields.some(stale)) return form;
+  const auto = formFromApi(form.api).fields;
+  let changed = false;
+  const fields = form.fields.flatMap((f) => {
+    if (!stale(f)) return [f];
+    const n = auto.find((x) => x.in === f.in && x.name.trim() === f.name.trim());
+    if (!n && unwanted(f)) {
+      changed = true;
+      return [];
+    }
+    if (!n || n.label === f.label) return [f];
+    changed = true;
+    const toDay = n.control === 'date' && f.control === 'text' && !f.defaultValue.trim() && !f.options.trim();
+    return [{ ...f, label: n.label, ...(toDay ? { control: n.control, rules: n.rules, ...(n.sendAs ? { sendAs: n.sendAs } : {}) } : {}) }];
+  });
+  return changed ? { ...form, fields } : form;
+}
+
 /**
  * 1단계에서 API 정보가 바뀌었을 때 폼 입력을 맞춘다 — 다듬은 입력칸은 지키고, 새로 생긴 값은 더하고, 없어진 값은 뺀다.
  * (사용자가 뺀 입력칸은 되살리지 않는다. 입력 폼이 통째로 비어 있으면 새로 채운다)
  */
-export function mergeFormApi(cur: FormInput, api: ApiInput): FormInput {
+export function mergeFormApi(saved: FormInput, api: ApiInput): FormInput {
+  const cur = refreshFormLabels(saved);
   const after = formFromApi(api);
   if (!cur.api || cur.kind !== after.kind) return { ...cur, api };
   if (cur.kind === 'form' && !cur.fields.length && !cur.fixed.length) return { ...cur, api, fields: after.fields, fixed: after.fixed };

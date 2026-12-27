@@ -16,6 +16,15 @@ import * as SharedLoading from '@/shared/ui/sharedUI/Loading';
 import * as SharedNoData from '@/shared/ui/sharedUI/NoData';
 import * as SharedPagination from '@/shared/ui/sharedUI/Pagination/Pagination';
 import * as SharedTab from '@/shared/ui/sharedUI/Tab/Tab';
+import * as SharedAccordion from '@/shared/ui/sharedUI/Accordion/Accordion';
+import * as SharedAccordionOne from '@/shared/ui/sharedUI/Accordion/AccordionOne';
+import * as SharedNotice from '@/shared/ui/sharedUI/Info/Notice';
+import * as SharedSwiperSlider from '@/shared/ui/sharedUI/Swiper/SwiperSlider';
+import * as SharedSubTitle from '@/shared/ui/sharedUI/Title/SubTitle';
+import * as SharedTitle from '@/shared/ui/sharedUI/Title/Title';
+import * as SharedToggleBox from '@/shared/ui/sharedUI/ToggleBox/ToggleBox';
+import * as SharedToolTip from '@/shared/ui/sharedUI/ToolTip/ToolTip';
+import * as SharedToolTipTexts from '@/shared/ui/sharedUI/ToolTip/ToolTipTexts';
 
 const MODULES: Record<string, unknown> = {
   Badge: SharedBadge,
@@ -31,6 +40,15 @@ const MODULES: Record<string, unknown> = {
   NoData: SharedNoData,
   'Pagination/Pagination': SharedPagination,
   'Tab/Tab': SharedTab,
+  'Accordion/Accordion': SharedAccordion,
+  'Accordion/AccordionOne': SharedAccordionOne,
+  'Info/Notice': SharedNotice,
+  'Swiper/SwiperSlider': SharedSwiperSlider,
+  'Title/SubTitle': SharedSubTitle,
+  'Title/Title': SharedTitle,
+  'ToggleBox/ToggleBox': SharedToggleBox,
+  'ToolTip/ToolTip': SharedToolTip,
+  'ToolTip/ToolTipTexts': SharedToolTipTexts,
 };
 
 /** 모듈 로더에 넘길 외부 모듈 — '{sharedUI 경로}/{부품 위치}' → 실제 모듈 */

@@ -10,6 +10,8 @@ import type { Shape, ValueRules } from '../model/shape';
 import type { ApiInput, ParamRow } from '../model/types';
 import { defaultApiSettings } from '../model/defaults';
 import { buildSpec } from '../model/spec';
+import { parseExample } from './inferType';
+import { isEnglish, koLabel } from './koLabel';
 import { camelCase, singular } from './naming';
 import { idOf, listOf, numField, primOf, totalOf, unwrap, wrapperKeyOf } from './respView';
 
@@ -83,12 +85,18 @@ export interface SearchHint {
 export interface ControlOption {
   value: string;
   label: string;
+  /** 정렬 방향 값 — 방향을 따로 받는 API 만 */
+  dir?: string;
 }
 /** 목록 위 탭 · 정렬로 쓸 수 있는 요청 파라미터 */
 export interface ControlHint {
   param: ParamRow;
   /** API 문서의 선택지 (Swagger enum) — 없으면 사용자가 적는다 */
   options: ControlOption[];
+  /** 방향(asc · desc)을 따로 받는 파라미터 (sortBy=price & order=desc) — 있으면 선택지마다 방향을 함께 보낸다 */
+  dir?: { param: ParamRow; asc: string; desc: string };
+  /** 문서에 정렬 값이 없을 때 응답 필드로 만든 추천 선택지 — 켤 때 채워 준다 */
+  suggest?: ControlOption[];
 }
 
 export interface ScreenAnalysis {
@@ -109,9 +117,13 @@ export interface ScreenAnalysis {
   /** 페이지 번호를 보내는 쿼리 파라미터 · 크기 파라미터 · 첫 페이지 번호 */
   pageParam?: ParamRow;
   sizeParam?: ParamRow;
+  /** pageParam 이 페이지 번호가 아니라 건너뛸 개수 (skip · offset) — (page - 1) * PAGE_SIZE 로 보낸다 */
+  offset?: boolean;
   pageStart: number;
   /** 페이지 넘김 — pages: 번호 (전체 페이지 수를 알 때), none: 첫 페이지만 */
   paging: 'pages' | 'none';
+  /** 목록을 나눠 주지 않고 전부 돌려주는 API (페이지 · 개수 · 커서를 받지 않음) — 화면에서 나눌 수 있다 */
+  whole?: boolean;
   /** 행 key 필드 (없으면 순번) */
   idKey?: string;
   /** 행 key 가 선택 필드 — 비면 순번으로 (key={row.id ?? index}) */
@@ -154,18 +166,28 @@ export const ROLE_RULES = {
 } as const;
 
 /** 정렬 파라미터 이름 (앞의 것이 먼저) */
-const SORT_PARAMS = [/^(sort|sorting|sortBy|sortType|sortKey|orderBy|ordering)$/i, /^order$/i];
+const SORT_PARAMS = [/^(sort|sorting|sort_?by|sortType|sortKey|sort_?field|order_?by|ordering)$/i, /^order$/i];
+/** 정렬 방향만 받는 파라미터 — 값이 asc · desc 뿐이거나, 값을 모르면 이름으로 */
+const DIR_NAME = /^(order|dir|direction|(sort|order)_?(dir|direction)|sort_?order)$/i;
+const DIR_VALUE = /^(asc|desc)(ending)?$/i;
+const isDirParam = (p: ParamRow) => p.type === 'string' && (p.enum?.length ? p.enum.every((v) => DIR_VALUE.test(String(v))) : DIR_NAME.test(p.name));
 /** 탭으로 추천할 선택지 개수 — 하나면 고를 것이 없고, 많으면 선택 상자가 낫다 */
 const TAB_MAX = 8;
 
 /** 페이지 번호 · 크기 파라미터 이름 */
 const PAGE_PARAM = /^(page|pageNo|pageNum|pageNumber|pageIndex|currentPage)$/i;
 const SIZE_PARAM = /^(size|pageSize|limit|perPage|rows|rowCount|count)$/i;
+/** 건너뛸 개수 */
+const OFFSET_PARAM = /^(offset|skip|startIndex)$/i;
+export const isOffsetParam = (name: string) => OFFSET_PARAM.test(name);
 const SORT_CURSOR = /^(sort|order|orderBy|direction|cursor|nextCursor)$/i;
 /** 화면이 정하는 값(페이지 · 크기 · 정렬 · 커서) — 검색 조건 입력칸으로 그리지 않는다 */
 export const isPageParam = (name: string) => PAGE_PARAM.test(name);
 export const isSizeParam = (name: string) => SIZE_PARAM.test(name);
-export const isPagingParam = (name: string) => PAGE_PARAM.test(name) || SIZE_PARAM.test(name) || SORT_CURSOR.test(name);
+/** 서버가 목록을 잘라 주게 하는 값 (정렬은 아님) */
+const CUT_PARAM = /^(offset|skip|start|after|before|cursor|nextCursor|nextToken|nextPageToken|nextKey|lastId|pageToken)$/i;
+const cuts = (name: string) => PAGE_PARAM.test(name) || SIZE_PARAM.test(name) || CUT_PARAM.test(name);
+export const isPagingParam = (name: string) => PAGE_PARAM.test(name) || SIZE_PARAM.test(name) || SORT_CURSOR.test(name) || SORT_PARAMS.some((re) => re.test(name)) || DIR_NAME.test(name);
 const TOTAL_PAGES = ['totalPages', 'totalPage', 'pageCount', 'lastPage'];
 /** 목록 표에 기본으로 보일 열 수 — 넘치는 필드는 숨김(설계표에서 켤 수 있다) */
 export const MAX_COLUMNS = 7;
@@ -222,8 +244,9 @@ export function roleOf(key: string, shape0: Shape): { role: FieldRole; why: stri
 /** 목록 열 순서 — 작을수록 앞 */
 const ORDER: Record<FieldRole, number> = { id: 0, image: 1, title: 2, status: 3, text: 4, money: 5, number: 6, flag: 7, date: 8, link: 9, email: 9, phone: 9, longText: 10, object: 11, list: 12 };
 
-/** 설명 → 라벨 (괄호 설명은 뺀다), 없으면 이름 */
-const labelFrom = (desc: string | undefined, key: string) => (desc ?? '').replace(/\s*\(.*\)\s*$/, '').trim().slice(0, 24) || key;
+/** 설명 → 라벨 (괄호 설명은 뺀다), 없으면 이름. 영어 설명은 아는 이름이면 한국어로 */
+const labelFrom = (desc: string | undefined, key: string) => (isEnglish(desc) && koLabel(key, desc)) || rawLabel(desc, key);
+const rawLabel = (desc: string | undefined, key: string) => (desc ?? '').replace(/\s*\(.*\)\s*$/, '').trim().slice(0, 24) || key;
 
 /** 행(객체)의 필드 — 단순 값 + 중첩 객체 한 단계 펼친 단순 값 + 묶음 · 하위 목록 그대로 */
 function fieldsOf(item: Shape): FieldAccess[] {
@@ -321,18 +344,51 @@ function linkedDetail(api: ApiInput, fields: FieldAccess[], idKey: string | unde
   return undefined;
 }
 
+/** 정렬 파라미터와 짝인 방향 파라미터 (없으면 undefined) */
+export const sortDirOf = (a: ScreenAnalysis, param: string | undefined): ParamRow | undefined => a.sortParams?.find((h) => h.param.name === param)?.dir?.param;
+
+/** 붙여 넣은 본문 예시가 page: 0 — 0부터 세는 서버 (Swagger 구조로 만든 예시의 0 은 뜻이 없다) */
+function pastedZero(api: ApiInput, page: ParamRow | undefined): boolean {
+  if (page?.in !== 'body' || api.schema?.body || !api.bodyExample.trim()) return false;
+  const pr = parseExample(api.bodyExample);
+  return pr.ok && (pr.value as Record<string, unknown> | null)?.[page.name] === 0;
+}
+
 /** 목록 위 탭 · 정렬로 쓸 수 있는 파라미터 — 경로 · 쿼리 · 본문 행 (이름으로 넘기는 값). 본문 예시(JSON 통째)의 필드는 뺀다 */
-function controlHints(rows: ParamRow[]): Pick<ScreenAnalysis, 'tabParams' | 'sortParams'> {
+function controlHints(rows: ParamRow[], columns: ColumnPlan[]): Pick<ScreenAnalysis, 'tabParams' | 'sortParams'> {
   const hint = (param: ParamRow): ControlHint => ({ param, options: (param.enum ?? []).map((v) => ({ value: String(v), label: String(v) })) });
   const named = rows.filter((p) => p.name.trim() && p.type !== 'boolean');
-  const sorts = SORT_PARAMS.flatMap((re) => named.filter((p) => re.test(p.name) && !p.type.endsWith('[]')));
+  const found = SORT_PARAMS.flatMap((re) => named.filter((p) => re.test(p.name) && !p.type.endsWith('[]')));
+  // 필드와 방향을 따로 받으면(sortBy · order) 방향은 정렬 선택지에 묶는다. 하나뿐이면 그것이 정렬 값
+  const fields = found.filter((p) => !isDirParam(p));
+  const dirRow = fields.length ? named.find((p) => isDirParam(p) && !fields.includes(p)) : undefined;
+  const sorts = dirRow ? fields : found;
+  const dirOf = (re: RegExp, other: string) => String(dirRow?.enum?.find((v) => re.test(String(v))) ?? other);
+  const dir = dirRow && { param: dirRow, asc: dirOf(/^asc/i, 'asc'), desc: dirOf(/^desc/i, 'desc') };
+  const sortHint = (param: ParamRow): ControlHint => {
+    const h = hint(param);
+    if (!dir) return h;
+    const cols = columns.filter((c) => !c.key.includes('.'));
+    const both = (key: string, text: string, role?: FieldRole): ControlOption[] => {
+      const [up, down] = role === 'money' || role === 'number' ? ['낮은순', '높은순'] : role === 'date' ? ['오래된순', '최신순'] : ['오름차순', '내림차순'];
+      return [{ value: key, label: `${text} ${up}`, dir: dir.asc }, { value: key, label: `${text} ${down}`, dir: dir.desc }];
+    };
+    const col = (role: FieldRole) => cols.find((c) => c.role === role && /price|amount|createdAt/i.test(c.key)) ?? cols.find((c) => c.role === role);
+    const of = (role: FieldRole) => { const c = col(role); return c ? both(c.key, c.label || c.key, role) : []; };
+    return {
+      ...h,
+      dir,
+      options: h.options.flatMap((o) => { const c = cols.find((x) => x.key === o.value); return both(o.value, c?.label || o.label, c?.role); }),
+      suggest: h.options.length ? undefined : [...of('date').reverse(), ...of('title'), ...of('money'), ...of('number')],
+    };
+  };
   const rank = (p: ParamRow) => {
     const n = p.enum?.length ?? 0;
     const fits = n >= 2 && n <= TAB_MAX;
     return (fits ? 0 : 2) + (ROLE_RULES.status.test(p.name) ? 0 : 1);
   };
-  const tabs = named.filter((p) => !isPagingParam(p.name) && !sorts.includes(p)).sort((a, b) => rank(a) - rank(b));
-  return { tabParams: tabs.map(hint), sortParams: sorts.map(hint) };
+  const tabs = named.filter((p) => !isPagingParam(p.name) && !found.includes(p) && p !== dirRow).sort((a, b) => rank(a) - rank(b));
+  return { tabParams: tabs.map(hint), sortParams: sorts.map(sortHint) };
 }
 
 /** 요약 카드로 보일 값인지 — 숫자이고, 코드 · 식별자가 아닌 역할(금액 · 숫자)일 때 */
@@ -365,22 +421,29 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
     why.push(...wrapHint);
     const total = totalOf(root);
     const totalPages = numField(root, TOTAL_PAGES);
-    const named = api.params.filter((p) => p.in === 'query' && p.name.trim());
+    // 쿼리와 본문(POST 조회) 어디에 있어도 화면이 정한다 — 본문은 칸으로 적은 것 · JSON 예시 모두
+    const bodyPrims = (spec.bodyFields ?? []).flatMap((f) => (f.row ? [f.row] : []));
+    const named = [...api.params.filter((p) => p.in === 'query' && p.name.trim()), ...(spec.bodyMode === 'rows' ? spec.bodyRows : bodyPrims)];
     const infiniteName = api.infinite === 'page' ? (api.infiniteParam?.trim() || 'page') : '';
-    const pageParam = named.find((p) => (infiniteName ? p.name === infiniteName : PAGE_PARAM.test(p.name)) && p.type !== 'boolean' && !p.type.endsWith('[]'));
+    const numbered = named.find((p) => (infiniteName ? p.name === infiniteName : PAGE_PARAM.test(p.name)) && p.type !== 'boolean' && !p.type.endsWith('[]'));
     const sizeParam = named.find((p) => SIZE_PARAM.test(p.name) && p.type === 'number');
-    const start = Number(api.infiniteStart?.trim() || (/0\s*부터/.test(pageParam?.desc ?? '') ? 0 : 1)) || 0;
+    // 페이지 번호 대신 건너뛸 개수를 받는 API (limit · skip) — 전체 개수와 크기를 알면 번호로 바꿔 보낸다
+    const skipParam = !numbered && !spec.infinite && total && sizeParam ? named.find((p) => OFFSET_PARAM.test(p.name) && (p.type === 'number' || p.type === 'string')) : undefined;
+    const pageParam = numbered ?? skipParam;
+    const start = skipParam ? 1 : Number(api.infiniteStart?.trim() || (/0\s*부터/.test(pageParam?.desc ?? '') || pastedZero(api, pageParam) ? 0 : 1)) || 0;
     let paging: ScreenAnalysis['paging'] = 'none';
     if (total) why.push(`전체 개수 ${total.key} → "총 n건"`);
     if (pageParam && (totalPages || (total && sizeParam))) {
       paging = 'pages';
-      why.push(totalPages ? `페이지 파라미터 ${pageParam.name} + 전체 페이지 수 ${totalPages.key} → 페이지 번호` : `페이지 파라미터 ${pageParam.name} + ${total!.key} ÷ ${sizeParam!.name} → 페이지 번호`);
+      why.push(skipParam ? `건너뛸 개수 ${skipParam.name} + 크기 ${sizeParam!.name} + ${total!.key} → 페이지 번호` : totalPages ? `페이지 파라미터 ${pageParam.name} + 전체 페이지 수 ${totalPages.key} → 페이지 번호` : `페이지 파라미터 ${pageParam.name} + ${total!.key} ÷ ${sizeParam!.name} → 페이지 번호`);
     } else if (pageParam) why.push(`페이지 파라미터 ${pageParam.name} 는 있지만 전체 페이지 수(totalPages · 개수 + 크기)가 없어 첫 페이지만 보입니다.`);
+    const whole = paging === 'none' && !spec.infinite && !totalPages && !api.params.some((p) => cuts(p.name.trim())) && ![...api.bodyExample.matchAll(/"([\w-]+)"\s*:/g)].some((m) => cuts(m[1]));
+    if (whole) why.push('페이지 · 개수를 받지 않아 전부 돌려주는 목록 → 화면에서 나눠 페이지 번호를 둘 수 있음');
     const id = idOf(item);
     if (id) why.push(`행 key ${id.key}`);
     const fields = fieldsOf(item);
     const columns = defaultColumns('list', fields);
-    const controls = controlHints([...spec.pathParams, ...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])]);
+    const controls = controlHints([...spec.pathParams, ...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : bodyPrims)], columns);
     const tab = controls.tabParams?.[0];
     if (tab?.options.length) why.push(`파라미터 ${tab.param.name} 의 선택지 ${tab.options.length}개 → 목록 위 탭으로 쓸 수 있음`);
     const sort = controls.sortParams?.[0];
@@ -400,9 +463,11 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       totalPagesKey: totalPages?.key,
       totalPagesOptional: totalPages?.optional || undefined,
       pageParam: paging === 'pages' ? pageParam : undefined,
-      sizeParam: paging === 'pages' && !totalPages ? sizeParam : undefined,
+      sizeParam: paging === 'pages' && (!totalPages || skipParam) ? sizeParam : undefined,
+      offset: !!skipParam || undefined,
       pageStart: start,
       paging,
+      whole: whole || undefined,
       idKey: id?.key,
       idOptional: id?.optional || undefined,
       fields,
@@ -456,6 +521,20 @@ export function mergeColumns(saved: ColumnPlan[], fresh: ColumnPlan[]): ColumnPl
   const kept = saved.filter((c) => keys.has(c.key));
   const have = new Set(kept.map((c) => c.key));
   return [...kept, ...fresh.filter((c) => !have.has(c.key)).map((c) => ({ ...c, show: false }))];
+}
+
+/** 예전에 저장한 설계표의 영어 설명 라벨을 새 규칙으로 — 직접 고친 라벨은 그대로 (바뀐 것이 없으면 받은 것 그대로) */
+export function refreshColumnLabels(saved: ColumnPlan[], fields: FieldAccess[]): ColumnPlan[] {
+  let changed = false;
+  const next = saved.map((c) => {
+    const f = fields.find((x) => x.key === c.key);
+    if (!f || !isEnglish(f.desc) || c.label !== rawLabel(f.desc, c.key)) return c;
+    const label = labelFrom(f.desc, c.key);
+    if (label === c.label) return c;
+    changed = true;
+    return { ...c, label };
+  });
+  return changed ? next : saved;
 }
 
 /** 필드 이름 → 접근 경로 정보 */

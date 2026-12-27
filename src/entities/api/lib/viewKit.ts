@@ -26,6 +26,17 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   CheckBox: { from: 'Input/CheckBox', named: true },
   // 삭제 확인 창
   LayerPopup: { from: 'LayerPopup/LayerPopup', named: false },
+  CloseButton: { from: 'Button', named: true },
+  // 4단계 페이지 블록 — UI 키트와 상관없이 sharedUI 를 쓴다 (features/page-codegen/lib/blocks)
+  Title: { from: 'Title/Title', named: true },
+  SubTitle: { from: 'Title/SubTitle', named: true },
+  Notice: { from: 'Info/Notice', named: true },
+  Accordion: { from: 'Accordion/Accordion', named: false },
+  AccordionOne: { from: 'Accordion/AccordionOne', named: false },
+  ToggleBox: { from: 'ToggleBox/ToggleBox', named: false },
+  SwiperSlider: { from: 'Swiper/SwiperSlider', named: true },
+  ToolTip: { from: 'ToolTip/ToolTip', named: true },
+  ToolTipTexts: { from: 'ToolTip/ToolTipTexts', named: true },
 };
 
 

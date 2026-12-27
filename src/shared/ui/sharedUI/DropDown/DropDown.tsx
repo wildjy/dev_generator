@@ -367,6 +367,7 @@ export const DropDown: React.FC<DropDownProps> = ({
               }
             }}
             data-value={selectValue || null}
+            disabled={disabled}
             {...props}
           >
             {/* options에서 value를 찾아서 label 보여주기 */}
@@ -453,6 +454,7 @@ const DropOption = forwardRef<HTMLDivElement, DropOptionProps>(
                         key={option.value}
                         role="option"
                         aria-selected={selectValue === option.value}
+                        aria-disabled={option.disabled || undefined}
                         tabIndex={0}
                         className={`
                         ${cn(
@@ -476,7 +478,7 @@ const DropOption = forwardRef<HTMLDivElement, DropOptionProps>(
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onChangeSelect(option);
+                            if (!option.disabled) onChangeSelect(option);
                           }
                         }}
                       >

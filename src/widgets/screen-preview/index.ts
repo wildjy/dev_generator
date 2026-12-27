@@ -2,3 +2,4 @@
 export { FormPreview } from './ui/FormPreview';
 export { ComponentPreview } from './ui/ComponentPreview';
 export { PagePreview } from './ui/PagePreview';
+export { withScreenFiles } from './model/withScreenFiles';

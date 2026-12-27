@@ -1,10 +1,10 @@
 import { FLAVORS, defaultFormInput, STORES } from '../../model/form.defaults';
 import type { FormInput } from '../../model/form.types';
 import type { ApiInput } from '../../model/types';
-import { formBaseName, formFromApi, linkedSource, mergeFormApi } from '../form';
+import { formBaseName, formFromApi, linkedSource, mergeFormApi, refreshFormLabels } from '../form';
 import { apiItemKey } from '../item';
 import { pascalCase, singular } from '../naming';
-import { analyzeScreen, type ControlHint, isPagingParam } from '../uiPlan';
+import { analyzeScreen, type ControlHint, isPagingParam, refreshColumnLabels, sortDirOf } from '../uiPlan';
 import type { ComponentInput, ComponentSettings, ControlPlan } from '../../model/screen.types';
 
 export const defaultComponentInput = (): ComponentInput => ({
@@ -57,6 +57,17 @@ export function formFor(api: ApiInput, saved?: FormInput | null): FormInput {
   return { ...defaultFormInput(), ...formFromApi(api) };
 }
 
+/** 예전에 저장한 화면 입력의 영어 설명 라벨(입력칸 · 설계표 · 거기서 만든 정렬 선택지)을 새 규칙으로 — 바뀐 것이 없으면 그대로 */
+export function refreshScreenLabels(v: ComponentInput): ComponentInput {
+  if (!v.api) return v;
+  const form = v.form && refreshFormLabels(v.form);
+  const columns = refreshColumnLabels(v.columns, analyzeScreen(v.api).fields);
+  if (form === v.form && columns === v.columns) return v;
+  const renamed = v.columns.flatMap((c, i) => (columns[i].label !== c.label ? [[c.label, columns[i].label]] : []));
+  const text = (s: string) => { const r = renamed.find(([old]) => s.startsWith(`${old} `)); return r ? r[1] + s.slice(r[0].length) : s; };
+  return { ...v, form, columns, sort: v.sort && { ...v.sort, options: v.sort.options.map((o) => ({ ...o, label: text(o.label) })) } };
+}
+
 /** 추천 파라미터 → 탭 · 정렬 설계 (선택지가 없으면 빈 목록 — 사용자가 적는다). 탭 라벨은 같은 이름의 상태 열 라벨을 따른다 */
 export function controlPlan(hint: ControlHint, columns: ComponentInput['columns'] = []): ControlPlan {
   const labels = columns.find((c) => c.key === hint.param.name)?.options ?? [];
@@ -67,7 +78,7 @@ export function controlPlan(hint: ControlHint, columns: ComponentInput['columns'
 export function hasSearchFields(api: ApiInput, form: FormInput | null, picked: (string | undefined)[] = []): boolean {
   if (!form || api.purpose !== 'query') return false;
   const a = analyzeScreen(api);
-  const own = new Set([a.pageParam?.name, a.sizeParam?.name, ...picked].filter(Boolean));
+  const own = new Set([a.pageParam?.name, a.sizeParam?.name, ...picked, ...picked.map((p) => sortDirOf(a, p)?.name)].filter(Boolean));
   return form.fields.some((f) => f.name.trim() && !own.has(f.name.trim()) && !isPagingParam(f.name.trim()));
 }
 
@@ -94,6 +105,7 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     bulk: null,
     // 전체 페이지 수를 몰라 페이지 번호를 못 만드는 목록(커서 등)은 더 보기로 — 아니면 첫 페이지만 보인다
     more: !!a.more && a.paging === 'none',
+    clientPages: !!a.whole,
     summary: !!a.stats?.recommended,
   };
 }

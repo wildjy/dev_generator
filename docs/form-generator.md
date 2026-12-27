@@ -19,7 +19,11 @@
 - 파라미터(path · query · body 행) → 입력칸. `ParamRow.rules` · `enum` 을 규칙 · 선택지로.
 - 본문 예시(스키마) 필드 → 입력칸. 원시 값 · 원시 값 배열만. 필수이고 원시 값만 가진 객체는 한 단계 펼친다(`address.city`). 나머지는 `fixed`.
 - **경로 값(입력 폼)**: `fromProps` 가 켜지면(가져올 때 기본) 입력칸이 아니라 화면 props 로 받는다 (`isPropField` · `propInfos`, 생성 타입 `{Name}Ids`). L3+ 는 값이 바뀌면 `key` 로 입력을 새로 시작. 입력칸이 하나도 안 남으면(삭제) 버튼만 만들고 화면 상태 파일은 없다 (`isDirectForm`). 삭제 · 취소는 확인 창을 거친다. 수정 API 의 폼 훅은 `initial`(처음 값)을 받고(`takesInitial`), 저장하면 비우지 않고 저장한 값을 새 기준으로 삼는다 — 조회해서 넘기는 화면은 3단계가 만든다.
-- 값 타입으로 입력칸 종류를 고른다: boolean → 체크박스, 선택지 → 선택 상자(배열은 여러 개 체크), 숫자 → 숫자, 비밀번호 이름(`password` · `newPassword` · `pwd` …) · `format: password` → 비밀번호, 날짜 형식 → 날짜, 긴 글(`maxLength` > 200 · description 등) → 여러 줄, 배열 → 쉼표 목록.
+- 값 타입으로 입력칸 종류를 고른다: boolean → 체크박스, 선택지 → 선택 상자(배열은 여러 개 체크), 숫자 → 숫자, 비밀번호 이름(`password` · `newPassword` · `pwd` …) · `format: password` → 비밀번호, 날짜 형식 → 날짜(아래 "기간 조건"), 긴 글(`maxLength` > 200 · description 등) → 여러 줄, 배열 → 쉼표 목록.
+- **기간 조건** (`entities/api/lib/period.ts`): 문서가 날짜라고 밝힌 조건만 날짜 칸으로 (`format` date · date-time, 설명의 ISO 8601 · YYYY-MM-DD · `'T'HH:mm`). 화면 값 · URL 은 고른 날짜 그대로, 요청을 만들 때만 `sendAs` 로 바꾼다 — `start` · `end`(그날 0시 · 23:59:59, 세계 표준시) · `startLocal` · `endLocal`(시간대 없이). ③ 의 "보내는 값" 에서 바꾼다.
+- **거꾸로 된 기간**: 검색 조건의 시작 · 끝이 둘 다 날짜 칸이고 같은 이름(`createdFrom` · `createdTo`)이면, 시작이 더 늦을 때 요청하지 않고 끝 칸에 "수정일 끝은 수정일 시작보다 빠를 수 없습니다." 를 보인다 (`genModel.ts` `periodPairs`). 문구는 끝 칸의 오류 문구로 바꾼다. 글자 칸 · 입력 폼은 견주지 않는다.
+- **영어 설명 → 한국어 라벨** (`entities/api/lib/koLabel.ts`): 한국어가 없는 설명만. 이름 전체(`WHOLE`) → 기간 · 최소 / 최대 → 낱말(`WORD`) 순서로 옮기고, 모르는 낱말이 있으면 영어 설명을 쓴다(사전에 낱말을 더하면 된다). 저장된 입력의 손대지 않은 영어 라벨은 불러올 때 바꾼다 (`refreshFormLabels`, 생성기의 `fixInput`).
+- 조건이 아닌 선택 값은 검색 조건에서 뺀다: 시험용 지연(`delay` …, `isDelayParam`) · 응답 필드 고르기(`select` · `fields`, 설명으로 확인, `isFieldsParam`). 설명이 30자를 넘으면 라벨은 첫 마디나 이름으로.
 - `kind` 는 API 용도(`purpose`)로, `name` 은 함수명으로 (검색은 Get · Search 등을 떼고 `…Search`).
 
 ### 1단계 변경 맞추기 (`entities/api/lib/form/fromApi.ts` `mergeFormApi`)

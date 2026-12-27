@@ -43,6 +43,10 @@ export interface ComponentInput {
   bulk?: ApiInput | null;
   /** 페이지 번호 대신 "더 보기" (1단계 무한 스크롤 훅, L2+) */
   more?: boolean;
+  /** 페이지 번호를 두지 않는다 — 첫 페이지만 보인다 (전체 페이지 수를 아는 목록에서만 뜻이 있다) */
+  noPages?: boolean;
+  /** 페이지를 나눠 주지 않는 API — 받은 목록을 화면에서 pageSize 개씩 나눠 페이지 번호를 둔다 (예전 저장값은 비어 있음 = 전부 보임) */
+  clientPages?: boolean;
   /** 상세 화면의 숫자 항목(금액 · 숫자)을 요약 카드로 — 나머지 항목은 아래에 표 · 카드 그대로 */
   summary?: boolean;
   /** 2단계 출력 방식 — 같은 값으로 만든 2단계 폼 훅 · 화면 상태 훅을 가져온다 */

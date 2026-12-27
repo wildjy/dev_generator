@@ -207,6 +207,33 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
   mk('requiredCondition', `/shops/{shopId}/items${q('state', 'sort', 'keyword', 'page', 'size')}`, [P('shopId', { in: 'path', required: true, type: 'number' }), P('state'), P('sort'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, sort: { param: 'sort', options: opts('x', 'y') } });
   mk('moreByPage', `/e${q('state', 'keyword', 'page', 'size')}`, [P('state'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, more: true }, { infinite: 'page', infiniteParam: 'page' });
   mk('moreOnlyPage', `/f${q('page')}`, [P('page', { type: 'number' })], { more: true }, { infinite: 'page', infiniteParam: 'page' });
+  // 페이지 번호를 끈 목록 — 첫 페이지 값(숫자 · 글자 · 필수)만 보낸다
+  mk('noPagesNumber', `/i${q('state', 'page', 'size')}`, [P('state'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, noPages: true });
+  mk('noPagesText', `/j${q('keyword', 'page', 'size')}`, [P('keyword'), P('page', { required: true }), P('size', { type: 'number', required: true })], { noPages: true });
+  mk('noPagesBare', `/k${q('page', 'size')}`, paging, { noPages: true });
+  // 필드 · 방향을 따로 받는 정렬 + 건너뛸 개수로 넘기는 페이지 (limit · skip · sortBy · order)
+  const N = { type: 'number' };
+  const skipBody = { responseExample: JSON.stringify({ products: [{ id: 1, title: 'b', price: 10, createdAt: '2026-12-01T00:00:00' }, { id: 2, title: 'a', price: 20, createdAt: '2026-12-02T00:00:00' }], total: 2, skip: 0, limit: 30 }) };
+  const pair = (param, asc = 'asc', desc = 'desc') => ({ sort: { param, options: [{ value: 'price', label: '낮은 가격순', dir: asc }, { value: 'price', label: '높은 가격순', dir: desc }] } });
+  const skipParams = [P('limit', N), P('skip', N), P('select'), P('sortBy'), P('order'), P('delay', N), P('modifiedAfter')];
+  mk('dirSkip', `/u${q('limit', 'skip', 'select', 'sortBy', 'order', 'delay', 'modifiedAfter')}`, skipParams, pair('sortBy'), skipBody);
+  mk('dirSkipNoPages', `/u${q('limit', 'skip', 'sortBy', 'order')}`, [P('limit', N), P('skip', N), P('sortBy'), P('order')], { ...pair('sortBy'), noPages: true }, skipBody);
+  mk('dirEnum', `/v${q('orderBy', 'direction', 'page', 'size')}`, [P('orderBy', { enum: ['id', 'price'] }), P('direction', { enum: ['ASC', 'DESC'] }), ...paging], {}, skipBody);
+  mk('dirRequired', `/w${q('limit', 'offset', 'sort_by', 'sort_order')}`, [P('limit', { ...N, required: true }), P('offset', { required: true }), P('sort_by', { required: true }), P('sort_order', { required: true })], { ...pair('sort_by'), withSearch: false }, skipBody);
+  mk('dirTab', `/u${q('state', 'limit', 'skip', 'sortBy', 'order')}`, [P('state'), P('limit', N), P('skip', N), P('sortBy'), P('order')], { ...pair('sortBy'), tabs: { param: 'state', options: opts('A', 'B') } }, skipBody);
+  // 본문(JSON)으로 받는 조회 — 붙여 넣은 예시 (page: 0 = 0부터 세는 서버) · 묶음 필드는 body 로 그대로 받는다
+  const post = (body) => ({ method: 'POST', url: 'POST https://api.example.com/api/v1/items/search', purpose: 'query', bodyExample: JSON.stringify(body) });
+  mk('bodyPaste', '', [], { ...pair('sortBy'), withSearch: false }, { ...skipBody, ...post({ page: 0, size: 20, sortBy: 'price', order: 'asc', range: { min: 1 } }) });
+  mk('bodyOnlyOwn', '', [], { ...pair('sortBy'), withSearch: false }, { ...skipBody, ...post({ page: 1, size: 20, sortBy: 'price', order: 'asc' }) });
+  mk('orderAlone', `/y${q('order', 'page', 'size')}`, [P('order'), ...paging], { sort: { param: 'order', options: opts('x', 'y') } });
+  // 전부 돌려주는 목록 — 화면에서 나눈다 (조건 없음 · 탭 · 정렬 · 응답이 배열 그대로 · 끔). 서버가 자르는 목록은 나누지 않는다
+  mk('wholePlain', '/l', [], { pageSize: 10 });
+  mk('wholeTab', `/m${q('state', 'keyword', 'sort')}`, [P('state'), P('keyword'), P('sort')], { tabs: { param: 'state', options: opts('A', 'B') }, sort: { param: 'sort', options: opts('x', 'y') } });
+  mk('wholeArray', `/n${q('keyword')}`, [P('keyword')], {}, { responseExample: JSON.stringify([{ id: 1, name: 'a' }, { id: 2, name: 'b' }]) });
+  mk('wholeOff', '/o', [], { clientPages: false });
+  mk('cutByLimit', `/r${q('limit')}`, [P('limit', { type: 'number' })], { clientPages: true });
+  mk('cutByOffset', `/s${q('offset')}`, [P('offset', { type: 'number' })], { clientPages: true });
+  mk('cutNoTotal', `/t${q('page', 'size')}`, paging, { clientPages: true }, { responseExample: JSON.stringify({ items: [{ id: 1, name: 'a' }] }) });
   mk('sortOnly', `/g${q('sort')}`, [P('sort', { required: true })], { sort: { param: 'sort', options: opts('x', "it's") } });
   mk('requiredPaging', `/h${q('keyword', 'sort', 'page', 'size')}`, [P('keyword'), P('sort', { required: true, enum: ['x', 'y'] }), P('page', { type: 'number', required: true }), P('size', { type: 'number', required: true })], {});
 }
@@ -401,7 +428,10 @@ for (const rule of STRUCTURES) {
         if (!res.files.length) fails.push(`${name}: 파일이 없음 — ${res.warnings.join(' / ')}`);
         // 응답에 없는 입력칸 경고는 정해 둔 입력에서만 · 거기서는 꼭 나와야 한다. 그 밖의 경고는 실패
         const missingWarn = res.warnings.filter((w) => w.startsWith('상세 조회('));
-        const others = res.warnings.filter((w) => !missingWarn.includes(w));
+        // 페이지 번호를 끈 목록은 첫 페이지만 보인다고 꼭 알린다
+        const firstOnly = res.warnings.filter((w) => w.startsWith('페이지 번호를 끄면'));
+        if (firstOnly.length !== (input.noPages ? 1 : 0)) fails.push(`${name}: 첫 페이지만 보인다는 안내 ${firstOnly.length}개`);
+        const others = res.warnings.filter((w) => !missingWarn.includes(w) && !firstOnly.includes(w));
         if (others.length) fails.push(`${name}: 경고 — ${others.join(' / ')}`);
         const wantMissing = MISSING_FIELDS.find(([re]) => re.test(it.name))?.[1] ?? null;
         const gotMissing = missingWarn[0]?.match(/입력칸 (.+?) 은\(는\)/)?.[1] ?? null;
@@ -673,6 +703,44 @@ let checks = 0;
   }
   for (const c of of(/상품 리뷰 목록 \(카드/)) has(`${c.name}: ${c.level > 1 ? '무한 스크롤 훅 · 더 보기' : 'L1 은 일반 조회'}`, c.level > 1 ? /useReviewsInfinite|useGetReviewsInfinite/.test(main(c)) && /fetchNextPage/.test(main(c)) && /data\.pages\.flatMap/.test(main(c)) && !c.withSearch : !/Infinite/.test(main(c)));
   for (const c of of(/numberTab/)) has(`${c.name}: 숫자 탭 값`, /value: 1, label: '이름 1'/.test(main(c)));
+  for (const c of of(/wholePlain|wholeTab|wholeArray/)) {
+    const code = main(c);
+    has(`${c.name}: 받은 목록을 화면에서 나눔`, /const pageRows = (rows|sorted)\.slice\(\(current - 1\) \* PAGE_SIZE, current \* PAGE_SIZE\)/.test(code) && /\{pageRows\.map/.test(code) && !/\{(rows|sorted)\.map/.test(code) && /totalPages > 1 && \(/.test(code));
+    has(`${c.name}: 개수 · 빈 목록은 전체로`, !/pageRows\.length/.test(code));
+    if (/wholeTab/.test(c.name)) has(`${c.name}: 조건이 바뀌면 첫 페이지로`, /setPage\(1\);/.test(code) && /conditions !== prevConditions/.test(code));
+  }
+  for (const c of cases.filter((x) => /^.*일괄 │/.test(x.name) && /const pageRows =/.test(main(x)))) has(`${c.name}: 보이는 행만 고름`, /const ids = pageRows\./.test(main(c)));
+  has('일괄 처리 + 화면에서 나누기 조합이 있음', cases.some((x) => /일괄 │/.test(x.name) && /const pageRows =/.test(main(x))));
+  has('나누는 개수: 정한 값', of(/wholePlain/).every((c) => /const PAGE_SIZE = 10;/.test(main(c))));
+  for (const c of of(/dirSkip|dirEnum|dirRequired|dirTab/)) {
+    const code = main(c);
+    const [by, dir] = /dirEnum/.test(c.name) ? ['orderBy', 'direction'] : /dirRequired/.test(c.name) ? ['sort_by', 'sort_order'] : ['sortBy', 'order'];
+    has(`${c.name}: 필드와 방향을 함께 보냄`, c.level >= 4 ? code.includes(`${by}: sort.by, ${dir}: sort.dir`) : code.includes(`${by}={sort.by} ${dir}={sort.dir}`), code.match(/.*sort\.by.*/)?.[0]);
+    if (/dirEnum/.test(c.name)) has(`${c.name}: 문서의 방향 값 그대로`, /dir: 'ASC'/.test(code) && /dir: 'DESC'/.test(code));
+    else has(`${c.name}: 같은 필드도 방향마다 다른 선택지`, /'price-asc'/.test(code) && /'price-desc'/.test(code));
+  }
+  for (const c of of(/bodyPaste|bodyOnlyOwn/)) {
+    const code = main(c);
+    has(`${c.name}: 본문 안의 페이지 · 정렬`, /by: 'price', dir: 'desc'/.test(code) && /sortBy: sort\.by, order: sort\.dir/.test(code) && /size: PAGE_SIZE/.test(code), code.match(/.*sort\.by.*/)?.[0]);
+    has(`${c.name}: 첫 페이지 번호`, code.includes(`useState(${/bodyPaste/.test(c.name) ? 0 : 1})`));
+    has(`${c.name}: 남는 조건만 밖에서 받음`, /bodyOnlyOwn/.test(c.name) ? !/\.\.\.props\.(body|params)/.test(code) : /\.\.\.props\.(body|params)/.test(code));
+  }
+  for (const c of of(/dirSkip|dirRequired|dirTab/)) {
+    const code = main(c);
+    if (/NoPages/.test(c.name)) has(`${c.name}: 첫 페이지만`, !/setPage|totalPages/.test(code));
+    else has(`${c.name}: 건너뛸 개수로 페이지 번호`, /\(page - 1\) \* PAGE_SIZE/.test(code) && /totalPages = Math\.max\(1, Math\.ceil\(.*\/ PAGE_SIZE\)\)/.test(code));
+  }
+  has('order 하나뿐이면 정렬 값으로', of(/orderAlone/).every((c) => !/sort\.dir/.test(main(c))));
+  {
+    const a = analyzeScreen(inputs.find((i) => / dirSkip$/.test(i.name)).input.api);
+    has('정렬 값을 모르면 응답 필드로 추천', a.sortParams[0].suggest.some((o) => o.value === 'price' && o.dir === 'desc') && a.sortParams[0].suggest[0].value === 'createdAt');
+    has('방향 파라미터는 탭 후보가 아님', !a.tabParams.some((h) => /order|sort/i.test(h.param.name)));
+  }
+  for (const c of of(/wholeOff|cutBy|cutNoTotal/)) has(`${c.name}: 화면에서 나누지 않음`, !/pageRows|setPage/.test(main(c)));
+  for (const c of of(/noPages/)) {
+    has(`${c.name}: 페이지 번호 · 상태가 없음`, !/setPage|totalPages|Pagination/.test(main(c)), main(c).match(/.*(setPage|totalPages|Pagination).*/)?.[0]);
+    has(`${c.name}: 첫 페이지를 요청`, c.level >= 4 ? /page: (1|String\(1\))/.test(main(c)) : c.level > 1 ? /\((?:.*, )?(1|String\(1\)), (?:String\()?PAGE_SIZE/.test(main(c)) : /queryFn: \(\) => \w+\(.*\b1\b/.test(main(c)));
+  }
   for (const c of of(/arrayTab/)) has(`${c.name}: 배열 파라미터는 배열로`, /tab === undefined \? undefined : \[tab\]/.test(main(c)));
   for (const c of of(/requiredTab|pathTab/)) has(`${c.name}: 필수면 "전체" 없음`, !/label: '전체'/.test(main(c)));
   for (const c of of(/requiredCondition/).filter((x) => x.withSearch)) has(`${c.name}: 필수 조건이 있으면 검색 뒤에 목록`, /조건을 넣고 검색하세요/.test(codeOf(c, /WithSearch\.tsx$/)));
@@ -695,6 +763,8 @@ let checks = 0;
   has('목 서버: price,desc · -price 도 같은 뜻', prices(ask('sort=price,desc&page=1&size=1')) === '89000' && prices(ask('sort=-price&page=1&size=1')) === '89000');
   has('목 서버: 최신순', ask('sort=latest').items.every((x, i, a) => !i || a[i - 1].createdAt >= x.createdAt));
   has('목 서버: 0 부터 시작 · 모르는 정렬 값은 그대로', prices(ask('sort=zzz&page=0&size=2', { pageStart: 0, slice: true })) === '39000,25000');
+  has('목 서버: 필드 · 방향 따로', prices(ask('sortBy=price&order=desc&page=1&size=1')) === '89000' && prices(ask('orderBy=price&sort=ASC&page=1&size=1')) === '15000' && prices(ask('sort_by=price&sort_order=desc&page=1&size=1')) === '89000');
+  has('목 서버: skip 만큼 건너뜀', prices(ask('sortBy=price&order=asc&skip=0&limit=3')) === '15000,19000,25000' && prices(ask('sortBy=price&order=asc&offset=6&limit=3')) === '89000');
   has('목 서버: 전체 개수 유지', ask('page=2&size=3').totalCount === 7);
 
   // 데이터 개수 — 응답 예시의 행을 늘려 요청까지 보내 본다 (감싸개 · 배열 · totalPages · 크기 없음 · 본문 조회 · 더 보기 · 행 1개)
@@ -708,6 +778,12 @@ let checks = 0;
     const j = await r.json();
     return sp1.wrapper ? j[sp1.wrapper.key] : j;
   };
+  {
+    const cents = { ...COMPONENT_SAMPLE_APIS.getProducts, unwrapKey: '', params: [], responseExample: JSON.stringify({ items: [{ id: 1, name: 'a', price: 9.99 }], totalCount: 1 }) };
+    delete cents.schema;
+    const j = await call(cents, 30, 'page=1&size=30');
+    has('데이터 개수: 소수 금액도 자리수 그대로', j.items.length === 30 && j.items.every((x) => String(x.price).length <= 5), JSON.stringify(j.items.map((x) => x.price)));
+  }
   const sampleApi = (re) => COMPONENT_SAMPLES.find((s) => re.test(s.name)).input().api;
   const byStatus = sampleApi(/상태별 주문/);
   const p1 = await call(byStatus, 100, 'page=1&size=3');

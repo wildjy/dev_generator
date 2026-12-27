@@ -3,7 +3,7 @@ import { STATE_FORM_ID } from '@/shared/config/storage';
 import { StructurePickerCompact } from '@/shared/ui';
 import { type FormInput, type FormSettings, defaultFormInput, defaultFormSettings } from './form';
 import { generateForm } from '../lib/generate';
-import { apiItemKey, validateForm } from '@/entities/api';
+import { apiItemKey, refreshFormLabels, validateForm } from '@/entities/api';
 import { FormInputForm } from '../ui/FormInputForm';
 import { FormSettingsForm } from '../ui/FormSettingsForm';
 import { FORM_LEVELS, FORM_VARIANTS } from './constants';
@@ -16,6 +16,7 @@ export const stateFormGenerator: Generator<FormInput, FormSettings> = {
   name: '상태 · 폼 — 입력 값 · 검증 · 화면 상태',
   description: '1단계 API 를 가져와 입력 폼(검증 · 제출) 또는 검색 조건 폼과 화면 상태(store)를 생성',
   defaultInput: defaultFormInput,
+  fixInput: refreshFormLabels,
   defaultSettings: defaultFormSettings,
   Form: FormInputForm,
   SettingsForm: FormSettingsForm,

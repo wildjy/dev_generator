@@ -7,7 +7,7 @@ import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import { canGrow, COMPONENT_SCENARIOS } from '../model/buildComponentPreview';
 import { buildPagePreview, type PagePreviewRuntime } from '../model/buildPagePreview';
 import type { PreviewScenario } from '../model/runtime';
-import { AddressBar, Boundary, ExchangeList, RowCountNote, RowCountPicker, useRowCount } from './parts';
+import { AddressBar, Boundary, ExchangeList, FilterNote, RowCountNote, RowCountPicker, useRowCount } from './parts';
 
 /** 지금 주소의 페이지 */
 function CurrentPage({ rt, url }: { rt: PagePreviewRuntime; url: string }) {
@@ -71,6 +71,7 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
         <li>※ 같은 레벨의 1 · 2 · 3단계 코드({rt.screenFiles}개)와 함께 브라우저에서 실행합니다. 행 · 버튼을 누르거나 주소를 바꿔 페이지를 오가 보세요.</li>
         <li>※ 목 서버는 응답 예시만 돌려줍니다 — 상세는 어느 행을 눌러도 같은 내용이고, 등록한 항목이 목록에 더해지지 않습니다.</li>
         <RowCountNote rows={rows} />
+        {input.main?.withSearch && <FilterNote filters={rt.filters} />}
         {sc === 'validation' && <li>※ 등록하면 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다.</li>}
       </ul>
 

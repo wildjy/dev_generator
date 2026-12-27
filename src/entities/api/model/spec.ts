@@ -1,6 +1,6 @@
 import type { Level } from '@/shared/lib/generator';
 import { infer, parseExample } from '../lib/inferType';
-import type { Shape } from './shape';
+import type { Field, Shape } from './shape';
 import type { BodyMode, Spec } from './spec.types';
 import type { ApiInput, ApiSettings, ParamRow } from './types';
 import { schemaShape, usesFormData } from '../lib/params';
@@ -9,6 +9,15 @@ import { parseUrl, toRelativePath } from '../lib/parseUrl';
 import { fitPurpose } from '../lib/purpose';
 import { buildModel, type TypeModel } from '../lib/printType';
 import { buildInfinite, keyScopeOf } from '../lib/infinite';
+
+/** 본문(JSON) 필드 → 파라미터 줄 — 단순 값 · 단순 값 배열만 */
+function bodyRow(f: Field): ParamRow | undefined {
+  const bare = f.shape.kind === 'union' ? f.shape.options.filter((o) => o.kind !== 'null') : [f.shape];
+  const one = bare.length === 1 ? bare[0] : undefined;
+  const prim = one?.kind === 'array' ? one.item : one;
+  if (prim?.kind !== 'prim' || (one?.kind === 'array' && prim.t === 'boolean')) return undefined;
+  return { id: `body-${f.key}`, name: f.key, type: one?.kind === 'array' ? (prim.t === 'number' ? 'number[]' : 'string[]') : prim.t, in: 'body', required: !f.optional, desc: f.desc ?? '', ...(prim.enum?.length ? { enum: prim.enum.filter((v): v is string | number => typeof v !== 'boolean') } : {}), ...(prim.rules ? { rules: prim.rules } : {}) };
+}
 
 const cleanRows = (rows: ParamRow[]) =>
   rows.filter((r) => r.name.trim()).map((r) => ({ ...r, name: r.name.trim() }));
@@ -55,6 +64,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   let bodyClash: string[] | undefined;
   /** 본문 예시 객체의 필드 이름 (경로 파라미터 이름 바꾸기에 씀) */
   let bodyKeys: string[] = [];
+  let bodyFields: Spec['bodyFields'];
   let bodyModel: TypeModel | undefined;
   const multipart = usesFormData(input);
   if (multipart && input.bodyExample.trim()) warnings.push('파일(File) 파라미터가 있어 FormData 로 보냅니다 — Body 예시(JSON)는 쓰지 않으니 함께 보낼 값은 body 위치 파라미터 행으로 넣으세요.');
@@ -72,6 +82,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
       bodyMode = isObj ? 'exampleFields' : 'exampleWhole';
       if (bodyRows.length) warnings.push('Body 예시가 있어 body 위치 파라미터 행은 무시합니다.');
       bodyKeys = shape.kind === 'object' ? shape.fields.map((f) => f.key) : [];
+      if (shape.kind === 'object') bodyFields = shape.fields.map((f) => ({ name: f.key, row: bodyRow(f) }));
       // 본문 필드가 쿼리 파라미터와 이름이 같으면 펼치지 않고 body 키로 따로 (쿼리 이름은 서버로 가는 키라 바꿀 수 없다).
       // 경로 파라미터와 같으면 아래에서 경로 쪽 이름을 바꾼다
       const qn = new Set(queryParams.map((r) => r.name));
@@ -233,6 +244,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     bodyRows,
     posArgs,
     bodyMode,
+    bodyFields: bodyMode === 'exampleFields' ? bodyFields : undefined,
     multipart,
     bodyClash,
     bodyTypeName,

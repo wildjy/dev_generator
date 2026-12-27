@@ -1,3 +1,4 @@
+import { blockErrors, blockInfo, blocksOf } from '../model/blocks';
 import type { PageInput } from '../model/types';
 import { SLOTS } from '../model/types';
 import { makePages } from './generate';
@@ -14,6 +15,11 @@ export function validatePage(v: PageInput): string[] {
   });
   if (!/^\/([\w-]+(\/[\w-]+)*)?$/.test(v.base.trim())) errs.push('② 주소는 / 로 시작하고 영문 · 숫자 · - · _ 만 적어 주세요 (예: /products · /admin/orders).');
   for (const s of SLOTS) if (v[s] && !v.titles[s].trim()) errs.push(`② ${LABEL[s]} 페이지 제목을 적어 주세요.`);
+  for (const s of SLOTS) {
+    if (!v[s]) continue;
+    for (const b of blocksOf(v, s)) errs.push(...blockErrors(b).map((e) => `⑤ ${LABEL[s]} · ${blockInfo(b.kind).label}: ${e}`));
+    if (v.tips?.[s] && !v.tips[s].text.trim()) errs.push(`⑤ ${LABEL[s]} · 제목 옆 툴팁: 설명을 적어 주세요.`);
+  }
   if (errs.length) return errs;
   const names = makePages(v).map((p) => p.page);
   const dup = names.find((n, i) => names.indexOf(n) !== i);

@@ -7,11 +7,13 @@ const q = (s: string) => `'${s}'`;
 /** 직접 useState 의 setField (중첩 입력칸이 있으면 점으로 나눠 넣는다) */
 function setFieldLines(c: Ctx): string[] {
   const nested = tree(c.fields).some((n) => n.children);
+  // 모두 묶음 안의 칸이면(본문 period.from · period.to 뿐) 나누지 않은 이름은 없다
+  const flat = tree(c.fields).some((n) => !n.children);
   const body = nested
     ? [
         `    setValues((prev) => {`,
-        `      const [head, sub] = name.split('.') as [keyof ${c.n.values}, string | undefined];`,
-        `      if (sub === undefined) return { ...prev, [head]: value } as ${c.n.values};`,
+        `      const [head, sub] = name.split('.') as [keyof ${c.n.values}, string${flat ? ' | undefined' : ''}];`,
+        ...(flat ? [`      if (sub === undefined) return { ...prev, [head]: value } as ${c.n.values};`] : []),
         `      return { ...prev, [head]: { ...(prev[head] as object), [sub]: value } } as ${c.n.values};`,
         `    });`,
       ]

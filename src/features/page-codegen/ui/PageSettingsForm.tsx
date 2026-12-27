@@ -9,7 +9,7 @@ export function PageSettingsForm({ value: s, onChange }: { value: PageSettings; 
   return (
     <div className="flex flex-col gap-4">
       <Notice items={[`폴더 구조: ${rule.label} — 모든 단계 공통 값입니다. 라우트 파일은 ${rule.page.route?.replace('{r}{name}', '')} 아래에 놓입니다.`]} />
-      <Field label="sharedUI 경로 (UI 키트 sharedUI)" hint="이 폴더 아래 Button 을 가져옵니다">
+      <Field label="sharedUI 경로" hint="버튼(UI 키트 sharedUI) · 레이어 팝업 · 블록을 이 폴더에서 가져옵니다">
         <Input mono value={s.sharedUiPath} onChange={(e) => onChange({ ...s, sharedUiPath: e.target.value })} placeholder="@/shared/ui/sharedUI" />
       </Field>
     </div>

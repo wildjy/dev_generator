@@ -60,6 +60,14 @@ export const STORES: { value: StoreKind; label: string }[] = [
 ];
 
 /** 입력칸 종류 이름 */
+/** 조회 조건의 날짜 칸이 보내는 값 */
+export const SEND_AS_OPTIONS: { value: 'date' | NonNullable<FormField['sendAs']>; label: string }[] = [
+  { value: 'date', label: '날짜 그대로 (2026-12-01)' },
+  { value: 'start', label: '그날 시작 · 세계 표준시 (…Z)' },
+  { value: 'end', label: '그날 끝 · 세계 표준시 (…Z)' },
+  { value: 'startLocal', label: '그날 시작 · 시간대 없음 (T00:00:00)' },
+  { value: 'endLocal', label: '그날 끝 · 시간대 없음 (T23:59:59)' },
+];
 export const CONTROL_OPTIONS: { value: Control; label: string }[] = [
   { value: 'text', label: '글자' },
   { value: 'password', label: '비밀번호' },

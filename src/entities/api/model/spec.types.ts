@@ -34,6 +34,8 @@ export interface Spec {
    * 겹친 경우 bodyClash 에 그 이름들 (L4 · L5 처럼 한 객체로 펼치면 같은 키가 둘이 되어 본문 값이 빠지므로. 쿼리 이름은 서버로 가는 키라 바꿀 수 없다)
    */
   bodyMode: BodyMode;
+  /** 본문 예시(JSON 객체)의 필드 — exampleFields 일 때. 화면이 정하는 값(페이지 · 정렬)을 본문 안에서 찾는다. 객체 · 객체 배열은 type 이 없다 */
+  bodyFields?: { name: string; row?: ParamRow }[];
   /** 파일(File) 이 있어 본문을 FormData(multipart/form-data)로 보낸다 — bodyMode 는 rows */
   multipart: boolean;
   bodyClash?: string[];

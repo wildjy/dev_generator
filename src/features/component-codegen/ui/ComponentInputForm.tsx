@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, isStat, loadApiStack, mergeColumns, mergeFormApi, savedForm, savedVariants, TONES, type Tone } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, isStat, ListControls, loadApiStack, mergeColumns, refreshScreenLabels, mergeFormApi, savedForm, savedVariants, TONES, type Tone } from '@/entities/api';
 import { COMPONENT_ID, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { readDraft, stashDraft } from '@/shared/lib/drafts';
@@ -7,7 +7,6 @@ import { stripOrigin } from '@/shared/lib/url';
 import { ApiSelect, cn, Field, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
 import { FormSource } from './FormSource';
-import { ListControls } from './ListControls';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 
 const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
@@ -17,8 +16,9 @@ const KIND_LABEL = { list: '목록 화면', detail: '상세 화면', form: '입�
 /** API 별 입력 보관 자리 */
 const DRAFTS = workspaceKeys(COMPONENT_ID).drafts;
 /** 1단계 쌓기 목록의 최신 정보 · 2단계 입력에 맞춘다 — 설계표는 지키고 새 필드만 더한다 (바뀐 것이 없으면 그대로) */
-function freshen(first: ComponentInput, list: ApiInput[]): ComponentInput {
-  if (!first.api) return first;
+function freshen(saved: ComponentInput, list: ApiInput[]): ComponentInput {
+  if (!saved.api) return saved;
+  const first = refreshScreenLabels(saved);
   const act = first.bulk && list.find((a) => apiItemKey(a) === apiItemKey(first.bulk!));
   const cur0 = act && JSON.stringify(act) !== JSON.stringify(first.bulk) ? { ...first, bulk: act } : first;
   // 지금 값을 주는 상세 조회도 최신 정보로 (목록에서 빠졌으면 가진 것 그대로)
@@ -189,11 +189,6 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
                   <Input value={v.description} onChange={(e) => set('description', e.target.value)} placeholder={kind === 'form' ? '상품 등록' : '상품 목록'} />
                 </Field>
               </div>
-            )}
-            {kind === 'list' && analysis.sizeParam && (
-              <Field label={`한 페이지 개수 (요청의 ${analysis.sizeParam.name})`} hint={`전체 페이지 수 = ${analysis.totalKey} ÷ 이 값`}>
-                <Input mono value={String(v.pageSize)} onChange={(e) => set('pageSize', Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))} addClass="md:w-32" />
-              </Field>
             )}
             {kind === 'list' && v.detail && (
               <label className="flex items-center gap-2 text-sm">

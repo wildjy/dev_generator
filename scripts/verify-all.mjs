@@ -1,5 +1,5 @@
 /**
- * npm run verify — FSD 규칙 → API 생성 검사(verify.mjs) → 상태 · 폼 검사(verify-form.mjs) → UI 컴포넌트 검사(verify-component.mjs) → 페이지 조립 검사(verify-page.mjs) 를 차례로.
+ * npm run verify — FSD 규칙 → API 생성 검사(verify.mjs) → 상태 · 폼 검사(verify-form.mjs) → UI 컴포넌트 검사(verify-component.mjs) → 페이지 조립 검사(verify-page.mjs) → API 문서 조합 검사(verify-matrix.mjs) 를 차례로.
  * 마지막에 사용 설명서 대조(verify-guide.mjs --warn) — 어긋나도 실패하지 않고 알리기만 (설명서는 요청할 때만 고친다).
  * 받은 인자는 verify.mjs 에 그대로 넘긴다 (npm run verify -- --openapi 문서.json [--unwrap data] [--singles] [--print]).
  * verify-form.mjs · verify-component.mjs · verify-page.mjs 에는 --print 만 넘긴다 (--openapi 는 쓰지 않는다). 하나라도 실패하면 거기서 멈춘다.
@@ -16,6 +16,7 @@ const steps = [
   ['verify-form.mjs', args.includes('--print') ? ['--print'] : []],
   ['verify-component.mjs', args.includes('--print') ? ['--print'] : []],
   ['verify-page.mjs', args.includes('--print') ? ['--print'] : []],
+  ['verify-matrix.mjs', []],
   ['verify-guide.mjs', ['--warn']],
 ];
 for (const [file, a] of steps) {

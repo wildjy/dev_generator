@@ -1,6 +1,7 @@
 /** 폼 모델 파일 — 입력칸 값 · 기본값 · 검증(직접 / zod) · 요청 값 변환 · (L3) URL 쿼리 · (L4) 서버 오류 */
-import { at, type FieldInfo, fileRules, formatRe, litOf, patternRe, printObject, propKey, tree, unionOf } from './core';
-import { argShape, type Ctx } from './core';
+import { at, type FieldInfo, fileRules, formatRe, litOf, patternRe, printObject, propKey, sendExpr, tree, unionOf } from './core';
+import { argShape, type Ctx, eun } from './core';
+import { periodOf } from '@/entities/api';
 
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const doc = (c: Ctx, text: string, indent = '') => (c.level >= 3 && text ? [`${indent}/** ${text} */`] : []);
@@ -25,6 +26,21 @@ function defaultsLines(c: Ctx): string[] {
     ...printObject(tree(c.fields), (i) => `${propKey(i.path[i.path.length - 1])}: ${i.defaultLit}`),
     '};',
   ];
+}
+
+/**
+ * 검색 조건의 기간 짝 — 같은 것의 시작 · 끝(createdFrom · createdTo)이고 둘 다 날짜 칸일 때. 뒤집히면 결과가 늘 비므로 요청 전에 알린다.
+ * 글자 칸은 서버가 받는 표기를 몰라 견주지 않는다. 같은 이름의 시작 · 끝이 여럿이면 짝을 알 수 없어 뺀다.
+ */
+function periodPairs(c: Ctx): { from: FieldInfo; to: FieldInfo; msg: string }[] {
+  if (c.kind !== 'search') return [];
+  const days = c.fields.filter((i) => i.f.control === 'date' && i.f.type === 'string').flatMap((i) => { const p = periodOf(i.key); return p ? [{ i, edge: p.edge, base: p.base.join(' ') }] : []; });
+  return [...new Set(days.map((d) => d.base))].flatMap((base) => {
+    const [from, to] = (['start', 'end'] as const).map((edge) => days.filter((d) => d.base === base && d.edge === edge));
+    if (from.length !== 1 || to.length !== 1) return [];
+    const [a, b] = [from[0].i, to[0].i];
+    return [{ from: a, to: b, msg: b.f.message.trim() || `${eun(b.label)} ${a.label}보다 빠를 수 없습니다.` }];
+  });
 }
 
 /* ───────────── 직접 useState: 값 · 검증 함수 ───────────── */
@@ -130,6 +146,7 @@ function stateParse(c: Ctx): string[] {
     `export function ${c.n.parse}(v: ${c.n.values}): { ok: true; data: ${c.n.data} } | { ok: false; errors: ${c.n.errors} } {`,
     `  const errors: ${c.n.errors} = {};`,
     ...parts.flatMap((p) => p.lines.map((l) => `  ${l}`)),
+    ...periodPairs(c).map(({ from: a, to: b, msg }) => `  if (!errors[${q(a.key)}] && !errors[${q(b.key)}] && ${a.local}Value && ${b.local}Value && ${a.local}Value > ${b.local}Value) errors[${q(b.key)}] = ${q(msg)};`),
     `  if (Object.keys(errors).length) return { ok: false, errors };`,
     `  return {`,
     `    ok: true,`,
@@ -221,7 +238,7 @@ function rhfSchema(c: Ctx): string[] {
     `/** 검증 규칙 — 입력칸 값(문자열)을 검사하고 요청에 넣는 타입으로 바꾼다 */`,
     `export const ${c.n.schema} = z.object({`,
     ...printObject(tree(c.fields), (i) => `${c.level >= 3 ? `/** ${i.label} */ ` : ''}${propKey(i.path[i.path.length - 1])}: ${zodField(c, i)}`).map((l) => l.replace(/^(\s*)(\w+|'[^']*'): \{$/, '$1$2: z.object({').replace(/^(\s*)\},$/, '$1}),')),
-    '});',
+    `})${periodPairs(c).map(({ from: a, to: b, msg }) => { const [x, y] = [at('v', a.path), at('v', b.path)]; return `.refine((v) => !${x} || !${y} || ${x} <= ${y}, { path: [${b.path.map(q).join(', ')}], message: ${q(msg)} })`; }).join('')};`,
     '',
     `/** 입력칸 값 (스키마 입력) */`,
     `export type ${c.n.values} = z.input<typeof ${c.n.schema}>;`,
@@ -248,7 +265,7 @@ export function argsTypeExpr(c: Ctx): string {
 function bodyLiteral(c: Ctx, indent: string): string[] {
   const body = c.fields.filter((i) => i.f.in === 'body');
   return [
-    ...printObject(tree(body), (i) => `${propKey(i.path[i.path.length - 1])}: ${at('d', i.path)}`, indent),
+    ...printObject(tree(body), (i) => `${propKey(i.path[i.path.length - 1])}: ${sendExpr(i, at('d', i.path))}`, indent),
     ...c.input.fixed.map((x) => `${indent}${propKey(x.name)}: ${x.json}, // 입력칸 없음 — 예시 값 그대로 (화면에 맞게 바꾸세요)`),
   ];
 }
@@ -257,7 +274,7 @@ export function argsLines(c: Ctx): string[] {
   const sh = argShape(c);
   const byName = new Map(c.fields.map((i) => [i.key, i]));
   const ids = new Set(c.ids.map((i) => i.key));
-  const param = (name: string) => (ids.has(name) ? at('ids', [name]) : byName.has(name) ? at('d', [name]) : 'undefined /* 입력칸 없음 */');
+  const param = (name: string) => (ids.has(name) ? at('ids', [name]) : byName.has(name) ? sendExpr(byName.get(name)!, at('d', [name])) : 'undefined /* 입력칸 없음 */');
   const head = [`/** 1단계 ${c.level === 1 ? '함수' : '훅'}(${c.level === 1 ? c.spec.fnName : c.spec.hookName})가 받는 값 — 그 타입에서 꺼낸다 (레벨 · 인자 모양이 바뀌어도 맞음) */`, `export type ${c.n.args} = ${argsTypeExpr(c)};`, ''];
   // L2~3 조회 훅은 enabled 조건 인자도 위치 인자 — 화면이 props 로 받은 값을 함께 넘긴다
   const gate = sh.items.find((it) => it.from === 'gate');

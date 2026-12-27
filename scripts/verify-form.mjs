@@ -24,6 +24,7 @@ await build({
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { FLAVORS, STORES } from './features/form-codegen/model/constants';",
       "export { formFromApi, mergeFormApi, defaultFormInput, defaultFormSettings } from './features/form-codegen/model/form';",
+      "export { isFieldsParam, isPagingParam, koLabel, refreshFormLabels } from './entities/api';",
       "export { generateApi } from './features/api-codegen/lib/generate';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
@@ -38,7 +39,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateForm, fieldInfos, propInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, mergeFormApi, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateForm, fieldInfos, propInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, mergeFormApi, isFieldsParam, isPagingParam, koLabel, refreshFormLabels, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const apiSettings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -83,6 +84,9 @@ const inputs = FORM_SAMPLES.map((s) => ({ name: s.name, input: s.input() }));
   const path = (name, type = 'number', x = {}) => ({ ...base.params[0], id: name, name, type, in: 'path', desc: name, ...x });
   const mk = (fnName, method, url, params, bodyExample = '') => ({ ...base, fnName, method, url: `${method} https://api.example.com${url}`, params, bodyExample, schema: undefined });
   const form = (api) => ({ ...defaultFormInput(), ...formFromApi(api) });
+  const day = (name, x = {}) => ({ ...base.params[0], id: name, name, type: 'string', in: 'query', required: false, desc: '', rules: { format: 'date' }, ...x });
+  // 예시만으로는 날짜인지 몰라 글자 칸이 된다 — 2단계에서 날짜 칸으로 고른 경우
+  const nested = (f) => ({ ...f, fields: f.fields.map((x) => ({ ...x, control: 'date' })) });
   const old = form(base);
   old.fields = old.fields.map(({ fromProps, ...f }) => f);
   inputs.push(
@@ -90,6 +94,16 @@ const inputs = FORM_SAMPLES.map((s) => ({ name: s.name, input: s.input() }));
     { name: '경로 값 │ 두 개', input: form(mk('updateOrderItem', 'PATCH', '/api/v1/orders/{orderId}/items/{itemId}', [path('orderId', 'string'), path('itemId')], '{"quantity":2}')) },
     { name: '경로 값 │ 전에 저장한 입력', input: old },
     { name: '경로 값 │ 화면 안 이름과 겹침', input: form(mk('updateForm', 'PUT', '/api/v1/forms/{form}', [path('form')], '{"title":"a"}')) },
+    // 기간 — periods = 거꾸로 넣으면 끝 칸에 안내가 나올 짝, 나머지 날짜 칸은 견주지 않는다
+    ...[
+      ['선택 · 시각으로', [day('modifiedAfter', { desc: 'ISO 8601 date; return items updated after this time.' }), day('modifiedBefore', { desc: 'ISO 8601 date; return items updated before this time.' })], [['modifiedAfter', 'modifiedBefore']]],
+      ['필수 · 날짜 그대로', [day('from', { required: true }), day('to', { required: true })], [['from', 'to']]],
+      ['짝 두 개', [day('createdFrom'), day('createdTo'), day('paidFrom'), day('paidTo')], [['createdFrom', 'createdTo'], ['paidFrom', 'paidTo']]],
+      ['이름에 밑줄', [day('start_date'), day('end_date')], [['start_date', 'end_date']]],
+      ['서로 다른 날짜', [day('createdFrom'), day('paidTo')], []],
+      ['글자 칸', [day('startYmd', { rules: undefined }), day('endYmd', { rules: undefined })], []],
+    ].map(([n, params, periods]) => ({ name: `기간 │ ${n}`, periods, input: form({ ...mk('getOrders', 'GET', '/api/v1/orders', params), purpose: 'query' }) })),
+    { name: '기간 │ 본문 안쪽', periods: [['period.from', 'period.to']], input: nested(form({ ...mk('searchOrders', 'POST', '/api/v1/orders/search', [], '{"period":{"from":"2026-12-01","to":"2026-12-31"}}'), purpose: 'query' })) },
     { name: '경로 값 │ 선택지', input: form(mk('updateSetting', 'PUT', '/api/v1/settings/{kind}', [path('kind', 'string', { enum: ['MAIL', 'SMS'] })], '{"enabled":true,"memo":"a"}')) },
   );
 }
@@ -152,7 +166,7 @@ for (const rule of STRUCTURES) {
           if (rule.id === 'fsd') fails.push(...fsdFails(res.files, name));
           for (const f of all) write(join(dir, f.path), localize(f, all));
           if (print) for (const f of res.files) console.log(`\n===== ${name} / ${f.path} =====\n${f.code}`);
-          cases.push({ name, structure: rule.id, dir, level, flavor, store, input: it.input, files: res.files.map((f) => f.path) });
+          cases.push({ name, structure: rule.id, dir, level, flavor, store, input: it.input, periods: it.periods, files: res.files.map((f) => f.path) });
         }
       }
     }
@@ -258,6 +272,53 @@ const rt = await runFormRuntime({ out, cases: cases.filter((c) => c.structure ==
   cut.fields = cut.fields.filter((f) => f.name !== 'b').map((f) => ({ ...f, label: '다듬은 라벨' }));
   const r = M('사용자가 뺀 칸은 그대로', cut, mk('{"a":"x","b":1,"c":2}'), 'body:a,body:c|');
   if (r.fields[0].label !== '다듬은 라벨') fails.push('1단계 변경 맞추기: 다듬은 라벨이 사라짐');
+
+  // 영어로만 적힌 설명 → 짧은 한국어 라벨 (모르는 낱말이 있으면 문서의 말 그대로)
+  const L = (name, desc, exp, opts) => { const got = koLabel(name, desc, opts); if (got !== exp) fails.push(`한국어 라벨 ${name} ("${desc}"): ${got} (기대 ${exp})`); };
+  L('select', 'Comma-separated fields to include (id is always included).', '가져올 항목 (쉼표 구분)');
+  L('select', 'Selected option', null);
+  L('fields', 'Fields', '가져올 항목');
+  L('limit', 'Number of items', '가져올 개수');
+  L('skip', 'Number of items to skip', '건너뛸 개수');
+  L('sortBy', 'Field to sort by', '정렬 기준');
+  L('order', 'Sort order', '정렬 방향', ['asc', 'desc']);
+  L('order', 'Field to order by', '정렬 기준');
+  L('order', 'The order', '주문');
+  L('orderBy', 'x', '정렬 기준');
+  L('minPrice', 'Minimum price', '최소 가격');
+  L('price_to', 'Upper price', '최대 가격');
+  L('createdFrom', 'From', '등록일 시작');
+  L('updatedAt', 'Last update', '수정일');
+  L('orderDate', 'Date', '주문일');
+  L('orderId', 'Order id', '주문 ID');
+  L('isActive', 'Active or not', '활성 여부');
+  L('category.name', 'Name', '카테고리 이름');
+  L('warpFactor', 'Warp factor', null);
+  L('constructor', 'x', null);
+
+  // 정렬 선택 상자가 맡는 이름 — 검색 조건 칸으로 그리지 않는다 (주문 번호 · 주문 상태는 조건)
+  for (const [n, exp] of [...['sort', 'sortBy', 'sort_by', 'sortField', 'orderBy', 'order', 'sortOrder', 'sort_order', 'direction'].map((x) => [x, true]), ...['orderId', 'orderStatus', 'orderDate', 'sorted'].map((x) => [x, false])])
+    if (isPagingParam(n) !== exp) fails.push(`정렬 이름 ${n}: ${!exp} (기대 ${exp})`);
+
+  // 예전에 저장한 입력 — 영어 설명 라벨만 새것으로, 직접 고친 라벨 · 값은 그대로
+  const D = { select: 'Comma-separated fields to include (id is always included).', delay: 'Artificial response delay in milliseconds (0–5000).', modifiedAfter: 'ISO 8601 date; return items updated after this time.', modifiedBefore: 'ISO 8601 date; return items updated before this time.' };
+  const old = mk('', { ...q, method: 'GET', url: 'GET /products', params: Object.entries(D).map(([n, desc]) => ({ ...row(n, n === 'delay' ? 'number' : 'string', 'query'), required: false, desc })) });
+  const field = (n, label) => ({ ...form(ab).fields[0], id: n, name: n, label, in: 'query', type: n === 'delay' ? 'number' : 'string', control: n === 'delay' ? 'number' : 'text', required: false, defaultValue: '', options: '', rules: {} });
+  const legacy = { ...form(old), fields: Object.entries(D).map(([n, d]) => field(n, d)) };
+  const show = (f) => f.fields.map((x) => `${x.name}=${x.label}/${x.control}`).join(' | ');
+  const want = 'modifiedAfter=수정일 시작/date | modifiedBefore=수정일 끝/date';
+  for (const [how, got] of [['불러오기', refreshFormLabels(legacy)], ['1단계 맞추기', mergeFormApi(legacy, { ...old, description: '바뀜' })], ['새로 가져오기', form(old)]])
+    if (show(got) !== want) fails.push(`영어 설명 라벨(${how}): ${show(got)}`);
+  // 이미 한국어 라벨로 바뀐 채 저장된 select 도 뺀다. 값을 넣었거나 라벨을 고쳤으면 그대로
+  const ko = { ...legacy, fields: [field('select', '가져올 항목 (쉼표 구분)')] };
+  if (refreshFormLabels(ko).fields.length) fails.push('응답 필드 고르기: 저장된 칸이 남음');
+  for (const x of [{ label: '내 항목' }, { defaultValue: 'title' }]) if (refreshFormLabels({ ...ko, fields: [{ ...ko.fields[0], ...x }] }).fields.length !== 1) fails.push(`응답 필드 고르기: 고친 칸을 뺌 ${JSON.stringify(x)}`);
+  for (const [n, desc, required, exp] of [['fields', '응답 필드 (쉼표 구분)', false, true], ['select', 'Selected option', false, false], ['select', '', false, false], ['fields', 'Fields to return', true, false], ['field', 'Column to match', false, false], ['fields', 'Fields to search in', false, false]])
+    if (isFieldsParam({ name: n, type: 'string', desc, required }) !== exp) fails.push(`응답 필드 고르기 판단 ${n} "${desc}": 기대 ${exp}`);
+  const mine = { ...legacy, fields: legacy.fields.map((f) => ({ ...f, label: `내 ${f.name}` })) };
+  if (refreshFormLabels(mine) !== mine) fails.push('영어 설명 라벨: 직접 고친 라벨을 바꿈');
+  const once = refreshFormLabels(legacy);
+  if (refreshFormLabels(once) !== once) fails.push('영어 설명 라벨: 두 번째에도 바뀜');
 }
 fails.push(...rt.failures);
 if (fails.length) {

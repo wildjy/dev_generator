@@ -1,5 +1,5 @@
 /** 한 줄 입력 — sharedUI TextInput 을 이 도구 크기로 맞춘 래퍼 */
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useRef, useState } from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '../sharedUI/common/cn';
 import { TextInput } from '../sharedUI/Input/TextInput';
@@ -18,6 +18,35 @@ export function Input({ addClass, mono, ...props }: Omit<TextInputProps, 'size' 
       mode="base"
       addClass={cn(inputVariants({ mono }), addClass)}
       {...props}
+    />
+  );
+}
+
+/**
+ * 1 이상 정수 입력 — 고치는 동안은 비워 둘 수 있다 (비우는 순간 1 로 되돌리면 한 자리 수를 새로 적을 수 없다).
+ * 바른 값일 때만 onChange, 비우거나 0 인 채 나가면 고치기 전 값으로.
+ */
+export function NumberInput({ value, onChange, ...props }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'onFocus' | 'onBlur' | 'type'> & { value: number; onChange: (n: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const before = useRef(value);
+  return (
+    <Input
+      mono
+      inputMode="numeric"
+      {...props}
+      value={draft ?? String(value)}
+      onFocus={() => {
+        before.current = value;
+      }}
+      onChange={(e) => {
+        const text = e.target.value.replace(/\D/g, '');
+        setDraft(text);
+        if (Number(text) > 0) onChange(Number(text));
+      }}
+      onBlur={() => {
+        if (draft !== null && !Number(draft)) onChange(before.current);
+        setDraft(null);
+      }}
     />
   );
 }

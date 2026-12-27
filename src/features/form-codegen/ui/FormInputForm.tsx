@@ -7,7 +7,7 @@ import { stripOrigin } from '@/shared/lib/url';
 import { type FormField, type FormInput, type FormSettings, emptyField, formBaseName, formFromApi, mergeFormApi } from '../model/form';
 import { STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import { ApiSelect, ChipGroup, cn, Field, Input, MethodPill, Notice, RemoveButton, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
-import { CONTROL_OPTIONS, KIND_OPTIONS, TYPE_OPTIONS } from '../model/constants';
+import { CONTROL_OPTIONS, KIND_OPTIONS, SEND_AS_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
 
 /** API 별 입력 보관 자리 */
@@ -236,6 +236,11 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
                   <SelectBox name={`fin-${f.id}`} value={f.in} options={IN_OPTIONS} onChange={(w) => setField(f.id, { in: w })} />
                   {!isPropField(v, f) && !isFileType(f.type) && <Input value={f.options} onChange={(e) => setField(f.id, { options: e.target.value })} placeholder="선택지 (쉼표 구분)" aria-label="선택지" />}
                 </div>
+                {v.kind === 'search' && f.control === 'date' && f.type === 'string' && (
+                  <Field label="보내는 값">
+                    <SelectBox name={`fday-${f.id}`} value={f.sendAs ?? 'date'} options={SEND_AS_OPTIONS} onChange={(s) => setField(f.id, { sendAs: s === 'date' ? undefined : s })} />
+                  </Field>
+                )}
                 {v.kind === 'form' && f.in === 'path' && (
                   <label className="flex items-center gap-2 text-xs">
                     <Toggle size="sm" checked={!!f.fromProps} onChange={(e) => setField(f.id, { fromProps: e.target.checked })} aria-label={`${f.name || '경로 값'} 화면이 props 로 받기`} />

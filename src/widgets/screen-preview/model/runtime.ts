@@ -11,6 +11,7 @@ import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import * as RHF from 'react-hook-form';
 import * as ReactRedux from 'react-redux';
+import * as SwiperReact from 'swiper/react';
 import * as Zod from 'zod';
 import * as Zustand from 'zustand';
 import { type ApiInput, type ApiSettings, buildSpec, loadApiSettings } from '@/entities/api';
@@ -103,6 +104,8 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
       'react-redux': esm(ReactRedux),
       zustand: esm(Zustand),
       'next/navigation': nav.module,
+      'next/link': nav.linkModule,
+      'swiper/react': esm(SwiperReact),
       ...sharedUiExternals(o.sharedUiPath),
       [moduleOf(apiSettings.apiClientImport)]: env.clientModule,
     },

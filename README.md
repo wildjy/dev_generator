@@ -116,9 +116,10 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 
 3단계 화면을 Next.js App Router 의 주소에 놓고 잇습니다 — 목록 `/products` → 행을 누르면 상세 `/products/[productId]`, "등록" 버튼 → `/products/new` → 저장하면 목록으로.
 
-1. ① 에서 목록을 고르면 이어질 상세 · 등록 API 를 쌓인 목록에서 찾아 채웁니다.
-2. ② 주소와 제목, ③ 등록한 뒤 갈 곳을 정하고 "출력". 레벨 · UI 키트는 3단계와 같게 고릅니다.
-3. "미리 보기" 에서 페이지를 실제로 오가 볼 수 있습니다.
+1. ① 에서 목록을 고르면 이어질 상세 · 등록 API 를 쌓인 목록에서 찾아 채웁니다. 짝이 맞는 API 에는 "추천" 이 붙고, 놓을 수 없는 것은 이유와 함께 꺼집니다.
+2. ② 주소와 제목, ③ 행을 누르면 상세 페이지로 갈지 레이어 팝업을 열지 · 등록한 뒤 갈 곳을 정합니다.
+3. ④ 목록의 검색 · 탭 · 정렬 · 페이지 번호를 켜고 끄고, ⑤ 아코디언 · 슬라이더 · 안내 상자 · 접는 상자 · 툴팁(모두 sharedUI)을 넣은 뒤 "출력". 레벨 · UI 키트는 3단계와 같게 고릅니다.
+4. "미리 보기" 에서 페이지를 실제로 오가 볼 수 있습니다.
 
 레벨: L1 라우트 파일 하나 · L2 페이지 컴포넌트 분리 · L3 경로 상수 · 제목(metadata) · L4 주소 값 검사 · L5 error.tsx · 주소 값 점검. 전체 레이아웃과 `QueryClientProvider` 는 프로젝트에 있어야 합니다. 자세히 [docs/page-generator.md](docs/page-generator.md).
 
@@ -187,6 +188,7 @@ npm run verify -- --print # 생성된 코드도 함께 출력
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
                           # 그 Swagger 문서의 API 를 전부 쌓아 L1~L5 로 생성 · 검사 (예시 문서 scripts/fixtures/openapi-sample.json 은 항상 포함)
 npm run verify:form       # 상태 · 폼만: 예시 × L1~5 × 폼 방식 × 화면 상태 조합 tsc + 실행 검사 (npm run verify 에 포함)
+npm run verify:matrix     # 여러 모양의 API 문서 54개 → 화면 · 코드 · 목 서버 요청 검사 (npm run verify 에 포함)
 npm run verify:component  # UI 컴포넌트만: 화면 분석 기대값 + 465 조합 tsc + 뷰모델 실행 검사 (npm run verify 에 포함)
 ```
 

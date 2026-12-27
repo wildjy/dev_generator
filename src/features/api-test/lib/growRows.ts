@@ -25,7 +25,11 @@ function daysBefore(v: string, n: number): string {
   return m && Number.isFinite(t) ? new Date(t - n * DAY).toISOString().slice(0, 10) + m[2] : v;
 }
 /** 금액을 한 자리 아래 단위로 조금 더한다 (39000 → 40000 …) */
-const vary = (v: number, i: number) => (v ? v + 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v))) - 1) * ((i * 7) % 10) : v);
+const vary = (v: number, i: number) => {
+  // 9.99 + 14 이 23.990000000000002 가 되지 않게 원래 소수 자리로 맞춘다
+  const digits = Math.min(10, String(v).split('.')[1]?.length ?? 0);
+  return v ? Number((v + 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v))) - 1) * ((i * 7) % 10)).toFixed(digits)) : v;
+};
 
 export function growRows(rows: unknown[], plan: GrowPlan): unknown[] {
   const n = rows.length;
@@ -41,10 +45,16 @@ export function growRows(rows: unknown[], plan: GrowPlan): unknown[] {
     const round = Math.floor(i / n);
     const out: Obj = { ...src };
     for (const { key, role } of plan.columns) {
-      const v = out[key];
       if (key === plan.idKey) continue;
+      const v = out[key];
+      // 안쪽 날짜(meta.updatedAt)도 — 기간 조건이 눈에 보이게
+      const [box, inner] = key.split('.');
+      const nested = inner && isObj(out[box]) ? out[box] : undefined;
+      if (nested && role === 'date' && typeof nested[inner] === 'string') out[box] = { ...nested, [inner]: daysBefore(nested[inner], round * n) };
       if (role === 'title' && typeof v === 'string') out[key] = `${v} ${i + 1}`;
-      else if (role === 'money' && typeof v === 'number') out[key] = vary(v, i);
+      // Swagger 로 만든 예시는 숫자가 모두 0 — 정렬이 눈에 보이도록 채운다 (그 밖의 숫자는 별점일 수 있어 1~5)
+      else if (role === 'money' && typeof v === 'number') out[key] = v ? vary(v, i) : (((i * 7) % 10) + 1) * 1000;
+      else if (role === 'number' && v === 0 && !key.includes('.')) out[key] = ((i * 3) % 5) + 1;
       else if (role === 'date' && typeof v === 'string') out[key] = daysBefore(v, round * n);
     }
     for (const c of cycled) if (typeof out[c.key] === 'string' || typeof out[c.key] === 'number') out[c.key] = c.options[i % c.options.length].value;

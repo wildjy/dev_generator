@@ -37,6 +37,11 @@ export interface FormField {
   message: string;
   /** 입력 폼의 경로 값(상품 ID 등) — 입력칸 대신 화면이 props 로 받는다. 없으면 입력칸 (전에 저장한 입력) */
   fromProps?: boolean;
+  /**
+   * 날짜 칸을 시각으로 바꿔 보낸다 (조회 조건의 기간 — 시각까지 받는 API). 없으면 고른 날짜 그대로.
+   * start = 그날 0시, end = 그날 23:59:59 (세계 표준시 …Z), Local = 시간대 없이
+   */
+  sendAs?: 'start' | 'end' | 'startLocal' | 'endLocal';
 }
 
 /** 입력칸이 없는 본문 값 (객체 배열 · 깊은 중첩) — 예시 값 그대로 요청에 넣는다 */

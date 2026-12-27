@@ -37,6 +37,8 @@ export interface PagePreviewRuntime {
   client: QueryClient;
   store?: RTK.EnhancedStore;
   exchanges: Runtime['exchanges'];
+  /** 첫 화면의 검색 조건을 목 서버가 어떤 필드로 거르는지 */
+  filters: Runtime['filters'];
   /** 함께 만든 2 · 3단계 파일 수 */
   screenFiles: number;
   serverField?: string;
@@ -64,7 +66,8 @@ export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
   const rt = buildRuntime({
     apis: [...apis.values()],
     level: o.level,
-    files: [...made.values(), ...o.files],
+    // 함께 출력한 화면 코드(⚙ 의 import 경로로 만든 것)는 위에서 만든 것으로 대신한다
+    files: [...made.values(), ...o.files.filter((f) => !made.has(f.path))],
     scenario: o.scenario,
     override: o.scenario === 'validation' && form ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && plan ? bulkFailOverride(plan.bulk.api.method) : undefined,
     store: main?.form && screenCall(main, o.level).search && !isDirectForm(main.form) ? main.store : undefined,
@@ -89,6 +92,7 @@ export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
     client: rt.client,
     store: rt.reduxStore,
     exchanges: rt.exchanges,
+    filters: rt.filters,
     screenFiles: made.size,
     serverField,
   };

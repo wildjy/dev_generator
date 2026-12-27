@@ -82,7 +82,7 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
   const saved = loadSavedTestValues(api);
   const props: Record<string, unknown> = kind === 'form' && o.input.form ? propSamples(o.input.form, saved) : previewProps(o.input, o.settings, o.level, o.variants, saved);
   // 저장값 없이 채운 props ('test' · 1) 는 검색 조건이 아니다
-  const autoValues = Object.entries(props).flatMap(([k, v]) => (k === 'params' && v ? Object.keys(v) : [k])).filter((k) => !saved[k]);
+  const autoValues = Object.entries(props).flatMap(([k, v]) => ((k === 'params' || k === 'body') && v ? Object.keys(v) : [k])).filter((k) => !saved[k]);
   const rt = buildRuntime({
     autoValues,
     // 수정 화면은 지금 값을 주는 상세 조회도 목 서버에

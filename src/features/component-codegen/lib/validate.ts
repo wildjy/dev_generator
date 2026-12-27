@@ -1,4 +1,4 @@
-import { analyzeScreen, bulkActions, isPagingParam, pascalCase, validateForm } from '@/entities/api';
+import { analyzeScreen, bulkActions, isPagingParam, pascalCase, sortDirOf, validateForm } from '@/entities/api';
 import type { ComponentInput, ControlPlan } from '../model/types';
 
 /** 입력 검증 — 비면 통과 */
@@ -23,7 +23,8 @@ export function validateComponent(input: ComponentInput): string[] {
       const values = plan.options.map((o) => o.value.trim());
       if (values.length < 2 || values.some((x) => !x)) errs.push(`② ${what} 선택지를 두 개 이상, 값을 빠짐없이 적어 주세요 (${plan.param}).`);
       const labels = plan.options.map((o) => o.label.trim() || o.value.trim());
-      if (new Set(values).size < values.length || new Set(labels).size < labels.length) errs.push(`② ${what} 선택지에 같은 값이나 같은 화면 글자가 있습니다 (${plan.param}).`);
+      const keys = plan.options.map((o) => `${o.value.trim()} ${what === '정렬' && sortDirOf(a, plan.param) ? (o.dir ?? '') : ''}`);
+      if (new Set(keys).size < values.length || new Set(labels).size < labels.length) errs.push(`② ${what} 선택지에 같은 값이나 같은 화면 글자가 있습니다 (${plan.param}).`);
       if (what === '탭' && !row.required && labels.includes('전체')) errs.push('② 탭 "전체" 는 맨 앞에 저절로 붙습니다 — 그 줄을 지워 주세요.');
       if (row.type.startsWith('number') && values.some((x) => x && Number.isNaN(Number(x)))) errs.push(`② ${what} 파라미터 ${plan.param} 은(는) 숫자입니다 — 값을 숫자로 적어 주세요.`);
     };
@@ -32,7 +33,7 @@ export function validateComponent(input: ComponentInput): string[] {
     check('정렬', input.sort, a.sortParams);
     // 검색 화면이 그리지 않는 필수 칸이 비어 있으면 검증에 걸려 검색이 안내 없이 막힌다
     if (input.withSearch && input.form) {
-      const picked = [input.tabs?.param, input.sort?.param, a.pageParam?.name, a.sizeParam?.name];
+      const picked = [input.tabs?.param, input.sort?.param, sortDirOf(a, input.sort?.param)?.name, a.pageParam?.name, a.sizeParam?.name];
       for (const f of input.form.fields) {
         const n = f.name.trim();
         if (f.required && !f.defaultValue.trim() && (picked.includes(n) || isPagingParam(n))) errs.push(`2단계 입력칸 "${n}" 은(는) 필수인데 검색 화면에 보이지 않습니다 — "2단계에서 다듬기" 로 가서 기본값을 넣어 주세요.`);

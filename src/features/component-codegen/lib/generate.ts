@@ -12,6 +12,8 @@ import {
   argsFor,
   type Call,
   callOf,
+  inBody,
+  pickRows,
   requestRows,
   screenProps,
   selectField,
@@ -61,6 +63,8 @@ interface Col {
 interface Control {
   row: ParamRow;
   options: ControlPlan['options'];
+  /** 정렬 방향을 따로 받는 파라미터 (sortBy · order) */
+  dir?: { param: ParamRow; asc: string; desc: string };
 }
 
 interface Ctx {
@@ -88,6 +92,10 @@ interface Ctx {
   bulk: Bulk | null;
   /** 더 보기 (1단계 무한 스크롤 훅) */
   more: boolean;
+  /** 페이지 번호 없이 첫 페이지만 */
+  noPages: boolean;
+  /** 전부 받은 목록을 화면에서 나눠 보인다 */
+  client: boolean;
   /** 1단계 조회 훅 이름 (더 보기면 무한 스크롤 훅) */
   hook: string;
 }
@@ -118,21 +126,25 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
   const fill = (p: string) => p.replace(/\{domain\}/g, d);
   const model = level >= 3 ? screenPathOf(rule, 'model', { f, d, name: `${camel}.${level >= 4 ? 'view' : 'display'}.ts` }) : null;
   const sel = selectField(input, a);
-  const rows = requestRows(spec);
+  const rows = pickRows(spec);
   const control = (plan: ControlPlan | null | undefined, what: string): Control | null => {
     if (!plan || a.kind !== 'list') return null;
     const row = rows.find((r) => r.name === plan.param);
     if (!row) warnings.push(`${what} 파라미터 ${plan.param} 이(가) 지금 API 에 없어 뺐습니다.`);
-    return row && plan.options.length ? { row, options: plan.options } : null;
+    return row && plan.options.length ? { row, options: plan.options, dir: plan === input.sort ? a.sortParams?.find((h) => h.param.name === plan.param)?.dir : undefined } : null;
   };
   // 무한 스크롤 훅은 L2 부터 있다 — L1 은 일반 조회로
   const more = !!input.more && a.kind === 'list' && !!spec.infinite && level >= 2;
+  const noPages = !!input.noPages && a.kind === 'list' && a.paging === 'pages' && !more;
+  if (noPages) warnings.push('페이지 번호를 끄면 첫 페이지만 보입니다 — 나머지 항목으로 갈 방법이 없으니 짧은 목록에만 쓰세요.');
   const action = input.bulk && a.kind === 'list' ? bulkActions(api, [input.bulk])[0] : undefined;
   return {
     bulk: action ? makeBulk(action, settings, level, rule.id) : null,
     tabs: control(input.tabs, '탭'),
     sort: control(input.sort, '정렬'),
     more,
+    noPages,
+    client: !!input.clientPages && a.kind === 'list' && !!a.whole && !more,
     hook: more ? infiniteHook(spec) : spec.hookName,
     input,
     settings,
@@ -464,8 +476,8 @@ const selectClick = (sel: FieldAccess) =>
 
 /** 페이지 상태 + 조건이 바뀌면 첫 페이지로 (3페이지에서 조건을 좁히면 없는 페이지를 부르게 된다) */
 function pageState(c: Ctx, call: Call): string[] {
-  if (!call.page) return [];
-  const start = PAGE_START(c);
+  if (!call.page && !c.client) return [];
+  const start = c.client ? 1 : PAGE_START(c);
   const deps = call.props.map((p) => p.name);
   return [
     `  const [page, setPage] = useState(${start});`,
@@ -483,7 +495,22 @@ function pageState(c: Ctx, call: Call): string[] {
   ];
 }
 
-const ownNames = (c: Ctx) => [c.tabs, c.sort].flatMap((x) => (x ? [x.row.name] : []));
+const ownNames = (c: Ctx) => [c.tabs, c.sort].flatMap((x) => (x ? [x.row.name, ...(x.dir ? [x.dir.param.name] : [])] : []));
+
+/** 전부 받은 목록을 화면에서 나누는 줄 — 그릴 행은 pageRows */
+const clientRows = (c: Ctx, rows: string) =>
+  c.client
+    ? [
+        `  const totalPages = Math.max(1, Math.ceil(${rows}.length / PAGE_SIZE));`,
+        '  // 행이 줄어 지금 페이지가 없어지면 마지막 페이지로',
+        '  const current = Math.min(page, totalPages);',
+        `  const pageRows = ${rows}.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);`,
+      ]
+    : [];
+/** 목록 아래 페이지 번호 — 화면에서 나누는 목록은 두 페이지부터 */
+const pageNav = (c: Ctx, call: Call, k: Kit) =>
+  c.client ? ['{totalPages > 1 && (', ...ind(k.pagination('current', 'totalPages', (to) => `setPage(${to})`), 2), ')}'] : call.page ? k.pagination(shownPage(c), 'totalPages', goPage(c)) : [];
+const pageSizeDoc = (c: Ctx) => (c.client ? '한 페이지에 보일 개수 — API 가 전부 돌려주는 목록을 화면에서 나눈다' : `한 페이지 개수 (요청의 ${c.a.sizeParam!.name})`);
 
 /** 탭 · 정렬을 가진 바깥 컴포넌트 (없으면 빈 배열) — 고른 값을 안쪽 목록의 조회 조건으로 넘긴다 */
 function controlsShell(c: Ctx, call: Call, k: Kit, doc: string[]): string[] {
@@ -493,34 +520,50 @@ function controlsShell(c: Ctx, call: Call, k: Kit, doc: string[]): string[] {
   const own = ownNames(c);
   const pub = screenProps(c, ownNames(c), call);
   const hasProps = pub.length > 0 || !!c.select;
-  const hasParams = pub.some((p) => p.name === 'params');
+  // 고른 값을 담아 넘기는 객체 — L4+ 는 params, L3 이하는 본문(JSON) 조회일 때만 body
+  const boxed = (nm: string) => L4 || inBody(c.spec, nm);
+  /** 선택지를 값 그대로의 타입으로 — 본문 타입에는 'ASC' | 'DESC' 같은 선택지가 그대로 있다 */
+  const typed = L4 || own.some((nm) => inBody(c.spec, nm));
+  const box = L4 ? 'params' : 'body';
+  const hasParams = pub.some((p) => p.name === box);
   const lit = (row: ParamRow, v: string) => (row.type.startsWith('number') ? String(Number(v)) : quote(v));
   const list = (name: string, x: Control, all: boolean) => {
     const t = x.row.type.startsWith('number') ? 'number' : 'string';
     return [
-      `const ${name}${L4 ? '' : `: { value: ${t}${all ? ' | undefined' : ''}; label: string }[]`} = [`,
+      `const ${name}${typed ? '' : `: { value: ${t}${all ? ' | undefined' : ''}; label: string }[]`} = [`,
       ...(all ? [`  { value: undefined, label: '전체' },`] : []),
       ...x.options.map((o) => `  { value: ${lit(x.row, o.value)}, label: ${quote(o.label.trim() || o.value)} },`),
-      `]${L4 ? ' as const' : ''};`,
+      `]${typed ? ' as const' : ''};`,
     ];
   };
-  const state = (v: string, set: string, name: string, type: string) => `  const [${v}, ${set}] = useState${L4 ? `<${type}>` : ''}(${name}[0].value);`;
+  const state = (v: string, set: string, name: string, type: string) => `  const [${v}, ${set}] = useState${typed ? `<${type}>` : ''}(${name}[0].value);`;
   /** 배열 파라미터(여러 개)는 고른 값 하나를 배열로 */
   const value = (x: Control, v: string) => (x.row.type.endsWith('[]') ? (x.row.required ? `[${v}]` : `${v} === undefined ? undefined : [${v}]`) : v);
-  const picked = [...(c.tabs ? [[c.tabs, 'tab'] as const] : []), ...(c.sort ? [[c.sort, 'sortBy'] as const] : [])];
-  const pass = L4
-    ? ` params={{ ${[...(hasParams ? ['...props.params'] : []), ...picked.map(([x, v]) => `${prop('', x.row.name).startsWith('[') ? quote(x.row.name) : x.row.name}: ${value(x, v)}`)].join(', ')} }}`
-    : picked.map(([x, v]) => ` ${x.row.name}={${value(x, v)}}`).join('');
-  const omit = `Omit<${inner.props}, ${(L4 ? ['params'] : own).map(quote).join(' | ')}>`;
+  const dir = c.sort?.dir;
+  const picked: (readonly [string, string])[] = [
+    ...(c.tabs ? [[c.tabs.row.name, value(c.tabs, 'tab')] as const] : []),
+    ...(c.sort ? [[c.sort.row.name, dir ? 'sort.by' : value(c.sort, 'sortBy')] as const] : []),
+    ...(dir ? [[dir.param.name, 'sort.dir'] as const] : []),
+  ];
+  /** 필드 · 방향을 따로 보내는 정렬 선택지 — 고른 값(value)은 둘을 합친 이름 */
+  const sortPairs = (x: Control) => [
+    `const SORTS${typed ? '' : `: { value: string; label: string; by: ${x.row.type.startsWith('number') ? 'number' : 'string'}; dir: string }[]`} = [`,
+    ...x.options.map((o) => `  { value: ${quote(`${o.value}-${o.dir || x.dir!.asc}`)}, label: ${quote(o.label.trim() || o.value)}, by: ${lit(x.row, o.value)}, dir: ${quote(o.dir || x.dir!.asc)} },`),
+    `]${typed ? ' as const' : ''};`,
+  ];
+  const [inside, direct] = [picked.filter(([n]) => boxed(n)), picked.filter(([n]) => !boxed(n))];
+  const pass = `${direct.map(([n, v]) => ` ${n}={${v}}`).join('')}${inside.length ? ` ${box}={{ ${[...(hasParams ? [`...props.${box}`] : []), ...inside.map(([n, v]) => `${prop('', n).startsWith('[') ? quote(n) : n}: ${v}`)].join(', ')} }}` : ''}`;
+  const omit = `Omit<${inner.props}, ${[...direct.map(([n]) => n), ...(inside.length ? [box] : [])].map(quote).join(' | ')}>`;
   return [
     ...(c.tabs ? [`/** 탭 — 고른 값을 ${c.tabs.row.name} 로 보낸다${c.tabs.row.required ? '' : " ('전체' 는 조건 없음)"} */`, ...list('TABS', c.tabs, !c.tabs.row.required), ''] : []),
-    ...(c.sort ? [`/** 정렬 — 서버에 ${c.sort.row.name} 로 보낸다 (첫째가 처음 값) */`, ...list('SORTS', c.sort, false), ''] : []),
-    ...(L4 ? [...(c.tabs ? [`type TabValue = (typeof TABS)[number]['value'];`] : []), ...(c.sort ? [`type SortValue = (typeof SORTS)[number]['value'];`] : []), ''] : []),
-    ...(hasProps ? [`export type ${c.n.props} = ${omit}${L4 && hasParams ? ` & { params: Omit<${inner.props}['params'], ${own.map(quote).join(' | ')}> }` : ''};`, ''] : []),
+    ...(c.sort ? [`/** 정렬 — 서버에 ${dir ? `${c.sort.row.name}(필드) · ${dir.param.name}(방향)` : c.sort.row.name} 로 보낸다 (첫째가 처음 값) */`, ...(dir ? sortPairs(c.sort) : list('SORTS', c.sort, false)), ''] : []),
+    ...(typed ? [...(c.tabs ? [`type TabValue = (typeof TABS)[number]['value'];`] : []), ...(c.sort ? [`type SortValue = (typeof SORTS)[number]['value'];`] : []), ''] : []),
+    ...(hasProps ? [`export type ${c.n.props} = ${omit}${inside.length && hasParams ? ` & { ${box}: Omit<${inner.props}['${box}'], ${inside.map(([n]) => quote(n)).join(' | ')}> }` : ''};`, ''] : []),
     ...doc,
     `export function ${c.n.comp}(${hasProps ? `props: ${c.n.props}` : ''}) {`,
     ...(c.tabs ? [state('tab', 'setTab', 'TABS', 'TabValue')] : []),
     ...(c.sort ? [state('sortBy', 'setSortBy', 'SORTS', 'SortValue')] : []),
+    ...(dir ? ['  const sort = SORTS.find((o) => o.value === sortBy) ?? SORTS[0];'] : []),
     '  return (',
     '    <section className="flex flex-col gap-3">',
     ...(c.tabs ? ind(k.tabs('TABS', 'tab', 'setTab'), 6) : []),
@@ -613,7 +656,7 @@ function listL1(c: Ctx): OutputFile[] {
           '      </tr>',
           '    </thead>',
           '    <tbody>',
-          `      {rows.map((row${usesIndex(c) ? ', index' : ''}) => (`,
+          `      {${c.client ? 'pageRows' : 'rows'}.map((row${usesIndex(c) ? ', index' : ''}) => (`,
           `        <tr key={${key}} className="${TABLE.tr}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
           ...ind(checkTd(c, k), 10),
           ...c.cols.map((col) => `          <td className="px-3 py-2">{${cellLines(c, col, 'row', k, u)[0]}}</td>`),
@@ -625,7 +668,7 @@ function listL1(c: Ctx): OutputFile[] {
         ]
       : [
           '<ul className="flex flex-col gap-2">',
-          `  {rows.map((row${usesIndex(c) ? ', index' : ''}) => (`,
+          `  {${c.client ? 'pageRows' : 'rows'}.map((row${usesIndex(c) ? ', index' : ''}) => (`,
           `    <li key={${key}} className="${CARD}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
           ...ind(checkCard(c, k), 6),
           `      <dl className="${DL}">`,
@@ -640,13 +683,13 @@ function listL1(c: Ctx): OutputFile[] {
   const bulkLines = bulkDecl(c, k, 'Row');
   const qk = [quote(s.fnName), ...call.args.map((x) => x)].join(', ');
   const code = [
-    ...(call.page || c.tabs || c.sort || c.bulk ? ["import { useState } from 'react';"] : []),
+    ...(call.page || c.client || c.tabs || c.sort || c.bulk ? ["import { useState } from 'react';"] : []),
     "import { useQuery } from '@tanstack/react-query';",
     ...withBulkImport(c, s.fnName, c.apiFrom(c.files.view)),
     '@@SHARED@@',
     '',
     ...(sel || c.bulk ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
-    ...(c.a.sizeParam ? [`const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    ...(c.a.sizeParam || c.client ? [...(c.client ? [`/** ${pageSizeDoc(c)} */`] : []), `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
     ...bulkLines,
     ...pr.decl,
     ...shell,
@@ -665,7 +708,8 @@ function listL1(c: Ctx): OutputFile[] {
     '',
     `  const rows = ${rowsExpr(c, 'data')};`,
     ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
-    ...bulkPicked(c, call),
+    ...clientRows(c, 'rows'),
+    ...bulkPicked(c, call).map((l) => (c.client ? l.replace('const ids = rows.', 'const ids = pageRows.') : l)),
     '  return (',
     '    <section className="flex flex-col gap-3">',
     `      ${k.count(total)}`,
@@ -675,7 +719,7 @@ function listL1(c: Ctx): OutputFile[] {
     '      ) : (',
     ...ind(body, 8),
     '      )}',
-    ...(call.page ? ind(k.pagination(shownPage(c), 'totalPages', goPage(c)), 6) : []),
+    ...ind(pageNav(c, call, k), 6),
     '    </section>',
     '  );',
     '}',
@@ -723,11 +767,13 @@ function listL2(c: Ctx): OutputFile[] {
   const key = rowKey(c);
   const click = sel ? selectClick(sel) : '';
   const rowsVar = colSort ? 'sorted' : 'rows';
+  /** 그릴 행 */
+  const drawVar = c.client ? 'pageRows' : rowsVar;
   const viewLine = L4 ? [`const view = ${c.n.toView}(row);`] : [];
   const each = (open: string[], close: string[]) =>
     viewLine.length
-      ? [`{${rowsVar}.map((row${usesIndex(c) ? ', index' : ''}) => {`, ...ind(viewLine, 2), '  return (', ...ind(open, 4), ...ind(close, 4), '  );', '})}']
-      : [`{${rowsVar}.map((row${usesIndex(c) ? ', index' : ''}) => (`, ...ind(open, 2), ...ind(close, 2), '))}'];
+      ? [`{${drawVar}.map((row${usesIndex(c) ? ', index' : ''}) => {`, ...ind(viewLine, 2), '  return (', ...ind(open, 4), ...ind(close, 4), '  );', '})}']
+      : [`{${drawVar}.map((row${usesIndex(c) ? ', index' : ''}) => (`, ...ind(open, 2), ...ind(close, 2), '))}'];
   const th = colSort
     ? [
         '{columns.map((c) => (',
@@ -806,7 +852,8 @@ function listL2(c: Ctx): OutputFile[] {
     '',
     ...(colSort ? [] : [`  const rows = ${rowsExpr(c, 'data')};`]),
     ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
-    ...bulkPicked(c, call).map((l) => l.replace('const ids = rows.', `const ids = ${rowsVar}.`)),
+    ...clientRows(c, rowsVar),
+    ...bulkPicked(c, call).map((l) => l.replace('const ids = rows.', `const ids = ${drawVar}.`)),
     '  return (',
     '    <section className="flex flex-col gap-3">',
     `      ${k.count(total)}`,
@@ -816,7 +863,7 @@ function listL2(c: Ctx): OutputFile[] {
     '      ) : (',
     ...(multi ? ['        <>', ...ind([...body, ...(c.more ? ['{isError && <p role="alert" className="text-center text-sm text-red-600">더 불러오지 못했습니다. ({error.message})</p>}', ...k.more()] : [])], 10), '        </>'] : ind(body, 8)),
     '      )}',
-    ...(call.page ? ind(k.pagination(shownPage(c), 'totalPages', goPage(c)), 6) : []),
+    ...ind(pageNav(c, call, k), 6),
     '    </section>',
     '  );',
   ];
@@ -827,8 +874,8 @@ function listL2(c: Ctx): OutputFile[] {
     if (u.format.size) fromModel.push(...[...u.format].sort());
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
-  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : [])];
-  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page ? ' · 페이지 번호' : ''}${c.more ? ' · 더 보기' : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
+  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || c.client || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : [])];
+  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page || c.client ? ' · 페이지 번호' : ''}${c.more ? ' · 더 보기' : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
   const bulkLines = bulkDecl(c, k, Row);
   const sortBlock = colSort
@@ -859,7 +906,7 @@ function listL2(c: Ctx): OutputFile[] {
     '@@SHARED@@',
     '',
     ...(L4 ? [] : [`type Data = ${dataType(c)};`, `type Row = ${rowsType(c, 'Data')};`, '']),
-    ...(c.a.sizeParam ? [`/** 한 페이지 개수 (요청의 ${c.a.sizeParam.name}) */`, `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    ...(c.a.sizeParam || c.client ? [`/** ${pageSizeDoc(c)} */`, `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
     '/** 표 · 카드 열 — 순서 · 라벨 · 값 (열을 바꿀 때는 여기만) */',
     'interface Column {',
     '  key: string;',
@@ -1253,6 +1300,16 @@ export function generateComponent(input: ComponentInput, settings: ComponentSett
 
 /* ───────────────────────── 미리 보기 props ───────────────────────── */
 
+/** 본문(JSON) 조회의 예시 값 — 화면이 정하는 값은 뺀다 */
+function bodySample(c: Ctx): Record<string, unknown> {
+  const own = new Set([c.a.pageParam?.name, c.a.sizeParam?.name, ...ownNames(c)]);
+  try {
+    return Object.fromEntries(Object.entries(JSON.parse(c.input.api!.bodyExample) as Record<string, unknown>).filter(([k]) => !own.has(k)));
+  } catch {
+    return {};
+  }
+}
+
 /**
  * 미리 보기에서 화면에 넘길 props — 조회 조건 · enabled 조건 (페이지 · 크기는 화면이 정하므로 없음).
  * 값은 saved(API 테스트 저장값)에서, 없으면 필수 값만 예시로 채운다 (숫자 1 · 선택지 첫째 · 글자 'test'). 검색 조건 화면은 enabled 조건만.
@@ -1276,9 +1333,11 @@ export function previewProps(input: ComponentInput, settings: ComponentSettings,
   const out: Record<string, unknown> = {};
   for (const p of screenProps(c, ownNames(c), callOf(c))) {
     if (p.name === g) out[p.name] = 'test';
+    else if (p.name === 'body' && c.spec.bodyFields) out.body = bodySample(c);
     else if (p.name === 'params') {
       const own = new Set([c.a.pageParam?.name, c.a.sizeParam?.name, ...ownNames(c), c.more ? c.spec.infinite!.param.name : undefined]);
       out.params = Object.fromEntries(rows.filter((r) => !own.has(r.name)).map((r) => [r.name, valueOf(r.name, r.required)]).filter(([, v]) => v !== undefined));
+      if (c.spec.bodyFields) out.params = { ...bodySample(c), ...(out.params as object) };
     } else {
       const v = valueOf(p.name, !p.optional);
       if (v !== undefined) out[p.name] = v;

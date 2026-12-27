@@ -27,8 +27,17 @@ const bigFile = (i) => {
   return bigFiles.get(key);
 };
 
+/** 요청에 실리는 값 — 기간은 그날 0시 · 23:59:59 (세계 표준시 또는 시간대 없이) */
+function sentAs(i, v) {
+  if (!i.f.sendAs || !v) return v;
+  const at = `${v}T${i.f.sendAs.startsWith('start') ? '00:00:00' : '23:59:59'}`;
+  return i.f.sendAs.endsWith('Local') ? at : new Date(at).toISOString();
+}
+
 /** 규칙을 지키는 입력칸 값 */
 function goodText(i) {
+  // 시각으로 바꿔 보내는 칸도 화면에서는 날짜만 고른다
+  if (i.f.sendAs) return '2026-12-20';
   const r = i.f.rules ?? {};
   if (i.opts.length) return String(i.opts[0]);
   if (i.isNum) {
@@ -224,12 +233,29 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
       ok(r.ok && getAt(r.data, i.path) === want, `${tag}: 선택 입력칸 ${i.key} 를 비웠는데 ${r.ok ? JSON.stringify(getAt(r.data, i.path)) : JSON.stringify(r.errors)} (기대 ${want})`);
     }
 
+    // 4-1) 거꾸로 된 기간 → 끝 칸에만 안내. 같은 날 · 한쪽만 · 짝이 아닌 날짜는 통과
+    if (c.periods) {
+      const days = infos.filter((i) => i.f.type === 'string');
+      const by = (key) => days.find((i) => i.key === key);
+      const put = (pairs) => { const v = clone(good); for (const [i, x] of pairs) setAt(v, i.path, x); return parse(v); };
+      for (const [a, b] of c.periods) {
+        const [from, to] = [by(a), by(b)];
+        const back = put([[from, '2026-12-20'], [to, '2026-12-19']]);
+        ok(!back.ok && Object.keys(back.errors).join() === b && /보다 빠를 수 없습니다/.test(back.errors[b]), `${tag}: 거꾸로 된 기간 ${a} · ${b} → ${JSON.stringify(back)}`);
+        ok(put([[from, '2026-12-20'], [to, '2026-12-20']]).ok, `${tag}: 같은 날인데 막음`);
+        ok(put([[from, '2026-12-20'], [to, '2027-01-02']]).ok, `${tag}: 해를 넘긴 기간을 막음`);
+        if (from.optional) ok(put([[from, '2026-12-20'], [to, '']]).ok, `${tag}: 시작만 넣었는데 막음`);
+        if (to.optional) ok(put([[from, ''], [to, '2026-12-19']]).ok, `${tag}: 끝만 넣었는데 막음`);
+      }
+      if (!c.periods.length) ok(put(days.map((i, k) => [i, k ? '2026-12-01' : '2026-12-31'])).ok, `${tag}: 짝이 아닌 날짜를 견줌`);
+    }
+
     // 5) 요청 값 — 검증한 값이 모두 들어간다
     const args = props.length ? toArgs(r1.data, ids) : toArgs(r1.data);
     const all = new Set(leaves(args));
     for (const i of props) ok(all.has(JSON.stringify(ids[i.key])), `${tag}: 요청 값에 props ${i.key} 가 없음 — ${JSON.stringify(args)}`);
     for (const i of infos) {
-      const val = getAt(r1.data, i.path);
+      const val = sentAs(i, getAt(r1.data, i.path));
       ok(all.has(J(val)), `${tag}: 요청 값에 ${i.key}(${JSON.stringify(val)}) 가 없음 — ${JSON.stringify(args)}`);
     }
     for (const fx of c.input.fixed) ok(JSON.stringify(args).includes(JSON.stringify(JSON.parse(fx.json))), `${tag}: 고정 값 ${fx.name} 이 요청 값에 없음`);

@@ -5,6 +5,35 @@ import type { ComponentInput } from '@/entities/api';
 export type Slot = 'main' | 'detail' | 'form';
 export const SLOTS: Slot[] = ['main', 'detail', 'form'];
 
+/** 꾸밈 블록 종류 — API 없이 적은 내용만으로 그리는 sharedUI 부품 */
+export type BlockKind = 'heading' | 'notice' | 'accordion' | 'toggle' | 'slider';
+export interface BlockItem {
+  title: string;
+  text: string;
+  /** 슬라이드 이미지 주소 · 누르면 갈 주소 (비워 두면 없음) */
+  image: string;
+  href: string;
+}
+export interface PageBlock {
+  id: string;
+  kind: BlockKind;
+  /** 3단계 화면의 위 · 아래 */
+  at: 'top' | 'bottom';
+  title: string;
+  /** 내용 — 안내 상자는 줄마다 한 항목 */
+  text: string;
+  /** 아코디언 항목 · 슬라이드 */
+  items: BlockItem[];
+  /** 안내 상자 색 */
+  tone: 'info' | 'warn' | 'error';
+  /** 종류마다 하나 있는 선택 — 아코디언: 하나만 열기 · 접는 상자: 처음부터 열기 · 슬라이더: 자동으로 넘기기 */
+  on: boolean;
+}
+export interface PageTip {
+  title: string;
+  text: string;
+}
+
 export interface PageInput {
   /** 첫 화면 — 목록, 또는 경로 값이 없는 상세(대시보드 요약) */
   main: ComponentInput | null;
@@ -16,9 +45,17 @@ export interface PageInput {
   titles: Record<Slot, string>;
   /** 등록한 뒤 — list: 첫 화면으로, stay: 그대로 (입력칸만 비움) */
   afterSave: 'list' | 'stay';
+  /** 상세를 여는 방법 — page: 따로 페이지, popup: 목록 위 레이어 팝업 (주소가 없다). 예전 저장값은 비어 있음 = page */
+  detailAs?: 'page' | 'popup';
+  /** 꾸밈 블록 — 자리(페이지)마다. 배열 순서 = 화면 순서 (at 별로) */
+  blocks?: Partial<Record<Slot, PageBlock[]>>;
+  /** 제목 옆 툴팁 */
+  tips?: Partial<Record<Slot, PageTip | null>>;
+  /** 3단계 화면 코드도 함께 출력 */
+  withScreens?: boolean;
 }
 
 export interface PageSettings {
-  /** sharedUI 폴더 경로 (UI 키트 sharedUI 의 버튼) */
+  /** sharedUI 폴더 경로 (버튼 · 레이어 팝업 · 블록) */
   sharedUiPath: string;
 }

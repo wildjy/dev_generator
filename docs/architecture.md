@@ -263,9 +263,12 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 생성 코드 실행용 sharedUI 모듈 `sharedUiExternals` | `features/api-test/lib/sharedModules.ts` | API 테스트 실사용 화면 · `widgets/screen-preview` |
 | 생성 화면 미리 보기 실행 준비 `buildRuntime` · 오류 경계 · 요청 기록 | `widgets/screen-preview/model/runtime.ts` · `ui/parts.tsx` | 상태 · 폼 · UI 컴포넌트 미리 보기 |
 | 화면 분석 `analyzeScreen` · 필드 역할 `roleOf` · 설계표 맞추기 `mergeColumns` · 페이지 · 정렬 파라미터 `isPagingParam` | `entities/api/lib/uiPlan.ts` | UI 컴포넌트 |
+| 기간 · 지연 조건 읽기 `dayParam` · `periodOf` · `isDelayParam` | `entities/api/lib/period.ts` | 폼 바탕 · 미리 보기 거르기 |
+| 영어 설명 → 한국어 라벨 `koLabel` · `isEnglish` | `entities/api/lib/koLabel.ts` | 입력칸 · 설계표 열 |
 | 폼 바탕 — 입력 모델 `FormInput` · `formFromApi` · 입력칸 정보 `fieldInfos` · 문맥 `makeFormCtx` · 화면 코드 `formViewParts`(Tailwind / sharedUI) · 입력 검증 `validateForm` · `FLAVORS` · `STORES` · `CONTROL_OPTIONS` | `entities/api/model/form.*.ts` · `entities/api/lib/form/` | 상태 · 폼(2단계, 안에서는 `lib/core.ts` 의 짧은 이름) · UI 컴포넌트 입력 · 검색 화면 |
 | 생성기 id `API_QUERY_ID` · `STATE_FORM_ID` · `COMPONENT_ID` · `PAGE_ID` · 저장 키 `workspaceKeys` | `shared/config/storage.ts` | 단계 사이 이어받기 (3단계가 2단계 입력 · 출력 방식을 읽음) |
 | 3단계 화면 입력 · props `ComponentInput` · `componentFromApi` · `screenCall` · `screenInputOf` · 예시 `SCREEN_SAMPLES` | `entities/api/lib/screen` · `model/screen.types.ts` | UI 컴포넌트 · 페이지 조립 |
+| 목록 기능 설정 `ListControls` (탭 · 정렬 · 일괄 처리 · 페이지 번호) | `entities/api/ui` | UI 컴포넌트 · 페이지 조립 |
 | 미리 보기 부품 `AddressBar` · `RowCountPicker` · `ExchangeList` | `widgets/screen-preview/ui/parts.tsx` | 2 · 3 · 4단계 미리 보기 |
 
 ### 아이콘 목록 (`ICON` — 24×24, 글자색 따름)

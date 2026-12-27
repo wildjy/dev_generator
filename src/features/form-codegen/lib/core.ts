@@ -15,6 +15,8 @@ export {
   fieldAt as at,
   fieldTree as tree,
   printObject,
+  sendExpr,
+  eun,
   isIdent,
   propKey,
   kebab,

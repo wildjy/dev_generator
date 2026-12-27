@@ -2,7 +2,7 @@ import { apiQueryGenerator } from '@/features/api-codegen';
 import { componentGenerator } from '@/features/component-codegen';
 import { stateFormGenerator } from '@/features/form-codegen';
 import { pageGenerator } from '@/features/page-codegen';
-import { ComponentPreview, FormPreview, PagePreview } from '@/widgets/screen-preview';
+import { ComponentPreview, FormPreview, PagePreview, withScreenFiles } from '@/widgets/screen-preview';
 import { findSwaggerApi } from '@/widgets/swagger-api-picker';
 import type { AnyGenerator } from '@/shared/lib/generator';
 import { ApiFormWithSwagger } from './ApiFormWithSwagger';
@@ -26,6 +26,6 @@ export const GENERATORS: AnyGenerator[] = [
   { ...stateFormGenerator, Preview: FormPreview },
   // UI 컴포넌트 (3단계) — 같은 미리 보기 위젯 (입력 · 검색 화면은 2단계 코드를 함께 만들어 그림)
   { ...componentGenerator, Preview: ComponentPreview },
-  // 페이지 조립 (4단계) — 1 · 2 · 3단계 코드를 함께 만들어 주소를 오가며 본다
-  { ...pageGenerator, Preview: PagePreview },
+  // 페이지 조립 (4단계) — 1 · 2 · 3단계 코드를 함께 만들어 주소를 오가며 본다. 3단계 화면 코드도 함께 출력
+  { ...pageGenerator, generate: withScreenFiles(pageGenerator.generate), Preview: PagePreview },
 ];

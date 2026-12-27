@@ -8,15 +8,17 @@ export interface DropSelectOption<T extends string> {
   label: string;
   desc?: string;
   lead?: ReactNode;
+  /** 고를 수 없음 — 이유는 desc 에 */
+  disabled?: boolean;
 }
 
-function DropSelectLabel({ lead, label, desc }: Omit<DropSelectOption<string>, 'value'>) {
+function DropSelectLabel({ lead, label, desc, disabled }: Omit<DropSelectOption<string>, 'value'>) {
   return (
     <span className="ds-item flex flex-col min-w-0 gap-0.5 text-left whitespace-normal">
       {/* 좁으면 label 이 글자 단위로 쪼개지지 않고 다음 줄로 통째로 내려간다 (최소 14글자 폭, 그보다 길 때만 줄바꿈) */}
       <span className="ds-row flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
         {lead && <span className="ds-lead max-w-full">{lead}</span>}
-        <span className="ds-label min-w-[min(100%,14ch)] font-mono text-sm text-gray-900 break-all">{label}</span>
+        <span className={cn('ds-label min-w-[min(100%,14ch)] font-mono text-sm text-gray-900 break-all', disabled && 'text-gray-500')}>{label}</span>
       </span>
       {desc && <span className="ds-desc text-2xs text-gray-500 font-normal break-words">{desc}</span>}
     </span>
@@ -39,9 +41,11 @@ export interface DropSelectProps<T extends string> {
   float?: boolean;
   /** 닫힌 상자는 설명 없이 한 줄 (넘치면 label 끝을 … 로) — 툴바처럼 버튼과 높이를 맞출 곳. 펼친 목록은 그대로 */
   singleLine?: boolean;
+  /** 고를 것이 없을 때 — 상자 전체를 끈다 */
+  disabled?: boolean;
 }
 
-export function DropSelect<T extends string>({ value, options, onChange, placeholder, addClass, float, singleLine }: DropSelectProps<T>) {
+export function DropSelect<T extends string>({ value, options, onChange, placeholder, addClass, float, singleLine, disabled }: DropSelectProps<T>) {
   return (
     <div
       className={cn(
@@ -60,7 +64,8 @@ export function DropSelect<T extends string>({ value, options, onChange, placeho
       <DropDown
         value={value || null}
         label={placeholder ?? '선택'}
-        options={options.map(({ value: v, ...o }) => ({ value: v, label: <DropSelectLabel {...o} /> }))}
+        options={options.map(({ value: v, ...o }) => ({ value: v, disabled: o.disabled, label: <DropSelectLabel {...o} /> }))}
+        disabled={disabled}
         onChange={(o) => onChange(o.value as T)}
         addClass={cn('min-h-10 h-auto py-1.5 px-3 pr-9 text-sm sm:text-sm md:text-sm border-gray-300 whitespace-normal overflow-visible', !value && 'text-gray-400')}
       />
