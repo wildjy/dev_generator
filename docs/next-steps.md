@@ -10,7 +10,7 @@
 - **3단계 실무 목록 예시 4개**: 상태 탭 · 서버 정렬 · 탭 + 검색 + 정렬 · 더 보기. 다음 후보는 체크박스 선택 · 일괄 처리, 상품 수정 폼(4단계와 함께).
 - **3단계 UI 컴포넌트 3-B 완료** (`625b7f6`): 입력 화면(변경 API) · 목록 위 검색 조건 — 2단계 폼 바탕을 `entities/api/lib/form` 으로 내려 2 · 3단계가 같이 씀.
 - **3단계 UI 컴포넌트 3-A 완료** (`da42221`): API 응답 분석(`entities/api/lib/uiPlan.ts`) → 목록 · 상세 화면 생성기 `features/component-codegen`. 자세히 [component-generator.md](component-generator.md).
-- **설명서 반영** (`a4e1b69`): 대기 항목 없음.
+- **설명서 반영** (2026-12-28): 대기 항목 없음.
 - **D단계 완료** (`c0c8535`): 처음 열 때 폴더 구조 고르기 창, 헤더 "구조" 버튼 · 단계 칩 · 1단계 ⚙ 이 공통 값(`project:structure`, `shared/lib/project`)을 읽고 쓴다.
 - **C단계 완료** (`63d3259`): 상태 · 폼이 1단계 폴더 구조(FSD · 도메인 폴더형 · 레이어형 · 평면)를 따른다 — 경로 규칙 `shared/config/structure.ts` 의 `form`, 자세히 [form-generator.md](form-generator.md) "폴더 구조".
 - 개발 서버 `127.0.0.1:5181` 고정 (gate 5180 과 동시 실행).
@@ -19,7 +19,7 @@
 ## 1. 남은 메뉴 — [roadmap.md](roadmap.md)
 
 - 3단계 3-A · 3-B · 3-C 완료 — 전체 설명 [ui-component-stage3.md](ui-component-stage3.md). 사용자 수정 계획을 받아 이어 간다. 남은 정리 후보: 같은 도메인 목록 · 상세의 표시 규칙(라벨 맵) 합치기.
-- **다음: 5단계 목 데이터 · 테스트** — 범위 설계부터. 그 전에 할 만한 것: 설명서 반영(대기 항목이 여럿). 새 단계는 `.claude/skills/add-generator` 절차. 새 생성기도 경로는 `Generator.generate` 의 `project.structure` 로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact`.
+- **다음: 5단계 목 데이터 · 테스트** — 범위 설계부터. 새 단계는 `.claude/skills/add-generator` 절차. 새 생성기도 경로는 `Generator.generate` 의 `project.structure` 로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact`.
 
 ## 2. 조건 분기 · 예외 처리 자동화 (구상 — 추후)
 

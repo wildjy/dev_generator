@@ -114,12 +114,12 @@ const srcFlat = flat(srcText);
     checks++;
     if (!pkg.scripts[m[1]]) fail(`${guidePath}:${lineOf(m.index)}`, `npm run ${m[1]} 이(가) package.json scripts 에 없습니다`);
   }
-  const samples = read('src/features/api-codegen/model/samples.ts') + read('src/features/form-codegen/model/samples.ts');
+  const samples = ['api', 'form', 'component', 'page'].map((n) => read(`src/features/${n}-codegen/model/samples.ts`)).join('\n');
   const quoted = [...guide.matchAll(/`([^`\n]*│[^`\n]*)`|"([^"\n]{1,60}│[^"\n]{1,60})"/g)];
   for (const m of quoted) {
     checks++;
     const name = (m[1] ?? m[2]).trim();
-    if (!samples.includes(name)) fail(`${guidePath}:${lineOf(m.index)}`, `예시 "${name}" 이(가) 예시 목록(api · form samples)에 없습니다`);
+    if (!samples.includes(name)) fail(`${guidePath}:${lineOf(m.index)}`, `예시 "${name}" 이(가) 예시 목록(1 ~ 4단계 samples)에 없습니다`);
   }
 }
 
@@ -161,6 +161,8 @@ const srcFlat = flat(srcText);
     ['무한 스크롤 흉내 페이지 수', /(\d+)페이지까지 돌려주고/g, num(/export const PAGES = (\d+)/, read('src/features/api-test/lib/paged.ts'))],
     ['응답 예시로 저장할 때 배열 건수', /배열은 앞 (\d+)건/g, num(/v\.slice\(0, (\d+)\)/, read('src/pages/api-test/lib/fixResponse.ts'))],
     ['상태 · 폼 단계 번호', /(\d)단계 \*{0,2}상태 · 폼/g, stepOf('state')],
+    ['UI 컴포넌트 단계 번호', /(\d)단계 \*{0,2}UI 컴포넌트/g, stepOf('component')],
+    ['페이지 조립 단계 번호', /(\d)단계 \*{0,2}페이지 조립/g, stepOf('page')],
     ['API 연동 단계 번호', /(\d)단계 \*{0,2}API 연동/g, stepOf('api-query')],
     ['한 쪽만 보이는 화면 넓이(px)', /\((\d+)px 이하\)/g, num(/max-width: (\d+)px\) \{ \.split/, css)],
     ['게이트 포트', /127\.0\.0\.1:(5180)\b|`npm run gate`\((\d+)\)/g, num(/GATE_PORT\) \|\| (\d+)/, read('scripts/gate.mjs'))],

@@ -106,8 +106,8 @@ const installHelpers = () => ev(`window.__g = {
   button: (text) => [...document.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(text) && !b.disabled && window.__g.visible(b)),
   click: (text) => { const b = window.__g.button(text); if (!b) throw new Error('버튼 없음: ' + text); b.click(); return true; },
   setValue: (el, v) => { const p = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; },
-  /** 툴바 "예시 불러오기" 드롭다운 — 펼치고 글자가 들어 있는 항목을 누른다 */
-  pickSample: (includes) => { const box = [...document.querySelectorAll('div.sticky [role=combobox]')][0]; /* 툴바 첫 상자 — 고르면 글자가 그 API 로 바뀜 */ if (!box) throw new Error('예시 드롭다운 없음'); box.querySelector('button').click(); const o = [...box.querySelectorAll('li[role=option]')].find((x) => x.textContent.includes(includes)); if (!o) throw new Error('예시 없음: ' + includes); o.click(); return true; },
+  /** 툴바 "예시 불러오기" 드롭다운 — 펼치고 이름이 같은 항목을 (없으면 글자가 들어 있는 항목을) 누른다 */
+  pickSample: (includes) => { const box = [...document.querySelectorAll('div.sticky [role=combobox]')][0]; /* 툴바 첫 상자 — 고르면 글자가 그 API 로 바뀜 */ if (!box) throw new Error('예시 드롭다운 없음'); box.querySelector('button').click(); const all = [...box.querySelectorAll('li[role=option]')]; const o = all.find((x) => [...x.querySelectorAll('*')].some((e) => e.textContent.trim() === includes)) ?? all.find((x) => x.textContent.includes(includes)); if (!o) throw new Error('예시 없음: ' + includes); o.click(); return true; },
   /** ApiSelect 드롭다운에서 메서드 · 경로가 같은 항목 고르기 (root 안의 첫 combobox) */
   pickApi: (root, method, path) => { const box = root.querySelector('[role=combobox]'); if (!box) throw new Error('API 드롭다운 없음'); box.querySelector('button').click(); const o = [...box.querySelectorAll('li[role=option]')].find((x) => x.querySelector('.ds-lead')?.textContent.startsWith(method) && x.querySelector('.ds-label')?.textContent === path); if (!o) throw new Error('API 없음: ' + method + ' ' + path); o.click(); return true; },
   pickOption: (sel, includes) => { const o = [...sel.options].find((o) => o.textContent.includes(includes)); if (!o) throw new Error('옵션 없음: ' + includes); return window.__g.setValue(sel, o.value); },
@@ -231,9 +231,18 @@ try {
   await sleep(300);
   await click('출력');
   await sleep(600);
+  await ev(`window.__createApi = JSON.parse(localStorage.getItem('dev-generator:state-form:input')).api; window.__createApi.fnName`);
   await shot('18-state-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('종류 · 이름')])`);
   await shot('19-state-fields.webp', `window.__g.rect([window.__g.section('입력칸')], 0, 900)`);
   await shot('20-state-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 900)`);
+  // 경로 값 → 화면 props 토글 · 파일 입력칸
+  await ev(`window.__g.pickSample('상품 이미지 등록')`);
+  await sleep(400);
+  await shot('19b-state-props.webp', `window.__g.rect([window.__g.section('입력칸')], 0, 900)`);
+  await ev(`window.__g.pickSample('상품 등록')`);
+  await sleep(300);
+  await click('출력');
+  await sleep(600);
   // 미리 보기 — 입력 열기 → 상품명만 넣고 등록 → 검증 오류 문구
   await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => (b.getAttribute('title') || b.textContent).trim().startsWith('미리 보기')).click(); true`);
   await sleep(600);
@@ -248,13 +257,25 @@ try {
   /* ── UI 컴포넌트(3단계): 예시(상품 목록 → 상세로 이어짐) 출력 · 미리 보기 */
   await navigate('component');
   await sleep(300);
+  await ev(`window.__g.pickSample('관리자 주문 목록')`);
+  await sleep(400);
+  await shot('22b-component-list.webp', `window.__g.rect([window.__g.section('분석 결과 · 이름')], 0, 1300)`);
   await ev(`window.__g.pickSample('상품 목록')`);
   await sleep(300);
   await click('출력');
   await sleep(600);
   await shot('22-component-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('분석 결과 · 이름'), window.__g.section('화면 설계표')], 0, 1500)`);
   await shot('23-component-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1000)`);
+  // 미리 보기용 — 열리지 않는 예시 썸네일(example.com)은 끄고, 페이지 번호까지 한 장에 들어오게 5개씩
+  await ev(`document.querySelector('[aria-label="thumbnailUrl 보이기"]').click(); window.__g.setValue(document.querySelector('[aria-label="한 페이지 개수"]'), '5')`);
+  await sleep(300);
+  await click('출력');
+  await sleep(600);
   await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => (b.getAttribute('title') || b.textContent).trim().startsWith('미리 보기')).click(); true`);
+  // 데이터 개수를 늘려 페이지 번호까지 보이게
+  await sleep(500);
+  await click('30개');
+  await sleep(500);
   // 목록 위 검색 조건(카테고리 ID) → 값을 넣고 검색해야 목록이 나온다
   await waitFor(`!!document.querySelector('.border-blue-600.border-2')?.querySelector('input')`);
   await ev(`(() => { const box = document.querySelector('.border-blue-600.border-2'); window.__g.setValue(box.querySelector('input'), '3'); return true; })()`);
@@ -263,6 +284,32 @@ try {
   await waitFor(`document.querySelector('.border-blue-600.border-2').innerText.includes('무선 키보드')`);
   await sleep(600);
   await shot('24-component-preview.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1100)`);
+
+  /* ── 페이지 조립(4단계): 상품 관리 묶음 → 미리 보기에서 상세로, 블록 조립 예시 */
+  await navigate('api-query');
+  await sleep(300);
+  await sample('상품 삭제');
+  await sleep(600);
+  // 1단계 예시에 없는 등록 API 는 2단계 예시(상품 등록)의 것을 쌓는다 — 등록 자리가 추천으로 채워진 모습을 찍기 위해
+  await ev(`(() => { const k = 'dev-generator:api-query:stack'; const list = JSON.parse(localStorage.getItem(k)); list.push(window.__createApi); localStorage.setItem(k, JSON.stringify(list)); return list.length; })()`);
+  await navigate('page');
+  await sleep(300);
+  await ev(`window.__g.pickSample('상품 관리')`);
+  await sleep(300);
+  await click('출력');
+  await sleep(800);
+  await shot('25-page-input.webp', `window.__g.rect([window.__g.section('화면 고르기')])`);
+  await shot('25b-page-link.webp', `window.__g.rect([window.__g.section('주소 · 제목'), window.__g.section('연결')])`);
+  await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => (b.getAttribute('title') || b.textContent).trim().startsWith('미리 보기')).click(); true`);
+  await waitFor(`!!document.querySelector('.border-blue-600.border-2')?.innerText.includes('무선 키보드')`);
+  await sleep(400);
+  await ev(`(() => { const box = document.querySelector('.border-blue-600.border-2'); const row = [...box.querySelectorAll('tr, li')].find((x) => x.innerText.includes('무선 키보드')); ([...row.querySelectorAll('button')].find((b) => b.innerText.includes('무선 키보드')) ?? row).click(); return true; })()`);
+  await waitFor(`[...document.querySelectorAll('.border-blue-600.border-2 button')].some((b) => b.textContent.trim() === '삭제')`);
+  await sleep(800);
+  await shot('27-page-preview.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1200)`);
+  await ev(`window.__g.pickSample('상품 목록 조립')`);
+  await sleep(500);
+  await shot('26-page-blocks.webp', `window.__g.rect([window.__g.section('목록 기능'), window.__g.section('꾸밈 블록')])`);
 
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');
