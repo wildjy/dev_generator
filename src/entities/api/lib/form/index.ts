@@ -29,6 +29,10 @@ export {
   argShape as formArgShape,
   gateProps as formGateProps,
   screenHookOf,
+  takesInitial,
 } from './ctx';
+export { isDirectForm } from './view';
+export { isEditApi, linkedSource, type SourcePlan, sourcePlan } from './source';
+export { isPropField, propInfos, propSamples } from './fields';
 export { type ViewParts as FormViewParts, viewParts as formViewParts } from './view';
 export { validateForm } from './validate';

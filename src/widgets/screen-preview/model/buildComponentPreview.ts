@@ -5,7 +5,7 @@
 import type * as RTK from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
-import { analyzeScreen, type ApiInput, buildSpec, defaultFormSettings, loadApiSettings, loadSavedTestValues } from '@/entities/api';
+import { analyzeScreen, type ApiInput, buildSpec, defaultFormSettings, isDirectForm, isPropField, propSamples, loadApiSettings, loadSavedTestValues } from '@/entities/api';
 import { exampleRowCount } from '@/features/api-test';
 import { type ComponentInput, type ComponentSettings, previewComponent, previewProps } from '@/features/component-codegen';
 import { generateForm } from '@/features/form-codegen';
@@ -63,19 +63,20 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
   const needsForm = !!o.input.form && (kind === 'form' || (kind === 'list' && o.input.withSearch));
   // 입력 · 검색 화면은 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다 (화면이 그 훅을 가져온다)
   const formFiles = needsForm ? generateForm(o.input.form!, defaultFormSettings(), o.level, { flavor: o.input.flavor, store: o.input.store }).files : [];
-  const serverField = kind === 'form' ? o.input.form?.fields.find((f) => f.name.trim())?.name.trim() : undefined;
+  const serverField = kind === 'form' ? o.input.form?.fields.find((f) => f.name.trim() && !isPropField(o.input.form!, f))?.name.trim() : undefined;
   const saved = loadSavedTestValues(api);
-  const props: Record<string, unknown> = previewProps(o.input, o.settings, o.level, o.variants, saved);
+  const props: Record<string, unknown> = kind === 'form' && o.input.form ? propSamples(o.input.form, saved) : previewProps(o.input, o.settings, o.level, o.variants, saved);
   // 저장값 없이 채운 props ('test' · 1) 는 검색 조건이 아니다
   const autoValues = Object.entries(props).flatMap(([k, v]) => (k === 'params' && v ? Object.keys(v) : [k])).filter((k) => !saved[k]);
   const rt = buildRuntime({
     autoValues,
-    apis: [api],
+    // 수정 화면은 지금 값을 주는 상세 조회도 목 서버에
+    apis: kind === 'form' && o.input.source ? [api, o.input.source] : [api],
     level: o.level,
     files: [...formFiles, ...o.files],
     scenario: o.scenario,
     override: o.scenario === 'validation' && kind === 'form' ? validationOverride(defaultFormSettings(), serverField) : undefined,
-    store: needsForm ? o.input.store : undefined,
+    store: needsForm && !isDirectForm(o.input.form) ? o.input.store : undefined,
     list: kind === 'list' ? { pageStart: a.pageStart, more: !!o.input.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     sharedUiPath: o.settings.sharedUiPath,
     onChange: o.onChange,

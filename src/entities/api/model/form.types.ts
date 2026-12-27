@@ -6,7 +6,7 @@ import type { ValueRules } from './shape';
 export type FormKind = 'form' | 'search';
 
 /** 입력칸 종류 */
-export type Control = 'text' | 'number' | 'textarea' | 'date' | 'select' | 'radio' | 'checkbox' | 'checks' | 'list';
+export type Control = 'text' | 'password' | 'number' | 'textarea' | 'date' | 'select' | 'radio' | 'checkbox' | 'checks' | 'list';
 
 /**
  * 값 타입 — 요청 타입의 원시 값 · 원시 값 배열.
@@ -35,6 +35,8 @@ export interface FormField {
   rules: ValueRules;
   /** 오류 문구 (비우면 규칙별 기본 문구) */
   message: string;
+  /** 입력 폼의 경로 값(상품 ID 등) — 입력칸 대신 화면이 props 로 받는다. 없으면 입력칸 (전에 저장한 입력) */
+  fromProps?: boolean;
 }
 
 /** 입력칸이 없는 본문 값 (객체 배열 · 깊은 중첩) — 예시 값 그대로 요청에 넣는다 */

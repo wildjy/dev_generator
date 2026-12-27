@@ -511,7 +511,7 @@ const TABLE = {
   click: 'cursor-pointer hover:bg-gray-50',
 };
 const CARD = 'rounded-lg border border-gray-200 bg-white p-3';
-const DL = 'grid grid-cols-[minmax(4.5rem,8rem)_1fr] gap-x-3 gap-y-1.5 text-sm';
+const DL = 'grid grid-cols-[minmax(4.5rem,6rem)_1fr] gap-x-3 gap-y-1.5 text-sm md:grid-cols-[minmax(4.5rem,8rem)_1fr]';
 const thClass = "`px-3 py-2 font-medium ${c.align === 'right' ? 'text-right' : ''}`";
 const tdClass = "`px-3 py-2 ${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.strong ? 'font-semibold text-gray-900' : 'text-gray-700'}`";
 
@@ -906,9 +906,14 @@ const DD = 'min-w-0 whitespace-pre-line break-words text-gray-900';
 /** 상세 표 — 목록 표(TABLE)와 같은 테두리 · 머리 색, 행 = 항목 | 값 */
 const DETAIL_TR = `${TABLE.tr} first:border-t-0`;
 const DETAIL_TH = 'w-28 border-0 bg-gray-50 px-3 py-2 text-left align-top text-xs font-medium text-gray-500 md:w-40';
-/** 값 칸 — 앱 전역 표 규칙(가운데 · 큰 글자)이 있어도 카드와 같은 왼쪽 · text-sm */
-const DETAIL_TD = `border-0 px-3 py-2 text-left align-top text-sm ${DD}`;
-const DETAIL_DL = (L5: boolean) => `grid grid-cols-[minmax(4.5rem,9rem)_1fr] gap-x-4 gap-y-2 text-sm${L5 ? ' md:grid-cols-[minmax(4.5rem,9rem)_1fr_minmax(4.5rem,9rem)_1fr]' : ''}`;
+/** 값 칸 — 긴 주소가 표를 옆으로 밀지 않게 어디서든 꺾는다. 앱 전역 표 규칙(가운데 · 큰 글자)이 있어도 카드와 같은 왼쪽 · text-sm */
+const DETAIL_TD = `border-0 px-3 py-2 text-left align-top text-sm ${DD} [overflow-wrap:anywhere]`;
+/** 이름 칸은 모바일에서 좁게 (값이 잘게 꺾이지 않게) */
+const DETAIL_DL = (L5: boolean) => `grid grid-cols-[minmax(4.5rem,6rem)_1fr] gap-x-4 gap-y-2 text-sm ${L5 ? 'md:grid-cols-[minmax(4.5rem,9rem)_1fr_minmax(4.5rem,9rem)_1fr]' : 'md:grid-cols-[minmax(4.5rem,9rem)_1fr]'}`;
+const DETAIL_DT = 'min-w-0 break-words text-gray-500';
+/** 넓은 항목(묶음 · 하위 목록 · 긴 글) — 모바일은 이름 아래에 값. L5 PC 는 늘 새 줄에서 시작해 이름과 값이 엇갈리지 않게 */
+const WIDE_DT = (L5: boolean) => `col-span-2 md:col-span-1${L5 ? ' md:col-start-1' : ''}`;
+const WIDE_DD = (L5: boolean) => `col-span-2 ${L5 ? 'md:col-span-3' : 'md:col-span-1'}`;
 
 function detailFiles(c: Ctx): OutputFile[] {
   const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
@@ -935,7 +940,7 @@ function detailFiles(c: Ctx): OutputFile[] {
       const lines = cellLines(c, col, 'data', k, u);
       return table
         ? [`        <tr className="${DETAIL_TR}">`, `          <th scope="row" className="${DETAIL_TH}">${jsxText(col.label)}</th>`, `          <td className="${DETAIL_TD}">`, ...ind(jsxChild(lines), 12), '          </td>', '        </tr>']
-        : [`      <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `      <dd className="${DD}">`, ...ind(jsxChild(lines), 8), '      </dd>'];
+        : [`      <dt className="${DETAIL_DT}">${jsxText(col.label)}</dt>`, `      <dd className="${DD}">`, ...ind(jsxChild(lines), 8), '      </dd>'];
     });
     const qk = [quote(s.fnName), ...call.args].join(', ');
     return [
@@ -961,9 +966,11 @@ function detailFiles(c: Ctx): OutputFile[] {
   const vfields: ViewField[] = L4 ? c.cols.map((col) => viewField(col.acc, col.plan, c.n.data, u, true)) : [];
   const arg = L4 ? 'view' : 'data';
   const argType = L4 ? c.n.view : 'Data';
+  const isWide = (col: (typeof c.cols)[number]) => c.level >= 3 && !table && (col.role === 'object' || col.role === 'list' || col.role === 'longText');
+  const anyWide = c.cols.some(isWide);
   const defs = c.cols.flatMap((col, i) => {
     const lines = L4 ? vfields[i].render(`view.${vfields[i].name}`, k, u, true) : cellLines(c, col, 'data', k, u);
-    const wide = L5 && !table && (col.role === 'object' || col.role === 'list' || col.role === 'longText');
+    const wide = isWide(col);
     const render = arrow(arg, lines);
     const docl = c.level >= 3 ? [`  // ${col.key} — ${roleDoc(col)}`] : [];
     const head = `  { key: ${quote(col.key)}, label: ${quote(col.label)}${wide ? ', wide: true' : ''}, render: `;
@@ -988,7 +995,7 @@ function detailFiles(c: Ctx): OutputFile[] {
     'interface Item {',
     '  key: string;',
     '  label: string;',
-    ...(L5 && !table ? ['  /** PC 에서 한 줄을 다 쓴다 (묶음 · 하위 목록 · 긴 글) */', '  wide?: boolean;'] : []),
+    ...(anyWide ? [`  /** 묶음 · 하위 목록 · 긴 글 — 모바일은 이름 아래에 값${L5 ? ', PC 는 한 줄을 다 쓴다' : ''} */`, '  wide?: boolean;'] : []),
     `  render: (${arg}: ${argType}) => ReactNode;`,
     '}',
     '',
@@ -1023,8 +1030,8 @@ function detailFiles(c: Ctx): OutputFile[] {
           `      <dl className="${DETAIL_DL(L5)}">`,
           '        {items.map((it) => (',
           '          <Fragment key={it.key}>',
-          '            <dt className="text-gray-500">{it.label}</dt>',
-          `            <dd className=${L5 ? `{\`${DD} \${it.wide ? 'md:col-span-3' : ''}\`}` : `"${DD}"`}>{it.render(${arg})}</dd>`,
+          `            <dt className=${anyWide ? `{\`${DETAIL_DT} \${it.wide ? '${WIDE_DT(L5)}' : ''}\`}` : `"${DETAIL_DT}"`}>{it.label}</dt>`,
+          `            <dd className=${anyWide ? `{\`${DD} \${it.wide ? '${WIDE_DD(L5)}' : ''}\`}` : `"${DD}"`}>{it.render(${arg})}</dd>`,
           '          </Fragment>',
           '        ))}',
           '      </dl>',
@@ -1160,11 +1167,14 @@ function formOnly(input: ComponentInput, settings: ComponentSettings, level: Lev
   if (!input.form) return { files: [], warnings: ['① 에서 다시 가져오세요 — 입력칸(2단계 폼 입력)이 없습니다.'] };
   const name = pascalCase(input.name) || 'Form';
   const slice = kebab(name);
-  const { file: f, ctx: fc } = formScreen(input, settings, level, variants.kit === 'tailwind' ? 'tailwind' : 'sharedui', structure, { name, slice });
+  const { file: f, ctx: fc, source } = formScreen(input, settings, level, variants.kit === 'tailwind' ? 'tailwind' : 'sharedui', structure, { name, slice });
   const files = [f];
   const index = screenPathOf(fc.rule, 'index', { f: slice, d: fc.spec.domain });
-  if (index) files.push(file(index, [`/** ${name} 공개 API */`, `export { ${name} } from '${importSpec(fc.rule, index, f.path)}';`]));
-  return { files, warnings: [] };
+  if (index) files.push(file(index, [`/** ${name} 공개 API */`, `export { ${name}${hasPropsType(f.code, `${name}Props`) ? `, type ${name}Props` : ''} } from '${importSpec(fc.rule, index, f.path)}';`]));
+  const warnings: string[] = [];
+  if (input.source && !source) warnings.push(`지금 값(${input.source.fnName})을 채우지 않았습니다 — 2단계 ③ 에서 경로 값의 "입력칸 대신 화면이 props 로 받기" 를 켜세요.`);
+  if (source?.missing.length) warnings.push(`상세 조회(${source.spec.fnName}) 응답에 없는 입력칸 ${source.missing.join(', ')} 은(는) 기본값으로 시작합니다 — 그대로 저장하면 서버의 값을 덮어쓸 수 있으니 확인하세요.`);
+  return { files, warnings };
 }
 
 /* ───────────────────────── 입구 ───────────────────────── */

@@ -19,7 +19,7 @@ await build({
   stdin: {
     contents: [
       "export { generateForm } from './features/form-codegen/lib/generate';",
-      "export { fieldInfos } from './entities/api/lib/form/fields';",
+      "export { fieldInfos, propInfos } from './entities/api/lib/form/fields';",
       "export { validateForm } from './entities/api/lib/form/validate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { FLAVORS, STORES } from './features/form-codegen/model/constants';",
@@ -38,7 +38,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { generateForm, fieldInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, mergeFormApi, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { generateForm, fieldInfos, propInfos, validateForm, FORM_SAMPLES, FLAVORS, STORES, formFromApi, mergeFormApi, defaultFormInput, defaultFormSettings, generateApi, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const apiSettings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -77,6 +77,22 @@ const fsdFails = (files, name) => {
 
 // 예시 + Swagger 예시 문서의 API (값 제약 · 선택지가 Swagger 에서 오는 경우)
 const inputs = FORM_SAMPLES.map((s) => ({ name: s.name, input: s.input() }));
+// 경로 값 → 화면 props 의 경우들: 경로만(삭제 버튼) · 경로 두 개 · 전에 저장한 입력(입력칸 그대로) · 화면 안 이름과 겹침 · 선택지
+{
+  const base = FORM_SAMPLES.find((x) => x.name.includes('상품 수정')).input().api;
+  const path = (name, type = 'number', x = {}) => ({ ...base.params[0], id: name, name, type, in: 'path', desc: name, ...x });
+  const mk = (fnName, method, url, params, bodyExample = '') => ({ ...base, fnName, method, url: `${method} https://api.example.com${url}`, params, bodyExample, schema: undefined });
+  const form = (api) => ({ ...defaultFormInput(), ...formFromApi(api) });
+  const old = form(base);
+  old.fields = old.fields.map(({ fromProps, ...f }) => f);
+  inputs.push(
+    { name: '경로 값 │ 삭제 (경로만)', input: form(mk('deleteProduct', 'DELETE', '/api/v1/products/{productId}', [path('productId')])) },
+    { name: '경로 값 │ 두 개', input: form(mk('updateOrderItem', 'PATCH', '/api/v1/orders/{orderId}/items/{itemId}', [path('orderId', 'string'), path('itemId')], '{"quantity":2}')) },
+    { name: '경로 값 │ 전에 저장한 입력', input: old },
+    { name: '경로 값 │ 화면 안 이름과 겹침', input: form(mk('updateForm', 'PUT', '/api/v1/forms/{form}', [path('form')], '{"title":"a"}')) },
+    { name: '경로 값 │ 선택지', input: form(mk('updateSetting', 'PUT', '/api/v1/settings/{kind}', [path('kind', 'string', { enum: ['MAIL', 'SMS'] })], '{"enabled":true,"memo":"a"}')) },
+  );
+}
 {
   const doc = readOpenApi(JSON.parse(readFileSync(join(root, 'scripts/fixtures/openapi-sample.json'), 'utf8')));
   const conv = doc.ops.map((op) => toApiInput(doc, op, undefined, { unwrapKey: 'data' }));
@@ -178,7 +194,12 @@ try {
 
 const { runFormRuntime } = await import('./verify-form-runtime.mjs');
 // 실행 검사: 모델 · store 코드는 구조와 무관(import 경로만 다름) — FSD 케이스로
-const rt = await runFormRuntime({ out, cases: cases.filter((c) => c.structure === 'fsd'), fieldInfos });
+const rt = await runFormRuntime({ out, cases: cases.filter((c) => c.structure === 'fsd'), fieldInfos, propInfos });
+{
+  const n = (re) => inputs.find((x) => re.test(x.name)).input;
+  const got = [/삭제/, /두 개/, /전에 저장한/, /겹침/, /상품 수정/].map((re) => `${propInfos(n(re)).map((i) => i.key).join('+') || '-'}/${fieldInfos(n(re)).filter((i) => i.f.in === 'path').length}`).join(' ');
+  if (got !== 'productId/0 orderId+itemId/0 -/1 -/1 productId/0') fails.push(`경로 값 나누기: ${got}`);
+}
 // 본문 필드와 이름이 같은 파라미터
 // - 경로: 경로 쪽 입력칸이 currentCategoryCode (생성 함수 인자와 같은 이름) · 오류 없음 — 생성 · 실행은 예시 '카테고리 코드 변경' 으로
 // - 쿼리: 이름(서버로 가는 키)을 바꿀 수 없어 이유를 알리고 막는다

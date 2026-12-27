@@ -62,6 +62,7 @@ export const STORES: { value: StoreKind; label: string }[] = [
 /** 입력칸 종류 이름 */
 export const CONTROL_OPTIONS: { value: Control; label: string }[] = [
   { value: 'text', label: '글자' },
+  { value: 'password', label: '비밀번호' },
   { value: 'number', label: '숫자' },
   { value: 'textarea', label: '여러 줄' },
   { value: 'date', label: '날짜' },

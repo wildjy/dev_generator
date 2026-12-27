@@ -18,7 +18,8 @@
 
 - 파라미터(path · query · body 행) → 입력칸. `ParamRow.rules` · `enum` 을 규칙 · 선택지로.
 - 본문 예시(스키마) 필드 → 입력칸. 원시 값 · 원시 값 배열만. 필수이고 원시 값만 가진 객체는 한 단계 펼친다(`address.city`). 나머지는 `fixed`.
-- 값 타입으로 입력칸 종류를 고른다: boolean → 체크박스, 선택지 → 선택 상자(배열은 여러 개 체크), 숫자 → 숫자, 날짜 형식 → 날짜, 긴 글(`maxLength` > 200 · description 등) → 여러 줄, 배열 → 쉼표 목록.
+- **경로 값(입력 폼)**: `fromProps` 가 켜지면(가져올 때 기본) 입력칸이 아니라 화면 props 로 받는다 (`isPropField` · `propInfos`, 생성 타입 `{Name}Ids`). L3+ 는 값이 바뀌면 `key` 로 입력을 새로 시작. 입력칸이 하나도 안 남으면(삭제) 버튼만 만들고 화면 상태 파일은 없다 (`isDirectForm`). 삭제 · 취소는 확인 창을 거친다. 수정 API 의 폼 훅은 `initial`(처음 값)을 받고(`takesInitial`), 저장하면 비우지 않고 저장한 값을 새 기준으로 삼는다 — 조회해서 넘기는 화면은 3단계가 만든다.
+- 값 타입으로 입력칸 종류를 고른다: boolean → 체크박스, 선택지 → 선택 상자(배열은 여러 개 체크), 숫자 → 숫자, 비밀번호 이름(`password` · `newPassword` · `pwd` …) · `format: password` → 비밀번호, 날짜 형식 → 날짜, 긴 글(`maxLength` > 200 · description 등) → 여러 줄, 배열 → 쉼표 목록.
 - `kind` 는 API 용도(`purpose`)로, `name` 은 함수명으로 (검색은 Get · Search 등을 떼고 `…Search`).
 
 ### 1단계 변경 맞추기 (`entities/api/lib/form/fromApi.ts` `mergeFormApi`)
@@ -44,7 +45,7 @@
 |---|---|
 | `model/{camel}.form.ts` | 입력칸 값 `Values`(입력칸 그대로 — 숫자도 문자열) · 기본값 · 검증한 값 `Data` · 검증(`parse{Name}Form` 또는 zod 스키마) · 요청 값 변환 `to{Name}Args` |
 | `model/use{Name}Form.ts` | 폼 훅. 입력 폼은 1단계 변경 훅을 부르고 `{ onSuccess }`, 검색은 `{ initial, onSearch, onReset }` 로 조건만 넘긴다 |
-| 화면 상태 파일 | `use{Name}Screen()` — 검색: `applied · selectedKey · apply · reset · select`, 입력: `isOpen · savedCount · open · close · saved` (방식이 달라도 같은 모양) |
+| 화면 상태 파일 | `use{Name}Screen()` — 검색: `applied · selectedKey · apply · reset · select`, 입력: `isOpen · savedCount · open · close · saved` (방식이 달라도 같은 모양). 로그인 API 는 만들지 않음 |
 | `ui/{Name}View.tsx` | `'use client'` 화면 예시. 검색 결과는 조건이 정해진 뒤에만 그리는 `{Name}Result` 가 1단계 조회 훅을 부르고, 응답 값을 빠짐없이 카드로 그린다 (공통 `entities/api` `responseView` — 요약 객체 · 중첩 배열 · 목록 행마다 카드, 모양을 모르면 JSON). 조건 없는 목록은 행마다 값 전부 + 고르기 버튼. 입력칸은 모두 제목 줄 · 입력 줄(`h-9`) · 에러 줄 — 검색 폼은 칸 묶음 `items-start` + 버튼 아래 줄이라 에러 문구가 생겨도 다른 칸이 어긋나지 않는다 |
 
 화면 상태 파일: `slice` → `{camel}.slice.ts` + `use{Name}Screen.ts` + `app/store.ts`(`makeStore` · 타입 훅) / `rtkQuery` → slice + 화면 훅(`useIsFetching` · `useIsMutating`) / `zustand` → `{camel}.store.ts` / `context` → `{camel}.context.tsx`(Provider) / `query` → `use{Name}Screen.ts`.
@@ -109,7 +110,7 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 | L2 분리 | 모델 · 폼 훅 · 화면 상태 · 화면으로 분리, 1단계 훅 사용 |
 | L3 팀 표준 | 필드 JSDoc, 선택지 상수(`as const`), 값 → 입력칸(`to{Name}FormValues`), 바깥 조건이 바뀌면 입력칸도 맞춤. `query` 방식 검색은 URL 쿼리(`to{Name}Query` · `from{Name}Query`, Next.js `useRouter` · `usePathname` · `useSearchParams` + Suspense) |
 | L4 타입 안전 | 서버 검증 오류 → 입력칸 오류(`read{Name}ServerErrors`, 응답 `{ errors: [{ field, message }] }` — 키 이름은 설정), `isDirty`, 제출 중 · 변경 없음 막기 |
-| L5 고급 | 저장 안 하고 나가면 경고(`beforeunload`), 작성 중 값 · 마지막 검색 조건을 sessionStorage 에 보관 · 복원 |
+| L5 고급 | 저장 안 하고 나가면 경고(`beforeunload`), 작성 중 값 · 마지막 검색 조건을 sessionStorage 에 보관 · 복원 (비밀번호 칸은 뺌, 경로 값을 props 로 받으면 항목마다 따로 — `draft:{camel}:{id}`) |
 
 ## 검증 규칙 → 코드
 

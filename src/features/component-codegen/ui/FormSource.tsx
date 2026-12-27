@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CONTROL_OPTIONS, FLAVORS, type FormInput, STORES } from '@/entities/api';
+import { type ApiInput, CONTROL_OPTIONS, FLAVORS, type FormInput, isEditApi, isPropField, linkedSource, STORES } from '@/entities/api';
 import { Field, Notice, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import type { ComponentInput } from '../model/types';
 import { FormStepLink } from './FormStepLink';
@@ -10,6 +10,7 @@ import { FormStepLink } from './FormStepLink';
  */
 export function FormSource({
   value: v,
+  stack,
   set,
   saved,
   canSearch,
@@ -17,6 +18,8 @@ export function FormSource({
   onReload,
 }: {
   value: ComponentInput;
+  /** 1단계에 쌓인 API — 수정 화면의 지금 값을 줄 상세 조회를 찾는다 */
+  stack: ApiInput[];
   set: <K extends keyof ComponentInput>(k: K, val: ComponentInput[K]) => void;
   /** 입력칸이 2단계에 저장된 입력에서 왔는지 */
   saved: boolean;
@@ -31,6 +34,8 @@ export function FormSource({
   const form: FormInput | null = v.form;
   const isList = canSearch !== null;
   const on = !isList || v.withSearch;
+  /** 수정 API — 지금 값을 채울 상세 조회 (고른 것, 없으면 쌓인 것 중 이어지는 것) */
+  const source = v.source ?? (v.api ? linkedSource(v.api, stack) : null);
   const fields = (form?.fields ?? []).filter((f) => f.name.trim());
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-grayBlue-100 p-3">
@@ -70,10 +75,19 @@ export function FormSource({
             {fields.map((f) => (
               <span key={f.id} className="rounded border border-grayBlue-100 bg-grayBlue-50/40 px-2 py-0.5 text-2xs">
                 {f.label || f.name}
-                {f.required && ' *'} <span className="text-gray-500">· {CONTROL_OPTIONS.find((o) => o.value === f.control)?.label ?? f.control}</span>
+                {f.required && ' *'} <span className="text-gray-500">· {isPropField(form, f) ? '화면 props' : (CONTROL_OPTIONS.find((o) => o.value === f.control)?.label ?? f.control)}</span>
               </span>
             ))}
           </div>
+          {!isList && v.api && isEditApi(v.api) && (
+            <div className="flex flex-col gap-1">
+              <label className="flex items-center gap-2 text-sm">
+                <Toggle size="sm" checked={!!v.source} disabled={!source} onChange={(e) => set('source', e.target.checked ? source : null)} aria-label="지금 값을 채워서 열기" />
+                지금 값을 채워서 열기 {source && <span className="break-all font-mono text-2xs text-gray-500">{source.fnName}</span>}
+              </label>
+              {!source && <span className="text-2xs text-gray-500">같은 주소의 상세 조회(GET) API 를 1단계에 함께 쌓으면 켤 수 있습니다. 지금은 빈 입력으로 시작합니다.</span>}
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field label="폼 방식 (2단계와 같게)">
               <SelectBox name="component-flavor" value={v.flavor} options={FLAVORS} onChange={(x) => set('flavor', x)} />

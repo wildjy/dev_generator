@@ -11,7 +11,8 @@ import type { FlavorKind, FormInput, FormSettings, StoreKind } from '../../model
 import type { Level, Variants } from '@/shared/lib/generator';
 import { FLAVORS, STORES, UI_KITS } from '../../model/form.defaults';
 import type { UsageFlavor } from '../viewKit';
-import { fieldInfos, type FieldInfo } from './fields';
+import { fieldInfos, type FieldInfo, propInfos } from './fields';
+import { isEditApi } from './source';
 
 export interface Names {
   /** CreateProduct · ProductsSearch */
@@ -27,6 +28,8 @@ export interface Names {
   defaults: string;
   parse: string;
   schema: string;
+  /** UpdateProductIds — 화면 props 로 받는 경로 값 */
+  ids: string;
   args: string;
   toArgs: string;
   toValues: string;
@@ -56,6 +59,10 @@ export interface Ctx {
   gate: string;
   n: Names;
   fields: FieldInfo[];
+  /** 입력칸 대신 화면 props 로 받는 경로 값 (상품 ID 등) */
+  ids: FieldInfo[];
+  /** 입력칸이 하나도 없는 입력 폼 (경로 값만 있는 삭제 등) — 폼 값 · 검증 없이 버튼만 */
+  bare: boolean;
   /** 폴더 구조 (1단계 API 연동의 구조를 따른다) */
   rule: StructureRule;
   /** 1단계 훅(입력 폼 = 변경 훅, 검색 = 조회 훅) · L1 API 함수를 from 파일에서 가져올 import 경로 */
@@ -87,6 +94,7 @@ export function makeNames(base0: string): Names {
     defaults: `${lowerFirst(form)}Defaults`,
     parse: `parse${form}`,
     schema: `${lowerFirst(form)}Schema`,
+    ids: `${base}Ids`,
     args: `${base}Args`,
     toArgs: `to${base}Args`,
     toValues: `to${form}Values`,
@@ -134,6 +142,8 @@ export function makeCtx(input: FormInput, settings: FormSettings, level: Level, 
     gate: input.kind === 'search' ? spec.enabledBy : '',
     n,
     fields: fieldInfos(input),
+    ids: propInfos(input),
+    bare: input.kind === 'form' && fieldInfos(input).length === 0,
     rule,
     slug,
     hookFrom: (from) => (flat ? fill(input.kind === 'search' ? settings.queriesImportPath : settings.mutationsImportPath) : importSpec(rule, from, hookFile)),
@@ -185,6 +195,9 @@ export interface ArgShape {
   /** L4+ 처럼 본문 필드를 펼쳐 넣는다 */
   flatBody: boolean;
 }
+
+/** 처음 값(initial)을 받을 수 있는 폼 — 경로 값으로 한 항목을 고치는 화면 */
+export const takesInitial = (c: Ctx) => c.ids.length > 0 && !c.bare && isEditApi(c.input.api!);
 
 export function argShape(c: Ctx): ArgShape {
   const s = c.spec;

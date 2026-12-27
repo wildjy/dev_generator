@@ -94,11 +94,32 @@ export function cellExpr(obj: string, f: Field): string {
 }
 
 
-/** 목록 응답: 응답 자체가 배열이거나, items · content 같은 배열 필드를 가진 객체 */
-export function listOf(root: Shape | undefined): { field?: Field; item: Shape } | undefined {
+/** 페이지로 나뉜 목록이라는 표시 (total · count 는 주문 합계 · 품목 수일 수도 있어 뺀다) */
+const PAGED = /^(totalCount|totalElements|totalItems|totalPages?|pageCount|lastPage|page|pageNo|pageNum|pageNumber|pageIndex|currentPage|size|pageSize|limit|perPage|hasNext|hasNextPage|hasMore|hasPrevious|last|isLast|nextCursor|cursor|nextToken|nextPageToken|nextKey|lastId|pageable|pagination|pageInfo|paging)$/;
+/** 화면에 그릴 내용이 아닌 값 — 처리 결과 · 추적 · 주소 */
+const NOT_CONTENT = /code|message|msg|result|success|error|timestamp|path|links?$|sort|^(status|total|count|meta)$|^(request|trace|correlation|transaction|tx|session|next|prev|last|first|page|cursor)/i;
+
+/**
+ * 목록을 품은 상세인지 — { orderId, ordererName, address, items: [] } 는 주문 상세지 품목 목록이 아니다.
+ * 자기 식별자(id, 또는 xxxId · xxxNo 와 다른 내용)가 있거나 내용 글자 · 묶음이 둘 이상이면 상세. 페이지 표시가 있으면 늘 목록.
+ */
+function isEntity(root: Extract<Shape, { kind: 'object' }>): boolean {
+  // 글자 값은 커서만 페이지 표시로 본다 (상품의 size: 'L' 같은 값과 구분)
+  const paged = (f: Field) => { const s = unwrap(f.shape).shape; return PAGED.test(f.key) && (/cursor|token|key|lastId/i.test(f.key) || !(s.kind === 'prim' && s.t === 'string')); };
+  if (root.fields.some(paged)) return false;
+  const prim = (f: Field) => unwrap(f.shape).shape.kind === 'prim';
+  if (root.fields.some((f) => f.key === 'id' && prim(f))) return true;
+  const content = root.fields.filter((f) => !NOT_CONTENT.test(f.key) && f.shape.kind !== 'array');
+  const isId = (f: Field) => /[a-z](Id|No)$/.test(f.key) && prim(f);
+  if (content.some(isId)) return content.some((f) => !isId(f));
+  return content.filter((f) => { const s = unwrap(f.shape).shape; return s.kind === 'object' || (s.kind === 'prim' && s.t === 'string'); }).length >= 2;
+}
+
+/** 목록 응답: 응답 자체가 배열이거나, items · content 같은 배열 필드를 가진 객체. paged = 무한 스크롤로 설정한 API (상세일 수 없음) */
+export function listOf(root: Shape | undefined, paged = false): { field?: Field; item: Shape } | undefined {
   if (!root) return undefined;
   if (root.kind === 'array') return { item: root.item };
-  if (root.kind !== 'object') return undefined;
+  if (root.kind !== 'object' || (!paged && isEntity(root))) return undefined;
   const arr = (f: Field) => f.shape.kind === 'array';
   // items · content 같은 목록 필드, 또는 배열 하나 + 나머지가 페이지 정보(숫자 · 참거짓)뿐인 객체만 목록으로 본다 (상세 안의 options 배열은 목록이 아님).
   // Swagger 에 required 를 안 적는 문서가 흔해 선택 필드도 본다 (필수가 먼저). 자기 id 가 있는 객체(장바구니 { id, products[], total } 등)는 상세.
@@ -147,10 +168,11 @@ export const titleAttr = (f: Field) => (descOf(f) ? ` title="${descOf(f)}"` : ''
  * 카드 안 항목 : 값 줄 — 두 방식(tailwind · sharedui)이 같이 쓴다.
  * 표처럼 열이 늘어나 가로로 넘치지 않고, 값이 많아도 JSON 을 읽듯 아래로 이어진다. 긴 값은 줄바꿈.
  * (나중에 UI 컴포넌트 · 페이지 조립 단계가 실사용 화면을 만들 때 이 카드 모양을 그대로 쓴다)
+ * narrow = 표 칸 · 카드 안쪽 묶음 — 모바일은 폭이 좁아 값이 한 글자씩 꺾이므로 항목 이름 아래에 값을 놓는다.
  */
-export function cardFields(fields: Field[], obj: string): string[] {
+export function cardFields(fields: Field[], obj: string, narrow = false): string[] {
   return [
-    '<dl className="grid grid-cols-[minmax(3.5rem,7rem)_1fr] gap-x-3 gap-y-1.5 text-sm md:grid-cols-[minmax(4.5rem,9rem)_1fr] md:gap-x-4">',
+    `<dl className="grid ${narrow ? 'grid-cols-1' : 'grid-cols-[minmax(3.5rem,7rem)_1fr]'} gap-x-3 gap-y-1.5 text-sm md:grid-cols-[minmax(4.5rem,9rem)_1fr] md:gap-x-4">`,
     ...fields.flatMap((f) => [`  <dt className="break-words text-gray-500"${titleAttr(f)}>${th(f)}</dt>`, `  <dd className="min-w-0 break-words text-gray-900">{${cellExpr(obj, f)}}</dd>`]),
     '</dl>',
   ];
@@ -170,7 +192,7 @@ const indexVar = (v: string) => v.replace(/^item/, 'index');
 /** 객체의 필드 전부 — 단순 값은 항목 · 값 목록으로 한데, 중첩 객체 · 객체 배열은 필드 이름 제목 아래에 */
 export function objectBlock(fields: Field[], obj: string, depth: number): string[] {
   const simple = fields.filter((f) => isSimple(f.shape));
-  const out = simple.length ? cardFields(simple, obj) : [];
+  const out = simple.length ? cardFields(simple, obj, depth >= 2) : [];
   for (const f of fields.filter((x) => !isSimple(x.shape))) {
     const v = prop(obj, f.key);
     const u = unwrap(f.shape);

@@ -140,7 +140,7 @@ function infiniteView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom
   const args: Arg[] =
     s.level >= 4 ? [...(t ? [{ name: 'params', type: t, optional: false }] : []), ...enabledExtra(s)] : positionalArgs(s, enabledExtra(s)).filter((a) => a.name !== page);
   const root = s.respModel?.root;
-  const list = listOf(root);
+  const list = listOf(root, true);
   const pageRows = list ? rowsOf('page', list.field) : '';
   // 모든 페이지의 항목을 이어 카드 · 줄 목록으로 (응답 값을 빠짐없이)
   const id = list ? idOf(list.item) : undefined;

@@ -24,6 +24,8 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   Select: { from: 'Input/Select', named: false },
   Radio: { from: 'Input/Radio', named: true },
   CheckBox: { from: 'Input/CheckBox', named: true },
+  // 삭제 확인 창
+  LayerPopup: { from: 'LayerPopup/LayerPopup', named: false },
 };
 
 

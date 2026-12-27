@@ -6,9 +6,9 @@
 //   2) L4 뷰모델 실행 — 빈 값 · 0 · 모르는 코드 (실제 함수를 불러 결과 확인)
 //   node scripts/verify-component.mjs [--print]   (npm run verify 가 함께 실행)
 import { build } from 'esbuild';
-import { execSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,7 +24,7 @@ await build({
       "export { validateComponent } from './features/component-codegen/lib/validate';",
       "export { COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS } from './features/component-codegen/model/samples';",
       "export { componentFromApi, hasSearchFields, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
-      "export { analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
+      "export { analyzeScreen, linkedSource, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
       "export { generateForm } from './features/form-codegen/lib/generate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { API_SAMPLES } from './features/api-codegen/model/samples';",
@@ -33,6 +33,7 @@ await build({
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
       "export { listBody } from './features/api-test/lib/listMock';",
       "export { growBody, exampleRowCount } from './features/api-test/lib/growRows';",
+      "export { controlFor } from './entities/api/lib/form/fromApi';",
       "export { filterRules, describeRules } from './features/api-test/lib/filterRows';",
       "export { createEnv } from './features/api-test/model/env';",
       "export { buildSpec, defaultApiSettings, SHARED_UI_PARTS } from './entities/api';",
@@ -208,6 +209,51 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
   mk('sortOnly', `/g${q('sort')}`, [P('sort', { required: true })], { sort: { param: 'sort', options: opts('x', "it's") } });
   mk('requiredPaging', `/h${q('keyword', 'sort', 'page', 'size')}`, [P('keyword'), P('sort', { required: true, enum: ['x', 'y'] }), P('page', { type: 'number', required: true }), P('size', { type: 'number', required: true })], {});
 }
+/* 수정 화면의 지금 값 · 확인 창의 경우의 수 — 경로 이름이 다름 · 주소 앞부분만 같음 · 이름 바꾼 경로 · 타입 다름 · 비어 있을 수 있는 값 · 응답에 없는 값 */
+const sourceCases = {};
+{
+  const A = COMPONENT_SAMPLE_APIS;
+  const P = (name, type = 'number', o = {}) => ({ id: `s-${name}`, name, type, in: 'path', required: true, desc: name, ...o });
+  const url = (m, u) => `${m} https://api.example.com/api/v1${u}`;
+  const get = (fnName, u, params, body, o = {}) => ({ ...A.getProduct, fnName, typeName: `${fnName[0].toUpperCase()}${fnName.slice(1)}Data`, url: url('GET', u), params, unwrapKey: '', schema: undefined, responseExample: JSON.stringify(body), ...o });
+  const put = (fnName, u, params, body, method = 'PUT') => ({ ...A.updateProduct, fnName, typeName: `${fnName[0].toUpperCase()}${fnName.slice(1)}Done`, method, url: url(method, u), params, bodyExample: body ? JSON.stringify(body) : '' });
+  const add = (name, api, stack, patch) => {
+    const input = { ...defaultComponentInput(), ...componentFromApi(api, stack) };
+    if (patch) input.form = { ...input.form, fields: input.form.fields.map((f) => (patch[f.name] ? { ...f, ...patch[f.name] } : f)) };
+    sourceCases[name] = input;
+    inputs.push({ name: `수정 │ ${name}`, input, stack });
+  };
+  const full = { name: 'a', price: 1, onSale: true, tags: ['x'], codes: [1], releaseDate: '2026-12-24', address: { city: 'b', zip: 'c' }, password: 'p', memo: 'm' };
+  const shape = (o) => ({ kind: 'object', fields: o });
+  const prim = (t) => ({ kind: 'prim', t });
+  const F = (key, sh, optional = false) => ({ key, shape: sh, optional });
+  const orNull = (sh) => ({ kind: 'union', options: [sh, { kind: 'null' }] });
+  const got = { ...full, releaseDate: '2026-12-24T09:00:00' };
+  delete got.password;
+  delete got.memo;
+  const maybe = shape([F('name', orNull(prim('string'))), F('price', prim('number'), true), F('onSale', orNull(prim('boolean'))), F('tags', orNull({ kind: 'array', item: prim('string') })), F('codes', { kind: 'array', item: prim('number') }, true), F('releaseDate', prim('string'), true), F('address', orNull(shape([F('city', prim('string')), F('zip', orNull(prim('string')))])))]);
+  const checks = { tags: { control: 'checks', options: 'x, y' }, releaseDate: { control: 'date' } };
+  add('모든 값 모양', put('updateFull', '/things/{thingId}', [P('thingId')], full), [get('getFull', '/things/{thingId}', [P('thingId')], got)], checks);
+  add('비어 있을 수 있는 응답', put('updateMaybe', '/things/{thingId}', [P('thingId')], full), [get('getMaybe', '/things/{thingId}', [P('thingId')], got, { schema: { response: { shape: maybe, example: JSON.stringify(got) } } })], checks);
+  add('경로 이름이 다름', put('updateNote', '/notes/{id}', [P('id')], { title: 'a' }), [get('getNote', '/notes/{noteId}', [P('noteId')], { noteId: 1, title: 'a' })]);
+  add('경로 타입이 다름', put('updateDoc', '/docs/{docId}', [P('docId', 'string')], { title: 'a' }), [get('getDoc', '/docs/{docId}', [P('docId')], { docId: 1, title: 'a' })]);
+  add('앞부분만 같은 주소', put('updatePrice', '/things/{thingId}/price', [P('thingId')], { price: 1 }, 'PATCH'), [get('getThing', '/things/{thingId}', [P('thingId')], { price: 1, name: 'a' })]);
+  add('이름 바꾼 경로', put('updateCode', '/codes/{code}', [P('code', 'string')], { code: 'A', label: 'a' }), [get('getCode', '/codes/{code}', [P('code', 'string')], { code: 'A', label: 'a' })]);
+  add('경로 두 개', put('updateLine', '/orders/{orderId}/lines/{lineId}', [P('orderId', 'string'), P('lineId')], { quantity: 1 }), [get('getLine', '/orders/{orderId}/lines/{lineId}', [P('orderId', 'string'), P('lineId')], { quantity: 1 })]);
+  add('POST 수정', put('updateByPost', '/things/{thingId}', [P('thingId')], { name: 'a' }, 'POST'), [get('getForPost', '/things/{thingId}', [P('thingId')], { name: 'a', price: 1 })]);
+  add('짝 없음: 목록 응답', put('updateA', '/a/{id}', [P('id')], { name: 'a' }), [get('getA', '/a/{id}', [P('id')], [{ name: 'a' }])]);
+  add('짝 없음: 겹치는 값이 없음', put('updateB', '/b/{id}', [P('id')], { name: 'a' }), [get('getB', '/b/{id}', [P('id')], { total: 1 })]);
+  add('짝 없음: 필수 쿼리', put('updateC', '/c/{id}', [P('id')], { name: 'a' }), [get('getC', '/c/{id}?lang={lang}', [P('id'), P('lang', 'string', { in: 'query' })], { name: 'a' })]);
+  add('짝 없음: 등록', put('createD', '/d/{id}/reviews', [P('id')], { name: 'a' }, 'POST'), [get('getD', '/d/{id}', [P('id')], { name: 'a' })]);
+  add('확인 창: 주문 취소', { ...put('cancelOrder', '/orders/{orderId}/cancel', [P('orderId', 'string')], null, 'POST'), description: '주문 취소 — 배송 전만' }, []);
+  add('확인 창 없음: 공개', { ...put('publishThing', '/things/{thingId}/publish', [P('thingId')], null, 'POST'), description: '상품 공개' }, []);
+}
+/** 상세 조회 응답에 없는 입력칸이 있는 입력 → 경고에 적힐 이름 */
+const MISSING_FIELDS = [
+  [/PUT · 변경 │ 상품 전체 수정/, 'categoryId'],
+  [/필수 · 상태 변경 \(enum body/, '변경 사유'],
+  [/^수정 │ (모든 값 모양|비어 있을 수 있는 응답)$/, 'password, memo'],
+];
 for (const it of inputs) {
   const errs = validateComponent(it.input);
   if (errs.length) fails.push(`${it.name}: 입력 검증 실패 — ${errs.join(' / ')}`);
@@ -287,7 +333,7 @@ for (const rule of STRUCTURES) {
     // 2단계 폼 훅을 쓰는 화면 — 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다
     const needsForm = kind === 'form' || it.input.withSearch;
     // 1단계: 이 API (+ 이어지는 상세 API — 행 누르기 타입 확인용)
-    const apis = [it.input.api, ...((it.stack ?? []).filter((a) => it.input.detail && a.fnName === it.input.detail.fnName && a !== it.input.api))];
+    const apis = [it.input.api, ...(it.input.source ? [it.input.source] : []), ...((it.stack ?? []).filter((a) => it.input.detail && a.fnName === it.input.detail.fnName && a !== it.input.api))];
     for (const level of [1, 2, 3, 4, 5]) {
       const api = generateApiStack(apis, st, level);
       const base = rule.id === 'fsd' ? KITS.flatMap((kit) => (one ? ['table'] : SHAPES).map((shape) => ({ kit, shape }))) : [{ kit: KITS[level % 2], shape: one ? 'table' : SHAPES[(level >> 1) % 2] }];
@@ -300,7 +346,13 @@ for (const rule of STRUCTURES) {
         const form = needsForm ? generateForm(input.form, defaultFormSettings(), level, { flavor: v.flavor, store: v.store }, rule.id) : { files: [] };
         const name = `${rule.id} │ ${it.name} / L${level} / ${v.kit}${one ? '' : ` / ${v.shape}`}${needsForm ? ` / ${v.flavor}${level > 1 ? ` · ${v.store}` : ''}` : ''}`;
         if (!res.files.length) fails.push(`${name}: 파일이 없음 — ${res.warnings.join(' / ')}`);
-        if (res.warnings.length) fails.push(`${name}: 경고 — ${res.warnings.join(' / ')}`);
+        // 응답에 없는 입력칸 경고는 정해 둔 입력에서만 · 거기서는 꼭 나와야 한다. 그 밖의 경고는 실패
+        const missingWarn = res.warnings.filter((w) => w.startsWith('상세 조회('));
+        const others = res.warnings.filter((w) => !missingWarn.includes(w));
+        if (others.length) fails.push(`${name}: 경고 — ${others.join(' / ')}`);
+        const wantMissing = MISSING_FIELDS.find(([re]) => re.test(it.name))?.[1] ?? null;
+        const gotMissing = missingWarn[0]?.match(/입력칸 (.+?) 은\(는\)/)?.[1] ?? null;
+        if (gotMissing !== wantMissing) fails.push(`${name}: 응답에 없는 입력칸 경고 ${gotMissing} (기대 ${wantMissing})`);
         const paths = new Set([...api.files, ...form.files].map((f) => f.path));
         for (const f of res.files) if (paths.has(f.path)) fails.push(`${name}: 1 · 2단계 파일과 경로가 겹침 — ${f.path}`);
         if (rule.id === 'fsd') fails.push(...fsdFails(res.files, name));
@@ -313,8 +365,11 @@ for (const rule of STRUCTURES) {
   }
 }
 writeFileSync(join(out, 'index.txt'), cases.map((c) => `${c.dir}  ←  ${c.name}`).join('\n'));
-write(
-  join(out, 'tsconfig.json'),
+// 조합이 많아 한 번에 검사하면 메모리가 모자란다 — 케이스 폴더를 나눠 동시에 (빠지는 폴더가 없게 목록으로 넣는다)
+const PARTS = 4;
+const parts = Array.from({ length: PARTS }, (_, k) => cases.filter((_, i) => i % PARTS === k).map((c) => `${relative(out, c.dir).replace(/\\/g, '/')}/**/*`));
+parts.forEach((include, k) => write(
+  join(out, `tsconfig.${k}.json`),
   JSON.stringify(
     {
       compilerOptions: {
@@ -334,20 +389,21 @@ write(
           'next/link': [join(root, 'src/shared/lib/next-link.tsx')],
         },
       },
-      include: ['cases/**/*', 'stubs/*.d.ts'],
+      include: [...include, 'cases/shared/**/*', 'stubs/*.d.ts'],
     },
     null,
     2,
   ),
-);
+));
 console.log(`   · UI 컴포넌트: 입력 ${inputs.length}개(입력 화면 ${inputs.filter((i) => analyzeScreen(i.input.api).kind === 'form').length} · 검색 조건 ${inputs.filter((i) => i.input.withSearch).length}) × 레벨 · UI 키트 · 목록 모양(· 폼 방식 · 화면 상태) × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
-try {
-  execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
-  console.log('   ✔ UI 컴포넌트 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · React Query · sharedUI 타입).');
-} catch {
+const codes = await Promise.all(
+  parts.map((_, k) => new Promise((done) => spawn(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(out, `tsconfig.${k}.json`)], { stdio: 'inherit' }).on('close', (code) => done(code ?? 1)).on('error', () => done(1)))),
+);
+if (codes.some((c) => c !== 0)) {
   console.error(`   ✘ UI 컴포넌트 생성 코드에 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
   process.exit(1);
 }
+console.log('   ✔ UI 컴포넌트 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · React Query · sharedUI 타입).');
 
 /* ───────── 2) L4 뷰모델 실행 ───────── */
 let checks = 0;
@@ -442,7 +498,10 @@ let checks = 0;
     const tb = pick('table');
     const cd = pick('cards');
     // 바깥 틀만 본다 — 묶음 값은 칸 안에서 작은 dl 로 그리므로 표 쪽에도 dl 이 있을 수 있다
-    const outerDl = /<dl className="grid grid-cols-\[minmax\(4\.5rem,9rem\)_1fr\] gap-x-4 gap-y-2/;
+    const outerDl = /<dl className="grid grid-cols-\[minmax\(4\.5rem,6rem\)_1fr\] gap-x-4 gap-y-2/;
+    has(`상세 L${level}: 표 값 칸은 긴 주소도 꺾임`, tb.includes('[overflow-wrap:anywhere]'));
+    // 넓은 항목은 이름 · 값이 함께 자리를 잡아야 한다 (L5 두 칸에서 값만 넓히면 뒤 항목의 짝이 밀림)
+    if (level >= 3) has(`상세 L${level}: 넓은 항목은 모바일에서 이름 아래 값${level === 5 ? ' · PC 는 새 줄에서 시작' : ''}`, (cd.match(/wide: true/g) ?? []).length === 3 && /<dt className=.*'col-span-2 md:col-span-1/.test(cd) && /<dd className=.*'col-span-2 md:col-span-/.test(cd) && /<dt .*md:col-start-1/.test(cd) === (level === 5));
     has(`상세 L${level}: 표는 <table> · 행 머리 th, 카드는 테두리 상자 · dl`, /<table/.test(tb) && /<th scope="row"/.test(tb) && !outerDl.test(tb) && /<div className="rounded-lg border border-gray-200 bg-white p-3">/.test(cd) && outerDl.test(cd) && !/<th scope="row"/.test(cd));
   }
   // 선택(optional) id — 행 key 는 비면 순번, 상세로 넘길 값은 있을 때만, 재귀 필드는 JSON 글자 ([object Object] 아님)
@@ -635,6 +694,68 @@ let checks = 0;
   has('정렬: 필드와 방향을 따로 받는 API', two.items.map((x) => x.id).join() === '1,2,3' && (await call(g(['sortBy', 'order']), null, 'order=asc&sortBy=price')).items[0].id === 3);
   const none = await call(review, null, 'cursor=', { more: true });
   has('더 보기: 조건이 없으면 3건씩', none.items.length === 3);
+  // 목록인지 상세인지 — 목록을 품은 상세(주문 상세 · 장바구니)는 상세, 페이지 정보 · 처리 결과만 곁들인 것은 목록
+  const rowsEx = [{ productId: 1, productName: '키보드', price: 1000 }];
+  for (const [name, want, body, o] of [
+    ['주문 상세 (식별자 + 내용 + items)', 'detail', { orderId: 'O-1', ordererName: '홍길동', items: rowsEx }],
+    ['주문 상세 (식별자가 …No)', 'detail', { orderNo: 'O-1', totalPrice: 1000, items: rowsEx }],
+    ['장바구니 { id, items, total }', 'detail', { id: 1, items: rowsEx, total: 1000 }],
+    ['식별자 없는 상세 (글자 · 묶음 둘 이상)', 'detail', { ordererName: '홍길동', address: { city: '서울' }, items: rowsEx }],
+    ['배열', 'list', rowsEx],
+    ['{ items, totalCount }', 'list', { items: rowsEx, totalCount: 1 }],
+    ['{ items } 하나', 'list', { items: rowsEx }],
+    ['처리 결과를 곁들인 목록', 'list', { code: 'OK', message: '정상', timestamp: '2026-12-20', traceId: 'a', items: rowsEx }],
+    ['Spring 페이지', 'list', { content: rowsEx, pageable: { pageNumber: 0 }, totalElements: 1, totalPages: 1, last: true, sort: { sorted: true } }],
+    ['커서 목록', 'list', { items: rowsEx, nextCursor: 'c1', hasNext: true }],
+    ['소속 식별자가 붙은 페이지 목록', 'list', { shopId: 3, shopName: '예시 상점', items: rowsEx, totalCount: 1, page: 1 }],
+    ['소속 식별자만 붙은 목록', 'list', { shopId: 3, items: rowsEx }],
+    ['공통 코드 묶음', 'list', { groupCode: 'ORDER_STATUS', items: rowsEx }],
+    ['무한 스크롤로 설정한 API', 'list', { shopId: 3, shopName: '예시 상점', items: rowsEx }, { infinite: 'page', infiniteParam: 'page', params: [{ id: 'p', name: 'page', type: 'number', in: 'query', required: false, desc: '' }] }],
+  ]) {
+    const api = { ...COMPONENT_SAMPLE_APIS.getProduct, unwrapKey: '', schema: undefined, params: [], url: 'GET https://api.example.com/api/v1/x', responseExample: JSON.stringify(body), ...o };
+    const k = analyzeScreen(api, [api]).kind;
+    has(`화면 종류: ${name} → ${want} (${k})`, k === want);
+  }
+  for (const c of of(/상세 │ 주문 상세/)) has(`${c.name}: 주문자 · 배송 정보 · 주문 상품이 모두 나옴`, ['ordererName', 'delivery', 'items', 'totalPrice'].every((k) => c.files.some((f) => new RegExp(`\\b${k}\\b`).test(f.code))));
+
+  for (const c of of(/상세 │ 주문 상세/)) { const v = c.files.map((f) => f.code).join('\n'); if (/<dl className="grid /.test(v) && /\.productName/.test(v)) has(`${c.name}: 안쪽 묶음은 모바일에서 한 줄에 하나`, /grid grid-cols-1 gap-x-3/.test(v)); }
+
+  // 수정 화면의 지금 값
+  const src = (n) => sourceCases[n].source?.fnName ?? null;
+  const srcGot = Object.keys(sourceCases).filter((n) => !/확인 창/.test(n)).map((n) => `${n}=${src(n)}`);
+  has(`수정 화면이 읽는 상세 조회 (${srcGot.join(' · ')})`, srcGot.every((x) => (/짝 없음/.test(x) ? /=null$/.test(x) : !/=null$/.test(x))));
+  const edit = (n, level = 3) => cases.filter((c) => c.structure === 'fsd' && c.level === level && c.name.includes(`수정 │ ${n}`)).map((c) => main(c));
+  const editHas = (n, level, ...want) => { const v = edit(n, level); has(`수정 │ ${n} L${level}: ${want.map(String).join(' ')}`, v.length > 0 && v.every((code) => want.every((w) => (w instanceof RegExp ? w.test(code) : code.includes(w))))); };
+  editHas('모든 값 모양', 3, 'name: data.name,', 'price: String(data.price),', 'onSale: data.onSale,', 'tags: data.tags.map(String),', "codes: data.codes.join(', '),", 'releaseDate: data.releaseDate.slice(0, 10),', 'city: data.address.city,', "password: '',", "memo: '',", 'key={thingId}');
+  editHas('비어 있을 수 있는 응답', 3, "name: data.name ?? '',", "price: data.price == null ? '' : String(data.price),", 'onSale: data.onSale ?? false,', 'tags: (data.tags ?? []).map(String),', "releaseDate: data.releaseDate?.slice(0, 10) ?? '',", "city: data.address?.city ?? '',");
+  editHas('경로 이름이 다름', 3, '} = useNote(id);');
+  editHas('경로 이름이 다름', 4, '} = useNote({ noteId: id });');
+  editHas('경로 타입이 다름', 3, '} = useDoc(Number(docId));');
+  editHas('이름 바꾼 경로', 3, '} = useCode(currentCode);');
+  editHas('확인 창: 주문 취소', 3, 'alertdialog', "'주문 취소'", '진행할까요?');
+  has('확인 창 없음: 공개 버튼', edit('확인 창 없음: 공개').every((v) => !/alertdialog/.test(v) && /'상품 공개'/.test(v)));
+  for (const c of of(/입력 │ 상품 삭제/)) has(`${c.name}: 확인 창을 거쳐 보냄 · 취소가 먼저`, /alertdialog/.test(main(c)) && !/onSubmit/.test(main(c)) && main(c).indexOf('취소') < main(c).indexOf("'삭제'") && (c.kit === 'sharedui') === /<LayerPopup/.test(main(c)));
+  {
+    const r = generateComponent(sourceCases['모든 값 모양'], settings, 3, { kit: 'sharedui' }, 'fsd');
+    has('응답에 없는 입력칸 경고', r.warnings.some((w) => w.includes('getFull') && w.includes('password') && w.includes('memo') && !w.includes('price')));
+  }
+
+  // 비밀번호 — 가림 · 자동 완성 · 보관하지 않음 · 공백 유지, 로그인 화면은 바로 폼
+  for (const c of of(/입력 │ 로그인 \(비밀번호/)) {
+    const v = main(c);
+    has(`${c.name}: 비밀번호 가림 · 저장된 비밀번호 채우기`, /type="password" autoComplete="current-password"/.test(v) && (v.match(/type="password"/g) ?? []).length === 1);
+    has(`${c.name}: 바로 폼 · 로그인 버튼 · onSuccess`, !/입력 열기|savedCount/.test(v) && /'로그인'/.test(v) && /onSuccess\?: \(\) => void/.test(v) && !/import \{[^}]*Screen/.test(v));
+  }
+  const loginIn = COMPONENT_SAMPLES.find((s) => /입력 │ 로그인/.test(s.name)).input();
+  for (const flavor of FLAVORS.map((f) => f.value)) {
+    for (const level of [1, 2, 3, 4, 5]) {
+      const code = generateForm(loginIn.form, defaultFormSettings(), level, { flavor, store: 'slice' }, 'fsd').files.map((f) => f.code).join('\n');
+      if (level === 5) has(`로그인 L5 ${flavor}: 비밀번호를 보관하지 않음`, /SECRET_KEYS = \['password'\]/.test(code) && !/setItem\(STORAGE_KEY, JSON\.stringify/.test(code));
+      has(`로그인 L${level} ${flavor}: 비밀번호 공백을 자르지 않음`, !/password[^\n]*trim\(\)/.test(code) && /loginId[^\n]*trim\(\)/.test(code));
+    }
+  }
+  const pwName = (n) => m.controlFor('string', n, [], {}) === 'password';
+  has('비밀번호 이름', ['password', 'newPassword', 'passwordConfirm', 'user_password', 'pwd', 'userPwd', 'currentPassword'].every(pwName) && !['passwordHint', 'passwordUpdatedAt', 'name', 'keyword'].some(pwName) && m.controlFor('string', 'x', [], { format: 'password' }) === 'password');
   has('본보기 행이 없으면 늘릴 수 없음', m.exampleRowCount(spec, '{"code":200,"message":"OK","data":{"totalCount":0,"items":[]}}') === 0);
 }
 

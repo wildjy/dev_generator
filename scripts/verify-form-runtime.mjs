@@ -3,6 +3,7 @@
 //   통과: 올바른 값 → 요청 값 타입(숫자 · 배열 · 선택지) · 비운 선택 필드는 undefined(null)
 //   변환: toArgs 에 모든 값이 들어가는지 · toValues · URL 쿼리 왕복 · 서버 오류 → 입력칸 오류 · store 동작
 import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -98,7 +99,10 @@ async function load(out, entry, tag) {
   return import(pathToFileURL(file).href);
 }
 
-export async function runFormRuntime({ out, cases, fieldInfos }) {
+/** 화면 props 로 받는 경로 값의 예 */
+const idValue = (i) => (i.opts.length ? i.opts[0] : i.isNum ? 987 : 'id-987');
+
+export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
   const failures = [];
   let checks = 0;
   const ok = (cond, msg) => {
@@ -125,6 +129,24 @@ export async function runFormRuntime({ out, cases, fieldInfos }) {
     const readServer = pick(/^read\w+ServerErrors$/);
     const infos = fieldInfos(c.input);
     const tag = c.name;
+    // 경로 값은 입력칸이 아니라 화면 props 로 — 화면 · 폼 훅 · 요청 값까지 이어지고, 임시 보관은 항목마다 따로
+    const props = propInfos(c.input);
+    const ids = Object.fromEntries(props.map((i) => [i.key, idValue(i)]));
+    if (props.length) {
+      const read = (re) => readFileSync(join(c.dir, c.files.find((f) => re.test(f))), 'utf8');
+      const view = read(/View\.tsx$/);
+      const hook = read(/Form\.ts$/);
+      for (const i of props) {
+        ok(new RegExp(`^  ${i.key}: `, 'm').test(view) && !new RegExp(`(setField\\(|register\\()'${i.key}'`).test(view), `${tag}: ${i.key} 가 화면 props 가 아님`);
+        if (c.level >= 5 && infos.length) ok(hook.includes(`:\${ids.${i.key}}`) && !/\bSTORAGE_KEY\b/.test(hook), `${tag}: 임시 보관이 ${i.key} 마다 나뉘지 않음`);
+      }
+      if (c.level >= 3 && infos.length) ok(/Inner key=\{/.test(view), `${tag}: 항목이 바뀌어도 쓰던 입력이 남음`);
+    }
+    if (!infos.length && c.input.kind === 'form') {
+      ok(toArgs && !defaults && Object.keys(ids).every((k) => leaves(toArgs(ids)).includes(JSON.stringify(ids[k]))), `${tag}: 입력칸 없는 화면의 요청 값이 다름`);
+      ok(!c.files.some((f) => /Screen\.ts$|\.slice\.ts$|\.store\.ts$|\.context\.tsx$/.test(f)), `${tag}: 입력칸이 없는데 화면 상태를 만듦`);
+      continue;
+    }
     /** 검증 → { ok, data } | { ok:false, errors: {키: 문구} } (두 방식 공통 모양) */
     const parse =
       c.flavor === 'rhf'
@@ -177,8 +199,9 @@ export async function runFormRuntime({ out, cases, fieldInfos }) {
     }
 
     // 5) 요청 값 — 검증한 값이 모두 들어간다
-    const args = toArgs(r1.data);
+    const args = props.length ? toArgs(r1.data, ids) : toArgs(r1.data);
     const all = new Set(leaves(args));
+    for (const i of props) ok(all.has(JSON.stringify(ids[i.key])), `${tag}: 요청 값에 props ${i.key} 가 없음 — ${JSON.stringify(args)}`);
     for (const i of infos) {
       const val = getAt(r1.data, i.path);
       ok(all.has(JSON.stringify(val)), `${tag}: 요청 값에 ${i.key}(${JSON.stringify(val)}) 가 없음 — ${JSON.stringify(args)}`);

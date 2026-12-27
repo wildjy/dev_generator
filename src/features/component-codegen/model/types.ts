@@ -27,6 +27,8 @@ export interface ComponentInput {
    * 변경 API = 입력 화면, 조회 API = 목록 위 검색 조건. 쓰지 않으면 null
    */
   form: FormInput | null;
+  /** 수정 화면 — 지금 값을 채울 상세 조회 API (함께 쌓인 것 중에서). 없으면 빈 입력으로 시작 */
+  source?: ApiInput | null;
   /** 목록 위에 검색 조건 (조회 API 이고 2단계 검색 조건에 입력칸이 있을 때) */
   withSearch: boolean;
   /** 목록 위 탭 — 고른 값을 이 파라미터로 보낸다 (선택 파라미터면 맨 앞에 "전체"). 없으면 null (예전 저장값은 비어 있음) */

@@ -1,4 +1,4 @@
-import { type ApiInput, analyzeScreen, type ControlHint, isPagingParam, apiItemKey, defaultFormInput, FLAVORS, formBaseName, formFromApi, type FormInput, mergeFormApi, pascalCase, singular, STORES } from '@/entities/api';
+import { type ApiInput, analyzeScreen, type ControlHint, isPagingParam, apiItemKey, linkedSource, defaultFormInput, FLAVORS, formBaseName, formFromApi, type FormInput, mergeFormApi, pascalCase, singular, STORES } from '@/entities/api';
 import type { ComponentInput, ComponentSettings, ControlPlan } from './types';
 
 export const defaultComponentInput = (): ComponentInput => ({
@@ -10,6 +10,7 @@ export const defaultComponentInput = (): ComponentInput => ({
   linkDetail: true,
   pageSize: 20,
   form: null,
+  source: null,
   withSearch: false,
   tabs: null,
   sort: null,
@@ -69,6 +70,7 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     columns: a.columns,
     detail: a.detail ?? null,
     form,
+    source: a.kind === 'form' ? linkedSource(api, stack) : null,
     withSearch: a.kind === 'list' && hasSearchFields(api, form, [sort?.param]),
     tabs: null,
     sort,

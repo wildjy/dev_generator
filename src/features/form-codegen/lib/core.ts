@@ -24,5 +24,6 @@ export {
   formArgShape as argShape,
   formGateProps as gateProps,
   screenHookOf,
+  takesInitial,
   formViewParts as viewParts,
 } from '@/entities/api';

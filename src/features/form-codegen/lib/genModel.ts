@@ -93,7 +93,8 @@ function stateField(c: Ctx, i: FieldInfo): { lines: string[]; expr: string } {
     return { lines, expr: i.optional ? `${t} === '' ? ${emptyVal(i)} : ${x}${cast}` : `${x}${cast}` };
   }
   const x = `${i.local}Value`;
-  lines.push(`const ${x} = ${v}.trim();`);
+  // 비밀번호는 앞뒤 공백도 값이다
+  lines.push(`const ${x} = ${v}${i.f.control === 'password' ? '' : '.trim()'};`);
   if (r.minLength !== undefined && r.minLength > 1) conds.push([`${x}.length < ${r.minLength}`, i.msg.minLength]);
   if (r.maxLength !== undefined) conds.push([`${x}.length > ${r.maxLength}`, i.msg.maxLength]);
   if (r.pattern) conds.push([`!${patternRe(r.pattern)}.test(${x})`, i.msg.pattern]);
@@ -128,7 +129,8 @@ function zodField(c: Ctx, i: FieldInfo): string {
   const r = i.f.rules;
   const m = (s: string) => q(s);
   const empty = emptyVal(i);
-  const optWrap = (inner: string, src = `z.string().trim()`) =>
+  const text = i.f.control === 'password' ? 'z.string()' : 'z.string().trim()';
+  const optWrap = (inner: string, src = text) =>
     i.optional ? `${src}.transform((s) => (s === '' ? ${empty} : s)).pipe(${inner}.${i.f.nullable ? 'nullable' : 'optional'}())` : `${src}.min(1, ${m(i.msg.required)})${inner === 'z.string()' ? '' : `.pipe(${inner})`}`;
   if (i.f.type === 'boolean') return 'z.boolean()';
   if (i.isArr) {
@@ -175,7 +177,7 @@ function zodField(c: Ctx, i: FieldInfo): string {
   if (i.opts.length) str = `z.enum(${optsExpr(c, i)}, { message: ${m(i.msg.option)} })`;
   if (!i.optional && !i.opts.length) {
     // 필수 문자열: 비었는지 먼저, 그다음 규칙
-    return `z.string().trim().min(1, ${m(i.msg.required)})${str.slice('z.string()'.length)}`;
+    return `${text}.min(1, ${m(i.msg.required)})${str.slice('z.string()'.length)}`;
   }
   return optWrap(str);
 }
@@ -220,26 +222,28 @@ function bodyLiteral(c: Ctx, indent: string): string[] {
 export function argsLines(c: Ctx): string[] {
   const sh = argShape(c);
   const byName = new Map(c.fields.map((i) => [i.key, i]));
-  const param = (name: string) => (byName.has(name) ? at('d', [name]) : 'undefined /* 입력칸 없음 */');
+  const ids = new Set(c.ids.map((i) => i.key));
+  const param = (name: string) => (ids.has(name) ? at('ids', [name]) : byName.has(name) ? at('d', [name]) : 'undefined /* 입력칸 없음 */');
   const head = [`/** 1단계 ${c.level === 1 ? '함수' : '훅'}(${c.level === 1 ? c.spec.fnName : c.spec.hookName})가 받는 값 — 그 타입에서 꺼낸다 (레벨 · 인자 모양이 바뀌어도 맞음) */`, `export type ${c.n.args} = ${argsTypeExpr(c)};`, ''];
   // L2~3 조회 훅은 enabled 조건 인자도 위치 인자 — 화면이 props 로 받은 값을 함께 넘긴다
   const gate = sh.items.find((it) => it.from === 'gate');
-  const fn = `export function ${c.n.toArgs}(d: ${c.n.data}${gate ? `, ${gate.name}: string` : ''}): ${c.n.args} {`;
+  const fn = `export function ${c.n.toArgs}(${[...(c.bare ? [] : [`d: ${c.n.data}`]), ...(gate ? [`${gate.name}: string`] : []), ...(ids.size ? [`ids: ${c.n.ids}`] : [])].join(', ')}): ${c.n.args} {`;
+  const src = c.bare ? '화면이 넘긴 값' : `검증한 값${ids.size ? ' + 화면이 넘긴 값' : ''}`;
   if (sh.mode === 'tuple') {
     const items = sh.items.flatMap((it) =>
       it.from === 'body' ? ['{', ...bodyLiteral(c, '      '), '    },'] : it.from === 'gate' ? [`${it.name}, // enabled 조건 — 비어 있으면 요청하지 않음`] : [`${param(it.name)},`],
     );
-    return [...head, `/** 검증한 값${gate ? ` + ${gate.name}` : ''} → 요청 인자 */`, fn, '  return [', ...items.map((l) => (l.startsWith(' ') ? l : `    ${l}`)), '  ];', '}'];
+    return [...head, `/** ${src}${gate ? ` + ${gate.name}` : ''} → 요청 인자 */`, fn, '  return [', ...items.map((l) => (l.startsWith(' ') ? l : `    ${l}`)), '  ];', '}'];
   }
   if (sh.mode === 'single') {
     const it = sh.items[0];
     const val = it.from === 'body' ? ['{', ...bodyLiteral(c, '    '), '  };'] : [`${param(it.name)};`];
-    return [...head, `/** 검증한 값 → 요청 값 (${it.name}) */`, fn, `  return ${val[0]}`, ...val.slice(1), '}'];
+    return [...head, `/** ${src} → 요청 값 (${it.name}) */`, fn, `  return ${val[0]}`, ...val.slice(1), '}'];
   }
   const keys = sh.items.flatMap((it) => (it.from === 'body' ? ['body: {', ...bodyLiteral(c, '      '), '    },'] : [`${propKey(it.name)}: ${param(it.name)},`]));
   // L4+ 는 본문 필드를 펼쳐 넣는다 (body 행은 이미 위 인자에 있다)
   const flat = sh.flatBody && c.spec.bodyMode === 'exampleFields' ? bodyLiteral(c, '    ') : [];
-  return [...head, `/** 검증한 값 → 요청 값 */`, fn, '  return {', ...keys.map((l) => (l.startsWith(' ') ? l : `    ${l}`)), ...flat, '  };', '}'];
+  return [...head, `/** ${src} → 요청 값 */`, fn, '  return {', ...keys.map((l) => (l.startsWith(' ') ? l : `    ${l}`)), ...flat, '  };', '}'];
 }
 
 /* ───────────── L3: 값 → 입력칸 · URL 쿼리 ───────────── */
@@ -330,11 +334,12 @@ export function modelBody(c: Ctx): string[] {
   const out: string[] = [];
   const add = (lines: string[]) => out.push(...lines, '');
   if (c.level >= 3 && optionConsts(c).length) add(optionConsts(c).slice(0, -1));
-  add(c.flavor === 'rhf' ? rhfSchema(c) : [...stateTypes(c), '', ...stateParse(c)]);
+  if (!c.bare) add(c.flavor === 'rhf' ? rhfSchema(c) : [...stateTypes(c), '', ...stateParse(c)]);
+  if (c.ids.length) add([`/** 화면이 props 로 받는 값 — 어느 항목인지 (사용자가 입력하지 않는다) */`, `export interface ${c.n.ids} {`, ...c.ids.flatMap((i) => [`  /** ${i.label} */`, `  ${i.key}: ${i.dataTs};`]), '}']);
   add(argsLines(c));
   if (c.level >= 3 && c.kind === 'search') add(toValuesLines(c));
   if (c.level >= 3 && c.kind === 'search' && c.store === 'query') add(queryLines(c));
-  if (c.level >= 4 && c.kind === 'form') add(serverErrorLines(c));
+  if (c.level >= 4 && c.kind === 'form' && !c.bare) add(serverErrorLines(c));
   while (out.length && out[out.length - 1] === '') out.pop();
   return out;
 }
@@ -342,7 +347,7 @@ export function modelBody(c: Ctx): string[] {
 /** 모델 파일이 쓰는 import (1단계 훅 · 함수 타입, zod) */
 export function modelImports(c: Ctx): string[] {
   return [
-    ...(c.flavor === 'rhf' ? ["import { z } from 'zod';"] : []),
+    ...(c.flavor === 'rhf' && !c.bare ? ["import { z } from 'zod';"] : []),
     ...(c.level === 1 ? [] : [`import type { ${c.spec.hookName} } from '${c.hookFrom(c.files.model)}';`]),
   ];
 }

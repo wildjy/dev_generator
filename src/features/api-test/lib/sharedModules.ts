@@ -11,6 +11,7 @@ import * as SharedRadio from '@/shared/ui/sharedUI/Input/Radio';
 import * as SharedSelect from '@/shared/ui/sharedUI/Input/Select';
 import * as SharedTextArea from '@/shared/ui/sharedUI/Input/TextArea';
 import * as SharedTextInput from '@/shared/ui/sharedUI/Input/TextInput';
+import * as SharedLayerPopup from '@/shared/ui/sharedUI/LayerPopup/LayerPopup';
 import * as SharedLoading from '@/shared/ui/sharedUI/Loading';
 import * as SharedNoData from '@/shared/ui/sharedUI/NoData';
 import * as SharedPagination from '@/shared/ui/sharedUI/Pagination/Pagination';
@@ -25,6 +26,7 @@ const MODULES: Record<string, unknown> = {
   'Input/Select': SharedSelect,
   'Input/TextArea': SharedTextArea,
   'Input/TextInput': SharedTextInput,
+  'LayerPopup/LayerPopup': SharedLayerPopup,
   Loading: SharedLoading,
   NoData: SharedNoData,
   'Pagination/Pagination': SharedPagination,

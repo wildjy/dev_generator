@@ -2,7 +2,8 @@
  * 폼 화면 — 폼 훅 · 화면 상태 훅을 쓰는 컴포넌트.
  * 2단계 상태 · 폼은 최소 마크업(Tailwind) 화면 예시를, 3단계 UI 컴포넌트는 같은 구조를 sharedUI 부품으로 만든다 (kit).
  */
-import { at, type FieldInfo, isIdent } from './fields';
+import type { FormInput } from '../../model/form.types';
+import { at, fieldInfos, type FieldInfo, isIdent } from './fields';
 import { ind, jsxText, responseView } from '../respView';
 import { FILE_VIEW, fileViewDecl, type UsageFlavor } from '../viewKit';
 import { type Ctx, gateProps } from './ctx';
@@ -11,6 +12,22 @@ import { CONTROL_HEIGHT, CONTROL_MIN_HEIGHT } from '@/shared/ui/sharedUI/common/
 const q = (s: string) => `'${s.replace(/'/g, "\\'")}'`;
 /** JSX 속성 값 */
 const attr = (s: string) => JSON.stringify(s);
+/** 로그인 — 화면 자체가 폼이라 열기 버튼 · 저장 횟수 없이 그리고, 성공한 뒤 할 일(화면 이동)을 props 로 받는다 */
+export const isLoginApi = (api: { fnName: string; purpose: string } | null | undefined) => api?.purpose === 'mutation' && /^(login|signin)/i.test(api.fnName);
+const isLogin = (c: Ctx) => isLoginApi(c.input.api);
+/** 열고 닫을 것이 없는 화면 (로그인 · 입력칸 없는 삭제 버튼) — 화면 상태를 만들지 않고 성공 뒤 할 일을 props 로 받는다 */
+export const isDirectForm = (input: FormInput | null | undefined) => !!input && input.kind === 'form' && (isLoginApi(input.api) || !fieldInfos(input).length);
+/** 되돌리기 어려운 버튼 — 확인 창을 거친다 */
+const needsConfirm = (c: Ctx) => c.bare && (c.spec.method === 'DELETE' || /^(delete|remove|cancel|withdraw|revoke|terminate)/i.test(c.spec.fnName));
+/** 설명의 첫 부분 (주문 취소 — 배송 전만 가능 → 주문 취소) */
+const shortDesc = (c: Ctx) => c.input.description.split(/ — |\n|\(/)[0].trim();
+/** 제출 버튼 글자 — 입력칸 없는 버튼은 "등록" 이 맞지 않으므로 설명으로 (주문 취소) */
+function submitLabel(c: Ctx): string {
+  if (isLogin(c)) return '로그인';
+  const d = shortDesc(c);
+  if (c.bare && c.spec.method !== 'DELETE') return d && d.length <= 12 && !/['"\\{}<>]/.test(d) ? d : '실행';
+  return SUBMIT[c.spec.method] ?? '저장';
+}
 const SUBMIT: Record<string, string> = { POST: '등록', PUT: '저장', PATCH: '저장', DELETE: '삭제' };
 /** 입력칸 · 선택 상자 · 버튼 높이를 h-9 로 맞춰 한 줄에 놓일 때 어긋나지 않게 한다 (여러 줄 입력은 py-2) */
 const INPUT = 'h-9 rounded border border-gray-300 px-3';
@@ -57,7 +74,9 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
   const errLine = `  {${err} && <span role="alert" className="text-xs text-red-600">{${err}}</span>}`;
   const opts = i.opts.map(String);
   const control = (i.f.control === 'select' || i.f.control === 'radio' || i.f.control === 'checks') && !opts.length ? (i.isArr ? 'list' : 'text') : i.f.control;
-  if (ui.kit === 'sharedui') return sharedField(ui, { control, label, title: i.label, inRow, rhf, key, v, reg, set, errLine, opts });
+  // 비밀번호 관리자가 저장된 값을 채울지(로그인 · 현재 비밀번호) 새로 만들지(가입 · 변경) 구분
+  const secret = ` autoComplete="${isLogin(c) || /current|old/i.test(key) ? 'current' : 'new'}-password"`;
+  if (ui.kit === 'sharedui') return sharedField(ui, { control, secret, label, title: i.label, inRow, rhf, key, v, reg, set, errLine, opts });
   // 가로 배치(검색)는 다른 칸처럼 제목 줄 + 입력 줄, 세로 배치(입력 폼)는 체크박스 옆에 글자
   if (control === 'checkbox' && inRow)
     return [
@@ -97,8 +116,8 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
     ];
   else if (control === 'textarea') input = [`  <textarea rows={3} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} className="${TEXTAREA}" />`];
   else {
-    const type = control === 'date' ? 'date' : control === 'number' ? 'number' : 'text';
-    const ph = control === 'list' ? ` placeholder="쉼표로 구분"` : '';
+    const type = control === 'date' ? 'date' : control === 'number' ? 'number' : control === 'password' ? 'password' : 'text';
+    const ph = control === 'list' ? ` placeholder="쉼표로 구분"` : control === 'password' ? secret : '';
     input = [`  <input type="${type}"${ph} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} className="${INPUT}" />`];
   }
   return [`<label className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</label>`];
@@ -111,7 +130,7 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
  */
 function sharedField(
   ui: Ui,
-  o: { control: string; label: string; title: string; inRow: boolean; rhf: boolean; key: string; v: string; reg: string; set: (val: string) => string; errLine: string; opts: string[] },
+  o: { control: string; secret: string; label: string; title: string; inRow: boolean; rhf: boolean; key: string; v: string; reg: string; set: (val: string) => string; errLine: string; opts: string[] },
 ): string[] {
   const { control, rhf, key, v, reg, set, errLine, opts } = o;
   const use = (...names: string[]) => names.forEach((n) => ui.used.add(n));
@@ -140,8 +159,8 @@ function sharedField(
     return field([`  <TextArea rows={3} aria-label=${attr(o.title)} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} />`]);
   }
   use('TextInput');
-  const type = control === 'date' ? 'date' : control === 'number' ? 'number' : 'text';
-  const ph = control === 'list' ? ` placeholder="쉼표로 구분"` : '';
+  const type = control === 'date' ? 'date' : control === 'number' ? 'number' : control === 'password' ? 'password' : 'text';
+  const ph = control === 'list' ? ` placeholder="쉼표로 구분"` : control === 'password' ? o.secret : '';
   return field([`  <TextInput size="sm" type="${type}"${ph} aria-label=${attr(o.title)} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} />`]);
 }
 
@@ -155,6 +174,8 @@ export interface ViewParts {
 }
 
 export interface ViewOptions {
+  /** 지금 값을 조회해 채우고 연다 (수정 화면) — 조회 줄 · 불러오는 중 / 오류 줄 · 입력칸 값 줄. 화면 상태(열기 · 저장 횟수) 없이 바로 폼 */
+  source?: { query: string; guards: string[]; initial: string[] };
   /** 화면 부품 (기본 tailwind = 2단계 화면 예시) */
   kit?: UsageFlavor;
   /** 컴포넌트 이름 (기본 {이름}View) */
@@ -168,7 +189,7 @@ export interface ViewOptions {
   /** 조건을 넣기 전에도 결과를 그린다 — result 가 비어 있는 조건(null)도 받을 때 */
   always?: boolean;
   /** 화면이 더 받는 선택 props (행 누르기 등) — 결과에 넘기는 것은 result 가 한다 */
-  props?: { name: string; type: string; doc: string }[];
+  props?: { name: string; type: string; doc: string; required?: boolean }[];
 }
 
 /** 검색 결과 — 1단계 조회 훅 (L1 은 useQuery + API 함수) */
@@ -209,7 +230,7 @@ function withProps(c: Ctx, gp: ReturnType<typeof gateProps>, extra: NonNullable<
   if (!extra.length) return gp;
   const type = `${c.n.view}Props`;
   const names = [...(c.gate ? [c.gate] : []), ...extra.map((p) => p.name)];
-  const lines = extra.flatMap((p) => [`  /** ${p.doc} */`, `  ${p.name}?: ${p.type};`]);
+  const lines = extra.flatMap((p) => [`  /** ${p.doc} */`, `  ${p.name}${p.required ? '' : '?'}: ${p.type};`]);
   const at = gp.decl.lastIndexOf('}');
   return {
     decl: at < 0 ? [`export interface ${type} {`, ...lines, '}', ''] : [...gp.decl.slice(0, at), ...lines, ...gp.decl.slice(at)],
@@ -218,7 +239,82 @@ function withProps(c: Ctx, gp: ReturnType<typeof gateProps>, extra: NonNullable<
   };
 }
 
-export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): ViewParts {
+/** 버튼 → 확인 창 → 보내기. 오류는 창 안에 보이고, 보내는 중에는 닫히지 않는다 */
+function confirmView(c: Ctx, ui: Ui, o: { inner: string; exp: string; sig: string; label: string }): string[] {
+  const { label } = o;
+  const title = shortDesc(c) || label;
+  const which = c.ids.map((i) => `${jsxText(i.label)} {${i.key}}`).join(' · ');
+  const body = [
+    `<h2 className="text-lg font-semibold">${jsxText(title)}</h2>`,
+    `<p className="mt-2 break-all text-sm text-gray-700">${which ? `${which} — ` : ''}${c.spec.method === 'DELETE' ? '삭제할까요?' : '진행할까요?'}</p>`,
+    `{error && <p role="alert" className="mt-2 text-sm text-red-600">{error.message}</p>}`,
+    `<div className="mt-5 flex justify-end gap-2">`,
+    // 첫 버튼(취소)에 초점이 간다 — Enter 를 잘못 눌러도 지워지지 않게
+    ...ind([...button(ui, '취소', { onClick: 'close' }), ...button(ui, `{isPending ? '처리 중…' : '${label}'}`, { onClick: '() => submit()', primary: true, disabled: 'isPending' })], 2),
+    `</div>`,
+  ];
+  const popup =
+    ui.kit === 'sharedui'
+      ? (ui.used.add('LayerPopup'), [`<LayerPopup isOpen OpenEvent={close} close={false} role="alertdialog" aria-modal="true" aria-label=${attr(title)} addClass="w-[90vw] md:w-[400px] md:px-6 md:py-6 md:pt-6">`, ...ind(body, 2), `</LayerPopup>`])
+      : [
+          `<dialog`,
+          `  ref={(el) => {`,
+          `    if (el && !el.open) el.showModal();`,
+          `  }}`,
+          `  role="alertdialog"`,
+          `  aria-label=${attr(title)}`,
+          `  // Esc — 보내는 중에는 닫지 않는다`,
+          `  onCancel={(e) => {`,
+          `    e.preventDefault();`,
+          `    close();`,
+          `  }}`,
+          `  className="m-auto w-[90vw] rounded-lg bg-white p-6 text-gray-900 backdrop:bg-black/60 md:w-[400px]"`,
+          `>`,
+          ...ind(body, 2),
+          `</dialog>`,
+        ];
+  return [
+    `/** ${c.input.description || label} — ${label} 버튼 → 확인 창 → 보내기 */`,
+    `${o.exp}function ${o.inner}(${o.sig}) {`,
+    `  const [confirming, setConfirming] = useState(false);`,
+    `  const { submit, reset, isPending, error } = ${c.n.hook}({`,
+    ...c.ids.map((i) => `    ${i.key},`),
+    `    onSuccess: () => {`,
+    `      setConfirming(false);`,
+    `      onSuccess?.();`,
+    `    },`,
+    `  });`,
+    `  const open = () => {`,
+    `    reset(); // 앞에서 난 오류를 지우고 연다`,
+    `    setConfirming(true);`,
+    `  };`,
+    `  const close = () => {`,
+    `    if (!isPending) setConfirming(false);`,
+    `  };`,
+    '',
+    `  return (`,
+    `    <>`,
+    ...ind(button(ui, label, { onClick: 'open' }), 6),
+    `      {confirming && (`,
+    ...ind(popup, 8),
+    `      )}`,
+    `    </>`,
+    `  );`,
+    `}`,
+  ];
+}
+
+export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {}): ViewParts {
+  const login = isLogin(c);
+  const source = opts.source;
+  const direct = isDirectForm(c.input) || !!source;
+  const provider = direct ? undefined : screenProvider;
+  // 다른 항목으로 바뀌면 쓰던 입력을 버리고 새로 그린다 (앞 상품에 쓰던 값이 다음 상품에 저장되지 않게)
+  const keyed = (c.level >= 3 || !!source) && c.ids.length > 0 && !c.bare;
+  const own: NonNullable<ViewOptions['props']> = [
+    ...c.ids.map((i) => ({ name: i.key, type: i.dataTs, doc: `${i.label}${keyed || c.bare ? '' : ' — 다른 항목으로 바꿀 때는 key 도 함께 바꾼다 (쓰던 입력이 남지 않게)'}`, required: true })),
+    ...(direct ? [{ name: 'onSuccess', type: '() => void', doc: login ? '로그인한 뒤 할 일 (화면 이동 등)' : '끝난 뒤 할 일 (목록으로 이동 등)' }] : []),
+  ];
   const n = c.n;
   const ui: Ui = { kit: opts.kit ?? 'tailwind', used: new Set() };
   const shared = ui.kit === 'sharedui';
@@ -229,18 +325,39 @@ export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): Vi
   const fields = c.fields.filter((i) => !skip.has(i.key)).flatMap((i) => fieldJsx(c, i, ui));
   const react: string[] = [];
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
-  const inner = provider || wrapSuspense ? `${view}Inner` : view;
-  const gp = withProps(c, gateProps(c), opts.props ?? []);
+  const inner = provider || wrapSuspense || keyed ? `${view}Inner` : view;
+  const gp = withProps(c, gateProps(c), [...own, ...(opts.props ?? [])]);
+  const keyAttr = keyed ? ` key={${c.ids.length > 1 ? `\`${c.ids.map((i) => `\${${i.key}}`).join('/')}\`` : c.ids[0].key}}` : '';
   const props = gp.decl.length && view !== n.view ? { ...gp, decl: gp.decl.map((l) => l.replace(`${n.view}Props`, `${view}Props`)), sig: gp.sig.replace(`${n.view}Props`, `${view}Props`) } : gp;
   const out: string[] = [...props.decl];
+  if (keyed && !provider)
+    out.push(
+      `/** 화면 — ${source ? '지금 값을 조회해 입력칸을 채운다. ' : ''}${c.ids.map((i) => i.key).join(' · ')} 이(가) 바뀌면 입력을 새로 시작한다 */`,
+      `export function ${view}(${props.sig}) {`,
+      ...(source
+        ? [
+            source.query,
+            // 뒤에서 다시 조회하다 실패해도 쓰던 폼은 지우지 않는다 (data 가 있으면 그대로)
+            ...source.guards,
+            '',
+            '  // 응답 → 입력칸 값 (숫자도 글자로). 폼은 처음 한 번만 읽는다',
+            `  const initial: ${n.values} = {`,
+            ...source.initial,
+            '  };',
+            `  return <${inner}${keyAttr}${props.pass} initial={initial} />;`,
+          ]
+        : [`  return <${inner}${keyAttr}${props.pass} />;`]),
+      `}`,
+      '',
+    );
   if (provider || wrapSuspense) {
     if (wrapSuspense) react.push('Suspense');
     out.push(
-      `/** 화면 — ${provider ? `${provider} 로 화면 상태를 감싼다` : 'useSearchParams 를 쓰므로 Suspense 경계 안에서 그린다 (Next.js)'} */`,
+      `/** 화면 — ${provider ? `${provider} 로 화면 상태를 감싼다${keyed ? `. ${c.ids.map((i) => i.key).join(' · ')} 이(가) 바뀌면 입력을 새로 시작한다` : ''}` : 'useSearchParams 를 쓰므로 Suspense 경계 안에서 그린다 (Next.js)'} */`,
       `export function ${view}(${props.sig}) {`,
       `  return (`,
       provider ? `    <${provider}>` : `    <Suspense fallback={null}>`,
-      `      <${inner}${props.pass} />`,
+      `      <${inner}${keyAttr}${props.pass} />`,
       provider ? `    </${provider}>` : `    </Suspense>`,
       `  );`,
       `}`,
@@ -290,18 +407,27 @@ export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): Vi
     );
     return { body: out, react, shared: ui.used };
   }
-  const dirty = c.level >= 4 ? ', isDirty' : '';
-  const formOut = rhf ? `{ form, submit, isPending, error${dirty} }` : `{ values, errors, setField, submit, isPending, error${dirty} }`;
-  const label = SUBMIT[c.spec.method] ?? '저장';
+  const dirtyGate = c.level >= 4 && !c.bare;
+  const dirty = dirtyGate ? ', isDirty' : '';
+  const formOut = c.bare ? '{ submit, isPending, error }' : rhf ? `{ form, submit, isPending, error${dirty} }` : `{ values, errors, setField, submit, isPending, error${dirty} }`;
+  const confirm = needsConfirm(c);
+  const args = [...c.ids.map((i) => i.key), ...(source ? ['initial'] : []), ...(direct ? ['onSuccess'] : L1 ? [] : ['onSuccess: screen.saved'])];
+  const hookArg = args.length ? `{ ${args.join(', ')} }` : '';
+  const label = submitLabel(c);
+  if (confirm) {
+    react.push('useState');
+    out.push(...confirmView(c, ui, { inner, exp, sig: props.sig, label }));
+    return { body: out, react, shared: ui.used };
+  }
   const formJsx = [
     `<form onSubmit={submit} noValidate className="flex flex-col gap-3">`,
     ...ind(fields, 2),
     `  {error && <p role="alert" className="text-sm text-red-600">{error.message}</p>}`,
     ...ind(
       shared
-        ? button(ui, `{isPending ? '처리 중…' : '${label}'}`, { submit: true, primary: true, disabled: `isPending${c.level >= 4 ? ' || !isDirty' : ''}` })
+        ? button(ui, `{isPending ? '처리 중…' : '${label}'}`, { submit: true, primary: true, disabled: `isPending${dirtyGate ? ' || !isDirty' : ''}` })
         : [
-            `<button type="submit" disabled={isPending${c.level >= 4 ? ' || !isDirty' : ''}} className="h-9 rounded bg-blue-700 px-4 text-white disabled:opacity-50">`,
+            `<button type="submit" disabled={isPending${dirtyGate ? ' || !isDirty' : ''}} className="h-9 rounded bg-blue-700 px-4 text-white disabled:opacity-50">`,
             `  {isPending ? '처리 중…' : '${label}'}`,
             `</button>`,
           ],
@@ -310,14 +436,14 @@ export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): Vi
     `</form>`,
   ];
   out.push(
-    `/** ${c.input.description || '입력'} — 입력 → 검증 → ${label} */`,
-    `${exp}function ${inner}() {`,
-    ...(L1 ? [] : [`  const screen = ${n.screen}();`]),
-    `  const ${formOut} = ${n.hook}(${L1 ? '' : '{ onSuccess: screen.saved }'});`,
-    ...(rhf ? [`  const { register, formState: { errors } } = form;`] : []),
+    `/** ${c.input.description || '입력'} — ${c.bare ? `${label} 버튼` : `입력 → 검증 → ${label}`} */`,
+    `${exp}function ${inner}(${source ? `${props.sig.replace(/ \}: .*$/, ', initial }')}: ${view}Props & { initial: ${n.values} }` : props.sig}) {`,
+    ...(L1 || direct ? [] : [`  const screen = ${n.screen}();`]),
+    `  const ${formOut} = ${n.hook}(${hookArg});`,
+    ...(rhf && !c.bare ? [`  const { register, formState: { errors } } = form;`] : []),
     '',
     `  return (`,
-    ...(L1
+    ...(L1 || direct
       ? ind(formJsx, 4)
       : [
           `    <section className="flex flex-col gap-4">`,

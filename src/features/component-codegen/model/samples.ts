@@ -130,6 +130,31 @@ const createProduct = api({
   bodyExample: json({ name: '무선 마우스', price: 25000, description: '저소음 버튼', status: 'ON_SALE', onSale: true, tags: ['신상품'], releaseDate: '2026-12-24' }),
 });
 
+const updateProduct = api({
+  url: 'PUT https://api.example.com/api/v1/products/{productId}',
+  method: 'PUT',
+  purpose: 'mutation',
+  domain: 'product',
+  fnName: 'updateProduct',
+  description: '상품 수정',
+  typeName: 'ProductUpdated',
+  params: [emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' })],
+  bodyExample: json({ name: '무선 키보드', price: 39000, stock: 0, homepage: 'https://example.com/products/101', description: '저소음 무선 키보드' }),
+  responseExample: json({ id: 101 }),
+});
+
+const deleteProduct = api({
+  url: 'DELETE https://api.example.com/api/v1/products/{productId}',
+  method: 'DELETE',
+  purpose: 'mutation',
+  domain: 'product',
+  fnName: 'deleteProduct',
+  description: '상품 삭제',
+  typeName: 'ProductDeleted',
+  params: [emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' })],
+  responseExample: json({ id: 101 }),
+});
+
 /** 2단계에서 다듬은 입력칸처럼 — 이름별 라벨 · 입력칸 종류 · 규칙 */
 const tuned = (a: ApiInput, patch: Record<string, Partial<FormField>>): FormInput => {
   const f = { ...defaultFormInput(), ...formFromApi(a) };
@@ -255,6 +280,114 @@ const getReviews = withSchema(
   { 'items[].writer': { desc: '작성자' }, 'items[].rating': { desc: '별점' }, 'items[].comment': { desc: '내용' }, 'items[].createdAt': { format: 'date-time', desc: '작성일' } },
 );
 
+/* ───────── 상세 안의 목록 · 로그인 · 공지사항 ───────── */
+
+const getOrderDetail = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/orders/{orderId}/detail',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'order',
+    fnName: 'getOrderDetail',
+    description: '주문 상세',
+    typeName: 'OrderDetailResult',
+    unwrapKey: 'data',
+    params: [emptyParam({ name: 'orderId', in: 'path', desc: '주문번호' })],
+    responseExample: json({
+      code: 200,
+      message: 'OK',
+      data: {
+        orderId: 'O-20261220-0001',
+        status: 'PAID',
+        orderedAt: '2026-12-20T10:10:00',
+        ordererName: '홍길동',
+        ordererPhone: '010-0000-0000',
+        delivery: { receiver: '홍길동', address: '서울시 예시구 예시로 1', memo: '문 앞에 놓아 주세요.' },
+        items: [
+          { productId: 101, productName: '무선 키보드', quantity: 1, price: 39000 },
+          { productId: 103, productName: '무선 마우스', quantity: 2, price: 19000 },
+        ],
+        deliveryFee: 3000,
+        totalPrice: 80000,
+      },
+    }),
+  }),
+  {
+    'data.orderId': { desc: '주문번호' },
+    'data.status': { enum: STATUSES, desc: '주문 상태' },
+    'data.orderedAt': { format: 'date-time', desc: '주문 일시' },
+    'data.ordererName': { desc: '주문자' },
+    'data.ordererPhone': { desc: '연락처' },
+    'data.delivery': { desc: '배송 정보' },
+    'data.delivery.receiver': { desc: '받는 사람' },
+    'data.delivery.address': { desc: '주소' },
+    'data.delivery.memo': { desc: '배송 메모' },
+    'data.items': { desc: '주문 상품' },
+    'data.items[].productId': { desc: '상품 ID' },
+    'data.items[].productName': { desc: '상품명' },
+    'data.items[].quantity': { desc: '수량' },
+    'data.items[].price': { desc: '가격' },
+    'data.deliveryFee': { desc: '배송비' },
+    'data.totalPrice': { desc: '결제 금액' },
+  },
+);
+
+const login = api({
+  url: 'POST https://api.example.com/api/v1/auth/login',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'member',
+  fnName: 'login',
+  description: '로그인',
+  typeName: 'LoginResult',
+  params: [emptyParam({ name: 'loginId', in: 'body', desc: '아이디' }), emptyParam({ name: 'password', in: 'body', desc: '비밀번호' })],
+  responseExample: json({ accessToken: 'example-access-token', expiresIn: 3600, member: { id: 7, name: '홍길동' } }),
+});
+
+const createReview = api({
+  url: 'POST https://api.example.com/api/v1/products/{productId}/reviews',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'review',
+  fnName: 'createReview',
+  description: '리뷰 등록',
+  typeName: 'ReviewCreated',
+  params: [emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' })],
+  bodyExample: json({ rating: 5, comment: '조용하고 가벼워요.' }),
+  responseExample: json({ reviewId: 4 }),
+});
+
+const getNotice = api({
+  url: 'GET https://api.example.com/api/v1/notices/{noticeId}',
+  method: 'GET',
+  purpose: 'query',
+  domain: 'notice',
+  fnName: 'getNotice',
+  description: '공지사항 상세',
+  typeName: 'NoticeDetail',
+  params: [emptyParam({ name: 'noticeId', type: 'number', in: 'path', desc: '공지 ID' })],
+  responseExample: json({ noticeId: 12, title: '연말 배송 안내', content: '12월 31일 주문은 1월 2일에 발송합니다.', pinned: true, viewCount: 1280, createdAt: '2026-12-20T09:00:00' }),
+});
+
+const getNotices = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/notices?keyword={keyword}&page={page}&size={size}',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'notice',
+    fnName: 'getNotices',
+    description: '공지사항 목록',
+    typeName: 'NoticePage',
+    keyStyle: 'paramsObject',
+    params: [emptyParam({ name: 'keyword', in: 'query', required: false, desc: '검색어 (제목)' }), ...pageParams],
+    responseExample: json({
+      totalCount: 7,
+      items: ['연말 배송 안내', '서비스 점검 안내', '개인정보 처리방침 변경 안내', '새 상품 입고 안내', '반품 절차 변경 안내', '고객센터 운영 시간 안내', '앱 업데이트 안내'].map((title, i) => ({ noticeId: 12 - i, pinned: i < 2, title, viewCount: [1280, 940, 655, 412, 388, 271, 96][i], createdAt: `2026-12-${20 - i * 2}T09:00:00` })),
+    }),
+  }),
+  { 'items[].pinned': { desc: '고정' }, 'items[].title': { desc: '제목' }, 'items[].viewCount': { desc: '조회수' }, 'items[].createdAt': { format: 'date-time', desc: '등록일' } },
+);
+
 /** 상태 열 · 탭에 사람이 읽을 라벨 (설계표에서 고친 것처럼) */
 const withStatusLabels = (v: ComponentInput): ComponentInput => ({ ...v, columns: v.columns.map((c) => (c.key === 'status' ? { ...c, options: c.options.map((o) => ({ ...o, label: STATUS_LABEL[String(o.value)] ?? o.label })) } : c)) });
 const statusTabs = { param: 'status', options: STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] })) };
@@ -292,6 +425,14 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
     variants: { shape: 'cards' },
   },
   { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(getProducts, [getProducts, getProduct]) },
+  {
+    name: '목록 │ 공지사항 목록 (제목 검색 + 페이지 번호, 상세로 이어짐)',
+    input: () => ({ ...from(getNotices, [getNotices, getNotice]), name: 'NoticeList', pageSize: 5 }),
+  },
+  {
+    name: '상세 │ 주문 상세 (상태 배지 · 배송 정보 묶음 · 주문 상품 목록)',
+    input: () => withStatusLabels(from(getOrderDetail, [getOrderDetail])),
+  },
   { name: '상세 │ 상품 상세 (경로 파라미터 → 항목 : 값 · 묶음 · 옵션 목록 · 긴 글)', input: () => from(getProduct, [getProducts, getProduct]) },
   {
     name: '입력 │ 상품 등록 (2단계 입력칸 → 글자 · 숫자 · 선택 · 라디오 · 체크 · 날짜 · 여러 줄)',
@@ -310,7 +451,36 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
         }),
       ),
   },
+  {
+    name: '입력 │ 상품 수정 (상세 조회로 지금 값을 채워서 열기)',
+    input: () =>
+      from(
+        updateProduct,
+        [getProduct, updateProduct],
+        tuned(updateProduct, {
+          name: { label: '상품명', rules: { maxLength: 50 } },
+          price: { label: '가격', rules: { integer: true, min: 0 } },
+          stock: { label: '재고', rules: { integer: true, min: 0 } },
+          homepage: { label: '상품 주소' },
+          description: { label: '설명', control: 'textarea', rules: { maxLength: 500 } },
+        }),
+      ),
+  },
+  { name: '입력 │ 상품 삭제 (버튼 → 확인 창)', input: () => from(deleteProduct, [deleteProduct]) },
+  {
+    name: '입력 │ 리뷰 등록 (상품 ID 는 입력칸 대신 화면 props 로)',
+    input: () =>
+      from(
+        createReview,
+        [createReview],
+        tuned(createReview, {
+          rating: { label: '별점', control: 'select', options: '5, 4, 3, 2, 1' },
+          comment: { label: '내용', rules: { minLength: 5, maxLength: 500 } },
+        }),
+      ),
+  },
+  { name: '입력 │ 로그인 (비밀번호 가림 · 성공 뒤 이동은 props 로)', input: () => from(login, [login]) },
 ];
 
 /** 검사 · 예시용 API 묶음 (verify-component) */
-export const COMPONENT_SAMPLE_APIS = { getOrders, getProducts, getProduct, createProduct };
+export const COMPONENT_SAMPLE_APIS = { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct };

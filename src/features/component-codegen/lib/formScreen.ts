@@ -3,9 +3,9 @@
  * 화면 구조는 2단계 화면 예시와 같다 (entities/api 의 formViewParts) — 부품만 바꾸고, 검색 결과 자리에 3단계 목록 화면을 넣는다.
  * 2단계 코드는 같은 레벨 · 폼 방식 · 화면 상태로 만들어 둔 것을 쓴다 (L1 은 2단계 한 파일에서 훅을 가져온다).
  */
-import { defaultFormSettings, type FormCtx, formViewParts, makeFormCtx, screenHookOf, sharedUiImports } from '@/entities/api';
+import { defaultFormSettings, type FormCtx, formViewParts, isDirectForm, kitOf, makeFormCtx, screenHookOf, sharedUiImports, type SourcePlan, sourcePlan } from '@/entities/api';
 import type { Level, OutputFile } from '@/shared/lib/generator';
-import { screenPathOf, type StructureId } from '@/shared/config/structure';
+import { pathOf, screenPathOf, type StructureId } from '@/shared/config/structure';
 import { importSpec } from '@/shared/lib/modulePath';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 import type { KitKind } from '../model/constants';
@@ -44,16 +44,30 @@ export interface FormScreenOptions {
 /** 2단계 문맥 — 3단계 입력의 폼 · 출력 방식 · 레벨 · 구조 */
 export const formCtxOf = (input: ComponentInput, level: Level, structure?: StructureId) => makeFormCtx(input.form!, defaultFormSettings(), level, { flavor: input.flavor, store: input.store }, structure);
 
-export function formScreen(input: ComponentInput, settings: ComponentSettings, level: Level, kit: KitKind, structure: StructureId | undefined, o: FormScreenOptions): { file: OutputFile; ctx: FormCtx } {
+/** 지금 값을 아직 못 받았을 때 — 불러오는 중 · 오류. 받은 뒤의 재조회 실패로는 폼을 지우지 않는다 */
+const guardLines = (k: ReturnType<typeof kitOf>) => ['', '  if (data === undefined) {', '    if (isError)', '      return (', ...k.queryError().map((l) => `        ${l}`), '      );', `    return ${k.loading()};`, '  }'];
+
+/** 1단계 상세 조회 훅(L1 은 API 함수) import */
+function sourceImport({ spec }: SourcePlan, settings: ComponentSettings, fc: FormCtx, path: string): string {
+  const L1 = fc.level === 1;
+  const flat = (L1 ? settings.apiImportPath : settings.queriesImportPath).replace(/\{domain\}/g, spec.domain);
+  const to = pathOf(fc.rule, L1 ? 'api' : 'queries', { d: spec.domain })!;
+  return `import { ${L1 ? spec.fnName : spec.hookName} } from '${fc.rule.id === 'flat' ? flat : importSpec(fc.rule, path, to)}';`;
+}
+
+export function formScreen(input: ComponentInput, settings: ComponentSettings, level: Level, kit: KitKind, structure: StructureId | undefined, o: FormScreenOptions): { file: OutputFile; ctx: FormCtx; source: SourcePlan | null } {
   const fc = formCtxOf(input, level, structure);
   const n = fc.n;
   const rule = fc.rule;
   const path = screenPathOf(rule, 'view', { f: o.slice, d: fc.spec.domain, name: `${o.name}.tsx` })!;
   const imp = (to: string) => importSpec(rule, path, to);
   const L1 = level === 1;
-  const screen = L1 ? null : screenHookOf(fc);
+  const source = input.source ? sourcePlan(fc, input.source, level) : null;
+  const screen = L1 || source || isDirectForm(input.form) ? null : screenHookOf(fc);
   const result = o.result?.(fc);
-  const view = formViewParts(fc, screen?.provider, { kit, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx });
+  const k = kitOf(kit);
+  const view = formViewParts(fc, screen?.provider, { kit, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx, source: source ? { query: source.query, guards: guardLines(k), initial: source.initial } : undefined });
+  for (const u of k.used) view.shared.add(u);
   const search = fc.kind === 'search';
   // 2단계 폼 모델 — 검색: 조건 타입 · 요청 인자 변환(결과) · L3+ 조건 → 입력칸 값
   const modelValues = search ? [...(result?.modelValues ?? []), ...(level >= 3 ? [n.toValues] : [])] : [];
@@ -71,8 +85,9 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
   } else {
     add(fc.files.hook, [n.hook]);
     add(fc.files.model, modelValues, modelTypes);
-    add(screen!.path, [screen!.provider, n.screen].filter((x): x is string => !!x));
+    if (screen) add(screen.path, [screen.provider, n.screen].filter((x): x is string => !!x));
   }
+  if (source) add(fc.files.model.length && !L1 ? fc.files.model : fc.files.view, [], [n.values]);
   for (const [name, to] of result?.local ?? []) add(to, [name]);
   for (const [name, to] of result?.localTypes ?? []) add(to, [], [name]);
   const lines = [...byFrom].flatMap(([from, { values, types }]) => {
@@ -85,12 +100,14 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
     `'use client';`,
     '',
     ...(react.length ? [`import { ${react.join(', ')} } from 'react';`] : []),
+    ...(source && L1 ? ["import { useQuery } from '@tanstack/react-query';"] : []),
     ...sharedUiImports(view.shared, settings.sharedUiPath),
+    ...(source ? [sourceImport(source, settings, fc, path)] : []),
     ...lines,
     '',
-    `// 2단계 상태 · 폼의 ${search ? '검색 조건' : '입력'} 폼(${n.hook}) · ${L1 ? '같은 파일의 모델' : `화면 상태(${n.screen})`}을 그대로 쓴다 — 2단계도 같은 레벨 · 폼 방식${L1 ? '' : ' · 화면 상태'}로 만든다`,
+    `// 2단계 상태 · 폼의 ${search ? '검색 조건' : '입력'} 폼(${n.hook})${L1 ? ' · 같은 파일의 모델을' : screen ? ` · 화면 상태(${n.screen})을` : '을'} 그대로 쓴다 — 2단계도 같은 레벨 · 폼 방식${screen ? ' · 화면 상태로' : '으로'} 만든다`,
     ...view.body,
     ...(result?.lines.length ? ['', ...result.lines] : []),
   ];
-  return { file: file(path, code), ctx: fc };
+  return { file: file(path, code), ctx: fc, source };
 }

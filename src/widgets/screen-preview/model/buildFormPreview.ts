@@ -5,7 +5,7 @@
 import type * as RTK from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
-import { buildSpec, loadApiSettings } from '@/entities/api';
+import { buildSpec, isDirectForm, isPropField, loadApiSettings, propSamples } from '@/entities/api';
 import type { FormInput, FormSettings } from '@/features/form-codegen';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import type { PreviewNavigation } from './navigation';
@@ -33,9 +33,9 @@ export interface FormPreviewOptions {
 }
 
 export interface FormPreviewRuntime {
-  View: ComponentType<Record<string, string>>;
-  /** 화면에 넘길 props — 조회 API 의 enabled 조건 인자(1단계 enabledBy)에 'test' (비우면 요청하지 않으므로) */
-  props: Record<string, string>;
+  View: ComponentType<Record<string, unknown>>;
+  /** 화면에 넘길 props — 입력 폼의 경로 값, 조회 API 의 enabled 조건 인자(1단계 enabledBy)에 'test' (비우면 요청하지 않으므로) */
+  props: Record<string, unknown>;
   name: string;
   client: QueryClient;
   /** Redux store (createSlice · Redux Toolkit + React Query 방식) */
@@ -49,8 +49,9 @@ export interface FormPreviewRuntime {
 
 /** 서버 검증 오류 응답 (400) — 첫 입력칸에 오류 하나 (상태 · 폼 · UI 컴포넌트 입력 화면 미리 보기) */
 export function validationOverride(s: FormSettings, field: string | undefined) {
-  return () =>
-    new Response(JSON.stringify({ [s.serverErrorsKey]: [{ [s.serverFieldKey]: field, [s.serverMessageKey]: '이미 등록된 값입니다. (서버 검증 — 미리 보기 예시)' }] }), {
+  // 저장 요청만 — 수정 화면이 지금 값을 읽는 조회는 그대로 둔다
+  return (req: Request) =>
+    req.method === 'GET' ? null : new Response(JSON.stringify({ [s.serverErrorsKey]: [{ [s.serverFieldKey]: field, [s.serverMessageKey]: '이미 등록된 값입니다. (서버 검증 — 미리 보기 예시)' }] }), {
       status: 400,
       statusText: 'Bad Request',
       headers: { 'content-type': 'application/json; charset=utf-8' },
@@ -60,7 +61,7 @@ export function validationOverride(s: FormSettings, field: string | undefined) {
 export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   const api = o.input.api;
   if (!api) throw new Error('가져온 API 가 없습니다.');
-  const serverField = o.input.fields.find((f) => f.name.trim())?.name.trim();
+  const serverField = o.input.fields.find((f) => f.name.trim() && !isPropField(o.input, f))?.name.trim();
   // enabled 조건은 임시 값('test')이라 검색 조건으로 거르지 않는다
   const gate = o.input.kind === 'search' ? buildSpec(api, loadApiSettings(), o.level).enabledBy : undefined;
   const rt = buildRuntime({
@@ -72,15 +73,15 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
     override: o.scenario === 'validation' ? validationOverride(o.settings, serverField) : undefined,
     sharedUiPath: o.settings.sharedUiPath,
     errorKeys: { errors: o.settings.serverErrorsKey, field: o.settings.serverFieldKey, message: o.settings.serverMessageKey },
-    store: o.variants.store,
+    store: isDirectForm(o.input) ? undefined : o.variants.store,
     onChange: o.onChange,
     onAlert: o.onAlert,
   });
   const viewFile = o.files.find((f) => f.path.endsWith('View.tsx'));
   if (!viewFile) throw new Error('생성 코드에서 화면(…View.tsx)을 찾지 못했습니다.');
   const name = viewFile.path.split('/').pop()!.replace(/\.tsx$/, '');
-  const View = rt.load(viewFile.path)[name] as ComponentType<Record<string, string>> | undefined;
+  const View = rt.load(viewFile.path)[name] as ComponentType<Record<string, unknown>> | undefined;
   if (typeof View !== 'function') throw new Error(`${viewFile.path} 에 ${name} 이(가) 없습니다.`);
-  const props: Record<string, string> = gate ? { [gate]: 'test' } : {};
+  const props: Record<string, unknown> = { ...propSamples(o.input), ...(gate ? { [gate]: 'test' } : {}) };
   return { View, props, name, client: rt.client, store: rt.reduxStore, nav: rt.nav, exchanges: rt.exchanges, filters: rt.filters, serverField };
 }

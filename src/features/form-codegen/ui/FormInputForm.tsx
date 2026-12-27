@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, loadSavedTestValues, paramInOptions } from '@/entities/api';
+import { isPropField, type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, loadSavedTestValues, paramInOptions } from '@/entities/api';
 import { withTestValues } from '../model/testValues';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { readDraft, stashDraft } from '@/shared/lib/drafts';
@@ -58,6 +58,8 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
       ),
     [v.fields, v.fixed],
   );
+  const inputCount = v.fields.filter((f) => !isPropField(v, f)).length;
+  const propCount = v.fields.length - inputCount;
   const set = <K extends keyof FormInput>(k: K, val: FormInput[K]) => onChange({ ...v, [k]: val });
   const setField = (id: string, p: Partial<FormField>) => set('fields', v.fields.map((f) => (f.id === id ? { ...f, ...p } : f)));
   const move = (id: string, d: -1 | 1) => {
@@ -190,7 +192,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         step={3}
         tone="violet"
         title="입력칸"
-        sub={`${v.fields.length}개`}
+        sub={`${inputCount}개${propCount ? ` · props ${propCount}개` : ''}`}
         aside={
           <div className="flex flex-wrap items-center gap-2">
             {testFill && testFill.applied.length > 0 && (
@@ -230,11 +232,17 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-[0.9fr_1fr_0.8fr_1.3fr] gap-2">
                   <SelectBox name={`ftype-${f.id}`} value={f.type} options={TYPE_OPTIONS} onChange={(t) => setField(f.id, { type: t })} />
-                  <SelectBox name={`fctl-${f.id}`} value={f.control} options={CONTROL_OPTIONS} onChange={(c) => setField(f.id, { control: c })} />
+                  {!isPropField(v, f) && <SelectBox name={`fctl-${f.id}`} value={f.control} options={CONTROL_OPTIONS} onChange={(c) => setField(f.id, { control: c })} />}
                   <SelectBox name={`fin-${f.id}`} value={f.in} options={IN_OPTIONS} onChange={(w) => setField(f.id, { in: w })} />
-                  <Input value={f.options} onChange={(e) => setField(f.id, { options: e.target.value })} placeholder="선택지 (쉼표 구분)" aria-label="선택지" />
+                  {!isPropField(v, f) && <Input value={f.options} onChange={(e) => setField(f.id, { options: e.target.value })} placeholder="선택지 (쉼표 구분)" aria-label="선택지" />}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-[0.8fr_1.8fr_1.2fr] gap-2">
+                {v.kind === 'form' && f.in === 'path' && (
+                  <label className="flex items-center gap-2 text-xs">
+                    <Toggle size="sm" checked={!!f.fromProps} onChange={(e) => setField(f.id, { fromProps: e.target.checked })} aria-label={`${f.name || '경로 값'} 화면이 props 로 받기`} />
+                    입력칸 대신 화면이 props 로 받기
+                  </label>
+                )}
+                <div className={cn('grid grid-cols-1 md:grid-cols-[0.8fr_1.8fr_1.2fr] gap-2', isPropField(v, f) && 'hidden')}>
                   <Input value={f.defaultValue} onChange={(e) => setField(f.id, { defaultValue: e.target.value })} placeholder="기본값" aria-label="기본값" />
                   <RulesInput field={f} onChange={(p) => setField(f.id, p)} />
                   <Input value={f.message} onChange={(e) => setField(f.id, { message: e.target.value })} placeholder="오류 문구 (비우면 자동)" aria-label="오류 문구" />
@@ -243,6 +251,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
             ))}
             <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
               <li>※ 규칙: min · max · int · minLength · maxLength · minItems · maxItems · format=email|url|uuid|date · pattern=정규식 (공백으로 구분)</li>
+              {v.kind === 'form' && v.fields.some((f) => f.in === 'path') && <li>※ 경로 값(상품 ID 등)은 화면이 props 로 받습니다 — 입력칸으로 두려면 끄세요. 경로 값만 있는 API 는 입력칸 없이 버튼만 만듭니다.</li>}
               <li>※ 필수가 꺼진 입력칸은 비우면 요청에서 뺍니다. 체크박스(boolean)는 늘 true / false 를 보냅니다.</li>
             </ul>
           </div>

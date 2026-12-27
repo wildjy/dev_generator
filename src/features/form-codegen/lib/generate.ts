@@ -7,7 +7,7 @@ import { hookBody, hookLibImports, hookModelNames } from './genHook';
 import { modelBody, modelImports } from './genModel';
 import { storeFiles } from './genStore';
 import { viewParts } from './core';
-import { sharedUiImports } from '@/entities/api';
+import { isDirectForm, sharedUiImports } from '@/entities/api';
 import { generateList, listInfo } from './genList';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n') + '\n' });
@@ -27,7 +27,7 @@ const named = (values: string[], types: string[], from: string) => {
 function warningsOf(c: Ctx): string[] {
   const w: string[] = [];
   if (c.input.fixed.length) w.push(`입력칸이 없는 본문 값 ${c.input.fixed.map((f) => f.name).join(', ')} 은(는) 예시 값 그대로 보냅니다 (객체 배열 · 깊은 중첩). 화면에 맞게 바꾸세요.`);
-  const names = new Set(c.fields.map((i) => i.key));
+  const names = new Set([...c.fields, ...c.ids].map((i) => i.key));
   const missing = argShape(c).items.filter((it) => it.from === 'param' && !names.has(it.name));
   if (missing.length) w.push(`요청 인자 ${missing.map((m) => m.name).join(', ')} 에 맞는 입력칸이 없습니다 (undefined 로 보냄).`);
   return w;
@@ -70,8 +70,9 @@ function split(c: Ctx): OutputFile[] {
     '',
     ...hookBody(c),
   ]);
-  const st = storeFiles(c);
-  const view = viewParts(c, st.provider, { kit: c.kit });
+  // 로그인 · 입력칸 없는 화면은 열고 닫을 것이 없어 화면 상태를 만들지 않는다
+  const st = isDirectForm(c.input) ? null : storeFiles(c);
+  const view = viewParts(c, st?.provider, { kit: c.kit });
   const viewModel = c.kind === 'search' ? named([n.toArgs, ...(c.level >= 3 ? [n.toValues] : [])], [n.data], c.imp(c.files.view, c.files.model)) : [];
   const viewFile = file(c.files.view, [
     `'use client';`,
@@ -81,11 +82,11 @@ function split(c: Ctx): OutputFile[] {
     ...(c.kind === 'search' ? [`import { ${c.spec.hookName} } from '${c.hookFrom(c.files.view)}';`] : []),
     `import { ${n.hook} } from '${c.imp(c.files.view, c.files.hook)}';`,
     ...viewModel,
-    `import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${c.imp(c.files.view, st.screenPath)}';`,
+    ...(st ? [`import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${c.imp(c.files.view, st.screenPath)}';`] : []),
     '',
     ...view.body,
   ]);
-  return [model, hook, ...st.files, viewFile];
+  return [model, hook, ...(st?.files ?? []), viewFile];
 }
 
 /**

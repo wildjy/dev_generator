@@ -1,6 +1,6 @@
 /** 폼 훅 — 입력칸 값 · 오류 · 제출. 입력 폼은 1단계 변경 훅으로 보내고, 검색 폼은 검증한 조건을 onSearch 로 넘긴다 */
 import { tree } from './core';
-import type { Ctx } from './core';
+import { type Ctx, takesInitial } from './core';
 
 const q = (s: string) => `'${s}'`;
 
@@ -27,16 +27,24 @@ function setFieldLines(c: Ctx): string[] {
 
 const draftKey = (c: Ctx) => `${c.kind === 'search' ? 'last-search' : 'draft'}:${c.n.camel}`;
 
+/** 비밀번호 칸의 마지막 이름 (user.password → password) */
+const secretKeys = (c: Ctx) => [...new Set(c.fields.filter((i) => i.f.control === 'password').map((i) => i.path[i.path.length - 1]))];
+/** 보관 키 — 경로 값이 있으면 항목마다 따로 (상품 1 에 쓰던 내용이 상품 2 에 나오지 않게) */
+const keyName = (c: Ctx) => (c.ids.length ? 'storageKey' : 'STORAGE_KEY');
+/** 보관할 글자 식 — 비밀번호 칸이 있으면 빼고 */
+const savedText = (c: Ctx, v: string) => (secretKeys(c).length ? `toSaved(${v})` : `JSON.stringify(${v})`);
+
 /** L5 — 저장해 둔 값 읽기 (없거나 깨졌으면 null) */
 function loadLines(c: Ctx): string[] {
   return [
     `/** ${c.kind === 'search' ? '마지막 검색 조건' : '작성 중 값'}을 이 탭에 보관하는 키 (sessionStorage) */`,
-    `const STORAGE_KEY = ${q(draftKey(c))};`,
+    ...(c.ids.length ? [`const storageKeyOf = (ids: ${c.n.ids}) => \`${draftKey(c)}${c.ids.map((i) => `:\${ids.${i.key}}`).join('')}\`;`] : [`const STORAGE_KEY = ${q(draftKey(c))};`]),
+    ...(secretKeys(c).length ? [`/** 비밀번호는 보관하지 않는다 */`, `const SECRET_KEYS = [${secretKeys(c).map(q).join(', ')}];`, `const toSaved = (v: unknown) => JSON.stringify(v, (key, x) => (SECRET_KEYS.includes(key) ? '' : x));`] : []),
     '',
-    `function loadSaved(): ${c.n.values} | null {`,
+    `function loadSaved(${c.ids.length ? 'storageKey: string' : ''}): ${c.n.values} | null {`,
     `  if (typeof window === 'undefined') return null;`,
     `  try {`,
-    `    const raw = window.sessionStorage.getItem(STORAGE_KEY);`,
+    `    const raw = window.sessionStorage.getItem(${keyName(c)});`,
     `    return raw ? { ...${c.n.defaults}, ...(JSON.parse(raw) as Partial<${c.n.values}>) } : null;`,
     `  } catch {`,
     `    return null;`,
@@ -64,33 +72,58 @@ function formHook(c: Ctx): string[] {
   const L4 = c.level >= 4;
   const L5 = c.level >= 5;
   const reset = c.input.resetAfterSubmit;
-  const opts = `options: { onSuccess?: () => void } = {}`;
+  const ids = c.ids.length > 0;
+  // 수정 화면 — 조회한 지금 값(initial)으로 시작하고, 저장하면 비우지 않고 저장한 값을 새 기준으로
+  const edit = takesInitial(c);
+  const opts = ids ? `options: ${n.ids} & { ${edit ? `initial?: ${n.values}; ` : ''}onSuccess?: () => void }` : `options: { onSuccess?: () => void } = {}`;
+  const more = ids ? ', options' : '';
+  const keyLine = L5 && ids ? [`  const storageKey = storageKeyOf(options);`] : [];
+  if (c.bare)
+    return [
+      `/** ${c.input.description || n.form} — 입력칸 없이 바로 보낸다 */`,
+      `export function ${n.hook}(${opts}) {`,
+      mutationLine(c),
+      `  const submit = (e?: FormEvent) => {`,
+      `    e?.preventDefault();`,
+      `    if (mutation.isPending) return;`,
+      `    mutation.mutate(${n.toArgs}(${ids ? 'options' : ''}), { onSuccess: () => options.onSuccess?.() });`,
+      `  };`,
+      '',
+      `  return { submit, reset: mutation.reset, isPending: mutation.isPending, error: mutation.error };`,
+      `}`,
+    ];
   if (c.flavor === 'rhf') {
     return [
       `/** ${c.input.description || n.form} — 입력 폼 (react-hook-form + zod) */`,
       `export function ${n.hook}(${opts}) {`,
-      `  const form = useForm({ resolver: zodResolver(${n.schema}), defaultValues: ${n.defaults} });`,
+      `  const form = useForm({ resolver: zodResolver(${n.schema}), defaultValues: ${edit ? 'options.initial ?? ' : ''}${n.defaults} });`,
       mutationLine(c),
+      ...keyLine,
       ...(L4 ? [`  const isDirty = form.formState.isDirty;`] : []),
       ...(L5
         ? [
             `  // 작성 중 값 복원 · 보관 (새로 고침 · 다른 화면에 다녀와도 이어서)`,
             `  useEffect(() => {`,
-            `    const saved = loadSaved();`,
+            `    const saved = loadSaved(${c.ids.length ? 'storageKey' : ''});`,
             `    if (saved) form.reset(saved, { keepDefaultValues: true });`,
-            `    const sub = form.watch((v) => window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(v)));`,
+            `    const sub = form.watch((v) => window.sessionStorage.setItem(${keyName(c)}, ${savedText(c, 'v')}));`,
             `    return () => sub.unsubscribe();`,
-            `  }, [form]);`,
+            `  }, [form${ids ? ', storageKey' : ''}]);`,
             ...leaveWarning('isDirty'),
           ]
         : []),
       '',
       `  const submit = form.handleSubmit((data) => {`,
       `    if (mutation.isPending${L4 ? ' || !isDirty' : ''}) return;`,
-      `    mutation.mutate(${n.toArgs}(data), {`,
+      ...(edit ? [`    const sent = structuredClone(form.getValues());`] : []),
+      `    mutation.mutate(${n.toArgs}(data${more}), {`,
       `      onSuccess: () => {`,
-      ...(reset ? [`        form.reset(${n.defaults});`] : []),
-      ...(L5 ? [`        window.sessionStorage.removeItem(STORAGE_KEY);`] : []),
+      ...(edit
+        ? [`        // 저장한 값이 새 기준 (그사이 더 고친 값은 그대로 둔다)`, `        if (options.initial) form.reset(sent, { keepValues: true });`, ...(reset ? [`        else form.reset(${n.defaults});`] : [])]
+        : reset
+          ? [`        form.reset(${n.defaults});`]
+          : []),
+      ...(L5 ? [`        window.sessionStorage.removeItem(${keyName(c)});`] : []),
       `        options.onSuccess?.();`,
       `      },`,
       ...(L4
@@ -112,21 +145,24 @@ function formHook(c: Ctx): string[] {
   return [
     `/** ${c.input.description || n.form} — 입력 폼 (직접 useState) */`,
     `export function ${n.hook}(${opts}) {`,
-    `  const [values, setValues] = useState<${n.values}>(${n.defaults});`,
+    ...(edit
+      ? [`  /** 기준 값 — 조회한 값(initial), 저장하면 저장한 값 */`, `  const [base, setBase] = useState<${n.values}>(options.initial ?? ${n.defaults});`, `  const [values, setValues] = useState<${n.values}>(base);`]
+      : [`  const [values, setValues] = useState<${n.values}>(${n.defaults});`]),
     `  const [errors, setErrors] = useState<${n.errors}>({});`,
     mutationLine(c),
-    ...(L4 ? [`  /** 기본값에서 바뀌었는지 */`, `  const isDirty = JSON.stringify(values) !== JSON.stringify(${n.defaults});`] : []),
+    ...keyLine,
+    ...(L4 ? [`  /** ${edit ? '기준 값' : '기본값'}에서 바뀌었는지 */`, `  const isDirty = JSON.stringify(values) !== JSON.stringify(${edit ? 'base' : n.defaults});`] : []),
     ...(L5
       ? [
           `  // 작성 중 값 복원 (마운트 후 — 서버 렌더 값과 어긋나지 않게) · 보관`,
           `  useEffect(() => {`,
-          `    const saved = loadSaved();`,
+          `    const saved = loadSaved(${c.ids.length ? 'storageKey' : ''});`,
           `    if (saved) setValues(saved);`,
-          `  }, []);`,
+          `  }, [${ids ? 'storageKey' : ''}]);`,
           `  useEffect(() => {`,
-          `    if (isDirty) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(values));`,
-          `    else window.sessionStorage.removeItem(STORAGE_KEY);`,
-          `  }, [values, isDirty]);`,
+          `    if (isDirty) window.sessionStorage.setItem(${keyName(c)}, ${savedText(c, 'values')});`,
+          `    else window.sessionStorage.removeItem(${keyName(c)});`,
+          `  }, [values, isDirty${ids ? ', storageKey' : ''}]);`,
           ...leaveWarning('isDirty'),
         ]
       : []),
@@ -134,7 +170,7 @@ function formHook(c: Ctx): string[] {
     ...setFieldLines(c),
     '',
     `  const reset = () => {`,
-    `    setValues(${n.defaults});`,
+    `    setValues(${edit ? 'base' : n.defaults});`,
     `    setErrors({});`,
     `  };`,
     '',
@@ -147,10 +183,10 @@ function formHook(c: Ctx): string[] {
     `      return;`,
     `    }`,
     `    setErrors({});`,
-    `    mutation.mutate(${n.toArgs}(result.data), {`,
+    `    mutation.mutate(${n.toArgs}(result.data${more}), {`,
     `      onSuccess: () => {`,
-    ...(reset ? [`        reset();`] : []),
-    ...(L5 ? [`        window.sessionStorage.removeItem(STORAGE_KEY);`] : []),
+    ...(edit ? [`        if (options.initial) setBase(values); // 저장한 값이 새 기준`, ...(reset ? [`        else reset();`] : [])] : reset ? [`        reset();`] : []),
+    ...(L5 ? [`        window.sessionStorage.removeItem(${keyName(c)});`] : []),
     `        options.onSuccess?.();`,
     `      },`,
     ...(L4
@@ -190,7 +226,7 @@ function searchHook(c: Ctx): string[] {
         : []),
       '',
       `  const submit = form.handleSubmit((data) => {`,
-      ...(L5 ? [`    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(form.getValues()));`] : []),
+      ...(L5 ? [`    window.sessionStorage.setItem(STORAGE_KEY, ${savedText(c, 'form.getValues()')});`] : []),
       `    onSearch(data);`,
       `  });`,
       `  const reset = () => {`,
@@ -228,7 +264,7 @@ function searchHook(c: Ctx): string[] {
     `      return;`,
     `    }`,
     `    setErrors({});`,
-    ...(L5 ? [`    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(values));`] : []),
+    ...(L5 ? [`    window.sessionStorage.setItem(STORAGE_KEY, ${savedText(c, 'values')});`] : []),
     `    onSearch(result.data);`,
     `  };`,
     `  const reset = () => {`,
@@ -245,7 +281,7 @@ function searchHook(c: Ctx): string[] {
 
 /** 훅 본문 (import 제외) */
 export function hookBody(c: Ctx): string[] {
-  return [...(c.level >= 5 ? [...loadLines(c), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
+  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
 }
 
 /** 훅이 쓰는 react · 라이브러리 import (같은 파일의 모델 · 1단계 import 는 generate 에서) */
@@ -257,6 +293,7 @@ export function hookLibImports(c: Ctx): { react: string[]; reactTypes: string[];
     reactTypes.add('FormEvent');
   }
   if (c.level >= 5 || (c.kind === 'search' && c.level >= 3)) react.add('useEffect');
+  if (c.bare) return { react: [], reactTypes: ['FormEvent'], lines: c.level === 1 ? ["import { useMutation } from '@tanstack/react-query';"] : [] };
   const lines: string[] = [];
   if (c.flavor === 'rhf') lines.push("import { zodResolver } from '@hookform/resolvers/zod';", "import { useForm } from 'react-hook-form';");
   if (c.level === 1 && c.kind === 'form') lines.push("import { useMutation } from '@tanstack/react-query';");
@@ -266,12 +303,16 @@ export function hookLibImports(c: Ctx): { react: string[]; reactTypes: string[];
 /** 훅이 모델에서 가져오는 이름 */
 export function hookModelNames(c: Ctx): { values: string[]; types: string[] } {
   const n = c.n;
+  const ids = c.ids.length ? [n.ids] : [];
+  if (c.bare) return { values: [n.toArgs], types: ids };
   const values = [n.defaults, c.flavor === 'rhf' ? n.schema : n.parse, ...(c.kind === 'form' ? [n.toArgs] : []), ...(c.level >= 4 && c.kind === 'form' ? [`read${n.base}ServerErrors`] : [])];
   const types = [
     ...(c.flavor === 'state' || c.level >= 5 ? [n.values] : []),
     ...(c.flavor === 'state' ? [n.errors, n.field] : c.level >= 4 && c.kind === 'form' ? [n.field] : []),
     ...(c.kind === 'search' ? [n.data, ...(c.flavor === 'rhf' && c.level < 5 ? [n.values] : [])] : []),
     ...(c.level === 1 && c.kind === 'form' ? [n.args] : []),
+    ...(takesInitial(c) ? [n.values] : []),
+    ...ids,
   ];
   return { values, types: [...new Set(types)] };
 }

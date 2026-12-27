@@ -89,8 +89,30 @@ const lit = (v: string | number) => (typeof v === 'number' ? String(v) : `'${v.r
 export const unionOf = (opts: (string | number)[]) => opts.map(lit).join(' | ');
 export const litOf = lit;
 
-export function fieldInfos(input: FormInput): FieldInfo[] {
-  return input.fields
+/** 화면 안에서 쓰는 이름 — 같은 이름의 경로 값은 props 로 받을 수 없어 입력칸으로 둔다 */
+const VIEW_NAMES = new Set(['values', 'errors', 'setField', 'submit', 'isPending', 'error', 'isDirty', 'screen', 'form', 'register', 'onSuccess', 'key', 'ref']);
+
+/** 입력칸이 아니라 화면 props 로 받는 값인지 — 입력 폼의 경로 값만 */
+export const isPropField = (input: Pick<FormInput, 'kind'>, f: FormField) => input.kind === 'form' && f.in === 'path' && !!f.fromProps && !VIEW_NAMES.has(f.name.trim());
+
+/** 입력칸 (props 로 받는 값은 뺀다) */
+export const fieldInfos = (input: FormInput): FieldInfo[] => infosOf(input.fields.filter((f) => !isPropField(input, f)));
+
+/** 화면 props 로 받는 값 (경로 ID) */
+export const propInfos = (input: FormInput): FieldInfo[] => infosOf(input.fields.filter((f) => isPropField(input, f)));
+
+/** 미리 보기로 넘길 props 값 — 저장한 요청 값 → 기본값 → 선택지 · 1 · 'test' */
+export function propSamples(input: FormInput, saved: Record<string, string> = {}): Record<string, unknown> {
+  return Object.fromEntries(
+    propInfos(input).map((i) => {
+      const raw = saved[i.key]?.trim() || i.f.defaultValue.trim() || String(i.opts[0] ?? (i.isNum ? 1 : 'test'));
+      return [i.key, i.isNum ? Number(raw) : i.f.type === 'boolean' ? raw === 'true' : raw];
+    }),
+  );
+}
+
+function infosOf(fields: FormField[]): FieldInfo[] {
+  return fields
     .filter((f) => f.name.trim())
     .map((field) => {
       // 선택지가 없으면 선택형 입력칸을 쓸 수 없다 — 글자 입력(배열은 쉼표 목록)으로

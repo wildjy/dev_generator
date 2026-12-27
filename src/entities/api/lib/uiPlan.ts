@@ -350,7 +350,7 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
   // 감싸개를 풀지 않은 응답 — 안쪽이 아니라 success · data 같은 바깥 필드로 그리게 된다
   const wrapKey = spec.wrapper ? undefined : wrapperKeyOf(root);
   const wrapHint = wrapKey ? [`응답이 공통 감싸개 모양({ …, ${wrapKey} }) — 1단계 "공통 래퍼 해제 키" 에 ${wrapKey} 를 넣으면 (Swagger 는 연결 화면의 "공통 응답 래퍼 키") 안쪽 필드로 그립니다.`] : [];
-  const list = listOf(root);
+  const list = listOf(root, !!spec.infinite);
   if (list) {
     const item = unwrap(list.item).shape;
     if (item.kind !== 'object' || !item.fields.length) return none(['목록 항목이 객체가 아닙니다 (값 목록) — 표 · 카드로 나눌 필드가 없습니다.']);

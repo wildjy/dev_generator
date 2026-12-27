@@ -38,6 +38,9 @@ function valueOf(s: Shape): { type: FieldType; options: (string | number | boole
   return undefined;
 }
 
+/** 비밀번호 이름 — password · newPassword · passwordConfirm · user.pwd (passwordHint · passwordUpdatedAt 은 아님) */
+const SECRET = /(^|[a-z._])(password|passwd|pwd|passcode)(Confirm|Confirmation|Check|Again|Repeat|\d)?$/i;
+
 /** 입력칸 종류 추천 */
 export function controlFor(type: FieldType, name: string, options: unknown[], rules: ValueRules): Control {
   if (type === 'boolean') return 'checkbox';
@@ -45,6 +48,7 @@ export function controlFor(type: FieldType, name: string, options: unknown[], ru
   if (options.length) return 'select';
   if (rules.format === 'date') return 'date';
   if (type === 'number') return 'number';
+  if (rules.format === 'password' || SECRET.test(name)) return 'password';
   if ((rules.maxLength ?? 0) > 200 || /description|content|memo|comment|note|body|detail/i.test(name)) return 'textarea';
   return 'text';
 }
@@ -117,6 +121,8 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
         type: p.type,
         control: controlFor(p.type, p.name, options, p.rules ?? {}),
         in: p.in,
+        // 무엇을 고치고 지울지는 화면이 이미 안다 — 사용자에게 입력받지 않는다
+        ...(kind === 'form' && p.in === 'path' ? { fromProps: true } : {}),
         required: p.required,
         defaultValue: p.type === 'boolean' ? 'false' : pagingDefault(p, api),
         options: options.join(', '),
