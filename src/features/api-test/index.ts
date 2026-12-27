@@ -12,5 +12,5 @@ export { createEnv, type EnvOptions } from './model/env';
 export { describeRules, filterRules } from './lib/filterRows';
 export { exampleRowCount, type GrowPlan, MAX_ROWS } from './lib/growRows';
 export { DEFAULT_SIZE } from './lib/listMock';
-export { createRowEdits, type RowEditPlan } from './lib/editRows';
+export { createRowEdits, mergeRowEdits, type RowEditPlan } from './lib/editRows';
 export { sharedUiExternals } from './lib/sharedModules';

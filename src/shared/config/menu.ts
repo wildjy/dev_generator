@@ -41,7 +41,7 @@ export const MENU: MenuGroup[] = [
       { id: 'api-query', step: 1, title: 'API 연동', desc: '타입 · API 호출 함수 · useQuery / useMutation', generatorId: 'api-query', status: 'ready' },
       { id: 'state', step: 2, title: '상태 · 폼', desc: '입력 폼 · 검색 조건 — 값 · 검증 규칙 · 화면 상태(store)', generatorId: 'state-form', status: 'ready' },
       { id: 'component', step: 3, title: 'UI 컴포넌트', desc: '목록 · 상세 · 입력 화면 (응답 분석 · 2단계 폼 → sharedUI 조합)', status: 'ready', generatorId: 'component' },
-      { id: 'page', step: 4, title: '페이지 조립', desc: '목록 · 상세 · 등록 화면을 주소에 놓고 잇기 (Next.js App Router)', generatorId: 'page', status: 'ready' },
+      { id: 'page', step: 4, title: '페이지 조립', desc: '목록 · 상세 · 등록 · 수정 화면을 주소에 놓고 잇기 (Next.js App Router)', generatorId: 'page', status: 'ready' },
       { id: 'mock-test', step: 5, title: '목 데이터 · 테스트', desc: '목 API 응답, 테스트 코드', status: 'planned' },
     ],
   },

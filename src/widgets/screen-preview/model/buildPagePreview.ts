@@ -7,7 +7,7 @@ import type { ComponentType } from 'react';
 import { analyzeScreen, type ApiInput, apiItemKey, type ComponentInput, defaultComponentSettings, defaultFormSettings, isDirectForm, isPropField, screenCall } from '@/entities/api';
 import { generateComponent } from '@/features/component-codegen';
 import { generateForm } from '@/features/form-codegen';
-import { type PageInput, type PageSettings, pageRoutes } from '@/features/page-codegen';
+import { type PageInput, type PageSettings, pageRoutes, screensOf } from '@/features/page-codegen';
 import { COMPONENT_ID, workspaceKeys } from '@/shared/config/storage';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { loadRaw } from '@/shared/lib/io';
@@ -45,7 +45,7 @@ export interface PagePreviewRuntime {
 }
 
 export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
-  const screens = [o.input.main, o.input.detail, o.input.form].filter((s): s is ComponentInput => !!s?.api);
+  const screens = screensOf(o.input);
   const shape = loadRaw<Variants>(workspaceKeys(COMPONENT_ID).variants, {}).shape ?? 'table';
   const settings = { ...defaultComponentSettings(), sharedUiPath: o.settings.sharedUiPath };
   const needsForm = (s: ComponentInput) => !!s.form && (analyzeScreen(s.api!).kind === 'form' || screenCall(s, o.level).search);
@@ -57,10 +57,12 @@ export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
   const main = o.input.main;
   const a = main?.api ? analyzeScreen(main.api) : null;
   const plan = main ? bulkPlan(main) : null;
-  const form = o.input.form?.form;
+  const form = o.input.form?.form ?? o.input.edit?.form;
+  // 삭제한 항목은 목록에서도 빠지게
+  const gone = a?.kind === 'list' && a.idKey && o.input.remove?.api ? [{ api: o.input.remove.api, rowKey: main!.detail?.field ?? a.idKey, idName: null, field: null }] : [];
   const serverField = form?.fields.find((f) => f.name.trim() && !isPropField(form, f))?.name.trim();
   const apis = new Map<string, ApiInput>();
-  for (const api of [...screens.map((s) => s.api!), ...(plan ? [plan.bulk.api] : [])]) apis.set(apiItemKey(api), api);
+  for (const api of [...screens.map((s) => s.api!), ...(o.input.edit?.source ? [o.input.edit.source] : []), ...(plan ? [plan.bulk.api] : [])]) apis.set(apiItemKey(api), api);
   const routes = pageRoutes(o.input);
   const urls = routes.map((r) => r.url);
   const rt = buildRuntime({
@@ -72,8 +74,8 @@ export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
     override: o.scenario === 'validation' && form ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && plan ? bulkFailOverride(plan.bulk.api.method) : undefined,
     store: main?.form && screenCall(main, o.level).search && !isDirectForm(main.form) ? main.store : undefined,
     list: a?.kind === 'list' ? { pageStart: a.pageStart, more: !!main!.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
-    rowEdits: plan?.edits,
-    navigation: { start: routes.find((r) => r.slot === 'main')?.url ?? routes.find((r) => r.slot === 'form')?.url ?? routes[0].url.replace(/\[[^\]]+\]$/, '1'), routes: urls },
+    rowEdits: [...(plan ? [plan.edits] : []), ...gone],
+    navigation: { start: routes.find((r) => r.slot === 'main')?.url ?? routes.find((r) => r.slot === 'form')?.url ?? routes[0].url.replace(/\[[^\]]+\]/, '1'), routes: urls },
     sharedUiPath: o.settings.sharedUiPath,
     onChange: o.onChange,
     onAlert: o.onAlert,

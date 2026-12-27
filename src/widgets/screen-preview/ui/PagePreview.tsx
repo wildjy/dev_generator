@@ -27,7 +27,7 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
   const [, tick] = useReducer((x: number) => x + 1, 0);
   const tickRef = useRef(tick);
   tickRef.current = tick;
-  const scenarios = COMPONENT_SCENARIOS.filter((s) => (!s.form || !!input.form) && (!s.bulk || !!input.main?.bulk));
+  const scenarios = COMPONENT_SCENARIOS.filter((s) => (!s.form || !!input.form || !!input.edit) && (!s.bulk || !!input.main?.bulk));
   const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
   const growable = useMemo(() => canGrow(input.main?.api ?? null), [input.main]);
   const rowCount = useRowCount(growable);
@@ -69,10 +69,10 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
       {growable && <RowCountPicker {...rowCount} />}
       <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
         <li>※ 같은 레벨의 1 · 2 · 3단계 코드({rt.screenFiles}개)와 함께 브라우저에서 실행합니다. 행 · 버튼을 누르거나 주소를 바꿔 페이지를 오가 보세요.</li>
-        <li>※ 목 서버는 응답 예시만 돌려줍니다 — 상세는 어느 행을 눌러도 같은 내용이고, 등록한 항목이 목록에 더해지지 않습니다.</li>
+        <li>※ 목 서버는 응답 예시만 돌려줍니다 — 상세는 어느 행을 눌러도 같은 내용이고, 등록 · 수정한 값은 다시 불러오면 보이지 않습니다. 삭제한 항목은 목록에서 빠집니다.</li>
         <RowCountNote rows={rows} />
         {input.main?.withSearch && <FilterNote filters={rt.filters} />}
-        {sc === 'validation' && <li>※ 등록하면 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다.</li>}
+        {sc === 'validation' && <li>※ {input.form ? '등록' : '수정'}하면 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다.</li>}
       </ul>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

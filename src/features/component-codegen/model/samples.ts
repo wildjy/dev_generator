@@ -5,7 +5,7 @@ import { type ApiInput, defaultApiInput, defaultFormInput, emptyParam, type Form
 import { componentFromApi, defaultComponentInput } from './defaults';
 import type { ComponentInput } from './types';
 
-const { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, productForm } = SCREEN_SAMPLES;
+const { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, productForm, productEditForm } = SCREEN_SAMPLES;
 
 export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; variants?: Record<string, string> }[] = [
   {
@@ -73,13 +73,7 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
       from(
         updateProduct,
         [getProduct, updateProduct],
-        tuned(updateProduct, {
-          name: { label: '상품명', rules: { maxLength: 50 } },
-          price: { label: '가격', rules: { integer: true, min: 0 } },
-          stock: { label: '재고', rules: { integer: true, min: 0 } },
-          homepage: { label: '상품 주소' },
-          description: { label: '설명', control: 'textarea', rules: { maxLength: 500 } },
-        }),
+        productEditForm(),
       ),
   },
   { name: '입력 │ 상품 삭제 (버튼 → 확인 창)', input: () => from(deleteProduct, [deleteProduct]) },

@@ -21,14 +21,14 @@ await build({
     contents: [
       "export { generatePage, makePages, pageRoutes } from './features/page-codegen/lib/generate';",
       "export { validatePage } from './features/page-codegen/lib/validate';",
-      "export { asPopup, baseOf, candidates, linkState, linkTo, slotFix, slotReason } from './features/page-codegen/lib/plan';",
+      "export { asPopup, baseOf, candidates, linkState, linkTo, pairReason, slotFix, slotReason } from './features/page-codegen/lib/plan';",
       "export { blockErrors, BLOCKS, moveBlock, newBlock } from './features/page-codegen/model/blocks';",
       "export { defaultPageInput, defaultPageSettings, pageFromMain, putScreen, titleOf } from './features/page-codegen/model/defaults';",
       "export { PAGE_SAMPLES } from './features/page-codegen/model/samples';",
       "export { generateComponent } from './features/component-codegen/lib/generate';",
       "export { generateForm } from './features/form-codegen/lib/generate';",
       "export { generateApiStack } from './features/api-codegen/lib/generate';",
-      "export { apiItemKey, componentFromApi, defaultComponentInput, defaultComponentSettings, defaultFormSettings, FLAVORS, SCREEN_SAMPLES, screenCall, SHARED_UI_PARTS, STORES } from './entities/api';",
+      "export { apiItemKey, componentFromApi, defaultComponentInput, defaultComponentSettings, defaultFormSettings, FLAVORS, SCREEN_SAMPLES, screenCall, screenComponent, SHARED_UI_PARTS, STORES } from './entities/api';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
       "export { STRUCTURES } from './shared/config/structure';",
       "export { createNavigation, matchRoute } from './widgets/screen-preview/model/navigation';",
@@ -110,6 +110,34 @@ add('팝업으로 두었지만 목록이 없음', { ...m.putScreen(m.defaultPage
 // 행의 값(글자)과 상세가 받는 값(숫자)의 타입이 다른 경우
 const textId = { ...products, responseExample: products.responseExample.replace(/"id": ?(10\d)/g, '"id": "$1"') };
 add('팝업 상세: 행은 글자 · 상세는 숫자', page([textId, A.getProduct], { detailAs: 'popup' }));
+// 수정 · 삭제: 상세 있음 · 팝업 · 상세 없음 · 첫 화면 없음, 주소 값 이름 · 타입이 상세와 다름, 이름 바꾼 경로, 지금 값 없이 여는 수정, POST 삭제
+const upd = { ...A.updateProduct, invalidateKeys: 'getProducts, getProduct' };
+const del = { ...A.deleteProduct, invalidateKeys: 'getProducts' };
+const crud = page([products, A.getProduct, create, upd, del]);
+const without = (v, ...slots) => slots.reduce((x, s) => m.putScreen(x, s, null), v);
+add('수정 · 삭제: 팝업 상세', { ...crud, detailAs: 'popup' });
+add('수정 · 삭제: 상세 없이 목록 → 수정', without(crud, 'detail'));
+add('수정 · 삭제: 첫 화면 없음', { ...without(crud, 'main', 'form'), base: '/products' });
+add('삭제만: 첫 화면 없음', { ...without(crud, 'main', 'form', 'edit'), base: '/products' });
+add('수정만', { ...without(crud, 'main', 'detail', 'form', 'remove'), base: '/products' });
+add('수정한 뒤 목록으로 · 루트 주소', { ...crud, afterEdit: 'list', base: '/' });
+add('수정 페이지의 블록 · 툴팁', { ...crud, blocks: { edit: every(true) }, tips: { edit: tip } });
+const at = (a, name, type, tail = '') => ({ ...a, url: a.url.replace(/\/products\/\{productId\}$/, `/products/{${name}}${tail}`), params: [P(name, type)] });
+const pairOf = (e, d, detailAs = 'page', st = [products, A.getProduct]) => page([...st, e, d].filter(Boolean), { detailAs });
+for (const as of ['page', 'popup']) add(`수정 · 삭제: 주소 값 이름 · 타입이 상세와 다름 (${as})`, pairOf(at(upd, 'id', 'string'), at(del, 'no', 'string'), as));
+const textDetail = at(A.getProduct, 'productId', 'string');
+for (const as of ['page', 'popup']) add(`수정 · 삭제: 상세는 글자 · 수정은 숫자 (${as})`, pairOf(upd, del, as, [textId, textDetail]));
+add('수정 · 삭제: 모두 글자', pairOf(at(upd, 'productId', 'string'), at(del, 'productId', 'string'), 'page', [textId, textDetail]));
+add('수정 · 삭제: 글자 · 상세 없음', without(pairOf(at(upd, 'productId', 'string'), at(del, 'productId', 'string'), 'page', [textId, textDetail]), 'detail'));
+add('수정: 본문에 같은 이름이 있어 이름 바꾼 경로', pairOf({ ...upd, bodyExample: JSON.stringify({ productId: 1, name: 'a', price: 1 }) }, del));
+const price = { ...at(upd, 'productId', 'number', '/price'), method: 'PATCH', fnName: 'updatePrice', typeName: 'PriceSaved', description: '가격 수정', bodyExample: '{"price":1}' };
+price.url = price.url.replace('PUT', 'PATCH');
+add('수정: 하위 주소 PATCH', pairOf(price, null));
+add('수정: 지금 값 없이 처음부터 열기', m.putScreen(pairOf(null, del), 'edit', { ...screen({ ...price, bodyExample: '{"reason":"a"}' }, [price]), openForm: true }));
+const delPost = { ...at(del, 'productId', 'number', '/delete'), method: 'POST', fnName: 'removeProduct', typeName: 'Removed' };
+delPost.url = delPost.url.replace('DELETE', 'POST');
+add('삭제: POST', pairOf(null, delPost));
+for (const [n, type] of [['id', 'number'], ['raw', 'number'], ['router', 'string'], ['product_code', 'string']]) add(`수정 · 삭제: 상세의 주소 값 이름 ${n} (${type})`, pairOf(at(upd, n, type), at(del, n, type), 'page', [products, named(n, type)]));
 // 같은 이름의 화면 (목록 이름 = 상세 이름) 은 검증에서 막는다
 
 /** 목록 → 상세가 이어지지 않는 묶음은 검증이 막는다 (생성은 되므로 tsc 는 함께) */
@@ -148,7 +176,7 @@ for (const it of inputs) {
   has('검증: 같은 페이지 이름', m.validatePage({ ...v, detail: { ...v.detail, name: v.main.name } }).some((e) => /겹칩니다/.test(e)));
   has('검증: 다른 상세를 고르면 막음', m.validatePage({ ...v, detail: screen(A.getNotice) }).some((e) => /이을 수 없습니다/.test(e)));
   const gen = (x, level) => m.generatePage(x, m.defaultPageSettings(), level, { kit: 'sharedui' }, 'fsd');
-  const stale = (x) => gen(x, 3).warnings.filter((w) => /무효화할 조회 함수명/.test(w)).length;
+  const stale = (x) => gen(x, 3).warnings.filter((w) => /^등록한 뒤.*무효화할 조회 함수명/.test(w)).length;
   has('무효화가 없으면 경고 (L3+)', stale({ ...v, form: screen({ ...create, invalidateKeys: '' }) }) === 1 && !stale(v));
 }
 
@@ -157,19 +185,19 @@ for (const it of inputs) {
   const stack = [products, A.getProduct, A.getNotice, create, A.updateProduct, A.deleteProduct, A.getDashboardSummary, A.getOrders];
   const of = (a) => screen(a, stack);
   const main = of(products);
-  const names = (slot, mn = main, st = stack) => m.candidates(slot, mn, st, of).map((c) => `${c.best ? '*' : c.disabled ? '-' : ''}${c.api.fnName}`).join(' ');
+  const names = (slot, mn = main, st = stack) => m.candidates(slot, { ...m.defaultPageInput(), main: mn }, st, of).map((c) => `${c.best ? '*' : c.disabled ? '-' : ''}${c.api.fnName}`).join(' ');
   has('추천: 상세 — 이어지는 것 먼저, 못 잇는 것은 끔', names('detail').startsWith('*getProduct ') && /-getNotice/.test(names('detail')), names('detail'));
   has('추천: 등록 — 수정 · 삭제는 끔', names('form') === '*createProduct -updateProduct -deleteProduct', names('form'));
   has('추천: 첫 화면 — 경로 값 있는 상세는 끔', /-getProduct/.test(names('main', null)) && !/-getProducts|-getDashboardSummary/.test(names('main', null)), names('main', null));
   has('추천: 다른 도메인의 등록은 고를 수 있되 추천 아님', names('form', of(A.getOrders)) === 'createProduct -updateProduct -deleteProduct', names('form', of(A.getOrders)));
   has('추천: 요약이 첫 화면이면 상세를 끔', !/(^| )[*a-z]/.test(names('detail', of(A.getDashboardSummary))), names('detail', of(A.getDashboardSummary)));
-  has('추천: 못 고르는 것마다 이유', ['main', 'detail', 'form'].every((s) => m.candidates(s, main, stack, of).every((c) => !c.disabled || c.note)));
+  has('추천: 못 고르는 것마다 이유', ['main', 'detail', 'form', 'edit', 'remove'].every((s) => m.candidates(s, { ...m.defaultPageInput(), main }, stack, of).every((c) => !c.disabled || c.note)));
   has('추천: 쌓인 것이 없으면 비어 있음', names('detail', main, [products]) === '' && names('form', main, []) === '');
   const closed = screen(create, [create], { openForm: undefined });
   has('고치기: 처음부터 열기', m.slotFix('form', closed)?.screen.openForm === true && !m.slotFix('form', of(A.updateProduct)) && !m.slotFix('form', of(create)));
   const bare = screen(A.getProducts, [A.getProducts], { withSearch: false });
   has('고치기: 검색 조건 켜기', m.slotFix('main', bare)?.screen.withSearch === true);
-  has('고칠 수 있는 것은 고를 수 있음', !m.candidates('form', main, [create], () => closed)[0].disabled);
+  has('고칠 수 있는 것은 고를 수 있음', !m.candidates('form', { ...m.defaultPageInput(), main }, [create], () => closed)[0].disabled);
   const off = { ...main, linkDetail: false };
   has('잇기: 꺼 둔 행 누르기 · 상세를 나중에 쌓음', m.linkTo(off, A.getProduct)?.linkDetail === true && m.linkState({ ...m.defaultPageInput(), main: m.linkTo(screen(products), A.getProduct), detail: of(A.getProduct) }).on);
   has('잇기: 이미 이어졌으면 그대로 · 못 잇는 상세', m.linkTo(main, A.getProduct) === main && m.linkTo(main, A.getNotice) === null);
@@ -188,6 +216,44 @@ for (const it of inputs) {
   has('잘못된 주소는 막음', ['javascript:alert(1)', '//example.com', 'a.png', '/a b'].every((href) => bad('slider', { items: [{ title: 'a', text: '', image: '', href }] })));
   has('검증이 블록 오류를 알림', m.validatePage({ ...full, blocks: { main: [{ ...m.newBlock('heading', 'top'), title: '' }] } }).some((e) => /⑤ 첫 화면 · 제목/.test(e)) && m.validatePage({ ...full, tips: { main: { title: '', text: '' } } }).length === 1);
   has('뺀 페이지의 블록은 보지 않음', !m.validatePage({ ...page([products]), blocks: { form: [{ ...m.newBlock('heading', 'top'), title: '' }] } }).length);
+}
+
+/* ───────── 수정 · 삭제: 자리 · 짝 · 추천 ───────── */
+{
+  const why = (slot, s) => m.slotReason(slot, s) ?? '';
+  has('짝 찾기: 수정 · 삭제까지', crud.edit?.api.fnName === 'updateProduct' && crud.remove?.api.fnName === 'deleteProduct' && !m.validatePage(crud).length);
+  has('짝 찾기: 상세가 없으면 수정 · 삭제를 저절로 넣지 않음', !page([products, upd, del]).edit && !page([products, upd, del]).remove);
+  has('수정 · 삭제 자리에 맞지 않는 API', /수정 API/.test(why('edit', screen(create))) && /수정 API/.test(why('edit', screen(del))) && /삭제 API/.test(why('remove', screen(upd))) && /변경 API/.test(why('edit', screen(A.getProduct))));
+  has('리뷰 등록(경로 값 있는 POST)은 수정이 아님', /수정 API/.test(why('edit', screen(A.createReview))));
+  const two = (a) => ({ ...a, url: a.url.replace('/products/{productId}', '/orders/{orderId}/lines/{lineId}'), params: [P('orderId', 'string'), P('lineId')] });
+  has('경로 값 두 개인 수정 · 삭제', /orderId · lineId/.test(why('edit', screen(two(upd)))) && /orderId · lineId/.test(why('remove', screen(two(del)))));
+  const none = (a) => ({ ...a, url: a.url.replace('/{productId}', ''), params: [] });
+  has('경로 값 없는 수정 · 삭제', /주소에서 받을 값이 없/.test(why('edit', screen(none(upd)))) && /주소에서 받을 값이 없/.test(why('remove', screen(none(del)))));
+  has('사유를 함께 받는 삭제', /입력칸이 있는 삭제/.test(why('remove', screen({ ...del, bodyExample: '{"reason":"a"}' }))));
+  const blind = screen(price, [price], { openForm: false });
+  has('지금 값도 없고 닫혀 있는 수정: 켜면 됨', /처음부터 열기/.test(why('edit', blind)) && m.slotFix('edit', blind)?.screen.openForm === true);
+  const errs = (v) => m.validatePage(v).join(' / ');
+  has('상세도 수정도 없는 삭제', /놓을 상세 · 수정 화면이 없습니다.*일괄 처리/.test(errs(without(crud, 'detail', 'edit'))), errs(without(crud, 'detail', 'edit')));
+  has('열 곳이 없는 수정', /열 곳이 없습니다/.test(errs({ ...without(crud, 'detail', 'remove'), edit: { ...blind, openForm: true } })));
+  has('다른 항목의 수정 · 삭제', /다른 항목/.test(errs({ ...page([A.getOrders, A.getOrderDetail]), edit: screen(upd, [A.getProduct, upd]), titles: { ...crud.titles } })) && /다른 항목/.test(errs({ ...page([A.getOrders, A.getOrderDetail]), remove: screen(del) })));
+  const order = (id, dom) => m.pairReason('remove', { ...m.defaultPageInput(), detail: screen(A.getProduct), remove: screen({ ...del, domain: dom, url: `DELETE https://api.example.com/api/v1/${id}`, params: [P(/\{(\w+)\}/.exec(id)[1])] }) });
+  has('같은 항목: 앞 주소가 달라도 이름이 같으면 · 도메인이 같고 id 면', !order('admin/products/{productId}', 'admin') && !order('admin/products/{id}', 'product'));
+  has('다른 항목: 이름이 다름 · 도메인이 다른 id', !!order('products/reviews/{reviewId}', 'product') && !!order('orders/{id}', 'order'));
+  const stack = [products, A.getProduct, create, price, upd, del, two(upd)];
+  const of = (a) => screen(a, stack);
+  const names = (slot, v) => m.candidates(slot, v, stack, of).map((c) => `${c.best ? '*' : c.disabled ? '-' : ''}${c.api.fnName}`).join(' ');
+  has('추천: 수정 — 항목 전체를 고치는 PUT 먼저', names('edit', without(crud, 'edit')).startsWith('*updateProduct updatePrice -'), names('edit', without(crud, 'edit')));
+  has('추천: 삭제', names('remove', without(crud, 'remove')).startsWith('*deleteProduct -'), names('remove', without(crud, 'remove')));
+  has('추천: 상세 없이 — 목록에서 바로 여는 수정', names('edit', without(crud, 'detail', 'edit', 'remove')).startsWith('*updateProduct'), names('edit', without(crud, 'detail', 'edit', 'remove')));
+  has('추천: 놓을 곳이 없으면 삭제를 끔', !/(^| )[*a-z]/.test(names('remove', without(crud, 'detail', 'edit', 'remove'))));
+  // 예전에 저장한 묶음 (수정 · 삭제 자리가 없던 때)
+  const old = page([products, A.getProduct, create]);
+  const { edit: _e, remove: _r, afterEdit: _a, ...rest } = { ...old, titles: { main: old.titles.main, detail: old.titles.detail, form: old.titles.form } };
+  has('예전 저장값: 검증 · 출력이 같음', !m.validatePage(rest).length && [1, 3, 5].every((L) => JSON.stringify(m.generatePage(rest, m.defaultPageSettings(), L, { kit: 'sharedui' }, 'fsd')) === JSON.stringify(m.generatePage(old, m.defaultPageSettings(), L, { kit: 'sharedui' }, 'fsd'))));
+  const warn = (v, L = 3) => m.generatePage(v, m.defaultPageSettings(), L, { kit: 'sharedui' }, 'fsd').warnings.filter((w) => /무효화/.test(w)).join(' / ');
+  const keys = (v, slot, invalidateKeys) => ({ ...v, [slot]: { ...v[slot], api: { ...v[slot].api, invalidateKeys } } });
+  has('경고: 수정의 무효화에 빠진 조회만', /updateProduct .*에 getProduct 을/.test(warn(keys(crud, 'edit', 'getProducts'))) && /getProducts · getProduct 을/.test(warn(keys(crud, 'edit', ''))) && !warn(crud) && !warn(keys(crud, 'edit', ''), 2));
+  has('경고: 삭제의 무효화 — 목록이 빠짐 · 지운 상세를 다시 조회', /deleteProduct .*getProducts 을/.test(warn(keys(crud, 'remove', ''))) && /404.*getProduct 을\(를\) 빼/.test(warn(keys(crud, 'remove', 'getProducts, getProduct'))));
 }
 
 /* ───────── 미리 보기 주소 흉내 ───────── */
@@ -264,17 +330,17 @@ for (const rule of m.STRUCTURES)
         const pick = level + ii + cases.length;
         const style = { flavor: m.FLAVORS[pick % 2].value, store: m.STORES[pick % m.STORES.length].value };
         const input = { ...it.input };
-        for (const s of ['main', 'detail', 'form']) if (input[s]) input[s] = { ...input[s], ...style };
+        for (const s of ['main', 'detail', 'form', 'edit', 'remove']) if (input[s]) input[s] = { ...input[s], ...style };
         // app/store.ts 는 2단계를 출력할 때마다 그 슬라이스 하나로 나온다 (합치는 것은 사용자 — 경고로 알린다). 처음부터 열린 등록 폼은 store 를 쓰지 않으므로 다른 방식으로 검사
-        const twoStores = level >= 2 && style.store === 'slice' && !!input.form && !!input.main && m.screenCall(input.main, level).search;
+        const twoStores = level >= 2 && style.store === 'slice' && !!(input.form || input.edit) && !!input.main && m.screenCall(input.main, level).search;
         const warned = m.generatePage(input, m.defaultPageSettings(), level, { kit }, rule.id).warnings;
         has(`${name}: store 가 둘일 때만 경고`, warned.filter((w) => /store\.ts/.test(w)).length === (twoStores ? 1 : 0), warned.join(' / '));
         const popup = m.asPopup(input);
         const sliders = Object.entries(input.blocks ?? {}).some(([s, bs]) => input[s] && bs.some((b) => b.kind === 'slider'));
         has(`${name}: 슬라이더가 있을 때만 설치 안내`, warned.filter((w) => /npm install swiper/.test(w)).length === (sliders ? 1 : 0) && warned.length === Number(twoStores) + Number(sliders), warned.join(' / '));
-        if (style.store === 'slice' && input.form && input.main) input.form.store = 'zustand';
-        const screens = [input.main, input.detail, input.form].filter(Boolean);
-        const apis = [...new Map(screens.flatMap((s) => [s.api, ...(s.bulk ? [s.bulk] : [])]).map((a) => [m.apiItemKey(a), a])).values()];
+        if (style.store === 'slice' && input.main) for (const s of ['form', 'edit', 'remove']) if (input[s]) input[s].store = 'zustand';
+        const screens = [input.main, input.detail, input.form, input.edit, input.remove].filter(Boolean);
+        const apis = [...new Map(screens.flatMap((s) => [s.api, ...(s.bulk ? [s.bulk] : []), ...(s.source ? [s.source] : [])]).map((a) => [m.apiItemKey(a), a])).values()];
         const lower = new Map();
         const put = (files) => {
           for (const f of files) {
@@ -285,7 +351,7 @@ for (const rule of m.STRUCTURES)
         };
         put(m.generateApiStack(apis, { ...apiSettings, structure: rule.id }, level).files);
         for (const s of screens) {
-          if (s.form && (s === input.form || m.screenCall(s, level).search)) put(m.generateForm(s.form, m.defaultFormSettings(), level, { flavor: s.flavor, store: s.store }, rule.id).files);
+          if (s.form && ([input.form, input.edit, input.remove].includes(s) || m.screenCall(s, level).search)) put(m.generateForm(s.form, m.defaultFormSettings(), level, { flavor: s.flavor, store: s.store }, rule.id).files);
           put(m.generateComponent(s, m.defaultComponentSettings(), level, { kit, shape: level % 2 ? 'table' : 'cards' }, rule.id).files);
         }
         const res = m.generatePage(input, m.defaultPageSettings(), level, { kit }, rule.id);
@@ -295,7 +361,7 @@ for (const rule of m.STRUCTURES)
         has(`${name}: 라우트 파일 수`, res.files.filter((f) => f.path.endsWith('/page.tsx') || f.path === 'app/page.tsx').length === pages.length);
         // 주소 글자는 L3+ 에서 경로 상수 한 곳에만
         const inCode = (f) => f.code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-        if (level >= 3) has(`${name}: 이동 주소는 상수로만`, !res.files.some((f) => !/\.routes(\.check)?\.ts$/.test(f.path) && /router\.push\(['`]/.test(inCode(f))));
+        if (level >= 3) has(`${name}: 이동 주소는 상수로만`, !res.files.some((f) => !/\.routes(\.check)?\.ts$/.test(f.path) && /router\.(push|replace)\(['`]/.test(inCode(f))));
         const code = res.files.map((f) => f.code).join('\n');
         if (popup) has(`${name}: 팝업이면 상세 주소가 없음`, !/\[\w+\]\/page\.tsx/.test(res.files.map((f) => f.path).join('\n')) && /<LayerPopup isOpen/.test(code) && !/router\.push\([^)]*detail/.test(code));
         if (popup) has(`${name}: 팝업 높이 제한 · 제목과 닫기는 고정 · 본문만 스크롤`, /max-h-\[min\(80dvh,560px\)\] landscape:max-h-\[min\(80dvh,560px\)\]/.test(code) && /<LayerPopup\.Header[\s\S]*<CloseButton[\s\S]*<\/LayerPopup\.Header>\s*<LayerPopup\.Body addClass="min-h-0/.test(code));
@@ -308,7 +374,26 @@ for (const rule of m.STRUCTURES)
         has(`${name}: 슬라이더 id 가 서로 다름`, new Set(ids).size === ids.length, ids.join(' '));
         if (input.blocks) has(`${name}: 내용 파일은 L3 부터`, res.files.some((f) => f.path.endsWith('.content.ts')) === level >= 3);
         if (input.detail && input.main && !popup && m.linkState(input).on) has(`${name}: 행 → 상세`, res.files.some((f) => /onSelect=\{\(id\) => router\.push/.test(f.code)));
-        if (input.form && input.main) has(`${name}: 저장한 뒤 이동`, res.files.some((f) => /onSuccess=/.test(f.code)) === (input.afterSave === 'list'));
+        if (input.form && input.main && !input.edit && !input.remove) has(`${name}: 저장한 뒤 이동`, res.files.some((f) => /onSuccess=/.test(f.code)) === (input.afterSave === 'list'));
+        if (input.edit || input.remove) {
+          const views = res.files.filter((f) => /<h1/.test(f.code));
+          const holder = popup ? 'main' : input.detail ? 'detail' : 'edit';
+          const own = (slot) => views[pages.findIndex((p) => p.slot === slot)]?.code ?? '';
+          const drop = input.remove && new RegExp(`<${m.screenComponent(input.remove)} `);
+          if (drop) has(`${name}: 삭제 버튼은 한 곳(${holder})에만`, views.filter((f) => drop.test(f.code)).length === 1 && drop.test(own(holder)));
+          if (drop) has(`${name}: 삭제한 뒤`, popup ? /onSuccess=\{\(\) => (\{\n\s+)?setSelected\(null\)/.test(own('main')) && /queryClient\.invalidateQueries/.test(own('main')) === (level <= 2) : input.main ? /router\.replace\(/.test(own(holder)) : /router\.back\(\)/.test(own(holder)));
+          if (input.edit) {
+            has(`${name}: 수정 페이지 주소`, /\[\w+\]\/edit$/.test(pages.find((p) => p.slot === 'edit').url));
+            // Next.js 는 같은 자리의 주소 값 이름이 하나여야 한다
+            has(`${name}: 주소 값 이름이 하나`, new Set(pages.flatMap((p) => p.url.match(/\[\w+\]/g) ?? [])).size === 1);
+            const saved = /onSuccess=\{\(\) => router\.push\(([^\n]*)\)\} \/>/.exec(own('edit'))?.[1] ?? '';
+            const toDetail = !!input.detail && !popup && input.afterEdit !== 'list';
+            has(`${name}: 수정한 뒤 ${toDetail ? '상세' : '첫 화면'}`, toDetail ? /\.detail\(|\$\{/.test(saved) : input.main ? /\.main|^'/.test(saved) : saved === '', saved);
+            if (input.detail) has(`${name}: "수정" 버튼`, />\s*수정\s*</.test(own(holder)));
+            else if (input.main) has(`${name}: 행 → 수정`, /onSelect=\{\(id\) => router\.push\((\w+\.edit|`[^`]*\/edit`)/.test(own('main')));
+          }
+          has(`${name}: 쓰지 않는 import 없음`, res.files.every((f) => [...f.code.matchAll(/^import (?:\{ ([^}]+) \}|(\w+)) from/gm)].every(([, a, b]) => (a ? a.split(',') : [b]).every((x) => { const n = x.trim().replace(/^type /, ''); return (f.code.match(new RegExp(`\\b${n}\\b`, 'g')) ?? []).length > 1; }))));
+        }
         for (const f of res.files) if (/use(Router|Params)\(/.test(f.code)) has(`${name} · ${f.path}: 'use client'`, f.code.startsWith("'use client';"));
         for (const f of res.files) if (/export const metadata/.test(f.code)) has(`${name} · ${f.path}: metadata 는 서버 파일에만`, !/use client/.test(f.code));
         if (rule.id === 'fsd') fsdCheck(name, res.files);
@@ -346,7 +431,7 @@ if (codes.some((c) => c !== 0)) {
 let ran = 0;
 for (const c of cases.filter((x) => x.level === 5 && x.structure === 'fsd')) {
   const f = c.files.find((x) => x.path.endsWith('.routes.check.ts'));
-  has(`${c.name}: 점검 파일은 상세 주소가 있을 때`, !!f === (!!c.input.detail && !m.asPopup(c.input)));
+  has(`${c.name}: 점검 파일은 상세 주소가 있을 때`, !!f === ((!!c.input.detail && !m.asPopup(c.input)) || !!c.input.edit));
   if (!f) continue;
   const outfile = join(out, 'run', `${relative(join(out, 'cases'), c.dir)}.mjs`);
   await build({ entryPoints: [join(c.dir, f.path)], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error' });

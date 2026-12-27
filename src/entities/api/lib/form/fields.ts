@@ -122,7 +122,7 @@ export const unionOf = (opts: (string | number)[]) => opts.map(lit).join(' | ');
 export const litOf = lit;
 
 /** 화면 안에서 쓰는 이름 — 같은 이름의 경로 값은 props 로 받을 수 없어 입력칸으로 둔다 */
-const VIEW_NAMES = new Set(['values', 'errors', 'setField', 'submit', 'isPending', 'error', 'isDirty', 'screen', 'form', 'register', 'onSuccess', 'key', 'ref']);
+const VIEW_NAMES = new Set(['values', 'errors', 'setField', 'submit', 'isPending', 'error', 'isDirty', 'screen', 'form', 'register', 'onSuccess', 'key', 'ref', 'data', 'initial', 'opened', 'refetch']);
 
 /** 입력칸이 아니라 화면 props 로 받는 값인지 — 입력 폼의 경로 값만 */
 export const isPropField = (input: Pick<FormInput, 'kind'>, f: FormField) => input.kind === 'form' && f.in === 'path' && !!f.fromProps && !VIEW_NAMES.has(f.name.trim());

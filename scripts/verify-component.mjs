@@ -942,6 +942,10 @@ let checks = 0;
   const editHas = (n, level, ...want) => { const v = edit(n, level); has(`수정 │ ${n} L${level}: ${want.map(String).join(' ')}`, v.length > 0 && v.every((code) => want.every((w) => (w instanceof RegExp ? w.test(code) : code.includes(w))))); };
   editHas('모든 값 모양', 3, 'name: data.name,', 'price: String(data.price),', 'onSale: data.onSale,', 'tags: data.tags.map(String),', "codes: data.codes.join(', '),", 'releaseDate: data.releaseDate.slice(0, 10),', 'city: data.address.city,', "password: '',", "memo: '',", 'key={thingId}');
   editHas('비어 있을 수 있는 응답', 3, "name: data.name ?? '',", "price: data.price == null ? '' : String(data.price),", 'onSale: data.onSale ?? false,', 'tags: (data.tags ?? []).map(String),', "releaseDate: data.releaseDate?.slice(0, 10) ?? '',", "city: data.address?.city ?? '',");
+  // 캐시에 남은 옛값으로 폼을 열면 그 값이 다시 저장된다 — 조회가 끝난 뒤에 연다 (모든 레벨 · 구조 · 키트)
+  const filled = cases.filter((c) => /initial=\{initial\}/.test(main(c)));
+  const early = filled.filter((c) => !/if \(opened !== (.+) && data !== undefined && !isFetching && !isError\) setOpened\(\1\);\n\n  if \(data === undefined \|\| opened !== \1\) \{/.test(main(c)));
+  has(`수정 화면은 조회가 끝난 뒤 폼을 연다 (${filled.length}개 중 ${early.length}개 빠짐: ${early[0]?.name ?? ''})`, filled.length > 0 && early.length === 0 && new Set(filled.map((c) => c.level)).size === 5);
   editHas('경로 이름이 다름', 3, '} = useNote(id);');
   editHas('경로 이름이 다름', 4, '} = useNote({ noteId: id });');
   editHas('경로 타입이 다름', 3, '} = useDoc(Number(docId));');

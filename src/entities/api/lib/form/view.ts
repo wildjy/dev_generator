@@ -233,7 +233,7 @@ export interface ViewOptions {
   /** 입력 폼을 처음부터 연다 — 화면 상태(열림 · 저장 횟수) 없이 onSuccess props 를 받는다 */
   open?: boolean;
   /** 지금 값을 조회해 채우고 연다 (수정 화면) — 조회 줄 · 불러오는 중 / 오류 줄 · 입력칸 값 줄. 화면 상태(열기 · 저장 횟수) 없이 바로 폼 */
-  source?: { query: string; guards: string[]; initial: string[] };
+  source?: { query: string; guards: (idKey: string) => string[]; initial: string[] };
   /** 화면 부품 (기본 tailwind = 2단계 화면 예시) */
   kit?: UsageFlavor;
   /** 컴포넌트 이름 (기본 {이름}View) */
@@ -400,9 +400,11 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
   const inner = provider || wrapSuspense || keyed ? `${view}Inner` : view;
   const gp = withProps(c, gateProps(c), [...own, ...(opts.props ?? [])]);
-  const keyAttr = keyed ? ` key={${c.ids.length > 1 ? `\`${c.ids.map((i) => `\${${i.key}}`).join('/')}\`` : c.ids[0].key}}` : '';
+  const idKey = keyed ? (c.ids.length > 1 ? `\`${c.ids.map((i) => `\${${i.key}}`).join('/')}\`` : c.ids[0].key) : '';
+  const keyAttr = keyed ? ` key={${idKey}}` : '';
   const props = gp.decl.length && view !== n.view ? { ...gp, decl: gp.decl.map((l) => l.replace(`${n.view}Props`, `${view}Props`)), sig: gp.sig.replace(`${n.view}Props`, `${view}Props`) } : gp;
   const out: string[] = [...props.decl];
+  if (source && keyed && !provider) react.push('useState');
   if (keyed && !provider)
     out.push(
       `/** 화면 — ${source ? '지금 값을 조회해 입력칸을 채운다. ' : ''}${c.ids.map((i) => i.key).join(' · ')} 이(가) 바뀌면 입력을 새로 시작한다 */`,
@@ -410,8 +412,12 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
       ...(source
         ? [
             source.query,
+            // 캐시에 남은 옛값(저장하기 전 값)으로 열면 그 값이 그대로 다시 저장된다. 한 번 연 뒤에는 뒤에서 다시 조회해도 쓰던 입력을 지킨다
+            '  // 조회가 끝난 뒤에 폼을 연다 — 캐시에 남은 옛값으로 시작하지 않게',
+            `  const [opened, setOpened] = useState<${c.ids.length > 1 ? 'string' : c.ids[0].dataTs} | null>(null);`,
+            `  if (opened !== ${idKey} && data !== undefined && !isFetching && !isError) setOpened(${idKey});`,
             // 뒤에서 다시 조회하다 실패해도 쓰던 폼은 지우지 않는다 (data 가 있으면 그대로)
-            ...source.guards,
+            ...source.guards(idKey),
             '',
             '  // 응답 → 입력칸 값 (숫자도 글자로). 폼은 처음 한 번만 읽는다',
             `  const initial: ${n.values} = {`,

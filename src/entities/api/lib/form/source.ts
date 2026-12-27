@@ -107,7 +107,7 @@ export function sourcePlan(c: Ctx, source: ApiInput, level: Level): SourcePlan |
     const same = !row || row.type === id.f.type;
     args.set(name, same ? id.key : row.type === 'number' ? `Number(${id.key})` : `String(${id.key})`);
   }
-  const picked = 'const { data, isError, error, refetch } =';
+  const picked = 'const { data, isError, isFetching, error, refetch } =';
   const list = positionalArgs(spec).flatMap((a) => args.get(a.name) ?? []);
   const object = `{ ${[...args].map(([k, v]) => (k === v ? k : `${propKey(k)}: ${v}`)).join(', ')} }`;
   const query =

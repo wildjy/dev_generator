@@ -45,7 +45,7 @@ export interface FormScreenOptions {
 export const formCtxOf = (input: ComponentInput, level: Level, structure?: StructureId) => makeFormCtx(input.form!, defaultFormSettings(), level, { flavor: input.flavor, store: input.store }, structure);
 
 /** 지금 값을 아직 못 받았을 때 — 불러오는 중 · 오류. 받은 뒤의 재조회 실패로는 폼을 지우지 않는다 */
-const guardLines = (k: ReturnType<typeof kitOf>) => ['', '  if (data === undefined) {', '    if (isError)', '      return (', ...k.queryError().map((l) => `        ${l}`), '      );', `    return ${k.loading()};`, '  }'];
+const guardLines = (k: ReturnType<typeof kitOf>) => (idKey: string) => ['', `  if (data === undefined || opened !== ${idKey}) {`, '    if (isError)', '      return (', ...k.queryError().map((l) => `        ${l}`), '      );', `    return ${k.loading()};`, '  }'];
 
 /** 1단계 상세 조회 훅(L1 은 API 함수) import */
 function sourceImport({ spec }: SourcePlan, settings: ComponentSettings, fc: FormCtx, path: string): string {

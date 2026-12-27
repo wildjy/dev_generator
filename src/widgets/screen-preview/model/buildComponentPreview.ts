@@ -87,7 +87,7 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
     autoValues,
     // 수정 화면은 지금 값을 주는 상세 조회도 목 서버에
     apis: kind === 'form' && o.input.source ? [api, o.input.source] : bulk ? [api, bulk.api] : [api],
-    rowEdits: bulkPlan(o.input)?.edits,
+    rowEdits: [bulkPlan(o.input)?.edits ?? []].flat(),
     level: o.level,
     files: [...formFiles, ...o.files],
     scenario: o.scenario,

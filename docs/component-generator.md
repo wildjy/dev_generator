@@ -95,7 +95,7 @@
 - **목록 위 검색 조건**: 검색하기 전에도 조건 없이 조회한다. 꼭 넣어야 하는 조건이 있는 API 만 "조건을 넣고 검색하세요".
 - **경로 값**(상품 ID 등): 입력칸 대신 화면 props. 규칙은 2단계와 같다 (form-generator.md).
 - **체크박스 · 일괄 처리**(`ComponentInput.bulk`, `entities/api/lib/bulk.ts` · `lib/bulkBar.ts`): `bulkActions` 가 쌓인 변경 API 에서 행 ID(`idKey`)를 받는 값을 찾는다 — 배열(`ids` · `productIds`)이면 한 번에, 경로 값이면 행마다. 흔한 이름 `id` 는 도메인과 주소가 같은 자원일 때만. 나머지 필수 값은 선택지가 있는 것 하나까지(선택 상자), 그 밖에는 화면이 넣을 값을 몰라 뺀다. 인자는 `bulkArgs` 가 레벨별 모양으로. 확인 창은 입력 화면과 같은 `confirmPopup`.
-- **수정 화면의 지금 값**(`entities/api/lib/form/source.ts`): `ComponentInput.source` 의 상세 조회를 불러 입력칸을 채운다. `linkedSource` 는 쌓인 GET 조회 중 주소가 같거나 앞부분이 같고(`PATCH /products/{id}/price` ← `GET /products/{id}`) 경로 값 개수가 같으며 객체를 주는 것을 고른다. 목록 응답 · 필수 쿼리 · `enabledBy` · 겹치는 필드 없음은 제외. 경로 값은 이름이 달라도 자리로 맞춘다. 응답에 없는 입력칸은 경고.
+- **수정 화면의 지금 값**(`entities/api/lib/form/source.ts`): `ComponentInput.source` 의 상세 조회를 불러 입력칸을 채운다. `linkedSource` 는 쌓인 GET 조회 중 주소가 같거나 앞부분이 같고(`PATCH /products/{id}/price` ← `GET /products/{id}`) 경로 값 개수가 같으며 객체를 주는 것을 고른다. 목록 응답 · 필수 쿼리 · `enabledBy` · 겹치는 필드 없음은 제외. 경로 값은 이름이 달라도 자리로 맞춘다. 응답에 없는 입력칸은 경고. 폼은 **조회가 끝난 뒤에** 연다(`opened`) — 캐시에 남은 옛값으로 열면 그 값이 그대로 다시 저장된다. 한 번 연 뒤에는 뒤에서 다시 조회해도 쓰던 입력을 지킨다.
 - **확인 창**(`view.ts` `needsConfirm`): 입력칸 없는 화면 중 DELETE · 취소류 이름. 초점은 취소 버튼, 보내는 중에는 닫히지 않는다. sharedUI `Button` 은 `disabled` 가 색만 바꾸므로 중복 전송은 폼 훅의 `isPending` 이 막는다.
 - **로그인**(`isLoginApi` — `login` · `signIn` 으로 시작하는 변경 API): 열기 버튼 · 화면 상태 없이 바로 폼, 성공 뒤 할 일은 `onSuccess` props.
 - **2단계와 맞출 값**: 레벨 · 폼 방식(`flavor`) · 화면 상태(`store`). 가져올 때 2단계에 저장된 출력 방식을 읽어 채우고, ② 에서 바꿀 수 있다. L1 은 2단계 한 파일(`{2단계}View.tsx`)에서 훅 · 모델을 가져온다.

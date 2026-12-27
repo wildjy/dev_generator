@@ -1,7 +1,7 @@
 import type { ComponentSettings } from '@/entities/api';
 import { defaultComponentSettings } from '@/entities/api';
 import { generateComponent } from '@/features/component-codegen';
-import type { PageInput, PageSettings } from '@/features/page-codegen';
+import { type PageInput, type PageSettings, screensOf } from '@/features/page-codegen';
 import { COMPONENT_ID, workspaceKeys } from '@/shared/config/storage';
 import type { Generator, OutputFile, Variants } from '@/shared/lib/generator';
 import { loadRaw } from '@/shared/lib/io';
@@ -19,8 +19,7 @@ export const withScreenFiles =
     const shape = loadRaw<Variants>(keys.variants, {}).shape ?? 'table';
     const made = new Map<string, OutputFile>();
     const warnings: string[] = [];
-    for (const s of [input.main, input.detail, input.form]) {
-      if (!s?.api) continue;
+    for (const s of screensOf(input)) {
       const x = generateComponent(s, own, level, { ...variants, shape }, project?.structure);
       warnings.push(...x.warnings);
       // 두 화면이 같이 쓰는 표시 도우미는 한 번만

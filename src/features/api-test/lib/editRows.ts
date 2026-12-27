@@ -68,3 +68,9 @@ export function createRowEdits(plan: RowEditPlan): RowEdits {
     },
   };
 }
+
+/** 여러 API 의 반영을 하나로 (일괄 처리 + 삭제 버튼) */
+export const mergeRowEdits = (all: RowEdits[]): RowEdits => ({
+  record: (method, url, body) => all.forEach((e) => e.record(method, url, body)),
+  apply: (spec, body) => all.reduce((b, e) => e.apply(spec, b), body),
+});

@@ -461,4 +461,14 @@ const productForm = () =>
           releaseDate: { label: '출시일', control: 'date' },
         });
 
-export const SCREEN_SAMPLES = { api, json, getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, STATUS_LABEL, STATUSES, SORT_LABEL, pageParams, statusParam, orderRows, orderSchema, orderPage, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, withSchema, productForm };
+/** 상품 수정 입력칸 */
+const productEditForm = () =>
+  tuned(updateProduct, {
+    name: { label: '상품명', rules: { maxLength: 50 } },
+    price: { label: '가격', rules: { integer: true, min: 0 } },
+    stock: { label: '재고', rules: { integer: true, min: 0 } },
+    homepage: { label: '상품 주소' },
+    description: { label: '설명', control: 'textarea', rules: { maxLength: 500 } },
+  });
+
+export const SCREEN_SAMPLES = { api, json, getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, STATUS_LABEL, STATUSES, SORT_LABEL, pageParams, statusParam, orderRows, orderSchema, orderPage, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, withSchema, productForm, productEditForm };
