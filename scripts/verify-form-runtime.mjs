@@ -7,7 +7,25 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** 글자로 — 파일은 JSON 에 담기지 않아 이름 · 크기로 */
+const J = (v) => JSON.stringify(v, (_k, x) => (x instanceof File ? `파일 ${x.name} ${x.size}` : x));
+const eq = (a, b) => J(a) === J(b);
+/** 복사 — File 은 그대로 넘긴다 */
+const clone = (v) => (Array.isArray(v) ? v.map(clone) : v && typeof v === 'object' && !(v instanceof File) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v);
+const emptyInput = (i) => (i.isFile ? (i.isArr ? [] : null) : i.valueTs === 'string[]' ? [] : '');
+/** accept 에 맞는 파일 */
+const goodFile = (i, n = 1) => {
+  const t = (i.f.rules?.accept ?? '.png').split(',')[0].trim();
+  return new File(['x'], `f${n}${t.startsWith('.') ? t : '.bin'}`, { type: t.startsWith('.') ? 'image/png' : t.replace('*', 'png') });
+};
+const bigFiles = new Map();
+/** 크기만 넘친 파일 (이름 · 형식은 맞음) */
+const bigFile = (i) => {
+  const ok = goodFile(i);
+  const key = `${ok.name} ${i.f.rules.maxMb}`;
+  if (!bigFiles.has(key)) bigFiles.set(key, new File([new Uint8Array(i.f.rules.maxMb * 1024 * 1024 + 1)], ok.name, { type: ok.type }));
+  return bigFiles.get(key);
+};
 
 /** 규칙을 지키는 입력칸 값 */
 function goodText(i) {
@@ -34,6 +52,7 @@ function goodText(i) {
 
 function goodValue(i) {
   if (i.f.type === 'boolean') return true;
+  if (i.isFile) return i.isArr ? [goodFile(i, 1), goodFile(i, 2)] : goodFile(i);
   if (i.valueTs === 'string[]') return i.opts.slice(0, 1).map(String);
   if (i.isArr) return i.isNum ? '1, 2' : 'a, b';
   return goodText(i);
@@ -41,7 +60,7 @@ function goodValue(i) {
 
 /** 그 값이 검증 뒤 되어야 할 값 */
 function expectData(i, v) {
-  if (i.f.type === 'boolean') return v;
+  if (i.f.type === 'boolean' || i.isFile) return v;
   if (i.valueTs === 'string[]') return i.isNum ? v.map(Number) : v;
   if (i.isArr) return v.split(',').map((s) => s.trim()).filter(Boolean).map((s) => (i.isNum ? Number(s) : s));
   return i.isNum ? Number(v) : v;
@@ -52,7 +71,14 @@ function badValues(i) {
   const r = i.f.rules ?? {};
   const out = [];
   if (i.f.type === 'boolean') return out;
-  if (i.f.required) out.push(['빈 필수', i.valueTs === 'string[]' ? [] : '']);
+  if (i.f.required) out.push(['빈 필수', emptyInput(i)]);
+  if (i.isFile) {
+    const put = (x) => (i.isArr ? [goodFile(i), x] : x);
+    if (r.accept) out.push(['받지 않는 형식', put(new File(['x'], 'bad.exe', { type: 'application/x-msdownload' }))]);
+    if (r.maxMb !== undefined) out.push(['크기 초과', put(bigFile(i))]);
+    if (i.isArr && r.maxItems !== undefined) out.push(['파일 개수 초과', Array.from({ length: r.maxItems + 1 }, (_, k) => goodFile(i, k))]);
+    return out;
+  }
   if (i.valueTs === 'string[]') {
     out.push(['선택지 밖', ['ZZZ_NOPE']]);
     return out;
@@ -87,9 +113,9 @@ const setAt = (obj, path, v) => {
 const getAt = (obj, path) => path.reduce((o, k) => (o == null ? o : o[k]), obj);
 /** 값 안의 모든 잎 값 (요청 인자에 값이 다 들어갔는지 보려고) */
 const leaves = (v, out = []) => {
-  if (Array.isArray(v)) out.push(JSON.stringify(v));
-  if (v && typeof v === 'object') for (const x of Object.values(v)) leaves(x, out);
-  else out.push(JSON.stringify(v));
+  if (Array.isArray(v)) out.push(J(v));
+  if (v && typeof v === 'object' && !(v instanceof File)) for (const x of Object.values(v)) leaves(x, out);
+  else out.push(J(v));
   return out;
 };
 
@@ -162,14 +188,14 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
     if (!defaults || !parse || !toArgs) continue;
 
     // 1) 기본값 — 필수 입력칸은 비어 있어 오류
-    const d0 = parse(structuredClone(defaults));
+    const d0 = parse(clone(defaults));
     const reqKeys = infos.filter((i) => i.f.required && i.f.type !== 'boolean').map((i) => i.key);
     if (reqKeys.length) ok(!d0.ok && reqKeys.every((key) => d0.errors[key]), `${tag}: 빈 기본값에서 필수 입력칸 오류가 나지 않음 (${JSON.stringify(d0.errors ?? d0)})`);
 
     // 2) 올바른 값 → 통과 · 요청 값 타입
-    const good = structuredClone(defaults);
+    const good = clone(defaults);
     for (const i of infos) setAt(good, i.path, goodValue(i));
-    const r1 = parse(structuredClone(good));
+    const r1 = parse(clone(good));
     ok(r1.ok, `${tag}: 올바른 값이 검증에 걸림 ${JSON.stringify(r1.errors)}`);
     if (!r1.ok) continue;
     for (const i of infos) {
@@ -180,7 +206,7 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
     // 3) 규칙 위반 → 그 입력칸에만 오류 문구
     for (const i of infos) {
       for (const [what, bad] of badValues(i)) {
-        const v = structuredClone(good);
+        const v = clone(good);
         setAt(v, i.path, bad);
         const r = parse(v);
         const msg = r.ok ? undefined : r.errors[i.key];
@@ -191,8 +217,8 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
 
     // 4) 비운 선택 입력칸 → undefined (nullable 이면 null)
     for (const i of infos.filter((x) => x.optional)) {
-      const v = structuredClone(good);
-      setAt(v, i.path, i.valueTs === 'string[]' ? [] : '');
+      const v = clone(good);
+      setAt(v, i.path, emptyInput(i));
       const r = parse(v);
       const want = i.f.nullable ? null : undefined;
       ok(r.ok && getAt(r.data, i.path) === want, `${tag}: 선택 입력칸 ${i.key} 를 비웠는데 ${r.ok ? JSON.stringify(getAt(r.data, i.path)) : JSON.stringify(r.errors)} (기대 ${want})`);
@@ -204,7 +230,7 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
     for (const i of props) ok(all.has(JSON.stringify(ids[i.key])), `${tag}: 요청 값에 props ${i.key} 가 없음 — ${JSON.stringify(args)}`);
     for (const i of infos) {
       const val = getAt(r1.data, i.path);
-      ok(all.has(JSON.stringify(val)), `${tag}: 요청 값에 ${i.key}(${JSON.stringify(val)}) 가 없음 — ${JSON.stringify(args)}`);
+      ok(all.has(J(val)), `${tag}: 요청 값에 ${i.key}(${JSON.stringify(val)}) 가 없음 — ${JSON.stringify(args)}`);
     }
     for (const fx of c.input.fixed) ok(JSON.stringify(args).includes(JSON.stringify(JSON.parse(fx.json))), `${tag}: 고정 값 ${fx.name} 이 요청 값에 없음`);
 
@@ -224,7 +250,7 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
         // 선택 입력칸을 비운 조건 → 쿼리에서 빠진다
         const opt = infos.find((i) => i.optional && !i.isArr);
         if (opt) {
-          const v = structuredClone(good);
+          const v = clone(good);
           setAt(v, opt.path, '');
           const r = parse(v);
           ok(r.ok && !new URLSearchParams(toQuery(r.data)).has(opt.key), `${tag}: 비운 ${opt.key} 가 URL 쿼리에 남음`);

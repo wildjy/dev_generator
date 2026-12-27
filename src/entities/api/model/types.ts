@@ -5,7 +5,8 @@ import type { Shape, ValueRules } from './shape';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** query = 조회용(useQuery), mutation = 변경용(useMutation) */
 export type Purpose = 'query' | 'mutation';
-export type ParamType = 'string' | 'number' | 'boolean' | 'string[]' | 'number[]';
+/** File · File[] = 파일 업로드 — body 위치에만 쓰고, 하나라도 있으면 본문을 FormData(multipart/form-data)로 보낸다 */
+export type ParamType = 'string' | 'number' | 'boolean' | 'string[]' | 'number[]' | 'File' | 'File[]';
 
 export type ParamIn = 'path' | 'query' | 'body';
 

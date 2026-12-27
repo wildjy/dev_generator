@@ -18,12 +18,22 @@ function setFieldLines(c: Ctx): string[] {
     : [`    setValues((prev) => ({ ...prev, [name]: value }) as ${c.n.values});`];
   return [
     `  /** 입력칸 하나 바꾸기 — 그 칸의 오류는 지운다 */`,
-    `  const setField = (name: ${c.n.field}, value: string | boolean | string[]) => {`,
+    `  const setField = (name: ${c.n.field}, value: string | boolean | string[]${hasFile(c) ? ' | File | null | File[]' : ''}) => {`,
     ...body,
     `    setErrors((prev) => ({ ...prev, [name]: undefined }));`,
     `  };`,
   ];
 }
+
+const hasFile = (c: Ctx) => c.fields.some((i) => i.isFile);
+/** 파일 칸을 비운 값 (image: null, files: []) — 저장한 뒤 같은 파일을 다시 보내지 않게 */
+const noFiles = (c: Ctx) => c.fields.filter((i) => i.isFile).map((i) => `${i.key}: ${i.defaultLit}`).join(', ');
+/** 값 비교용 글자 식 — 파일은 JSON 에 담기지 않아 이름 · 크기로 */
+const textOf = (c: Ctx, v: string) => (hasFile(c) ? `snapshot(${v})` : `JSON.stringify(${v})`);
+const snapshotLines = (c: Ctx) =>
+  c.level >= 4 && c.flavor === 'state' && c.kind === 'form' && hasFile(c)
+    ? [`/** 바뀌었는지 비교할 글자 — 파일은 JSON 에 담기지 않아 이름 · 크기로 본다 */`, `const snapshot = (v: ${c.n.values}) => JSON.stringify(v, (_key, x: unknown) => (x instanceof File ? [x.name, x.size, x.lastModified] : x));`, '']
+    : [];
 
 const draftKey = (c: Ctx) => `${c.kind === 'search' ? 'last-search' : 'draft'}:${c.n.camel}`;
 
@@ -32,14 +42,16 @@ const secretKeys = (c: Ctx) => [...new Set(c.fields.filter((i) => i.f.control ==
 /** 보관 키 — 경로 값이 있으면 항목마다 따로 (상품 1 에 쓰던 내용이 상품 2 에 나오지 않게) */
 const keyName = (c: Ctx) => (c.ids.length ? 'storageKey' : 'STORAGE_KEY');
 /** 보관할 글자 식 — 비밀번호 칸이 있으면 빼고 */
-const savedText = (c: Ctx, v: string) => (secretKeys(c).length ? `toSaved(${v})` : `JSON.stringify(${v})`);
+const savedText = (c: Ctx, v: string) => (secretKeys(c).length || hasFile(c) ? `toSaved(${v})` : `JSON.stringify(${v})`);
 
 /** L5 — 저장해 둔 값 읽기 (없거나 깨졌으면 null) */
 function loadLines(c: Ctx): string[] {
   return [
     `/** ${c.kind === 'search' ? '마지막 검색 조건' : '작성 중 값'}을 이 탭에 보관하는 키 (sessionStorage) */`,
     ...(c.ids.length ? [`const storageKeyOf = (ids: ${c.n.ids}) => \`${draftKey(c)}${c.ids.map((i) => `:\${ids.${i.key}}`).join('')}\`;`] : [`const STORAGE_KEY = ${q(draftKey(c))};`]),
-    ...(secretKeys(c).length ? [`/** 비밀번호는 보관하지 않는다 */`, `const SECRET_KEYS = [${secretKeys(c).map(q).join(', ')}];`, `const toSaved = (v: unknown) => JSON.stringify(v, (key, x) => (SECRET_KEYS.includes(key) ? '' : x));`] : []),
+    ...(secretKeys(c).length ? [`/** 비밀번호는 보관하지 않는다 */`, `const SECRET_KEYS = [${secretKeys(c).map(q).join(', ')}];`] : []),
+    ...(hasFile(c) ? [`/** 파일은 글자로 보관할 수 없다 — 되살린 뒤 다시 고른다 */`, `const FILE_KEYS = [${c.fields.filter((i) => i.isFile).map((i) => q(i.key)).join(', ')}];`] : []),
+    ...(secretKeys(c).length || hasFile(c) ? [`const toSaved = (v: unknown) => JSON.stringify(v, (key, x) => (${hasFile(c) ? 'FILE_KEYS.includes(key) ? undefined : ' : ''}${secretKeys(c).length ? `SECRET_KEYS.includes(key) ? '' : ` : ''}x));`] : []),
     '',
     `function loadSaved(${c.ids.length ? 'storageKey: string' : ''}): ${c.n.values} | null {`,
     `  if (typeof window === 'undefined') return null;`,
@@ -119,7 +131,7 @@ function formHook(c: Ctx): string[] {
       `    mutation.mutate(${n.toArgs}(data${more}), {`,
       `      onSuccess: () => {`,
       ...(edit
-        ? [`        // 저장한 값이 새 기준 (그사이 더 고친 값은 그대로 둔다)`, `        if (options.initial) form.reset(sent, { keepValues: true });`, ...(reset ? [`        else form.reset(${n.defaults});`] : [])]
+        ? [`        // 저장한 값이 새 기준 (그사이 더 고친 값은 그대로 둔다)`, ...(hasFile(c) ? [`        // 올린 파일은 비운다`, `        if (options.initial) form.reset({ ...form.getValues(), ${noFiles(c)} });`, `        if (options.initial) form.reset({ ...sent, ${noFiles(c)} }, { keepValues: true });`] : [`        if (options.initial) form.reset(sent, { keepValues: true });`]), ...(reset ? [`        else form.reset(${n.defaults});`] : [])]
         : reset
           ? [`        form.reset(${n.defaults});`]
           : []),
@@ -151,7 +163,7 @@ function formHook(c: Ctx): string[] {
     `  const [errors, setErrors] = useState<${n.errors}>({});`,
     mutationLine(c),
     ...keyLine,
-    ...(L4 ? [`  /** ${edit ? '기준 값' : '기본값'}에서 바뀌었는지 */`, `  const isDirty = JSON.stringify(values) !== JSON.stringify(${edit ? 'base' : n.defaults});`] : []),
+    ...(L4 ? [`  /** ${edit ? '기준 값' : '기본값'}에서 바뀌었는지 */`, `  const isDirty = ${textOf(c, 'values')} !== ${textOf(c, edit ? 'base' : n.defaults)};`] : []),
     ...(L5
       ? [
           `  // 작성 중 값 복원 (마운트 후 — 서버 렌더 값과 어긋나지 않게) · 보관`,
@@ -185,7 +197,7 @@ function formHook(c: Ctx): string[] {
     `    setErrors({});`,
     `    mutation.mutate(${n.toArgs}(result.data${more}), {`,
     `      onSuccess: () => {`,
-    ...(edit ? [`        if (options.initial) setBase(values); // 저장한 값이 새 기준`, ...(reset ? [`        else reset();`] : [])] : reset ? [`        reset();`] : []),
+    ...(edit ? [...(hasFile(c) ? [`        if (options.initial) {`, `          // 저장한 값이 새 기준 — 올린 파일은 비운다`, `          setBase({ ...values, ${noFiles(c)} });`, `          setValues((prev) => ({ ...prev, ${noFiles(c)} }));`, `        }`] : [`        if (options.initial) setBase(values); // 저장한 값이 새 기준`]), ...(reset ? [`        else reset();`] : [])] : reset ? [`        reset();`] : []),
     ...(L5 ? [`        window.sessionStorage.removeItem(${keyName(c)});`] : []),
     `        options.onSuccess?.();`,
     `      },`,
@@ -281,7 +293,7 @@ function searchHook(c: Ctx): string[] {
 
 /** 훅 본문 (import 제외) */
 export function hookBody(c: Ctx): string[] {
-  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
+  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...snapshotLines(c), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
 }
 
 /** 훅이 쓰는 react · 라이브러리 import (같은 파일의 모델 · 1단계 import 는 generate 에서) */

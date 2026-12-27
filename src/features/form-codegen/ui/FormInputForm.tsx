@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isPropField, type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, loadSavedTestValues, paramInOptions } from '@/entities/api';
+import { controlFor, isFileType, isPropField, type ApiInput, ApiGuideModal, apiItemKey, type GuideOverride, buildSpec, defaultApiSettings, loadApiStack, loadSavedTestValues, paramInOptions } from '@/entities/api';
 import { withTestValues } from '../model/testValues';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { readDraft, stashDraft } from '@/shared/lib/drafts';
@@ -30,7 +30,7 @@ function RulesInput({ field, onChange }: { field: FormField; onChange: (p: Parti
         if (draft !== null) onChange({ rules: textToRules(draft) });
         setDraft(null);
       }}
-      placeholder="규칙 — min=0 max=100 int maxLength=50"
+      placeholder={isFileType(field.type) ? '규칙 — accept=.png,.jpg maxMb=5' : '규칙 — min=0 max=100 int maxLength=50'}
       aria-label={`${field.name || '입력칸'} 규칙`}
     />
   );
@@ -231,10 +231,10 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
                   <RowActions first={i === 0} last={i === v.fields.length - 1} onMove={(d) => move(f.id, d)} onRemove={() => set('fields', v.fields.filter((x) => x.id !== f.id))} />
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-[0.9fr_1fr_0.8fr_1.3fr] gap-2">
-                  <SelectBox name={`ftype-${f.id}`} value={f.type} options={TYPE_OPTIONS} onChange={(t) => setField(f.id, { type: t })} />
-                  {!isPropField(v, f) && <SelectBox name={`fctl-${f.id}`} value={f.control} options={CONTROL_OPTIONS} onChange={(c) => setField(f.id, { control: c })} />}
+                  <SelectBox name={`ftype-${f.id}`} value={f.type} options={f.in === 'body' && v.kind === 'form' ? TYPE_OPTIONS : TYPE_OPTIONS.filter((o) => !isFileType(o.value))} onChange={(t) => setField(f.id, { type: t, ...(isFileType(t) !== isFileType(f.type) ? { control: controlFor(t, f.name, [], {}), rules: {}, options: '', defaultValue: '' } : {}) })} />
+                  {!isPropField(v, f) && <SelectBox name={`fctl-${f.id}`} value={f.control} options={CONTROL_OPTIONS.filter((o) => (o.value === 'file') === isFileType(f.type))} onChange={(c) => setField(f.id, { control: c })} />}
                   <SelectBox name={`fin-${f.id}`} value={f.in} options={IN_OPTIONS} onChange={(w) => setField(f.id, { in: w })} />
-                  {!isPropField(v, f) && <Input value={f.options} onChange={(e) => setField(f.id, { options: e.target.value })} placeholder="선택지 (쉼표 구분)" aria-label="선택지" />}
+                  {!isPropField(v, f) && !isFileType(f.type) && <Input value={f.options} onChange={(e) => setField(f.id, { options: e.target.value })} placeholder="선택지 (쉼표 구분)" aria-label="선택지" />}
                 </div>
                 {v.kind === 'form' && f.in === 'path' && (
                   <label className="flex items-center gap-2 text-xs">
@@ -243,7 +243,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
                   </label>
                 )}
                 <div className={cn('grid grid-cols-1 md:grid-cols-[0.8fr_1.8fr_1.2fr] gap-2', isPropField(v, f) && 'hidden')}>
-                  <Input value={f.defaultValue} onChange={(e) => setField(f.id, { defaultValue: e.target.value })} placeholder="기본값" aria-label="기본값" />
+                  <Input value={f.defaultValue} disabled={isFileType(f.type)} onChange={(e) => setField(f.id, { defaultValue: e.target.value })} placeholder="기본값" aria-label="기본값" />
                   <RulesInput field={f} onChange={(p) => setField(f.id, p)} />
                   <Input value={f.message} onChange={(e) => setField(f.id, { message: e.target.value })} placeholder="오류 문구 (비우면 자동)" aria-label="오류 문구" />
                 </div>
@@ -251,6 +251,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
             ))}
             <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
               <li>※ 규칙: min · max · int · minLength · maxLength · minItems · maxItems · format=email|url|uuid|date · pattern=정규식 (공백으로 구분)</li>
+              {v.fields.some((f) => isFileType(f.type)) && <li>※ 파일 규칙: accept=.png,.jpg 또는 accept=image/* · maxMb=5 (파일 하나의 크기) · minItems · maxItems (여러 개일 때)</li>}
               {v.kind === 'form' && v.fields.some((f) => f.in === 'path') && <li>※ 경로 값(상품 ID 등)은 화면이 props 로 받습니다 — 입력칸으로 두려면 끄세요. 경로 값만 있는 API 는 입력칸 없이 버튼만 만듭니다.</li>}
               <li>※ 필수가 꺼진 입력칸은 비우면 요청에서 뺍니다. 체크박스(boolean)는 늘 true / false 를 보냅니다.</li>
             </ul>

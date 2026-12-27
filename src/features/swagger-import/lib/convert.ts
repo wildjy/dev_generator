@@ -1,5 +1,5 @@
 /** API(Operation) 하나 → 입력값(ApiInput) — 파라미터 · 요청 본문 · 응답 스키마 · 이름 */
-import { type ApiInput, camelCase, wrapperKeyOf, defaultApiInput, emptyParam, isIdent, parseUrl, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName, suggestPurpose } from '@/entities/api';
+import { acceptTokens, type ApiInput, camelCase, isFileType, type Shape, unwrap, wrapperKeyOf, defaultApiInput, emptyParam, isIdent, parseUrl, type ParamRow, type ParamType, pascalCase, type SchemaSource, suggestFnName, suggestPurpose } from '@/entities/api';
 import { FILE_MEDIA } from '@/shared/lib/media';
 import type { ConvertOptions, ConvertResult, Json, OpenApiDoc, Operation } from '../model/types';
 import { JS_RESERVED } from '../model/constants';
@@ -57,15 +57,55 @@ const isBinarySchema = (s: Json | undefined) => !!s && (s.type === 'file' || (s.
 type BodyKind = 'json' | 'text' | 'form' | 'file' | 'none';
 
 /** 요청 본문 / 응답의 JSON 스키마 */
-function jsonContent(content: Json): { schema?: Json; kind: BodyKind } {
+function jsonContent(content: Json): { schema?: Json; kind: BodyKind; encoding?: Json } {
   if (!content || typeof content !== 'object') return { kind: 'none' };
   const types = Object.keys(content);
   const json = types.find((t) => /json/i.test(t)) ?? (types.includes('*/*') && !isBinarySchema(content['*/*']?.schema) ? '*/*' : undefined);
   if (json) return { schema: content[json]?.schema, kind: 'json' };
-  if (types.some((t) => /multipart|form-urlencoded/i.test(t))) return { kind: 'form' };
+  const form = types.find((t) => /multipart/i.test(t)) ?? types.find((t) => /form-urlencoded/i.test(t));
+  if (form) return { kind: 'form', schema: content[form]?.schema, encoding: content[form]?.encoding };
   if (types.some((t) => /^text\//i.test(t))) return { kind: 'text' };
   if (types.some((t) => FILE_MEDIA.test(t) || isBinarySchema(content[t]?.schema))) return { kind: 'file' };
   return { kind: 'none' };
+}
+
+/**
+ * multipart 본문의 속성 → body 위치 파라미터 행 (파일이 하나라도 있을 때만 — 없으면 null).
+ * 파일 = format: binary 문자열 (배열이면 File[]), encoding.contentType 은 받을 형식(accept)으로. 객체 속성은 행으로 만들 수 없어 이름만 돌려준다
+ */
+function formRows(doc: Json, schema: Json, encoding: Json): { rows: ParamRow[]; skipped: string[] } | null {
+  const shape = schemaToShape(doc, schema);
+  if (shape.kind !== 'object') return null;
+  const rows: ParamRow[] = [];
+  const skipped: string[] = [];
+  const bare = (s: Shape) => unwrap(s).shape;
+  for (const f of shape.fields) {
+    const own = bare(f.shape);
+    const many = own.kind === 'array';
+    const one = many ? bare(own.item) : own;
+    if (one.kind !== 'prim' || (many && one.t === 'boolean')) {
+      skipped.push(f.key);
+      continue;
+    }
+    const { format, ...rest } = { ...(one.rules ?? {}), ...(many ? (own.rules ?? {}) : {}) };
+    const isFile = one.rules?.format === 'binary';
+    const contentType = encoding?.[f.key]?.contentType;
+    const accept = isFile && typeof contentType === 'string' ? acceptTokens(contentType).filter((t) => t !== 'application/octet-stream').join(',') : '';
+    const rules = isFile ? { ...(rest.minItems !== undefined ? { minItems: rest.minItems } : {}), ...(rest.maxItems !== undefined ? { maxItems: rest.maxItems } : {}), ...(accept ? { accept } : {}) } : { ...rest, ...(format ? { format } : {}) };
+    const options = (one.enum ?? []).filter((v): v is string | number => typeof v !== 'boolean');
+    rows.push(
+      emptyParam({
+        name: f.key,
+        in: 'body',
+        type: `${isFile ? 'File' : one.t}${many ? '[]' : ''}` as ParamType,
+        required: !f.optional,
+        desc: (f.desc ?? '').replace(/\s+/g, ' ').trim(),
+        ...(Object.keys(rules).length ? { rules } : {}),
+        ...(options.length ? { enum: options } : {}),
+      }),
+    );
+  }
+  return rows.some((r) => isFileType(r.type)) ? { rows, skipped } : null;
 }
 
 /** 2xx 응답 하나 고르기 */
@@ -138,9 +178,18 @@ export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defa
   }
   const params = [];
   let body2: Json; // Swagger 2.0 body 파라미터
+  // Swagger 2.0 — 파일(type: file)이 있는 formData 파라미터는 body 행으로 (FormData 로 보낸다)
+  const hasFile2 = [...merged.values()].some((p) => p.in === 'formData' && p.type === 'file');
+  let formOnly = false;
   for (const p of merged.values()) {
     if (p.in === 'body') {
       body2 = p.schema;
+      continue;
+    }
+    if (p.in === 'formData') {
+      if (!hasFile2) formOnly = true;
+      else params.push(emptyParam({ name: p.name, in: 'body', type: p.type === 'file' ? 'File' : paramType(raw, p), required: !!p.required, desc: String(p.description ?? '').replace(/\s+/g, ' ').trim(), ...(p.type === 'file' ? {} : paramExtras(raw, p)) }));
+      if (hasFile2 && !isIdent(p.name)) notes.push(`파라미터 이름 "${p.name}" 은(는) 식별자가 아니라 이름을 바꿔야 합니다.`);
       continue;
     }
     if (p.in !== 'path' && p.in !== 'query') {
@@ -171,7 +220,15 @@ export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defa
     const shape = schemaToShape(raw, bodyContent.schema);
     bodyExample = JSON.stringify(exampleFromShape(shape), null, 2);
     bodySource = { example: bodyExample, shape };
-  } else if (bodyContent.kind === 'form') notes.push('파일 업로드(multipart/form) 본문은 자동 생성하지 않습니다. 생성 후 FormData 로 바꿔 주세요.');
+  } else if (bodyContent.kind === 'form') {
+    const form = bodyContent.schema ? formRows(raw, bodyContent.schema, bodyContent.encoding) : null;
+    if (form) {
+      params.push(...form.rows);
+      for (const r of form.rows) if (!isIdent(r.name)) notes.push(`파라미터 이름 "${r.name}" 은(는) 식별자가 아니라 이름을 바꿔야 합니다.`);
+      if (form.skipped.length) notes.push(`업로드 본문의 ${form.skipped.join(', ')} 은(는) 객체라 만들지 않았습니다 — 서버가 받는 방식(JSON 글자 · Blob)에 맞게 생성된 FormData 에 직접 더하세요.`);
+    } else formOnly = true;
+  }
+  if (formOnly) notes.push('파일이 없는 폼 형식(form-urlencoded · multipart) 본문은 자동 생성하지 않습니다. JSON 으로도 받는 API 인지 확인하거나, 생성 후 URLSearchParams · FormData 로 바꿔 주세요.');
 
   // 응답
   const res = successResponse(raw, op);

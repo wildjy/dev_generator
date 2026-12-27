@@ -24,11 +24,15 @@ await build({
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput, allowedPurposes, fixPurpose, suggestPurpose } from './entities/api';",
       "export { detectWrapper, isInputOf, readOpenApi, resolveUnwrapKey, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
       "export { cachePlan } from './features/api-codegen/lib/query/mutations';",
-      "export { usageViews } from './features/api-test/lib/usage';",
+      "export { exampleFileOf, usageViews } from './features/api-test/lib/usage';",
       "export { buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts } from './entities/api/lib/guide';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
       "export { stackNeeds } from './features/api-codegen/lib/related';",
       "export { findRoute, routeRegExp } from './features/api-test/lib/mock';",
+      "export { checkRequest } from './features/api-test/lib/check';",
+      "export { readBody } from './features/api-test/lib/body';",
+      "export { defaultValue } from './features/api-test/lib/args';",
+      "export { validateApi } from './features/api-codegen/lib/validate';",
       "export { traceOrigin, serverMessageOf } from './features/api-test/lib/origin';",
       "export { withTestValues } from './features/form-codegen/model/testValues';",
       "export { queryParts } from './pages/api-test/lib/format';",
@@ -43,7 +47,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey, queryParts } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { exampleFileOf, checkRequest, readBody, defaultValue, validateApi, isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey, queryParts } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -858,6 +862,79 @@ if (rt.failures.length) {
   process.exit(1);
 }
 console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응답 · queryKey · 캐시 무효화 · 무한 스크롤 · 캐시 직접 갱신)`);
+
+// 파일 업로드 — Swagger 2.0 · 3.0 · 3.1 본문 변환, 검증, 목 서버의 요청 검사
+{
+  const bad = [];
+  let n = 0;
+  const ok = (name, cond, got) => { n++; if (!cond) bad.push(`${name} — ${typeof got === 'string' ? got : JSON.stringify(got)}`); };
+  const res = { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'integer' } } } } } } };
+  const conv = (doc) => { const d = readOpenApi(doc); return toApiInput(d, d.ops[0]); };
+  const v3 = (properties, x = {}, type = 'multipart/form-data', version = '3.0.1') =>
+    conv({ openapi: version, info: { title: 't', version: '1' }, paths: { '/files/{id}': { post: { operationId: 'upload', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { content: { [type]: { schema: { type: 'object', required: ['file'], properties }, ...x } } }, responses: res } } } });
+  const v2 = (parameters) => conv({ swagger: '2.0', info: { title: 't', version: '1' }, paths: { '/files': { post: { operationId: 'upload', consumes: ['multipart/form-data'], parameters, responses: { 200: { description: 'ok' } } } } } });
+  const rows = (r) => r.input.params.map((p) => `${p.in}:${p.name}:${p.type}${p.required ? '!' : ''}`).join();
+  const bin = { type: 'string', format: 'binary' };
+  const notes = (r) => (r.notes ?? []).join(' ');
+  const a = v3({ file: bin, files: { type: 'array', maxItems: 3, items: bin }, title: { type: 'string', maxLength: 10 }, count: { type: 'integer' }, tags: { type: 'array', items: { type: 'string' } }, meta: { type: 'object', properties: { a: { type: 'string' } } } }, { encoding: { file: { contentType: 'image/png, image/jpeg' } } });
+  ok('3.0 multipart → 본문 행', rows(a) === 'path:id:number!,body:file:File!,body:files:File[],body:title:string,body:count:number,body:tags:string[]', rows(a));
+  const rule = (k) => a.input.params.find((p) => p.name === k).rules;
+  ok('encoding → 받을 형식 · 개수 · 길이', rule('file')?.accept === 'image/png,image/jpeg' && rule('files')?.maxItems === 3 && rule('title')?.maxLength === 10, [rule('file'), rule('files'), rule('title')]);
+  ok('객체 파트는 이름을 알림', /meta 은\(는\) 객체라/.test(notes(a)), notes(a));
+  ok('변환한 업로드 API 는 검증 통과', !validateApi(a.input).length, validateApi(a.input));
+  const b = v3({ file: { type: 'string', contentMediaType: 'application/octet-stream' }, note: { type: 'string', contentMediaType: 'image/png', contentEncoding: 'base64' }, info: { type: 'string', contentMediaType: 'application/json' } }, {}, 'multipart/form-data', '3.1.0');
+  ok('3.1 contentMediaType → File, base64 · JSON 글자는 string', rows(b) === 'path:id:number!,body:file:File!,body:note:string,body:info:string', rows(b));
+  for (const type of ['multipart/form-data', 'application/x-www-form-urlencoded']) {
+    const r = v3({ file: { type: 'string' } }, {}, type);
+    ok(`파일 없는 ${type} → 안내만`, rows(r) === 'path:id:number!' && /파일이 없는 폼 형식/.test(notes(r)), `${rows(r)} ${notes(r)}`);
+  }
+  const c = v2([{ name: 'file', in: 'formData', type: 'file', required: true }, { name: 'memo', in: 'formData', type: 'string' }]);
+  ok('2.0 formData 파일', rows(c) === 'body:file:File!,body:memo:string' && !/공통 헤더/.test(notes(c)), `${rows(c)} ${notes(c)}`);
+  const d = v2([{ name: 'memo', in: 'formData', type: 'string' }]);
+  ok('2.0 파일 없는 formData → 안내만', rows(d) === '' && /파일이 없는 폼 형식/.test(notes(d)), `${rows(d)} ${notes(d)}`);
+  // 검증 — 파일은 본문 · 변경에만
+  const up = API_SAMPLES.find((s) => s.name.includes('상품 이미지 등록')).input();
+  const file = up.params.find((p) => p.type === 'File');
+  ok('예시 검증 통과', !validateApi(up).length, validateApi(up));
+  ok('쿼리의 파일은 막음', validateApi({ ...up, params: [{ ...file, in: 'query' }] }).some((x) => x.includes('body 위치')), 'x');
+  ok('조회의 파일은 막음', validateApi({ ...up, purpose: 'query' }).some((x) => x.includes('useMutation')), 'x');
+  const exampleAlso = buildSpec({ ...up, bodyExample: '{"a":1}' }, settings, 3);
+  ok('파일이 있으면 Body 예시를 쓰지 않고 알림', exampleAlso.multipart && exampleAlso.bodyMode === 'rows' && exampleAlso.warnings.some((w) => w.includes('FormData')), exampleAlso.bodyMode);
+  ok('이름이 formData 인 값', generateApi({ ...up, params: [...up.params, { ...file, id: 'x', name: 'formData', type: 'string', rules: undefined }] }, settings, 3).files.some((x) => x.code.includes("multipartBody.append('formData', formData)")), 'x');
+  ok('낙관적 업데이트는 만들지 않음', typeof cachePlan(buildSpec({ ...up, cacheMode: 'optimistic', cacheTarget: 'getProduct' }, settings, 4), []) === 'string', 'x');
+  // 목 서버 — 받은 FormData 를 읽어 필수 · 형식 · 크기 · 길이를 검사
+  const spec = buildSpec(up, settings, 3);
+  const send = async (o) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(o)) for (const x of [v].flat()) fd.append(k, x);
+    const req = new Request('http://localhost/api/v1/products/1/images', { method: 'POST', body: fd });
+    const text = await readBody(req);
+    return checkRequest(up, spec, new URL(req.url), text).map((x) => x.field).join();
+  };
+  const png = defaultValue('File');
+  const cases = [
+    ['올바른 파일', { thumbnail: png, images: defaultValue('File[]'), altText: '설명' }, ''],
+    ['파일 하나만', { thumbnail: png }, ''],
+    ['필수 파일 없음', { altText: 'a' }, 'thumbnail'],
+    ['형식 다름', { thumbnail: new File(['x'], 'a.exe') }, 'thumbnail'],
+    ['크기 초과', { thumbnail: new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'a.png') }, 'thumbnail'],
+    ['파일 자리에 글자', { thumbnail: 'a.png' }, 'thumbnail'],
+    ['설명이 김', { thumbnail: png, altText: 'x'.repeat(101) }, 'altText'],
+  ];
+  for (const [name, o, want] of cases) { const got = await send(o); ok(`목 서버: ${name}`, got === want, `${got || '(통과)'} (기대 ${want || '통과'})`); }
+  // API 테스트의 L1 실사용 화면 — 모든 폴더 구조에서 예시 컴포넌트 파일을 찾는다
+  for (const structure of ['fsd', 'domain', 'layer', 'flat'])
+    for (const [fn, example] of [['uploadProductImages', 'UploadProductImagesExample'], ['getProduct', 'ProductExample']]) {
+      const files = generateApi(API_SAMPLES.map((s) => s.input()).find((x) => x.fnName === fn), { ...settings, structure }, 1).files;
+      ok(`L1 예시 파일 ${structure} ${fn}`, !!exampleFileOf(files, example), files.map((x) => x.path).join());
+    }
+  if (bad.length) {
+    console.error(`   ✘ 파일 업로드 검사 ${n}개 중 ${bad.length}개 실패:`);
+    for (const x of bad) console.error(`     - ${x}`);
+    process.exit(1);
+  }
+  console.log(`   ✔ 파일 업로드 검사 ${n}개 통과 (Swagger 2.0 · 3.0 · 3.1 본문 · 검증 · 목 서버의 FormData 검사)`);
+}
 
 // 게이트 중계 — 주소가 하나(/__gate/proxy)라 원래 서버의 캐시 헤더를 넘기면 다른 서버 응답이 섞인다 (공개 예시를 바꿔도 첫 문서만 나오던 문제)
 {

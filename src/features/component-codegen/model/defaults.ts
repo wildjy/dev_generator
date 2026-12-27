@@ -16,6 +16,7 @@ export const defaultComponentInput = (): ComponentInput => ({
   sort: null,
   bulk: null,
   more: false,
+  summary: false,
   flavor: FLAVORS[0].value,
   store: STORES[0].value,
 });
@@ -32,6 +33,12 @@ export function screenName(api: ApiInput, kind: 'list' | 'detail' | 'form' | 'fi
   const fn = pascalCase(api.fnName) || pascalCase(api.domain) || 'Api';
   const rest = fn.replace(/^(Get|Fetch|Search|Find|List|Query|Load)(?=[A-Z]|$)/, '').replace(/(List|Detail|Info)$/, '') || pascalCase(api.domain) || fn;
   return `${singular(rest)}${kind === 'list' ? 'List' : kind === 'file' ? 'Viewer' : 'Detail'}`;
+}
+
+/** 요약 카드 화면 이름 — getDashboardSummary → DashboardSummary, getSalesStats → SalesStats, getTodayOrders → TodayOrderSummary */
+export function summaryName(api: ApiInput): string {
+  const fn = pascalCase(api.fnName).replace(/^(Get|Fetch|Find|Query|Load)(?=[A-Z])/, '');
+  return /(Summary|Stats|Statistics|Dashboard|Overview)$/.test(fn) ? fn : `${screenName(api, 'detail').replace(/Detail$/, '')}Summary`;
 }
 
 /**
@@ -66,7 +73,7 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
   const sort = sortHint && sortHint.options.length > 1 ? controlPlan(sortHint) : null;
   return {
     api,
-    name: a.kind === 'none' ? screenName(api, 'list') : screenName(api, a.kind),
+    name: a.kind === 'none' ? screenName(api, 'list') : a.stats?.recommended ? summaryName(api) : screenName(api, a.kind),
     description: api.description,
     columns: a.columns,
     detail: a.detail ?? null,
@@ -79,5 +86,6 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     bulk: null,
     // 전체 페이지 수를 몰라 페이지 번호를 못 만드는 목록(커서 등)은 더 보기로 — 아니면 첫 페이지만 보인다
     more: !!a.more && a.paging === 'none',
+    summary: !!a.stats?.recommended,
   };
 }

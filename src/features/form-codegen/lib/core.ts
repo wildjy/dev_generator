@@ -7,6 +7,7 @@ export {
   type FormNames as Names,
   FORMAT_RE,
   formatRe,
+  fileRules,
   patternRe,
   unionOf,
   litOf,

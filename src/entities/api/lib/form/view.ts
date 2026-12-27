@@ -4,6 +4,7 @@
  */
 import type { FormInput } from '../../model/form.types';
 import { at, fieldInfos, type FieldInfo, isIdent } from './fields';
+import { acceptTokens } from '../params';
 import { ind, jsxText, responseView } from '../respView';
 import { FILE_VIEW, fileViewDecl, type UsageFlavor } from '../viewKit';
 import { type Ctx, gateProps } from './ctx';
@@ -76,6 +77,23 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
   const control = (i.f.control === 'select' || i.f.control === 'radio' || i.f.control === 'checks') && !opts.length ? (i.isArr ? 'list' : 'text') : i.f.control;
   // 비밀번호 관리자가 저장된 값을 채울지(로그인 · 현재 비밀번호) 새로 만들지(가입 · 변경) 구분
   const secret = ` autoComplete="${isLogin(c) || /current|old/i.test(key) ? 'current' : 'new'}-password"`;
+  if (i.isFile) {
+    // 고른 파일 이름을 직접 보여 주므로 두 폼 방식 모두 값(File)으로 다룬다
+    const now = rhf ? `form.watch(${q(key)})` : v;
+    const put = (val: string) => (rhf ? `form.setValue(${q(key)}, ${val}, { shouldDirty: true, shouldValidate: isSubmitted })` : `setField(${q(key)}, ${val})`);
+    const accept = acceptTokens(i.f.rules.accept).join(',');
+    const input = [
+      `  <FileInput`,
+      `    label=${attr(i.label)}`,
+      ...(accept ? [`    accept=${attr(accept)}`] : []),
+      ...(i.isArr ? ['    multiple'] : []),
+      `    value={${now}}`,
+      `    onChange={(files) => ${put(i.isArr ? 'files' : 'files[0] ?? null')}}`,
+      `  />`,
+    ];
+    if (ui.kit === 'sharedui') return (ui.used.add('Field'), [`<Field label=${attr(label)}>`, ...input, errLine, `</Field>`]);
+    return [`<div className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</div>`];
+  }
   if (ui.kit === 'sharedui') return sharedField(ui, { control, secret, label, title: i.label, inRow, rhf, key, v, reg, set, errLine, opts });
   // 가로 배치(검색)는 다른 칸처럼 제목 줄 + 입력 줄, 세로 배치(입력 폼)는 체크박스 옆에 글자
   if (control === 'checkbox' && inRow)
@@ -121,6 +139,44 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
     input = [`  <input type="${type}"${ph} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} className="${INPUT}" />`];
   }
   return [`<label className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</label>`];
+}
+
+/** 파일 고르기 부품 — 버튼으로 열고, 고른 파일의 이름 · 크기를 보이고 하나씩 뺀다 (여러 개면 더해 간다) */
+function fileInputDecl(ui: Ui): string[] {
+  const size = ui.kit === 'sharedui' ? CONTROL_MIN_HEIGHT.sm : 'min-h-9';
+  return [
+    `/** 파일 고르기 — 버튼으로 열고, 고른 파일은 이름 · 크기로 보인다. 여러 개면 고를 때마다 더한다 */`,
+    `function FileInput({ label, value, onChange, accept, multiple }: { label: string; value: File | File[] | null; onChange: (files: File[]) => void; accept?: string; multiple?: boolean }) {`,
+    `  const input = useRef<HTMLInputElement>(null);`,
+    `  const files = value ? [value].flat() : [];`,
+    `  const pick = (e: ChangeEvent<HTMLInputElement>) => {`,
+    `    const picked = [...(e.target.files ?? [])];`,
+    `    e.target.value = ''; // 같은 파일도 다시 고를 수 있게`,
+    `    if (picked.length) onChange(multiple ? [...files, ...picked] : picked);`,
+    `  };`,
+    `  const size = (n: number) => (n < 1024 * 1024 ? \`\${Math.ceil(n / 1024)}KB\` : \`\${(n / 1024 / 1024).toFixed(1)}MB\`);`,
+    `  return (`,
+    `    <div role="group" aria-label={label} className="flex ${size} flex-wrap items-center gap-2">`,
+    `      <input ref={input} type="file" hidden accept={accept} multiple={multiple} onChange={pick} />`,
+    ...ind(button(ui, '파일 선택', { onClick: '() => input.current?.click()' }), 6),
+    `      {files.length === 0 && <span className="text-sm text-gray-500">고른 파일이 없습니다.</span>}`,
+    `      {files.length > 0 && (`,
+    `        <ul className="flex w-full min-w-0 flex-col gap-1 text-sm md:w-auto md:flex-1">`,
+    `          {files.map((file, i) => (`,
+    `            <li key={i} className="flex min-w-0 items-center gap-2">`,
+    `              <span className="min-w-0 truncate">{file.name}</span>`,
+    `              <span className="shrink-0 text-gray-500">{size(file.size)}</span>`,
+    `              <button type="button" onClick={() => onChange(files.filter((_, k) => k !== i))} aria-label={\`\${file.name} 빼기\`} className="shrink-0 text-gray-500 underline">`,
+    `                빼기`,
+    `              </button>`,
+    `            </li>`,
+    `          ))}`,
+    `        </ul>`,
+    `      )}`,
+    `    </div>`,
+    `  );`,
+    `}`,
+  ];
 }
 
 /**
@@ -337,6 +393,8 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   const skip = new Set(opts.skip ?? []);
   const fields = c.fields.filter((i) => !skip.has(i.key)).flatMap((i) => fieldJsx(c, i, ui));
   const react: string[] = [];
+  const hasFile = c.fields.some((i) => i.isFile && !skip.has(i.key));
+  if (hasFile) react.push('useRef', 'type ChangeEvent');
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
   const inner = provider || wrapSuspense || keyed ? `${view}Inner` : view;
   const gp = withProps(c, gateProps(c), [...own, ...(opts.props ?? [])]);
@@ -453,7 +511,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
     `${exp}function ${inner}(${source ? `${props.sig.replace(/ \}: .*$/, ', initial }')}: ${view}Props & { initial: ${n.values} }` : props.sig}) {`,
     ...(L1 || direct ? [] : [`  const screen = ${n.screen}();`]),
     `  const ${formOut} = ${n.hook}(${hookArg});`,
-    ...(rhf && !c.bare ? [`  const { register, formState: { errors } } = form;`] : []),
+    ...(rhf && !c.bare ? [`  const { ${fields.some((l) => l.includes('register(')) ? 'register, ' : ''}formState: { errors${hasFile ? ', isSubmitted' : ''} } } = form;`] : []),
     '',
     `  return (`,
     ...(L1 || direct
@@ -472,5 +530,6 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
     `  );`,
     `}`,
   );
+  if (hasFile) out.push('', ...fileInputDecl(ui));
   return { body: out, react, shared: ui.used };
 }

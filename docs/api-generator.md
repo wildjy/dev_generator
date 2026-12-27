@@ -118,6 +118,13 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 값을 넣지 않은 선택 쿼리는 어떤 레벨에서도 `page=` 처럼 빈 값으로 나가지 않는다.
 
+## 파일 업로드 (`File` · `File[]`)
+
+- body 위치 행의 타입이 `File` · `File[]` 이면 본문 전체를 FormData 로 보낸다 (`usesFormData` → `Spec.multipart`). Body 예시(JSON)는 쓰지 않고 경고.
+- 코드는 `formDataLines` 한 곳 — 배열은 값마다 같은 이름으로 append, 선택 값은 있을 때만, 숫자 · 불리언은 `String()`. Content-Type 은 적지 않는다 (브라우저가 경계값을 붙임).
+- 검증: 파일은 body 위치 · 변경용(useMutation)만. 낙관적 업데이트는 만들지 않음. L2+ 는 ky 제한 시간(10초) 경고.
+- 규칙 `accept`(`.png,.jpg` · `image/*`) · `maxMb` 는 2단계 검증과 목 서버 검사가 쓴다.
+
 ## 레벨별 출력
 
 | 레벨 | 파일 | 특징 |

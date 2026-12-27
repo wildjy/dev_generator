@@ -9,7 +9,7 @@ import { buildSpec } from '../../model/spec';
 import { defaultApiSettings } from '../../model/defaults';
 import { infer, parseExample } from '../inferType';
 import { pascalCase } from '../naming';
-import { schemaShape } from '../params';
+import { isFileType, schemaShape, usesFormData } from '../params';
 import { isPageParam, isPagingParam, isSizeParam } from '../uiPlan';
 import { emptyField } from '../../model/form.defaults';
 import type { Control, FieldType, FixedValue, FormField, FormInput, FormKind } from '../../model/form.types';
@@ -43,6 +43,7 @@ const SECRET = /(^|[a-z._])(password|passwd|pwd|passcode)(Confirm|Confirmation|C
 
 /** 입력칸 종류 추천 */
 export function controlFor(type: FieldType, name: string, options: unknown[], rules: ValueRules): Control {
+  if (isFileType(type)) return 'file';
   if (type === 'boolean') return 'checkbox';
   if (type.endsWith('[]')) return options.length ? 'checks' : 'list';
   if (options.length) return 'select';
@@ -131,7 +132,7 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
     );
   }
   // 본문 예시가 있으면 예시 · 스키마의 필드 (예시가 있으면 body 위치 파라미터 행은 1단계도 무시한다)
-  if (api.method !== 'GET' && api.bodyExample.trim()) {
+  if (api.method !== 'GET' && api.bodyExample.trim() && !usesFormData(api)) {
     const pr = parseExample(api.bodyExample);
     if (pr.ok) {
       const shape = schemaShape(api.schema?.body, api.bodyExample) ?? infer(pr.value);
@@ -178,7 +179,12 @@ export function mergeFormApi(cur: FormInput, api: ApiInput): FormInput {
   const before = formFromApi(cur.api);
   const key = (f: FormField) => `${f.in}:${f.name.trim()}`;
   const [oldKeys, newKeys] = [new Set(before.fields.map(key)), new Set(after.fields.map(key))];
-  const kept = cur.fields.filter((f) => !oldKeys.has(key(f)) || newKeys.has(key(f)));
+  // 파일 ↔ 글자로 바뀐 칸은 다듬은 라벨 · 필수만 지키고 타입 · 입력칸 종류 · 규칙은 새것으로
+  const fileChanged = (f: FormField) => {
+    const n = after.fields.find((x) => key(x) === key(f));
+    return n && isFileType(n.type) !== isFileType(f.type) ? { ...n, id: f.id, label: f.label, required: f.required } : f;
+  };
+  const kept = cur.fields.filter((f) => !oldKeys.has(key(f)) || newKeys.has(key(f))).map(fileChanged);
   const names = new Set(kept.map((f) => f.name.trim()));
   const [oldFixed, newFixed] = [new Set(before.fixed.map((x) => x.name)), new Set(after.fixed.map((x) => x.name))];
   return {

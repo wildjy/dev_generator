@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, loadApiStack, mergeColumns, mergeFormApi, STORES, TONES, type Tone } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, isStat, loadApiStack, mergeColumns, mergeFormApi, STORES, TONES, type Tone } from '@/entities/api';
 import { COMPONENT_ID, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import type { Variants } from '@/shared/lib/generator';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
@@ -150,6 +150,8 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
 
   const shown = v.columns.filter((c) => c.show).length;
   const kind = analysis?.kind ?? 'none';
+  /** 요약 카드로 보일 항목이 있는지 (역할은 ③ 에서 고친 값으로) */
+  const statShown = v.columns.some((c) => c.show && analysis?.fields.some((f) => f.key === c.key && isStat(c.role, f)));
 
   return (
     <div className="flex flex-col gap-4">
@@ -210,6 +212,13 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
               <label className="flex items-center gap-2 text-sm">
                 <Toggle size="sm" checked={v.linkDetail} onChange={(e) => set('linkDetail', e.target.checked)} aria-label="행을 누르면 상세로" />
                 행을 누르면 상세({v.detail.fnName})로 <span className="font-mono">{v.detail.field}</span> 를 넘깁니다 (onSelect)
+              </label>
+            )}
+            {kind === 'detail' && analysis.stats && (
+              <label className="flex flex-wrap items-center gap-2 text-sm">
+                <Toggle size="sm" checked={!!v.summary} disabled={!v.summary && !statShown} onChange={(e) => set('summary', e.target.checked)} aria-label="숫자를 요약 카드로" />
+                숫자를 요약 카드로
+                <span className="text-2xs text-gray-500">{statShown ? '역할이 금액 · 숫자인 항목을 큰 숫자 카드로, 나머지는 아래에 그대로 보입니다.' : '③ 에서 켠 항목 중 역할이 금액 · 숫자인 것이 없습니다.'}</span>
               </label>
             )}
             {kind === 'list' && v.api && <ListControls value={v} api={v.api} stack={stack} onChange={onChange} />}

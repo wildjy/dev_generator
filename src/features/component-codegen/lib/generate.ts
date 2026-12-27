@@ -8,6 +8,7 @@ import {
   analyzeScreen,
   bulkActions,
   isPagingParam,
+  isStat,
   argsFor,
   buildSpec,
   defaultApiSettings,
@@ -991,6 +992,12 @@ const DETAIL_DT = 'min-w-0 break-words text-gray-500';
 const WIDE_DT = (L5: boolean) => `col-span-2 md:col-span-1${L5 ? ' md:col-start-1' : ''}`;
 const WIDE_DD = (L5: boolean) => `col-span-2 ${L5 ? 'md:col-span-3' : 'md:col-span-1'}`;
 
+/** 요약 카드 격자 — 모바일 두 칸, PC 는 개수에 맞춰 (Tailwind 가 찾을 수 있게 클래스를 그대로 적는다) */
+const statGrid = (n: number) => `grid grid-cols-2 gap-3 ${n <= 2 ? 'md:grid-cols-2' : n % 3 === 0 && n % 4 !== 0 ? 'md:grid-cols-3' : 'md:grid-cols-4'}`;
+const STAT_DT = 'break-words text-xs text-gray-500';
+/** 긴 금액도 칸을 밀지 않게 어디서든 꺾는다 */
+const STAT_DD = 'mt-1 text-lg font-semibold tabular-nums text-gray-900 [overflow-wrap:anywhere] md:text-2xl';
+
 function detailFiles(c: Ctx): OutputFile[] {
   const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
   const u = newUses();
@@ -1010,9 +1017,25 @@ function detailFiles(c: Ctx): OutputFile[] {
     '',
   ];
   const table = c.shape === 'table';
-  const doc = docLines(c, `상세 화면 (${table ? '표 — 항목 | 값' : '카드 — 항목 : 값'} · 로딩 · 오류${L5 && !table ? ' · PC 두 칸' : ''})`, usageOf(c, call.props));
+  // 요약 카드로 뺄 숫자 항목 — 나머지는 지금 모양(표 · 카드) 그대로 아래에
+  const stat = (col: Col) => !!c.input.summary && isStat(col.role, col.acc);
+  const statCount = c.cols.filter(stat).length;
+  const hasRest = statCount < c.cols.length;
+  /** 요약 카드 + 나머지 — 요약 카드가 없으면 나머지 그대로 */
+  const layout = (stats: string[], rest: string[]) =>
+    !statCount ? rest : !hasRest ? stats : ['    <div className="flex flex-col gap-4">', ...ind(stats, 2), ...ind(rest, 2), '    </div>'];
+  const restDoc = table ? '표 — 항목 | 값' : '카드 — 항목 : 값';
+  const doc = docLines(c, `${statCount ? `요약 화면 (숫자 카드${hasRest ? ` · 나머지는 ${restDoc}` : ''}` : `상세 화면 (${restDoc}`} · 로딩 · 오류${L5 && !table && hasRest ? ' · PC 두 칸' : ''})`, usageOf(c, call.props));
   if (c.level === 1) {
-    const items = c.cols.flatMap((col) => {
+    const tiles = c.cols.filter(stat).flatMap((col) => [
+      `      <div className="${CARD}">`,
+      `        <dt className="${STAT_DT}">${jsxText(col.label)}</dt>`,
+      `        <dd className="${STAT_DD}">`,
+      ...ind(jsxChild(cellLines(c, col, 'data', k, u)), 10),
+      '        </dd>',
+      '      </div>',
+    ]);
+    const items = c.cols.filter((col) => !stat(col)).flatMap((col) => {
       const lines = cellLines(c, col, 'data', k, u);
       return table
         ? [`        <tr className="${DETAIL_TR}">`, `          <th scope="row" className="${DETAIL_TH}">${jsxText(col.label)}</th>`, `          <td className="${DETAIL_TD}">`, ...ind(jsxChild(lines), 12), '          </td>', '        </tr>']
@@ -1031,9 +1054,12 @@ function detailFiles(c: Ctx): OutputFile[] {
         `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`,
         ...guards,
         '  return (',
-        ...(table
-          ? [`    ${TABLE.wrap}`, `      ${TABLE.table}`, '        <tbody>', ...ind(items, 4), '        </tbody>', '      </table>', '    </div>']
-          : [`    <div className="${CARD}">`, `      <dl className="${DETAIL_DL(false)}">`, ...ind(items, 2), '      </dl>', '    </div>']),
+        ...layout(
+          [`    <dl className="${statGrid(statCount)}">`, ...tiles, '    </dl>'],
+          table
+            ? [`    ${TABLE.wrap}`, `      ${TABLE.table}`, '        <tbody>', ...ind(items, 4), '        </tbody>', '      </table>', '    </div>']
+            : [`    <div className="${CARD}">`, `      <dl className="${DETAIL_DL(false)}">`, ...ind(items, 2), '      </dl>', '    </div>'],
+        ),
         '  );',
         '}',
       ]),
@@ -1044,14 +1070,17 @@ function detailFiles(c: Ctx): OutputFile[] {
   const argType = L4 ? c.n.view : 'Data';
   const isWide = (col: (typeof c.cols)[number]) => c.level >= 3 && !table && (col.role === 'object' || col.role === 'list' || col.role === 'longText');
   const anyWide = c.cols.some(isWide);
-  const defs = c.cols.flatMap((col, i) => {
-    const lines = L4 ? vfields[i].render(`view.${vfields[i].name}`, k, u, true) : cellLines(c, col, 'data', k, u);
+  const defOf = (col: Col): string[] => {
+    const vf = vfields[c.cols.indexOf(col)];
+    const lines = L4 ? vf.render(`view.${vf.name}`, k, u, true) : cellLines(c, col, 'data', k, u);
     const wide = isWide(col);
     const render = arrow(arg, lines);
     const docl = c.level >= 3 ? [`  // ${col.key} — ${roleDoc(col)}`] : [];
     const head = `  { key: ${quote(col.key)}, label: ${quote(col.label)}${wide ? ', wide: true' : ''}, render: `;
     return render.length === 1 ? [...docl, `${head}${render[0]} },`] : [...docl, `${head}${render[0]}`, ...ind(render.slice(1), 2), '  },'];
-  });
+  };
+  const statDefs = c.cols.filter(stat).flatMap(defOf);
+  const defs = c.cols.filter((col) => !stat(col)).flatMap(defOf);
   const modelFile = c.files.model;
   const fromModel: string[] = L4 ? [`type ${c.n.view}`, c.n.toView] : [];
   if (c.level === 3) {
@@ -1060,7 +1089,7 @@ function detailFiles(c: Ctx): OutputFile[] {
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
   const code = [
-    table ? "import type { ReactNode } from 'react';" : "import { Fragment, type ReactNode } from 'react';",
+    table || !hasRest ? "import type { ReactNode } from 'react';" : "import { Fragment, type ReactNode } from 'react';",
     `import { ${s.hookName} } from '${c.hookFrom(c.files.view)}';`,
     ...(L4 ? [] : apiTypeImport(c)),
     ...(fromModel.length && modelFile ? [`import { ${fromModel.join(', ')} } from '${importSpec(c.rule, c.files.view, modelFile)}';`] : []),
@@ -1075,10 +1104,8 @@ function detailFiles(c: Ctx): OutputFile[] {
     `  render: (${arg}: ${argType}) => ReactNode;`,
     '}',
     '',
-    'const items: Item[] = [',
-    ...defs,
-    '];',
-    '',
+    ...(statCount ? ['/** 요약 카드 — 큰 숫자로 보이는 항목 */', 'const stats: Item[] = [', ...statDefs, '];', ''] : []),
+    ...(hasRest ? ['const items: Item[] = [', ...defs, '];', ''] : []),
     ...pr.decl,
     ...doc,
     `export function ${c.n.comp}(${pr.sig}) {`,
@@ -1086,33 +1113,45 @@ function detailFiles(c: Ctx): OutputFile[] {
     ...guards,
     ...(L4 ? [`  const view = ${c.n.toView}(data);`] : []),
     '  return (',
-    ...(table
-      ? [
-          `    ${TABLE.wrap}`,
-          `      ${TABLE.table}`,
-          '        <tbody>',
-          '          {items.map((it) => (',
-          `            <tr key={it.key} className="${DETAIL_TR}">`,
-          `              <th scope="row" className="${DETAIL_TH}">{it.label}</th>`,
-          `              <td className="${DETAIL_TD}">{it.render(${arg})}</td>`,
-          '            </tr>',
-          '          ))}',
-          '        </tbody>',
-          '      </table>',
-          '    </div>',
-        ]
-      : [
-          `    <div className="${CARD}">`,
-          `      <dl className="${DETAIL_DL(L5)}">`,
-          '        {items.map((it) => (',
-          '          <Fragment key={it.key}>',
-          `            <dt className=${anyWide ? `{\`${DETAIL_DT} \${it.wide ? '${WIDE_DT(L5)}' : ''}\`}` : `"${DETAIL_DT}"`}>{it.label}</dt>`,
-          `            <dd className=${anyWide ? `{\`${DD} \${it.wide ? '${WIDE_DD(L5)}' : ''}\`}` : `"${DD}"`}>{it.render(${arg})}</dd>`,
-          '          </Fragment>',
-          '        ))}',
-          '      </dl>',
-          '    </div>',
-        ]),
+    ...layout(
+      [
+        `    <dl className="${statGrid(statCount)}">`,
+        '      {stats.map((it) => (',
+        `        <div key={it.key} className="${CARD}">`,
+        `          <dt className="${STAT_DT}">{it.label}</dt>`,
+        `          <dd className="${STAT_DD}">{it.render(${arg})}</dd>`,
+        '        </div>',
+        '      ))}',
+        '    </dl>',
+      ],
+      table
+        ? [
+            `    ${TABLE.wrap}`,
+            `      ${TABLE.table}`,
+            '        <tbody>',
+            '          {items.map((it) => (',
+            `            <tr key={it.key} className="${DETAIL_TR}">`,
+            `              <th scope="row" className="${DETAIL_TH}">{it.label}</th>`,
+            `              <td className="${DETAIL_TD}">{it.render(${arg})}</td>`,
+            '            </tr>',
+            '          ))}',
+            '        </tbody>',
+            '      </table>',
+            '    </div>',
+          ]
+        : [
+            `    <div className="${CARD}">`,
+            `      <dl className="${DETAIL_DL(L5)}">`,
+            '        {items.map((it) => (',
+            '          <Fragment key={it.key}>',
+            `            <dt className=${anyWide ? `{\`${DETAIL_DT} \${it.wide ? '${WIDE_DT(L5)}' : ''}\`}` : `"${DETAIL_DT}"`}>{it.label}</dt>`,
+            `            <dd className=${anyWide ? `{\`${DD} \${it.wide ? '${WIDE_DD(L5)}' : ''}\`}` : `"${DD}"`}>{it.render(${arg})}</dd>`,
+            '          </Fragment>',
+            '        ))}',
+            '      </dl>',
+            '    </div>',
+          ],
+    ),
     '  );',
     '}',
   ];

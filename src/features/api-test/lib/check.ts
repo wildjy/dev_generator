@@ -7,7 +7,7 @@
  * 미리 보기(2 · 3단계)는 기간 · 검색어 · 범위까지 보는 filterRows.ts 를 쓴다.
  * 같은 값인지만 본다 (부분 검색 · 기간 · 크다/작다는 서버마다 달라 거르지 않는다). 페이지 · 크기 · 정렬 · 커서는 빼고 본다.
  */
-import { type ApiInput, isPagingParam, type ParamRow, schemaShape, type Shape, type Spec, type ValueRules } from '@/entities/api';
+import { acceptsFile, type ApiInput, isFileType, isPagingParam, type ParamRow, schemaShape, type Shape, type Spec, type ValueRules } from '@/entities/api';
 import { isObj, listKeyOf, type Obj, TOTAL_KEYS } from './listShape';
 
 export interface RequestIssue {
@@ -54,6 +54,14 @@ function ruleMessage(v: unknown, t: 'string' | 'number' | 'boolean', rules: Valu
   return null;
 }
 
+/** 파일 검사 — readBody 가 적은 { name, size, type } */
+function fileMessage(v: unknown, rules: ValueRules | undefined): string | null {
+  if (!isObj(v) || typeof v.name !== 'string') return '파일이어야 합니다';
+  if (!acceptsFile(rules?.accept, { name: v.name, type: String(v.type ?? '') })) return `받는 형식(${rules?.accept})이 아닙니다 (받은 파일: ${v.name})`;
+  if (rules?.maxMb !== undefined && Number(v.size) > rules.maxMb * 1024 * 1024) return `${rules.maxMb}MB 이하여야 합니다`;
+  return null;
+}
+
 /** 파라미터 행(쿼리 · 본문 행) 검사 — values 는 받은 값들 (배열 파라미터는 여러 개) */
 function checkRow(r: ParamRow, values: unknown[], issues: RequestIssue[]) {
   const got = values.filter((v) => !empty(v));
@@ -66,7 +74,7 @@ function checkRow(r: ParamRow, values: unknown[], issues: RequestIssue[]) {
   if (many && r.rules?.minItems !== undefined && got.length < r.rules.minItems) issues.push({ field: r.name, message: `${r.rules.minItems}개 이상 골라야 합니다` });
   if (many && r.rules?.maxItems !== undefined && got.length > r.rules.maxItems) issues.push({ field: r.name, message: `${r.rules.maxItems}개 이하로 골라야 합니다` });
   for (const v of many ? got : got.slice(0, 1)) {
-    const m = ruleMessage(t !== 'string' || typeof v === 'string' ? v : String(v), t, r.rules, r.enum);
+    const m = isFileType(r.type) ? fileMessage(v, r.rules) : ruleMessage(t !== 'string' || typeof v === 'string' ? v : String(v), t, r.rules, r.enum);
     if (m) {
       issues.push({ field: r.name, message: m });
       return;
@@ -134,7 +142,7 @@ export function checkRequest(input: ApiInput, spec: Spec, url: URL, body: string
     } catch {
       return [...issues, { field: '', message: '본문이 JSON 이 아닙니다' }];
     }
-    const shape = schemaShape(input.schema?.body, input.bodyExample);
+    const shape = spec.multipart ? undefined : schemaShape(input.schema?.body, input.bodyExample);
     if (shape) {
       if (parsed === undefined) issues.push({ field: '', message: '본문이 없습니다' });
       else checkShape(parsed, shape, '', issues);

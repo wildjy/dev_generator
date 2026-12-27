@@ -1,5 +1,5 @@
 /** API 호출 함수 생성 헬퍼 (쿼리스트링 · ky 옵션 · 반환식 · 주석) */
-import { access, isArrayType, positionalArgs, type Spec, wireRespExpr } from '@/entities/api';
+import { access, isArrayType, isFileType, positionalArgs, type Spec, wireRespExpr } from '@/entities/api';
 
 export const kyMethod = (m: Spec['method']) => m.toLowerCase();
 
@@ -58,8 +58,27 @@ export const kySearchParams = (s: Spec, always: boolean) => {
   return `searchParams: { ${s.queryParams.map((q) => q.name).join(', ')} }`;
 };
 
+/** FormData 변수 이름 — 같은 이름의 파라미터가 있으면 피한다 */
+export const formDataName = (s: Spec) => ([...s.posArgs, ...s.bodyRows].some((r) => r.name === 'formData') ? 'multipartBody' : 'formData');
+
+/**
+ * FormData 를 한 줄씩 채우는 코드 (파일 업로드).
+ * 선택 값은 있을 때만, 배열은 값마다 같은 이름으로 append (files=…&files=…)
+ */
+export function formDataLines(s: Spec, pad: string): string[] {
+  const v = formDataName(s);
+  const text = (type: string, x: string) => (isFileType(type) || type.startsWith('string') ? x : `String(${x})`);
+  const lines = [`${pad}// multipart/form-data — Content-Type 은 직접 적지 않는다 (브라우저가 경계값과 함께 붙인다)`, `${pad}const ${v} = new FormData();`];
+  for (const r of s.bodyRows) {
+    if (isArrayType(r.type)) lines.push(`${pad}for (const value of ${r.required ? r.name : `${r.name} ?? []`}) ${v}.append('${r.name}', ${text(r.type, 'value')});`);
+    else lines.push(`${pad}${r.required ? '' : `if (${r.name} !== undefined) `}${v}.append('${r.name}', ${text(r.type, r.name)});`);
+  }
+  return lines;
+}
+
 /** 위치 인자 방식의 json body 식 */
 export const positionalJson = (s: Spec): string | null => {
+  if (s.multipart) return null;
   if (s.bodyMode === 'rows') return `{ ${s.bodyRows.map((r) => r.name).join(', ')} }`;
   if (s.bodyMode === 'exampleFields' || s.bodyMode === 'exampleWhole') return 'body';
   return null;

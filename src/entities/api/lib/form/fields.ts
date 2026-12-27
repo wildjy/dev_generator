@@ -1,5 +1,6 @@
 /** 필드 정보 — 입력칸 값 타입 · 검증 후 값 타입 · 기본값 · 오류 문구 (생성 코드 조각의 재료) */
 import { access, camelCase, isIdent, propKey } from '../naming';
+import { acceptTokens, isFileType } from '../params';
 import type { FormField, FormInput } from '../../model/form.types';
 
 export interface FieldInfo {
@@ -15,6 +16,8 @@ export interface FieldInfo {
   opts: (string | number)[];
   isNum: boolean;
   isArr: boolean;
+  /** 파일 (File · File[]) — 폼 안에서는 File | null · File[] 그대로 */
+  isFile: boolean;
   /** 비었을 때 보낼 값이 없는(선택) 필드 */
   optional: boolean;
   /** 입력칸 값 타입 (폼 안) */
@@ -39,6 +42,8 @@ export interface Messages {
   option: string;
   minItems: string;
   maxItems: string;
+  accept: string;
+  maxMb: string;
 }
 
 /** 받침 있으면 첫째, 없으면 둘째 (은/는 · 을/를) */
@@ -56,7 +61,7 @@ function messages(f: FormField, label: string): Messages {
   const r = f.rules;
   const custom = f.message.trim();
   const m = (s: string) => custom || s;
-  const choose = f.control === 'select' || f.control === 'radio' || f.control === 'checks';
+  const choose = f.control === 'select' || f.control === 'radio' || f.control === 'checks' || isFileType(f.type);
   return {
     required: m(f.type.endsWith('[]') ? `${eul(label)} 하나 이상 ${choose ? '고르' : '입력하'}세요.` : `${eul(label)} ${choose ? '선택하' : '입력하'}세요.`),
     number: m(`${eun(label)} 숫자로 입력하세요.`),
@@ -70,6 +75,8 @@ function messages(f: FormField, label: string): Messages {
     option: m(`${label}: 목록에 있는 값을 고르세요.`),
     minItems: m(`${eun(label)} ${r.minItems}개 이상이어야 합니다.`),
     maxItems: m(`${eun(label)} ${r.maxItems}개 이하여야 합니다.`),
+    accept: m(`${eun(label)} ${acceptTokens(r.accept).join(' · ')} 형식만 올릴 수 있습니다.`),
+    maxMb: m(`${eun(label)} 파일 하나에 ${r.maxMb}MB 이하여야 합니다.`),
   };
 }
 
@@ -82,6 +89,21 @@ export const FORMAT_RE: Record<string, string> = {
   date: '/^\\d{4}-\\d{2}-\\d{2}$/',
 };
 export const formatRe = (f: FormField) => FORMAT_RE[f.rules.format ?? ''];
+/** 파일 하나의 규칙 — ok = 지키는 식, bad = 어기는 식 (file = File 식) */
+export function fileRules(i: FieldInfo, file: string): { ok: string; bad: string; msg: string }[] {
+  const { accept, maxMb } = i.f.rules;
+  const tokens = acceptTokens(accept);
+  const exts = tokens.filter((t) => t.startsWith('.')).map((t) => t.slice(1));
+  const ok = [
+    ...(exts.length ? [`/\\.(${exts.join('|')})$/i.test(${file}.name)`] : []),
+    ...tokens.filter((t) => !t.startsWith('.')).map((t) => (t.endsWith('/*') ? `${file}.type.startsWith('${t.slice(0, -1)}')` : `${file}.type === '${t}'`)),
+  ];
+  const one = ok.length === 1 && !ok[0].includes('===');
+  return [
+    ...(ok.length ? [{ ok: ok.join(' || '), bad: one ? `!${ok[0]}` : `!(${ok.join(' || ')})`, msg: i.msg.accept }] : []),
+    ...(maxMb !== undefined ? [{ ok: `${file}.size <= ${maxMb} * 1024 * 1024`, bad: `${file}.size > ${maxMb} * 1024 * 1024`, msg: i.msg.maxMb }] : []),
+  ];
+}
 /** pattern 을 정규식 리터럴로 (슬래시는 이스케이프) */
 export const patternRe = (p: string) => `/${p.replace(/\\?\//g, '\\/')}/`;
 
@@ -117,7 +139,8 @@ function infosOf(fields: FormField[]): FieldInfo[] {
     .map((field) => {
       // 선택지가 없으면 선택형 입력칸을 쓸 수 없다 — 글자 입력(배열은 쉼표 목록)으로
       const noOpts = !field.options.split(',').some((s) => s.trim());
-      const f: FormField = noOpts && ['select', 'radio', 'checks'].includes(field.control) ? { ...field, control: field.type.endsWith('[]') ? 'list' : field.type === 'number' ? 'number' : 'text' } : field;
+      const isFile = isFileType(field.type);
+      const f: FormField = isFile || field.control === 'file' ? { ...field, control: isFile ? 'file' : field.type.endsWith('[]') ? 'list' : field.type === 'boolean' ? 'checkbox' : 'text' } : noOpts && ['select', 'radio', 'checks'].includes(field.control) ? { ...field, control: field.type.endsWith('[]') ? 'list' : field.type === 'number' ? 'number' : 'text' } : field;
       const path = f.name.trim().split('.').slice(0, 2);
       const isNum = f.type === 'number' || f.type === 'number[]';
       const isArr = f.type.endsWith('[]');
@@ -128,13 +151,13 @@ function infosOf(fields: FormField[]): FieldInfo[] {
       const opts = isNum ? rawOpts.map(Number).filter((n) => Number.isFinite(n)) : rawOpts;
       const usesOpts = opts.length > 0 && (f.control === 'select' || f.control === 'radio' || f.control === 'checks');
       const base = f.type === 'boolean' ? 'boolean' : usesOpts ? unionOf(opts) : isNum ? 'number' : 'string';
-      const dataTs = isArr ? (usesOpts && opts.length > 1 ? `(${base})[]` : `${base}[]`) : base;
-      const valueTs = f.type === 'boolean' ? 'boolean' : f.control === 'checks' ? 'string[]' : 'string';
+      const dataTs = isFile ? f.type : isArr ? (usesOpts && opts.length > 1 ? `(${base})[]` : `${base}[]`) : base;
+      const valueTs = isFile ? (isArr ? 'File[]' : 'File | null') : f.type === 'boolean' ? 'boolean' : f.control === 'checks' ? 'string[]' : 'string';
       const defaults = f.defaultValue
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const defaultLit = f.type === 'boolean' ? String(f.defaultValue.trim() === 'true') : f.control === 'checks' ? `[${defaults.map((d) => lit(d)).join(', ')}]` : lit(f.defaultValue);
+      const defaultLit = isFile ? (isArr ? '[]' : 'null') : f.type === 'boolean' ? String(f.defaultValue.trim() === 'true') : f.control === 'checks' ? `[${defaults.map((d) => lit(d)).join(', ')}]` : lit(f.defaultValue);
       const label = f.label.trim() || f.name.trim();
       return {
         f,
@@ -145,6 +168,7 @@ function infosOf(fields: FormField[]): FieldInfo[] {
         opts: usesOpts ? opts : [],
         isNum,
         isArr,
+        isFile,
         optional: !f.required && f.type !== 'boolean',
         valueTs,
         dataTs,

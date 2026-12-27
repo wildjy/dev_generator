@@ -86,7 +86,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 | 도메인 | `operationId` 의 컨트롤러 이름 (`ProductController` → `product`), 없으면 prefix 뒤 첫 경로 |
 | 파라미터 | path-level + operation-level 병합. path/query 만 생성 대상 (header · cookie 는 안내). 타입: integer/number → `number`, boolean, 배열 → `number[]`/`string[]`, `oneOf` 는 함께 적힌 `type` 우선. 필수 · 설명 그대로 |
 | 주소 | `METHOD path?q={q}` |
-| 요청 본문 | `requestBody` 의 JSON 스키마 → 구조 + 예시. multipart/form 은 생성하지 않고 안내 |
+| 요청 본문 | `requestBody` 의 JSON 스키마 → 구조 + 예시. 파일(`format: binary` · 3.1 `contentMediaType` · 2.0 `type: file`)이 있는 multipart 는 속성마다 body 행으로 (`formRows`, `encoding.contentType` → `accept`). 객체 속성과 파일 없는 폼 형식은 안내만 |
 | 응답 | 200 · 201 · 2xx · default 중 첫 번째의 JSON 스키마 → 구조 + 예시, `typeName` = `$ref` 이름에서 `DTO`/`Dto` 제거 (배열이면 요소 이름, 인라인 객체면 `XxxResponse`). text → `text`. 스키마 없음: 변경용은 `void`, 조회용은 안내 |
 | 래퍼 | 프로필의 래퍼 키가 응답 스키마 최상위에 있을 때만 `unwrapKey` 설정 (타입 이름은 안쪽 스키마 이름). 칸을 비우면 `detectWrapper` — 객체 응답의 절반 이상이 `{ success · code · message …, data }` 꼴(`wrapperKeyOf`)이면 그 키, `-` 는 풀지 않음 (`resolveUnwrapKey`) |
 | 본문 없는 응답 | 응답 코드(200 · 204 · default …)는 있는데 content · schema 가 없으면 `responseKind: 'void'` (조회는 `null`), 응답 정의 자체가 없으면 `auto` + 안내 |
@@ -119,7 +119,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 
 - 순환 참조 스키마의 안쪽은 `unknown` (예: 트리의 `children`).
 - 파라미터 `enum` 은 타입에 반영하지 않음 (`string` / `number`).
-- 헤더 · 쿠키 파라미터, 파일 업로드 본문은 생성 코드에 넣지 않음.
+- 헤더 · 쿠키 파라미터, 파일 없는 폼 형식 본문, 업로드 본문의 객체 속성은 생성 코드에 넣지 않음.
 - 실제 응답에만 있는 공통 래퍼(인터셉터)는 스키마에 없으면 알 수 없다 → 래퍼 키 지정 또는 예시를 실제 응답으로 교체.
 - 게이트 쿠키는 경로 · 만료 세부 규칙 없이 호스트 단위로만 보관.
 

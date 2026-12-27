@@ -34,6 +34,8 @@ export class ApiError extends Error { status = 0; }
 
 /** 파라미터 타입별 예시 값 (두 벌: 키가 파라미터마다 달라지는지 보려고) */
 const sampleValue = (type, name, alt) => {
+  if (type === 'File') return new File([`${name} 내용`], `${name}.png`, { type: 'image/png' });
+  if (type === 'File[]') return ['a', 'b'].map((x) => new File([`${name} ${x}`], `${name}-${x}.png`, { type: 'image/png' }));
   if (type === 'number[]') return alt ? [3, 4, 5] : [1, 2];
   if (type === 'string[]') return alt ? [`${name}-c`] : [`${name}-a`, `${name}-b`];
   if (type === 'number') return alt ? 202 : 101;
@@ -54,6 +56,8 @@ const MOCK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>
 const mockResponse = (input, s) => (s.respKind === 'blob' ? MOCK_SVG : input.responseExample.trim() || (s.respKind === 'json' ? '{"ok":true}' : ''));
 /** 반환값 비교용 — Blob 은 형식 · 글자로 (Blob 객체끼리는 깊은 비교가 안 된다) */
 const norm = async (v) => (v instanceof Blob ? { blob: v.type, text: await v.text() } : v);
+/** FormData 한 칸 비교용 — 파일은 이름 · 형식 · 내용 */
+const formEntry = async ([k, v]) => (typeof v === 'string' ? [k, v] : [k, { name: v.name, type: v.type, text: await v.text() }]);
 const getPath = (obj, key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
 const show = (v) => inspect(v, { depth: 4, breakLength: Infinity });
 
@@ -68,11 +72,15 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
   /** 다음 요청을 이 상태 코드로 실패시킨다 (낙관적 업데이트 되돌리기 검사) */
   let failStatus = 0;
   const server = createServer((req, res) => {
-    let raw = '';
-    req.on('data', (c) => (raw += c));
-    req.on('end', () => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', async () => {
+      const buf = Buffer.concat(chunks);
+      const raw = buf.toString('utf8');
+      const type = req.headers['content-type'] ?? '';
+      const form = /^multipart\/form-data; *boundary=/.test(type) ? await Promise.all([...(await new Response(buf, { headers: { 'content-type': type } }).formData()).entries()].map(formEntry)) : null;
       const url = new URL(req.url, 'http://x');
-      requests.push({ method: req.method, path: url.pathname, query: url.searchParams, body: raw });
+      requests.push({ method: req.method, path: url.pathname, query: url.searchParams, body: raw, form });
       if (failStatus) {
         res.writeHead(failStatus).end();
         return;
@@ -188,6 +196,8 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       path: s.rawPath.replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(String(v[n]))),
       // 키 → 보내야 할 값 목록 (배열은 값마다 같은 키로 반복)
       query: Object.fromEntries(s.queryParams.map((q) => [q.name, [v[q.name]].flat().map(String)])),
+      // 파일 업로드 — 배열은 값마다 같은 이름으로, 나머지는 글자로
+      form: s.multipart ? s.bodyRows.flatMap((r) => [v[r.name]].flat().map((x) => [r.name, x instanceof File ? x : String(x)])) : undefined,
       body: s.bodyMode === 'none' ? undefined : s.bodyMode === 'rows' ? Object.fromEntries(s.bodyRows.map((r) => [r.name, v[r.name]])) : v.body,
     });
     const expectReturn = (input, s) => {
@@ -198,7 +208,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       const p = JSON.parse(raw);
       return s.wrapper ? getPath(p, s.wrapper.key) : p;
     };
-    const checkRequest = (what, req, exp) => {
+    const checkRequest = async (what, req, exp) => {
       if (!check(what, !!req, '요청이 서버에 도착하지 않음')) return;
       check(what, req.method === exp.method, `메서드 ${req.method} (기대 ${exp.method})`);
       check(what, req.path === exp.path, `경로 ${req.path} (기대 ${exp.path})`);
@@ -208,7 +218,10 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       }
       const extra = [...req.query.keys()].filter((k) => !(k in exp.query));
       check(what, !extra.length, `정의되지 않은 쿼리 ${extra.join(', ')}`);
-      if (exp.body === undefined) check(what, req.body === '', `본문이 없어야 하는데 ${req.body}`);
+      if (exp.form) {
+        const want = await Promise.all(exp.form.map(formEntry));
+        check(what, isDeepStrictEqual(req.form, want), `FormData ${show(req.form)} (기대 ${show(want)})`);
+      } else if (exp.body === undefined) check(what, req.body === '', `본문이 없어야 하는데 ${req.body}`);
       else {
         const b = parseJson(req.body);
         check(what, b.ok && isDeepStrictEqual(b.value, exp.body), `본문 ${req.body} (기대 ${JSON.stringify(exp.body)})`);
@@ -279,7 +292,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       const exp1 = expectRequest(input, s, { ...vRest, [name]: first });
       if (first === undefined) delete exp1.query[name];
       for (const q of s.queryParams) if (!q.required && vRest[q.name] === undefined && q.name !== name) delete exp1.query[q.name];
-      checkRequest(`${t} 첫 페이지`, requests[0], exp1);
+      await checkRequest(`${t} 첫 페이지`, requests[0], exp1);
       check(t, isDeepStrictEqual(data.pages[0], expRet), `첫 페이지 ${show(data.pages[0])}`);
       const next = cap.options.getNextPageParam(expRet, [expRet], data.pageParams[0], data.pageParams);
       if (next !== undefined && next !== null) {
@@ -289,7 +302,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
           check(t, two.pages.length === 2, `두 페이지를 받지 못함 (${two.pages.length})`);
           const exp2 = expectRequest(input, s, { ...vRest, [name]: next });
           for (const q of s.queryParams) if (!q.required && vRest[q.name] === undefined && q.name !== name) delete exp2.query[q.name];
-          checkRequest(`${t} 다음 페이지`, requests[1], exp2);
+          await checkRequest(`${t} 다음 페이지`, requests[1], exp2);
         } catch (e) {
           fail(t, `다음 페이지 실패 — ${e.message}`);
         }
@@ -339,7 +352,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
           fail(tag, `queryFn 실패 — ${e.message}`);
           continue;
         }
-        checkRequest(tag, requests[0], expReq);
+        await checkRequest(tag, requests[0], expReq);
         check(tag, isDeepStrictEqual(got, expRet), `반환값 ${show(got)}\n      (기대 ${show(expRet)})`);
         check(tag, !warns.length, `응답 구조 경고가 잘못 뜸: ${warns[0]}`);
         // 선택 쿼리를 비우면 쿼리스트링에서 빠져야 한다 (page= 처럼 빈 값으로 나가면 안 됨)
@@ -353,7 +366,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
             await newClient().fetchQuery(capOmit.options);
             const exp = expectRequest(input, s, vOmit);
             optional.forEach((n) => delete exp.query[n]);
-            checkRequest(`${tag} (선택 쿼리 생략)`, requests[0], exp);
+            await checkRequest(`${tag} (선택 쿼리 생략)`, requests[0], exp);
           } catch (e) {
             fail(tag, `선택 쿼리 생략 호출 실패 — ${e.message}`);
           }
@@ -409,7 +422,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
         fail(tag, `mutationFn 실패 — ${e.message}`);
         continue;
       }
-      checkRequest(tag, requests[0], expectRequest(input, s, v));
+      await checkRequest(tag, requests[0], expectRequest(input, s, v));
       check(tag, isDeepStrictEqual(got, expectReturn(input, s)), `반환값 ${show(got)}`);
 
       if (cacheOk) {

@@ -71,4 +71,5 @@ export const CONTROL_OPTIONS: { value: Control; label: string }[] = [
   { value: 'checkbox', label: '체크박스' },
   { value: 'checks', label: '여러 개 체크' },
   { value: 'list', label: '쉼표 목록' },
+  { value: 'file', label: '파일' },
 ];

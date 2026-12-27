@@ -180,6 +180,8 @@ export function rulesOf(s: Json, t = s?.type): ValueRules | undefined {
     if (num(s.maxLength) !== undefined) r.maxLength = s.maxLength;
     if (typeof s.pattern === 'string' && s.pattern) r.pattern = s.pattern;
     if (typeof s.format === 'string' && s.format) r.format = s.format;
+    // OpenAPI 3.1 — 바이너리는 format 대신 contentMediaType (contentEncoding 이 있으면 base64 글자, json 이면 JSON 글자)
+    else if (typeof s.contentMediaType === 'string' && !s.contentEncoding && !/json/i.test(s.contentMediaType)) r.format = 'binary';
   }
   if (t === 'array') {
     if (num(s.minItems) !== undefined) r.minItems = s.minItems;

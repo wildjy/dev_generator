@@ -1,7 +1,7 @@
 /** 값 규칙 ↔ 한 줄 글자 (입력칸 표에서 고치기 쉽게) — 예: "min=0 max=100 int maxLength=50 pattern=^[A-Z]+$ format=email" */
 import type { ValueRules } from '@/entities/api';
 
-const NUM_KEYS = ['min', 'max', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const;
+const NUM_KEYS = ['min', 'max', 'minLength', 'maxLength', 'minItems', 'maxItems', 'maxMb'] as const;
 
 export function rulesToText(r: ValueRules): string {
   const out: string[] = [];
@@ -10,6 +10,7 @@ export function rulesToText(r: ValueRules): string {
   if (r.exclusiveMax) out.push('exclusiveMax');
   if (r.integer) out.push('int');
   if (r.format) out.push(`format=${r.format}`);
+  if (r.accept) out.push(`accept=${r.accept}`);
   if (r.pattern) out.push(`pattern=${r.pattern}`);
   return out.join(' ');
 }
@@ -30,6 +31,7 @@ export function textToRules(text: string): ValueRules {
     else if (k === 'exclusiveMin') r.exclusiveMin = true;
     else if (k === 'exclusiveMax') r.exclusiveMax = true;
     else if (k === 'format' && v) r.format = v;
+    else if (k === 'accept' && v) r.accept = v;
   }
   return r;
 }

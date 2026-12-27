@@ -3,7 +3,7 @@
  * "API 연동" 에서 쌓은 API 의 생성 코드를 그대로 실행해 결과 · 오류 · 타입을 눈으로 확인한다.
  */
 import { useMemo, useState } from 'react';
-import { ApiGuideModal, buildApiGuide, checkGuideValue, ruleTexts } from '@/entities/api';
+import { ApiGuideModal, buildApiGuide, checkGuideValue, isFileType, ruleTexts } from '@/entities/api';
 import { ChipGroup, cn, CodeBlock, Field, IconButton, IconLabel, InBadge, Input, MethodPill, NextStepLink, Notice, PageToolbar, PrevStepLink, PrimaryButton, RowActions, Section, SelectBox, SplitPanes, StatusBadge, StepNav, StickyActions, TextArea, ToolButton } from '@/shared/ui';
 import { DEFAULT_TEST_SERVER } from '@/shared/config/storage';
 import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
@@ -147,6 +147,7 @@ export function ApiTestPage() {
                         <>
                           <InBadge where={r.in} /> <span className="font-mono">{r.type}</span>
                           {r.type.endsWith('[]') ? ' · 쉼표로 구분' : ''}
+                          {isFileType(r.type) ? ' · 파일 이름 (그 이름의 작은 시험용 파일을 보냄)' : ''}
                           {r.desc ? ` · ${r.desc}` : ''}
                           {[...ruleTexts(r.rules, r.type.endsWith('[]')), ...(r.enum?.length ? [`고르기: ${r.enum.join(' · ')}`] : [])].map((t) => ` · ${t}`).join('')}
                         </>

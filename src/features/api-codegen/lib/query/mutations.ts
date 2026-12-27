@@ -113,6 +113,7 @@ export function cachePlan(s: Spec, queries: Spec[]): CachePlan | string {
       return `응답 타입(${s.respExpr})이 ${t.fnName} 의 응답 타입(${t.respExpr})과 모양이 달라 응답으로 ${t.fnName} 캐시를 덮어쓸 수 없습니다${hit.length > 1 ? ` (같은 모양 필드가 여럿: ${hit.map((x) => x.key).join(', ')})` : ` (응답 안에도 ${t.respExpr} 와 같은 모양의 필드가 없음)`}. "응답으로 캐시 채우기"는 이 API 가 ${t.fnName} 과 같은 데이터를 돌려줄 때 씁니다 — 다르면 (6) 옵션의 캐시 직접 갱신을 "낙관적 업데이트"(보낸 값을 합침)로 바꾸거나 끄고, 무효화 대상에 ${t.fnName} 을 넣어 다시 요청하게 하세요.`;
     field = hit[0].key;
   }
+  if (s.cacheMode === 'optimistic' && s.multipart) return `${s.fnName} 은(는) 파일을 보내는 API 라 낙관적으로 합칠 수 없습니다 (파일 주소는 서버가 저장한 뒤에 정해짐) — 무효화를 쓰세요.`;
   if (s.cacheMode === 'optimistic' && t.respModel?.root.kind !== 'object')
     return `${t.fnName} 의 응답이 객체가 아니라 요청 값을 합칠 수 없습니다 (낙관적 업데이트는 상세 · 단건 조회에 씁니다).`;
   if (!t.paramsArgType && s.cacheMode === 'optimistic' && !s.paramsArgType) return `${s.fnName} 은(는) 요청 값이 없어 낙관적으로 바꿀 내용이 없습니다.`;

@@ -7,7 +7,7 @@ import type { Field, Shape, ValueRules } from '../model/shape';
 import type { Spec } from '../model/spec.types';
 import type { ApiInput, ParamRow } from '../model/types';
 import { infer, parseExample } from './inferType';
-import { schemaShape } from './params';
+import { acceptTokens, isFileType, schemaShape } from './params';
 import { isPagingParam } from './uiPlan';
 
 /** 값이 들어가는 곳 — path · query · body(본문 행 · 본문 필드) · gate(enabled 조건) */
@@ -96,6 +96,8 @@ export function ruleTexts(r: ValueRules | undefined, array: boolean): string[] {
   else if (r.maxLength != null) out.push(`${r.maxLength}자 이하`);
   if (r.format) out.push(FORMAT_LABEL[r.format] ?? `${r.format} 형식`);
   if (r.pattern) out.push(`패턴 ${r.pattern}`);
+  if (r.accept) out.push(`형식 ${r.accept}`);
+  if (r.maxMb != null) out.push(`한 파일 ${r.maxMb}MB 이하`);
   if (array) {
     if (r.minItems != null && r.maxItems != null) out.push(`${r.minItems} ~ ${r.maxItems}개`);
     else if (r.minItems != null) out.push(`${r.minItems}개 이상`);
@@ -299,6 +301,14 @@ function responseValue(resp: unknown, name: string, prim: GuideItem['raw']['prim
   return walk(resp);
 }
 
+/** 파일 예시 이름 — 받을 형식의 첫 번째에 맞춘다 */
+function fileExample(accept: string | undefined): string {
+  const t = acceptTokens(accept)[0] ?? '.png';
+  if (t.startsWith('.')) return `sample${t}`;
+  const sub = t.split('/')[1];
+  return `sample.${sub === '*' ? (({ image: 'png', video: 'mp4', audio: 'mp3', text: 'txt' }) as Record<string, string>)[t.split('/')[0]] ?? 'bin' : sub === 'jpeg' ? 'jpg' : /^[a-z0-9]{2,4}$/.test(sub) ? sub : 'bin'}`;
+}
+
 function fromRow(r: ParamRow, resp?: unknown): GuideItem {
   const array = r.type.endsWith('[]');
   const prim = r.type.startsWith('number') ? 'number' : r.type === 'boolean' ? 'boolean' : 'string';
@@ -323,7 +333,7 @@ function fromRow(r: ParamRow, resp?: unknown): GuideItem {
     desc: r.desc,
     rules: [...ruleTexts(r.rules, array), ...(hinted.length ? [`설명에 적힌 값: ${hinted.join(' · ')}`] : [])],
     options,
-    example: docEx ? docEx.v!.trim() : array ? arrayExample(prim, r.rules, pick, r.name) : primExample(prim, r.rules, pick, r.name),
+    example: isFileType(r.type) ? fileExample(r.rules?.accept) : docEx ? docEx.v!.trim() : array ? arrayExample(prim, r.rules, pick, r.name) : primExample(prim, r.rules, pick, r.name),
     ...(docEx ? { exampleFrom: docEx.from } : {}),
     ifEmpty: required ? '— (요청이 막힘)' : IF_EMPTY[where],
     raw: { rules: r.rules, prim, array },

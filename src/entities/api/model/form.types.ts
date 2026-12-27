@@ -1,18 +1,18 @@
 /** 상태 · 폼(2단계) 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts) */
-import type { ApiInput } from './types';
+import type { ApiInput, ParamType } from './types';
 import type { ValueRules } from './shape';
 
 /** form = 입력 폼(변경 API → useMutation), search = 검색 조건 폼(조회 API → useQuery) */
 export type FormKind = 'form' | 'search';
 
 /** 입력칸 종류 */
-export type Control = 'text' | 'password' | 'number' | 'textarea' | 'date' | 'select' | 'radio' | 'checkbox' | 'checks' | 'list';
+export type Control = 'text' | 'password' | 'number' | 'textarea' | 'date' | 'select' | 'radio' | 'checkbox' | 'checks' | 'list' | 'file';
 
 /**
  * 값 타입 — 요청 타입의 원시 값 · 원시 값 배열.
  * 폼 안에서는 입력칸 그대로(숫자도 문자열) 들고 있다가, 검증을 통과하면 이 타입으로 바꿔 요청에 넣는다.
  */
-export type FieldType = 'string' | 'number' | 'boolean' | 'string[]' | 'number[]';
+export type FieldType = ParamType;
 
 /** 요청에서 이 값이 들어가는 곳 — body 는 본문 필드(이름에 점 하나까지 중첩 가능: address.city) */
 export type FieldIn = 'path' | 'query' | 'body';

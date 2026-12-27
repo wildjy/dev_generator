@@ -1,7 +1,7 @@
 /** 레벨별 API 호출 함수 본문 (L1 fetch · L2/L3 ky · L4/L5 객체 인자) */
 import { access, checkExpr, positionalArgs, sigOf, type Spec, wireRespExpr } from '@/entities/api';
 import { fillPath, jsdoc, strLit } from '../codeUtil';
-import { docLines, fetchQuery, hasArrayQuery, inlineQuery, kyMethod, kyReturn, kySearchParams, positionalJson, searchParamLines } from './helpers';
+import { docLines, fetchQuery, formDataLines, formDataName, hasArrayQuery, inlineQuery, kyMethod, kyReturn, kySearchParams, positionalJson, searchParamLines } from './helpers';
 
 /* ─────────────────────────────── L1 ─────────────────────────────── */
 export function level1(s: Spec): string {
@@ -12,6 +12,8 @@ export function level1(s: Spec): string {
   const init =
     s.method === 'GET'
       ? ''
+      : s.multipart
+        ? `, { method: '${s.method}', body: ${formDataName(s)} }`
       : json
         ? `, {\n    method: '${s.method}',\n    headers: { 'Content-Type': 'application/json' },\n    body: JSON.stringify(${json}),\n  }`
         : `, { method: '${s.method}' }`;
@@ -31,6 +33,7 @@ export function level1(s: Spec): string {
     `// ${s.desc ? `${s.desc} — ` : ''}${s.method} ${s.rawPath}`,
     `export async function ${s.fnName}(${sigOf(args)}): Promise<${s.respExpr}> {`,
     ...queryLines,
+    ...(s.multipart ? formDataLines(s, '  ') : []),
     `  const res = await fetch(${url}${init});`,
     "  if (!res.ok) throw new Error(`요청 실패: ${res.status}`);",
     ...ret,
@@ -42,9 +45,9 @@ export function level1(s: Spec): string {
 export function positionalBody(s: Spec, pad: string): string[] {
   const url = strLit(fillPath(s.relPath, (n) => n) + inlineQuery(s));
   const json = positionalJson(s);
-  const opts = [kySearchParams(s, false), json ? `json: ${json}` : null].filter(Boolean);
+  const opts = [kySearchParams(s, false), s.multipart ? `body: ${formDataName(s)}` : json ? `json: ${json}` : null].filter(Boolean);
   const call = `${s.settings.apiClientCall}.${kyMethod(s.method)}(${url}${opts.length ? `, { ${opts.join(', ')} }` : ''})`;
-  const pre = hasArrayQuery(s) ? searchParamLines(s, pad, 'searchParams') : [];
+  const pre = [...(hasArrayQuery(s) ? searchParamLines(s, pad, 'searchParams') : []), ...(s.multipart ? formDataLines(s, pad) : [])];
   if (s.respKind === 'void') return [...pre, `${pad}await ${call};`, ...(s.isMutation ? [] : [`${pad}return null;`])];
   return [...pre, `${pad}const response = await ${call};`, ...kyReturn(s, pad)];
 }
@@ -75,7 +78,8 @@ export function objectBody(s: Spec, pad: string, endpointExpr: string | null): s
   const pq = [...s.pathParams, ...s.queryParams].map((r) => r.name);
   let jsonExpr: string | null = null;
 
-  if (s.paramsArgType) {
+  if (s.multipart) lines.push(`const { ${[...pq, ...s.bodyRows.map((r) => r.name)].join(', ')} } = params;`);
+  else if (s.paramsArgType) {
     if (pq.length) {
       if (s.bodyMode === 'rows' || s.bodyMode === 'exampleFields') {
         lines.push(`const { ${[...pq, '...body'].join(', ')} } = params;`);
@@ -93,6 +97,10 @@ export function objectBody(s: Spec, pad: string, endpointExpr: string | null): s
   const sp = kySearchParams(s, true);
   if (sp) opts.push(`${sp},`);
   if (hasArrayQuery(s)) lines.push(...searchParamLines(s, '', 'searchParams'));
+  if (s.multipart) {
+    lines.push(...formDataLines(s, ''));
+    opts.push(`body: ${formDataName(s)},`);
+  }
   if (jsonExpr) opts.push(`json: ${jsonExpr},`);
   if (!s.isMutation) opts.push('signal,');
   const optStr = opts.length ? `, {\n${opts.map((o) => `${pad}  ${o}`).join('\n')}\n${pad}}` : '';

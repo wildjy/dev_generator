@@ -38,9 +38,9 @@ function find(root: Shape | undefined, path: string[]): { shape: Shape; parentMa
   return undefined;
 }
 
-/** 응답 값 → 입력칸 값 식. 응답에 없거나 모양이 다르면 null (비밀번호는 채우지 않는다) */
+/** 응답 값 → 입력칸 값 식. 응답에 없거나 모양이 다르면 null (비밀번호 · 파일은 채우지 않는다) */
 function valueExpr(i: FieldInfo, root: Shape | undefined): string | null {
-  if (i.f.control === 'password') return null;
+  if (i.f.control === 'password' || i.isFile) return null;
   const hit = find(root, i.path);
   if (!hit) return null;
   const { shape: s, maybe } = hit;
@@ -115,7 +115,8 @@ export function sourcePlan(c: Ctx, source: ApiInput, level: Level): SourcePlan |
       ? `  ${picked} useQuery({ queryKey: ['${spec.fnName}', ${list.join(', ')}], queryFn: () => ${spec.fnName}(${list.join(', ')}) });`
       : `  ${picked} ${spec.hookName}(${level >= 4 ? object : list.join(', ')});`;
   const root = spec.respModel?.root;
-  const missing = c.fields.filter((i) => valueExpr(i, root) === null).map((i) => i.label);
+  // 고르지 않은 선택 파일은 요청에서 빠져 서버 값이 그대로다
+  const missing = c.fields.filter((i) => valueExpr(i, root) === null && !(i.isFile && i.optional)).map((i) => i.label);
   const initial = printObject(tree(c.fields), (i) => `${propKey(i.path[i.path.length - 1])}: ${valueExpr(i, root) ?? i.defaultLit}`, '    ');
   return { spec, query, initial, missing };
 }

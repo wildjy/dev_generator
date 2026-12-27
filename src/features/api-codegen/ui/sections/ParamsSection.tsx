@@ -1,6 +1,5 @@
 import { cn, Input, Notice, PARAM_TONE, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
-import { emptyParam, paramInOptions } from '@/entities/api';
-import { TYPE_OPTIONS } from '../../model/constants';
+import { emptyParam, isFileType, paramInOptions, paramTypeOptions } from '@/entities/api';
 import type { ApiFormModel } from '../../model/useApiForm';
 import { ParamCounts } from '../parts/ParamCounts';
 
@@ -47,12 +46,12 @@ export function ParamsSection({ f }: { f: ApiFormModel }) {
                 className={cn('param-grid items-center p-2 md:py-1.5 md:pr-1 md:pl-2 rounded-lg border-l-4', PARAM_TONE[p.in].bar, PARAM_TONE[p.in].row)}
               >
                 <Input value={p.name} onChange={(e) => setParam(p.id, { name: e.target.value })} placeholder={h.param} mono addClass={`ptext-${p.in}`} />
-                <SelectBox name={`type-${p.id}`} value={p.type} options={TYPE_OPTIONS} onChange={(t) => setParam(p.id, { type: t })} />
+                <SelectBox name={`type-${p.id}`} value={p.type} options={paramTypeOptions(p.in)} onChange={(t) => setParam(p.id, { type: t })} />
                 <SelectBox
                   name={`in-${p.id}`}
                   value={p.in}
                   options={paramInOptions(v.method)}
-                  onChange={(where) => setParam(p.id, { in: where, required: where === 'path' ? true : p.required })}
+                  onChange={(where) => setParam(p.id, { in: where, required: where === 'path' ? true : p.required, ...(where !== 'body' && isFileType(p.type) ? { type: 'string' } : {}) })}
                 />
                 {/* 모바일은 "필수" 글자와 함께 (넓은 화면은 머리글이 있어 스위치만) */}
                 <div className="flex items-center gap-2 md:justify-center">
@@ -73,7 +72,7 @@ export function ParamsSection({ f }: { f: ApiFormModel }) {
             ))}
           </div>
         )}
-        {v.method !== 'GET' && <span className="text-2xs text-gray-400">body 필드가 많으면 아래 "Request Body 예시"에 JSON 을 붙여넣는 편이 빠릅니다.</span>}
+        {v.method !== 'GET' && <span className="text-2xs text-gray-400">body 필드가 많으면 아래 "Request Body 예시"에 JSON 을 붙여넣는 편이 빠릅니다. 파일 업로드는 위치를 body 로 두고 타입을 File 로 고르면 FormData 로 보냅니다.</span>}
       </Section>
     </>
   );

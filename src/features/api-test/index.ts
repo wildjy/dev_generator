@@ -3,7 +3,7 @@ export type { ErrorCategory, ErrorInfo, ErrorOrigin, ErrorSource, Exchange, Inva
 export { SCENARIOS } from './model/constants';
 export { runTest } from './model/runTest';
 export { checkType } from './lib/checkType';
-export { defaultValue } from './lib/args';
+export { defaultValue, sampleFile } from './lib/args';
 export { buildPreview, type Preview, type PreviewOptions, type PreviewView } from './model/usagePreview';
 export type { UsageFlavor } from './lib/usage';
 // 생성 코드를 화면에 그려 보는 다른 위젯(상태 · 폼 미리 보기)이 쓰는 실행 부품

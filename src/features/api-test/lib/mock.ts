@@ -1,5 +1,6 @@
 /** 목 서버 — fetch 를 가로채 시나리오대로 응답 */
 import type { ApiInput, Spec } from '@/entities/api';
+import { readBody } from './body';
 import { jsonHeaders, STATUS_TEXT } from '../model/constants';
 import type { Scenario } from '../model/types';
 
@@ -119,7 +120,7 @@ export async function mockRespond(req: Request, scenario: Scenario, routes: Mock
   if (!route) return make(404, JSON.stringify({ code: 404, message: `목 서버에 ${req.method} ${path} 경로가 없습니다.` }));
   const url = new URL(req.url);
   // 정상 응답 시나리오에서만 — 요청 값을 API 정보로 검사해 틀리면 실제 서버처럼 400 (오류 시나리오는 위에서 이미 돌려줌)
-  const reqBody = ['GET', 'HEAD'].includes(req.method) ? null : await req.clone().text();
+  const reqBody = await readBody(req);
   if (route.check && scenario !== 'shape') {
     const bad = route.check(url, reqBody);
     if (bad) return make(400, bad);

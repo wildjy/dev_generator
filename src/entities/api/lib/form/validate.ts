@@ -3,6 +3,7 @@ import type { ApiInput } from '../../model/types';
 import type { Spec } from '../../model/spec.types';
 import { defaultApiSettings } from '../../model/defaults';
 import type { FormInput } from '../../model/form.types';
+import { isFileType } from '../params';
 import { fixedReason, formFromApi } from './fromApi';
 
 /** 입력칸이 하나도 없을 때의 이유와 할 일 — 1단계 API 정보로 본다 */
@@ -38,6 +39,7 @@ export function validateForm(input: FormInput): string[] {
     const k = f.name.trim();
     if (seen.has(k) && !spec.bodyClash?.includes(k)) errs.push(`③ 입력칸 이름 "${k}" 이(가) 두 번 있습니다.`);
     seen.add(k);
+    if (isFileType(f.type) && (f.in !== 'body' || input.kind !== 'form' || !spec.bodyRows.some((r) => r.name === k && isFileType(r.type)))) errs.push(`③ "${k}" — 파일은 1단계 파라미터에서 body 위치 · 타입 File 로 둔 값만 쓸 수 있습니다.`);
     if (k.split('.').length > 2) errs.push(`③ "${k}" — 중첩은 한 단계(부모.자식)까지입니다.`);
     if (!k.split('.').every((p) => /^[A-Za-z_$][\w$]*$/.test(p))) errs.push(`③ "${k}" — 이름은 영문 · 숫자 · _ 로 (점은 중첩).`);
   }

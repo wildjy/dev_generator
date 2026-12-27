@@ -3,7 +3,7 @@ import { infer, parseExample } from '../lib/inferType';
 import type { Shape } from './shape';
 import type { BodyMode, Spec } from './spec.types';
 import type { ApiInput, ApiSettings, ParamRow } from './types';
-import { schemaShape } from '../lib/params';
+import { schemaShape, usesFormData } from '../lib/params';
 import { camelCase, isIdent, pascalCase, toHookName } from '../lib/naming';
 import { parseUrl, toRelativePath } from '../lib/parseUrl';
 import { fitPurpose } from '../lib/purpose';
@@ -56,7 +56,10 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   /** 본문 예시 객체의 필드 이름 (경로 파라미터 이름 바꾸기에 씀) */
   let bodyKeys: string[] = [];
   let bodyModel: TypeModel | undefined;
-  if (input.method !== 'GET' && input.bodyExample.trim()) {
+  const multipart = usesFormData(input);
+  if (multipart && input.bodyExample.trim()) warnings.push('파일(File) 파라미터가 있어 FormData 로 보냅니다 — Body 예시(JSON)는 쓰지 않으니 함께 보낼 값은 body 위치 파라미터 행으로 넣으세요.');
+  if (multipart && level >= 2) warnings.push('파일 업로드 — ky 의 기본 제한 시간은 10초입니다. 큰 파일을 올리면 apiClient 의 timeout 을 늘리세요. 공통 헤더에 Content-Type 을 고정해 두었다면 이 요청에서는 빼야 합니다.');
+  if (!multipart && input.method !== 'GET' && input.bodyExample.trim()) {
     const pr = parseExample(input.bodyExample);
     if (pr.ok) {
       const shape = schemaShape(input.schema?.body, input.bodyExample) ?? infer(pr.value);
@@ -230,6 +233,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     bodyRows,
     posArgs,
     bodyMode,
+    multipart,
     bodyClash,
     bodyTypeName,
     bodyModel,

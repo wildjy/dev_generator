@@ -71,6 +71,23 @@ const createOrder = api({
   ],
 });
 
+const uploadProductImages = api({
+  url: 'POST https://api.example.com/api/v1/products/{productId}/images',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'product',
+  fnName: 'uploadProductImages',
+  description: '상품 이미지 등록',
+  typeName: 'ProductImages',
+  params: [
+    emptyParam({ name: 'productId', type: 'number', in: 'path', required: true, desc: '상품 ID' }),
+    emptyParam({ name: 'thumbnail', type: 'File', in: 'body', required: true, desc: '대표 이미지', rules: { accept: '.png,.jpg,.jpeg,.webp', maxMb: 5 } }),
+    emptyParam({ name: 'images', type: 'File[]', in: 'body', required: false, desc: '상세 이미지', rules: { accept: 'image/*', maxMb: 10, maxItems: 5 } }),
+    emptyParam({ name: 'altText', in: 'body', required: false, desc: '이미지 설명', rules: { maxLength: 100 } }),
+  ],
+  responseExample: json({ thumbnailUrl: 'https://example.com/images/101.png', imageCount: 2 }),
+});
+
 const updateProduct = api({
   url: 'PUT https://api.example.com/api/v1/products/{productId}',
   method: 'PUT',
@@ -174,6 +191,7 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   },
   { name: '검색 조건 │ 상품 검색 (쿼리 · 여러 개 체크 · 체크박스 · 범위)', input: () => from(getProducts) },
   { name: '입력 폼 │ 주문 생성 (body 행 · 정수 범위)', input: () => from(createOrder) },
+  { name: '입력 폼 │ 상품 이미지 등록 (파일 · 형식 · 크기 · 개수 → FormData)', input: () => from(uploadProductImages) },
   { name: '목록 │ 카테고리 목록 (조건 없음 · 배열 응답 · 고르기)', input: () => from(getCategories) },
   { name: '목록 │ 주문 상태 목록 (조건 없음 · 응답 안 items 배열)', input: () => from(getOrderStatuses) },
   { name: '검색 조건 │ 내 주문 검색 (enabled 조건 accessToken → 화면 props)', input: () => from(getMyOrders) },

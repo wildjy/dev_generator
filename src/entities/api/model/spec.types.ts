@@ -34,6 +34,8 @@ export interface Spec {
    * 겹친 경우 bodyClash 에 그 이름들 (L4 · L5 처럼 한 객체로 펼치면 같은 키가 둘이 되어 본문 값이 빠지므로. 쿼리 이름은 서버로 가는 키라 바꿀 수 없다)
    */
   bodyMode: BodyMode;
+  /** 파일(File) 이 있어 본문을 FormData(multipart/form-data)로 보낸다 — bodyMode 는 rows */
+  multipart: boolean;
   bodyClash?: string[];
   /**
    * 본문 필드와 이름이 같아 바꾼 경로 파라미터 (원래 이름 → 바꾼 이름, 예: categoryCode → currentCategoryCode).

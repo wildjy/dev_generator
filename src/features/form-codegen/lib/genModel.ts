@@ -1,5 +1,5 @@
 /** 폼 모델 파일 — 입력칸 값 · 기본값 · 검증(직접 / zod) · 요청 값 변환 · (L3) URL 쿼리 · (L4) 서버 오류 */
-import { at, type FieldInfo, formatRe, litOf, patternRe, printObject, propKey, tree, unionOf } from './core';
+import { at, type FieldInfo, fileRules, formatRe, litOf, patternRe, printObject, propKey, tree, unionOf } from './core';
 import { argShape, type Ctx } from './core';
 
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -69,6 +69,24 @@ function stateField(c: Ctx, i: FieldInfo): { lines: string[]; expr: string } {
     }
   };
   if (i.f.type === 'boolean') return { lines: [], expr: v };
+  if (i.isFile) {
+    const x = `${i.local}Value`;
+    const rules = fileRules(i, i.isArr ? 'f' : x).map(({ bad, msg }) => [i.isArr ? `${x}.some((f) => ${bad})` : bad, msg] as [string, string]);
+    if (i.isArr && r.minItems !== undefined) conds.push([`${x}.length < ${r.minItems}`, i.msg.minItems]);
+    if (i.isArr && r.maxItems !== undefined) conds.push([`${x}.length > ${r.maxItems}`, i.msg.maxItems]);
+    conds.push(...rules);
+    lines.push(`const ${x} = ${v};`);
+    if (!i.optional) {
+      lines.push(`if (${i.isArr ? `${x}.length === 0` : `!${x}`}) ${set(i.msg.required)}`);
+      for (const [cond, m] of conds) lines.push(`else if (${cond}) ${set(m)}`);
+    } else if (conds.length) {
+      lines.push(`if (${i.isArr ? `${x}.length` : x}) {`);
+      conds.forEach(([cond, m], k) => lines.push(`  ${k ? 'else ' : ''}if (${cond}) ${set(m)}`));
+      lines.push('}');
+    }
+    if (i.isArr) return { lines, expr: i.optional ? `${x}.length ? ${x} : ${emptyVal(i)}` : x };
+    return { lines, expr: i.optional ? `${x} ?? ${emptyVal(i)}` : `${x} as File` };
+  }
   if (i.isArr) {
     const x = `${i.local}Value`;
     const src = i.f.control === 'checks' ? v : `${v}.split(',').map((s) => s.trim()).filter(Boolean)`;
@@ -133,6 +151,22 @@ function zodField(c: Ctx, i: FieldInfo): string {
   const optWrap = (inner: string, src = text) =>
     i.optional ? `${src}.transform((s) => (s === '' ? ${empty} : s)).pipe(${inner}.${i.f.nullable ? 'nullable' : 'optional'}())` : `${src}.min(1, ${m(i.msg.required)})${inner === 'z.string()' ? '' : `.pipe(${inner})`}`;
   if (i.f.type === 'boolean') return 'z.boolean()';
+  if (i.isFile) {
+    // 여러 규칙에 걸리면 화면에는 첫 오류만 보인다
+    const rules = fileRules(i, 'f');
+    if (i.isArr) {
+      let z = 'z.custom<File[]>()';
+      if (!i.optional) z += `.refine((a) => a.length > 0, ${m(i.msg.required)})`;
+      if (r.minItems !== undefined) z += `.refine((a) => ${i.optional ? '!a.length || ' : ''}a.length >= ${r.minItems}, ${m(i.msg.minItems)})`;
+      if (r.maxItems !== undefined) z += `.refine((a) => a.length <= ${r.maxItems}, ${m(i.msg.maxItems)})`;
+      for (const { ok, msg } of rules) z += `.refine((a) => a.every((f) => ${ok}), ${m(msg)})`;
+      return i.optional ? `${z}.transform((a) => (a.length ? a : ${empty}))` : z;
+    }
+    let z = 'z.custom<File | null>()';
+    if (!i.optional) z += `.refine((f) => f !== null, ${m(i.msg.required)})`;
+    for (const { ok, msg } of rules) z += `.refine((f) => !f || ${ok}, ${m(msg)})`;
+    return `${z}.transform((f) => ${i.optional ? `f ?? ${empty}` : 'f as File'})`;
+  }
   if (i.isArr) {
     // 원소 검사도 배열 칸 하나의 오류로 (원소 경로 statuses.0 에 붙으면 화면의 errors.statuses 에 안 나온다)
     const base = i.isNum ? 'number' : 'string';

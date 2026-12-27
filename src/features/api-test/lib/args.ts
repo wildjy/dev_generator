@@ -36,10 +36,23 @@ export function mutationVars(s: Spec, level: number, v: Record<string, unknown>)
 export const entryName = (s: Spec, level: number) =>
   level === 1 ? `${s.hookName.replace(/^use/, '').replace(/Mutation$/, '')}Example` : s.hookName;
 
+const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', csv: 'text/csv', txt: 'text/plain', zip: 'application/zip', mp4: 'video/mp4', mp3: 'audio/mpeg' };
+/** 1×1 PNG — 이미지 형식을 검사하는 서버도 받게 */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+/** 시험용 파일 — 이름의 확장자로 형식을 정한다 (내용은 1×1 PNG 또는 짧은 글자) */
+export function sampleFile(name: string): File {
+  const ext = name.split('.').pop()!.toLowerCase();
+  const data = ext === 'png' ? Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)) : `${name} 시험 파일`;
+  return new File([data], name, { type: MIME[ext] ?? 'application/octet-stream' });
+}
+
 /** 다른 API 의 값 이름이 겹치면 그 값을, 없으면 기본 예시값 */
 export function defaultValue(type: string): unknown {
   if (type === 'number[]') return [1, 2];
   if (type === 'string[]') return ['a', 'b'];
+  if (type === 'File') return sampleFile('sample.png');
+  if (type === 'File[]') return [sampleFile('sample-1.png'), sampleFile('sample-2.png')];
   if (type === 'number') return 1;
   if (type === 'boolean') return true;
   return 'test';

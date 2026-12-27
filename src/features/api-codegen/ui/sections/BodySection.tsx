@@ -1,4 +1,5 @@
-import { Section, TextArea, ToolButton } from '@/shared/ui';
+import { usesFormData } from '@/entities/api';
+import { Notice, Section, TextArea, ToolButton } from '@/shared/ui';
 import type { ApiFormModel } from '../../model/useApiForm';
 import { JsonStatus, SchemaStatus } from '../parts/JsonStatus';
 
@@ -15,6 +16,7 @@ export function BodySection({ f }: { f: ApiFormModel }) {
           sub="선택"
           aside={<ToolButton onClick={() => formatJson('bodyExample')}>JSON 정렬</ToolButton>}
         >
+          {usesFormData(v) && <Notice items={['파일(File) 파라미터가 있어 FormData(multipart/form-data)로 보냅니다 — 이 예시(JSON)는 쓰지 않습니다. 함께 보낼 값은 ④ 에서 body 행으로 넣으세요.']} />}
           <TextArea
             mono
             rows={6}

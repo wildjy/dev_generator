@@ -39,6 +39,8 @@ export interface ComponentInput {
   bulk?: ApiInput | null;
   /** 페이지 번호 대신 "더 보기" (1단계 무한 스크롤 훅, L2+) */
   more?: boolean;
+  /** 상세 화면의 숫자 항목(금액 · 숫자)을 요약 카드로 — 나머지 항목은 아래에 표 · 카드 그대로 */
+  summary?: boolean;
   /** 2단계 출력 방식 — 같은 값으로 만든 2단계 폼 훅 · 화면 상태 훅을 가져온다 */
   flavor: FlavorKind;
   store: StoreKind;

@@ -6,6 +6,7 @@ import ky from 'ky';
 import { byteSize, isFileMedia, isTextualMedia } from '@/shared/lib/media';
 import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import { gateFetch, hasGate } from '@/shared/api/gate';
+import { readBody } from '../lib/body';
 import { checkRequest, filterBody } from '../lib/check';
 import { delay, findRoute, mockBody, mockRespond, type MockRoute, routeRegExp } from '../lib/mock';
 import { filterRules, searchBody } from '../lib/filterRows';
@@ -91,7 +92,7 @@ export function createEnv(o: EnvOptions) {
       method: req.method,
       url: req.url,
       reqHeaders: [...req.headers.entries()],
-      reqBody: ['GET', 'HEAD'].includes(req.method) ? null : await req.clone().text(),
+      reqBody: await readBody(req),
       ms: 0,
     };
     exchanges.push(ex);

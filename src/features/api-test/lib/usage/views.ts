@@ -180,7 +180,7 @@ interface FormField {
   /** [] = 값 자체, [k] = values.k, ['body', k] = values.body.k */
   path: string[];
   label: string;
-  t: Prim;
+  t: Prim | 'File' | 'File[]';
   /** 비우면 undefined(선택) / null(nullable) */
   empty: 'undefined' | 'null' | '';
   /** Swagger enum → 선택 상자 */
@@ -204,7 +204,7 @@ function mutationShape(s: Spec): { kind: 'none' } | { kind: 'value'; fields: For
     return { fields, rest };
   };
   const rowField = (r: { name: string; type: string; required: boolean }, path: string[]): FormField | string =>
-    r.type === 'number' || r.type === 'string' || r.type === 'boolean' ? { path, label: r.name, t: r.type, empty: r.required ? '' : 'undefined' } : path.join('.') || r.name;
+    r.type === 'number' || r.type === 'string' || r.type === 'boolean' || r.type === 'File' || r.type === 'File[]' ? { path, label: r.name, t: r.type, empty: r.required ? '' : 'undefined' } : path.join('.') || r.name;
   const collect = (items: (FormField | string)[], more?: { fields: FormField[]; rest: string[] }) => ({
     kind: 'value' as const,
     fields: [...items.filter((x): x is FormField => typeof x !== 'string'), ...(more?.fields ?? [])],
@@ -252,6 +252,16 @@ function fieldCode(f: FormField, k: Kit): string[] {
       : f.path.length === 1
         ? `setValues({ ...values, ${keyPart(f.path[0])}: ${next} })`
         : `setValues({ ...values, ${keyPart(f.path[0])}: { ...${prop('values', f.path[0])}, ${keyPart(f.path[1])}: ${next} } })`;
+  if (f.t === 'File' || f.t === 'File[]') {
+    // 고르기 전에는 initial 의 파일을 보낸다
+    const many = f.t === 'File[]';
+    return [
+      `<label className="flex flex-col gap-1 text-sm">`,
+      `  ${f.label}`,
+      `  <input type="file"${many ? ' multiple' : ''} onChange={(e) => e.target.files?.length && ${set.replace(next, many ? '[...e.target.files]' : 'e.target.files[0]')}} />`,
+      `</label>`,
+    ];
+  }
   if (f.t === 'boolean') return k.checkbox(f.label, `!!${value}`, set);
   if (f.options) {
     // 고른 글자를 enum 타입으로 (숫자 enum 은 Number)
@@ -297,6 +307,9 @@ function mutationView(s: Spec, k: Kit, typeSrc: Map<string, string>, mutationsFr
 }
 
 /* ───────────────────────── 입구 ───────────────────────── */
+
+/** L1 예시 컴포넌트(XxxExample)가 든 파일 — 폴더 구조마다 경로가 달라(ui/ · src/…/ui/) 이름으로 찾는다 */
+export const exampleFileOf = (files: OutputFile[], name: string) => files.find((f) => f.path.endsWith('.tsx') && f.code.includes(`function ${name}(`));
 
 /**
  * API 하나의 실사용 화면 코드 (L2 이상, L1 은 생성 코드의 XxxExample 이 그 역할).

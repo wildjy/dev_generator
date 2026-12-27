@@ -363,6 +363,26 @@ export const BASIC_SAMPLES: { name: string; input: () => ApiInput }[] = [
     }),
   },
   {
+    name: 'POST · 변경 │ 상품 이미지 등록 (파일 업로드 → FormData)',
+    input: () => ({
+      ...base(),
+      url: 'POST /api/v1/products/{productId}/images',
+      method: 'POST',
+      purpose: 'mutation',
+      fnName: 'uploadProductImages',
+      description: '상품 이미지 등록',
+      typeName: 'ProductImages',
+      invalidateKeys: 'getProduct',
+      params: [
+        emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' }),
+        emptyParam({ name: 'thumbnail', type: 'File', in: 'body', desc: '대표 이미지', rules: { accept: '.png,.jpg,.jpeg,.webp', maxMb: 5 } }),
+        emptyParam({ name: 'images', type: 'File[]', in: 'body', required: false, desc: '상세 이미지', rules: { accept: 'image/*', maxMb: 10, maxItems: 5 } }),
+        emptyParam({ name: 'altText', in: 'body', required: false, desc: '이미지 설명', rules: { maxLength: 100 } }),
+      ],
+      responseExample: json({ thumbnailUrl: 'https://example.com/images/101.png', imageCount: 2 }),
+    }),
+  },
+  {
     name: 'DELETE · 변경 │ 상품 삭제 (path · 응답 없음)',
     input: () => ({
       ...base(),

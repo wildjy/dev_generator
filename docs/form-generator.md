@@ -119,6 +119,13 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 - 필수가 아닌 입력칸은 비우면 요청에서 뺀다(`undefined`), nullable 이면 `null`. 체크박스(boolean)는 늘 true / false.
 - zod 는 입력칸 글자를 `transform` · `pipe` 로 숫자 · 배열로 바꾼다. 배열 원소 검사(숫자 아님 · 선택지 밖)는 배열 칸 하나의 오류로 낸다 — 원소 경로(`statuses.0`)에 붙으면 화면의 `errors.statuses` 에 안 나온다.
 
+### 파일 칸 (`control: 'file'`)
+
+- 타입이 `File` · `File[]` 이면 입력칸은 늘 "파일". 폼 값은 `File | null` · `File[]`, 요청 값은 `File` · `File[]`.
+- 화면은 `FileInput` 부품 하나를 두 키트 · 두 폼 방식이 같이 씀 (`form/view.ts` `fileInputDecl`). 여러 개는 고를 때마다 더한다.
+- 규칙: `accept=.png,.jpg` · `maxMb=5` · `minItems` · `maxItems` (`fileRules`).
+- L5 임시 보관에서 뺀다. L4+ 의 바뀜 판단은 이름 · 크기 · 수정일로. 수정 화면은 저장한 뒤 파일 칸만 비운다.
+
 ## 미리 보기 (`widgets/screen-preview`)
 
 출력 패널의 **보기 › 미리 보기** — 생성된 `ui/{Name}View.tsx` 를 브라우저에서 실제로 그린다. 생성기의 `Preview` 로 `app/registry.ts` 에서 끼운다(위젯이 `api-test` 실행기 · `api-codegen` 생성기 · `form-codegen` 을 함께 쓰므로).

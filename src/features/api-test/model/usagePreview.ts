@@ -14,7 +14,7 @@ import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { defaultValue, entryName, mutationVars, paramsObj, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
-import { type UsageFlavor, usageViews } from '../lib/usage';
+import { exampleFileOf, type UsageFlavor, usageViews } from '../lib/usage';
 import { sharedUiExternals } from '../lib/sharedModules';
 import { PAGES } from '../lib/paged';
 import { createEnv } from './env';
@@ -128,7 +128,7 @@ export function buildPreview(o: PreviewOptions): Preview {
   const extra: OutputFile[] = [];
   const views = plan.flatMap((p) => {
     if (o.level === 1) {
-      const file = o.files.find((f) => f.path.startsWith('ui/') && f.code.includes(`function ${entryName(p.spec, 1)}(`));
+      const file = exampleFileOf(o.files, entryName(p.spec, 1));
       return [{ ...p, kind: (p.spec.isMutation ? 'mutation' : 'query') as 'query' | 'infinite' | 'mutation', name: entryName(p.spec, 1), hook: p.spec.isMutation ? 'useMutation' : 'useQuery', file }];
     }
     const us = usageViews(p.spec, o.flavor, o.files, o.settings);

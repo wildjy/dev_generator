@@ -9,6 +9,7 @@ export {
   type Node as FieldNode,
   FORMAT_RE,
   formatRe,
+  fileRules,
   patternRe,
   unionOf,
   litOf,

@@ -132,6 +132,8 @@ export interface ScreenAnalysis {
   more?: boolean;
   /** 검색 조건 바 후보 (목록 위 검색 조건 — 2단계 검색 조건 폼이 실제 입력칸을 정한다) */
   search: SearchHint[];
+  /** 상세 화면에서 요약 카드(큰 숫자)로 보일 수 있는 필드 — 추천이면 recommended (대시보드 집계처럼 숫자가 대부분인 응답) */
+  stats?: { keys: string[]; recommended: boolean };
   /** 화면 값으로 바꿀 원본의 구조 — 목록은 행, 상세는 응답 객체 (L5 경계값 점검의 예시 값) */
   source?: Shape;
 }
@@ -333,6 +335,11 @@ function controlHints(rows: ParamRow[]): Pick<ScreenAnalysis, 'tabParams' | 'sor
   return { tabParams: tabs.map(hint), sortParams: sorts.map(hint) };
 }
 
+/** 요약 카드로 보일 값인지 — 숫자이고, 코드 · 식별자가 아닌 역할(금액 · 숫자)일 때 */
+export const isStat = (role: FieldRole, acc: FieldAccess): boolean => (role === 'money' || role === 'number') && acc.shape.kind === 'prim' && acc.shape.t === 'number';
+/** 요약 카드로 추천할 최소 숫자 필드 수 */
+const STAT_MIN = 3;
+
 /** API 하나를 화면으로 분석 (stack = 함께 쌓인 API — 이어지는 상세 찾기) */
 export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnalysis {
   const none = (why: string[]): ScreenAnalysis => ({ kind: 'none', why, rowsKey: null, pageStart: 1, paging: 'none', fields: [], columns: [], shape: 'cards', search: [] });
@@ -414,7 +421,14 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
     why.push(path.length ? `경로 파라미터 ${path.map((p) => p.name).join(', ')} + 객체 응답 → 상세 화면` : '객체 응답 → 상세 화면 (항목 : 값)');
     why.push(...wrapHint);
     const fields = fieldsOf(obj);
-    return { kind: 'detail', why, rowsKey: null, pageStart: 1, paging: 'none', idKey: undefined, fields, columns: defaultColumns('detail', fields), shape: 'cards', search: [], source: obj };
+    const columns = defaultColumns('detail', fields);
+    const shown = columns.filter((c) => c.show);
+    const statKeys = columns.filter((c) => isStat(c.role, fields.find((f) => f.key === c.key)!)).map((c) => c.key);
+    // 하나를 가리키는 경로 값이 없고 숫자가 절반을 넘으면 집계 응답 (상품 상세의 가격 · 재고는 아님)
+    const top = shown.filter((c) => statKeys.includes(c.key)).length;
+    const recommended = !path.length && top >= STAT_MIN && top * 2 > shown.length;
+    if (recommended) why.push(`경로 파라미터가 없고 ${shown.length}개 중 ${top}개가 숫자 → 요약 카드 (큰 숫자)로 보일 수 있음`);
+    return { kind: 'detail', why, rowsKey: null, pageStart: 1, paging: 'none', idKey: undefined, fields, columns, shape: 'cards', search: [], source: obj, stats: { keys: statKeys, recommended } };
   }
   // 키가 자유로운 객체 (재고 수 · 상태별 개수 같은 집계) → 키 · 값 목록 — 행 { key, value }, 열 "항목 | 값"
   if (obj.kind === 'record') {

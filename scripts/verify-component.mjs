@@ -287,6 +287,19 @@ const bulkCases = [];
   add('짝 없음: 행 ID 가 없음', plain({ name: 'a' }), A.deleteProduct, null);
 }
 
+/* 수정 화면 + 파일 — 지금 값은 글자 칸만 채우고, 저장하면 파일 칸을 비운다 (선택 · 필수 · 여러 개) */
+{
+  const A = COMPONENT_SAMPLE_APIS;
+  const P = (name, o = {}) => ({ id: `f-${name}`, name, type: 'string', in: 'body', required: true, desc: '', ...o });
+  const url = 'https://api.example.com/api/v1/banners/{bannerId}';
+  const id = P('bannerId', { in: 'path', type: 'number' });
+  const get = { ...A.getProduct, url: `GET ${url}`, fnName: 'getBanner', typeName: 'Banner', domain: 'banner', params: [id], responseExample: JSON.stringify({ bannerId: 1, title: '여름 할인', order: 2, imageUrl: 'https://example.com/a.png' }), unwrapKey: '' };
+  const put = { ...A.updateProduct, url: `PUT ${url}`, fnName: 'updateBanner', typeName: 'BannerSaved', domain: 'banner', invalidateKeys: '', bodyExample: '', params: [id, P('title'), P('order', { type: 'number' }), P('image', { type: 'File', required: false, rules: { accept: 'image/*' } }), P('attachments', { type: 'File[]', required: false })] };
+  delete get.schema;
+  delete put.schema;
+  inputs.push({ name: '수정 │ 파일이 있는 수정 화면', input: { ...defaultComponentInput(), ...componentFromApi(put, [get, put]) }, stack: [get, put] });
+}
+
 /** 상세 조회 응답에 없는 입력칸이 있는 입력 → 경고에 적힐 이름 */
 const MISSING_FIELDS = [
   [/PUT · 변경 │ 상품 전체 수정/, 'categoryId'],
@@ -525,7 +538,7 @@ let checks = 0;
         const tag = rest.slice(0, end);
         const size = tag.match(/\bsize="(\w+)"/)?.[1];
         const bad =
-          m[1] === 'Button' ? !['sm', 'xs'].includes(size) : m[1] === 'TextInput' || m[1] === 'Select' ? size !== 'sm' : !/type="(checkbox|radio)"/.test(tag) && !/\bh-9\b/.test(tag);
+          m[1] === 'Button' ? !['sm', 'xs'].includes(size) : m[1] === 'TextInput' || m[1] === 'Select' ? size !== 'sm' : !/type="(checkbox|radio|file)"/.test(tag) && !/\bh-9\b/.test(tag);
         if (bad) sizeBad.push(`${c.name} │ ${f.path.split('/').pop()} │ ${tag.replace(/\s+/g, ' ').slice(0, 80)}`);
       }
     }
@@ -578,6 +591,39 @@ let checks = 0;
     const rc = find(new RegExp(it.name.split('│ ')[1]), 1, 'sharedui', /\.tsx$/);
     has(`${it.name} L1: Object.entries 로 행 · key={row.key}`, /Object\.entries\(data\)\.map\(\(\[key, value\]\) => \(\{ key, value \}\)\)/.test(rc) && /key=\{row\.key\}/.test(rc));
   }
+  // 요약 카드 — 숫자는 카드 격자, 나머지는 고른 모양 그대로 · 모두 숫자면 카드만 · 경로 파라미터가 있는 상세(상품)는 추천하지 않음
+  const dash = inputs.find((i) => /^상세 │ 대시보드 요약/.test(i.name)).input;
+  has('요약 추천: 대시보드 켬 · 이름 DashboardSummary, 상품 상세 끔', dash.summary === true && dash.name === 'DashboardSummary' && componentFromApi(COMPONENT_SAMPLE_APIS.getProduct, []).summary !== true);
+  for (const kit of ['sharedui', 'tailwind'])
+    for (const shape of ['table', 'cards'])
+      for (const level of [1, 2, 3, 4, 5]) {
+        const gen = (input) => generateComponent(input, settings, level, { kit, shape }, 'fsd').files.map((x) => x.code).join('\n');
+        const on = gen(dash);
+        const off = gen({ ...dash, summary: false });
+        const only = gen({ ...dash, columns: dash.columns.map((c) => ({ ...c, show: ['orderCount', 'salesAmount', 'cancelCount'].includes(c.key) })) });
+        const grid = /<dl className="grid grid-cols-2 gap-3 md:grid-cols-3">/;
+        const t = `요약 L${level} ${kit} ${shape}`;
+        has(`${t}: 숫자 카드 격자 + 나머지`, grid.test(on) && /tabular-nums/.test(on) && (shape === 'table') === /<table/.test(on));
+        has(`${t}: 끄면 카드 격자 없음`, !grid.test(off) && /오늘 매출/.test(off));
+        has(`${t}: 숫자뿐이면 표 · 목록 없음`, grid.test(only) && !/<table/.test(only) && !/const items\b/.test(only) && !/Fragment/.test(only));
+      }
+  // 파일 업로드 — 고르기 부품 하나 · 형식 · 여러 개, 글자 입력칸으로 만들지 않음
+  for (const c of cases.filter((x) => /^입력 │ 상품 이미지 등록/.test(x.name) || / │ 입력 │ 상품 이미지 등록/.test(x.name))) {
+    const v = c.files.map((x) => x.code).join('\n');
+    has(`${c.name}: 파일 고르기`, (v.match(/function FileInput\(/g) ?? []).length === 1 && (v.match(/<FileInput$/gm) ?? []).length === 2 && /accept="image\/\*"\n\s+multiple\n/.test(v) && !/register\('(thumbnail|images)'\)/.test(v));
+  }
+  {
+    const edit = inputs.find((i) => /파일이 있는 수정 화면/.test(i.name)).input;
+    has('파일이 있는 수정: 상세 조회와 이어짐', edit.source?.api?.fnName === 'getBanner' || !!edit.source);
+    for (const flavor of FLAVORS.map((f) => f.value))
+      for (const level of [1, 3, 5]) {
+        const r = generateComponent({ ...edit, flavor }, settings, level, { kit: 'sharedui' }, 'fsd');
+        has(`파일이 있는 수정 L${level} ${flavor}: 없는 값 경고에 파일을 넣지 않음`, !r.warnings.some((w) => /attachments|\bimage\b/.test(w)));
+        const code = generateForm(edit.form, defaultFormSettings(), level, { flavor, store: 'context' }, 'fsd').files.map((f) => f.code).join('\n');
+        has(`파일이 있는 수정 L${level} ${flavor}: 저장하면 파일 칸을 비움`, /image: null, attachments: \[\]/.test(code));
+      }
+  }
+  has('파일 업로드 예시가 검사에 들어 있음', cases.some((x) => /입력 │ 상품 이미지 등록/.test(x.name)));
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
   has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
 }

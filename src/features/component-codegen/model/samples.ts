@@ -356,6 +356,23 @@ const login = api({
   responseExample: json({ accessToken: 'example-access-token', expiresIn: 3600, member: { id: 7, name: '홍길동' } }),
 });
 
+const uploadProductImages = api({
+  url: 'POST https://api.example.com/api/v1/products/{productId}/images',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'product',
+  fnName: 'uploadProductImages',
+  description: '상품 이미지 등록',
+  typeName: 'ProductImages',
+  params: [
+    emptyParam({ name: 'productId', type: 'number', in: 'path', required: true, desc: '상품 ID' }),
+    emptyParam({ name: 'thumbnail', type: 'File', in: 'body', required: true, desc: '대표 이미지', rules: { accept: '.png,.jpg,.jpeg,.webp', maxMb: 5 } }),
+    emptyParam({ name: 'images', type: 'File[]', in: 'body', required: false, desc: '상세 이미지', rules: { accept: 'image/*', maxMb: 10, maxItems: 5 } }),
+    emptyParam({ name: 'altText', in: 'body', required: false, desc: '이미지 설명', rules: { maxLength: 100 } }),
+  ],
+  responseExample: json({ thumbnailUrl: 'https://example.com/images/101.png', imageCount: 2 }),
+});
+
 const createReview = api({
   url: 'POST https://api.example.com/api/v1/products/{productId}/reviews',
   method: 'POST',
@@ -398,6 +415,29 @@ const getNotices = withSchema(
     }),
   }),
   { 'items[].pinned': { desc: '고정' }, 'items[].title': { desc: '제목' }, 'items[].viewCount': { desc: '조회수' }, 'items[].createdAt': { format: 'date-time', desc: '등록일' } },
+);
+
+const getDashboardSummary = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/dashboard/summary',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'dashboard',
+    fnName: 'getDashboardSummary',
+    description: '오늘의 판매 현황',
+    typeName: 'DashboardSummary',
+    responseExample: json({ orderCount: 128, salesAmount: 4520000, cancelCount: 3, newMemberCount: 37, waitingShipment: 12, soldOutCount: 0, bestProduct: '무선 키보드', updatedAt: '2026-12-27T09:30:00' }),
+  }),
+  {
+    orderCount: { desc: '오늘 주문' },
+    salesAmount: { desc: '오늘 매출' },
+    cancelCount: { desc: '취소 요청' },
+    newMemberCount: { desc: '새 회원' },
+    waitingShipment: { desc: '배송 대기' },
+    soldOutCount: { desc: '품절 상품' },
+    bestProduct: { desc: '가장 많이 팔린 상품' },
+    updatedAt: { format: 'date-time', desc: '집계 시각' },
+  },
 );
 
 /** 상태 열 · 탭에 사람이 읽을 라벨 (설계표에서 고친 것처럼) */
@@ -454,6 +494,7 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
     input: () => withStatusLabels(from(getOrderDetail, [getOrderDetail])),
   },
   { name: '상세 │ 상품 상세 (경로 파라미터 → 항목 : 값 · 묶음 · 옵션 목록 · 긴 글)', input: () => from(getProduct, [getProducts, getProduct]) },
+  { name: '상세 │ 대시보드 요약 (숫자 카드 + 나머지 항목)', input: () => from(getDashboardSummary, [getDashboardSummary]) },
   {
     name: '입력 │ 상품 등록 (2단계 입력칸 → 글자 · 숫자 · 선택 · 라디오 · 체크 · 날짜 · 여러 줄)',
     input: () =>
@@ -499,6 +540,7 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
         }),
       ),
   },
+  { name: '입력 │ 상품 이미지 등록 (파일 고르기 · 형식 · 크기 확인 → FormData)', input: () => from(uploadProductImages, [uploadProductImages]) },
   { name: '입력 │ 로그인 (비밀번호 가림 · 성공 뒤 이동은 props 로)', input: () => from(login, [login]) },
 ];
 

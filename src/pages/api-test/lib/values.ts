@@ -1,6 +1,6 @@
 /** 요청 값 입력칸 ↔ 실행 값 (초기값 · 타입 변환 · 검사) */
-import { type ApiInput, buildApiGuide, type ParamRow, type Spec } from '@/entities/api';
-import { defaultValue } from '@/features/api-test';
+import { type ApiInput, buildApiGuide, isFileType, type ParamRow, type Spec } from '@/entities/api';
+import { defaultValue, sampleFile } from '@/features/api-test';
 import type { Texts } from '../model/types';
 import { pretty } from './format';
 
@@ -40,7 +40,11 @@ export function toValues(s: Spec, t: Texts): { values: Record<string, unknown>; 
       if (r.required) errors.push(`${r.name} 은(는) 필수입니다.`);
       continue;
     }
-    if (r.type.endsWith('[]')) {
+    if (isFileType(r.type)) {
+      // 파일은 이름만 저장하고, 보낼 때 그 이름의 시험용 파일을 만든다
+      const files = raw.split(',').map((x) => x.trim()).filter(Boolean).map(sampleFile);
+      values[r.name] = r.type === 'File' ? files[0] : files;
+    } else if (r.type.endsWith('[]')) {
       // 배열: 쉼표로 구분 (예: 2026, 2025)
       const items = raw.split(',').map((x) => x.trim()).filter(Boolean);
       if (r.type === 'number[]') {

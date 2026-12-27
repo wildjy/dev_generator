@@ -3,6 +3,7 @@
  * 입력칸 이름(요청 키) = API 테스트 입력칸 이름이라 이름으로 맞춘다 (경로 · 쿼리).
  * 본문은 API 테스트가 JSON 통째(__body)로 저장하므로, 그 안의 같은 이름 필드(점 경로 a.b 도)를 꺼내 쓴다 — 값 배열은 쉼표로, 객체는 쓰지 않는다.
  */
+import { isFileType } from '@/entities/api';
 import type { FormInput } from './form';
 
 export interface AppliedValue {
@@ -16,6 +17,7 @@ export function withTestValues(input: FormInput, saved: Record<string, string>):
   const body = parseBody(saved.__body);
   const fields = input.fields.map((f) => {
     const name = f.name.trim();
+    if (isFileType(f.type)) return f; // 파일은 기본값으로 넣을 수 없다
     const value = name && name !== '__body' ? saved[name]?.trim() || (f.in === 'body' ? bodyText(body, name) : undefined) : undefined;
     if (!value || value === f.defaultValue) return f;
     applied.push({ name, value });

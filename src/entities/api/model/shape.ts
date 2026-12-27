@@ -21,6 +21,10 @@ export interface ValueRules {
   format?: string;
   minItems?: number;
   maxItems?: number;
+  /** 파일 — 받을 형식 (<input accept> 와 같은 표기: .png,.jpg · image/*) */
+  accept?: string;
+  /** 파일 — 한 개의 최대 크기 (MB) */
+  maxMb?: number;
 }
 
 export type Shape =
