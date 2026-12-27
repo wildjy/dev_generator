@@ -14,6 +14,7 @@ import * as SharedTextInput from '@/shared/ui/sharedUI/Input/TextInput';
 import * as SharedLoading from '@/shared/ui/sharedUI/Loading';
 import * as SharedNoData from '@/shared/ui/sharedUI/NoData';
 import * as SharedPagination from '@/shared/ui/sharedUI/Pagination/Pagination';
+import * as SharedTab from '@/shared/ui/sharedUI/Tab/Tab';
 
 const MODULES: Record<string, unknown> = {
   Badge: SharedBadge,
@@ -27,6 +28,7 @@ const MODULES: Record<string, unknown> = {
   Loading: SharedLoading,
   NoData: SharedNoData,
   'Pagination/Pagination': SharedPagination,
+  'Tab/Tab': SharedTab,
 };
 
 /** 모듈 로더에 넘길 외부 모듈 — '{sharedUI 경로}/{부품 위치}' → 실제 모듈 */

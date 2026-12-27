@@ -23,7 +23,7 @@ await build({
       "export { generateComponent } from './features/component-codegen/lib/generate';",
       "export { validateComponent } from './features/component-codegen/lib/validate';",
       "export { COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS } from './features/component-codegen/model/samples';",
-      "export { componentFromApi, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
+      "export { componentFromApi, hasSearchFields, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
       "export { analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
       "export { generateForm } from './features/form-codegen/lib/generate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
@@ -31,6 +31,11 @@ await build({
       "export { generateApiStack } from './features/api-codegen/lib/generate';",
       "export { readOpenApi, toApiInput, uniqueFnNames } from './features/swagger-import';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
+      "export { listBody } from './features/api-test/lib/listMock';",
+      "export { growBody, exampleRowCount } from './features/api-test/lib/growRows';",
+      "export { filterRules, describeRules } from './features/api-test/lib/filterRows';",
+      "export { createEnv } from './features/api-test/model/env';",
+      "export { buildSpec, defaultApiSettings, SHARED_UI_PARTS } from './entities/api';",
       "export { STRUCTURES } from './shared/config/structure';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
@@ -43,7 +48,7 @@ await build({
   logLevel: 'error',
 });
 const m = await import(pathToFileURL(join(out, 'gen.mjs')).href);
-const { generateComponent, validateComponent, COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS, componentFromApi, defaultComponentInput, defaultComponentSettings, analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES, generateForm, FORM_SAMPLES, API_SAMPLES, generateApiStack, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = m;
+const { generateComponent, validateComponent, COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS, componentFromApi, hasSearchFields, defaultComponentInput, defaultComponentSettings, analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES, generateForm, FORM_SAMPLES, API_SAMPLES, generateApiStack, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = m;
 
 const apiSettings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -177,6 +182,31 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
     if (kind !== 'file') fails.push(`파일 응답 ${api.fnName}: 화면 종류 file 이어야 함 (${kind})`);
     inputs.push({ name: `Swagger │ 이미지 · 파일 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
   }
+}
+/* 탭 · 정렬 · 더 보기의 경우의 수 — 파라미터 자리(경로 · 쿼리 · 본문) · 타입(숫자 · 배열 · 글자) · 필수 여부 · 선택지 없음 · 페이지 번호형 무한 스크롤 */
+{
+  const rowsOf = (keys) => JSON.stringify({ totalCount: 7, items: [1, 2].map((i) => Object.fromEntries(keys.map((k) => [k, k === 'id' ? i : `${k}${i}`]))) });
+  const P = (name, o = {}) => ({ id: `t-${name}`, name, type: 'string', in: 'query', required: false, desc: '', ...o });
+  const paging = [P('page', { type: 'number' }), P('size', { type: 'number' })];
+  const opts = (...v) => v.map((value) => ({ value, label: `이름 ${value}` }));
+  const mk = (name, url, params, plan, api = {}) => {
+    const a = { ...COMPONENT_SAMPLE_APIS.getProducts, url: `GET https://api.example.com/api/v1${url}`, fnName: name, typeName: `${name[0].toUpperCase()}${name.slice(1)}Page`, responseExample: rowsOf(['id', 'name']), unwrapKey: '', params, ...api };
+    delete a.schema;
+    const base = componentFromApi(a, [a]);
+    const input = { ...defaultComponentInput(), ...base, ...plan };
+    if (input.withSearch) input.withSearch = hasSearchFields(a, input.form, [input.tabs?.param, input.sort?.param]);
+    inputs.push({ name: `탭 · 정렬 │ ${name}`, input, stack: [a] });
+  };
+  const q = (...n) => `?${n.map((x) => `${x}={${x}}`).join('&')}`;
+  mk('numberTab', `/a${q('categoryId', 'page', 'size')}`, [P('categoryId', { type: 'number' }), ...paging], { tabs: { param: 'categoryId', options: opts('1', '2') } });
+  mk('arrayTab', `/b${q('states', 'page', 'size')}`, [P('states', { type: 'string[]' }), ...paging], { tabs: { param: 'states', options: opts('A', 'B') } });
+  mk('requiredTab', `/c${q('state', 'page', 'size')}`, [P('state', { required: true }), ...paging], { tabs: { param: 'state', options: opts('A', 'B') } });
+  mk('pathTab', `/d/{group}/items${q('sort', 'page', 'size')}`, [P('group', { in: 'path', required: true }), P('sort'), ...paging], { tabs: { param: 'group', options: opts('A', 'B') }, sort: null });
+  mk('requiredCondition', `/shops/{shopId}/items${q('state', 'sort', 'keyword', 'page', 'size')}`, [P('shopId', { in: 'path', required: true, type: 'number' }), P('state'), P('sort'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, sort: { param: 'sort', options: opts('x', 'y') } });
+  mk('moreByPage', `/e${q('state', 'keyword', 'page', 'size')}`, [P('state'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, more: true }, { infinite: 'page', infiniteParam: 'page' });
+  mk('moreOnlyPage', `/f${q('page')}`, [P('page', { type: 'number' })], { more: true }, { infinite: 'page', infiniteParam: 'page' });
+  mk('sortOnly', `/g${q('sort')}`, [P('sort', { required: true })], { sort: { param: 'sort', options: opts('x', "it's") } });
+  mk('requiredPaging', `/h${q('keyword', 'sort', 'page', 'size')}`, [P('keyword'), P('sort', { required: true, enum: ['x', 'y'] }), P('page', { type: 'number', required: true }), P('size', { type: 'number', required: true })], {});
 }
 for (const it of inputs) {
   const errs = validateComponent(it.input);
@@ -452,6 +482,160 @@ let checks = 0;
   }
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
   has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
+}
+
+/* ───────── 4) 탭 · 정렬 · 더 보기 · 페이지 초기화 · 행 누르기 · 목 서버의 목록 흉내 ───────── */
+{
+  const has = (name, ok) => {
+    checks++;
+    if (!ok) fails.push(`목록 │ ${name}`);
+  };
+  const codeOf = (c, re) => c.files.find((f) => re.test(f.path))?.code ?? '';
+  const main = (c) => c.files.find((f) => f.path.endsWith('.tsx') && !/WithSearch\.tsx$/.test(f.path))?.code ?? '';
+  const of = (re) => cases.filter((c) => re.test(c.name));
+  // 페이지 번호 + 밖에서 받는 조건 → 조건이 바뀌면 첫 페이지로 (모든 레벨 · 구조)
+  const paged = cases.filter((c) => c.kind === 'list' && /const \[page, setPage\]/.test(main(c)));
+  const noReset = paged.filter((c) => {
+    const code = main(c);
+    const inner = code.slice(code.lastIndexOf('function ', code.indexOf('const [page, setPage]')));
+    const args = /^function \w+\((?:\{ (.*?) \})?/.exec(inner)?.[1]?.split(', ').filter((a) => a && !/^onSelect/.test(a)) ?? [];
+    return args.length > 0 && !/if \(conditions !== prevConditions\)/.test(inner);
+  });
+  has(`조건이 바뀌면 첫 페이지로 (${paged.length}개 중 ${noReset.length}개 빠짐: ${noReset[0]?.name ?? ''})`, paged.length > 0 && noReset.length === 0);
+  // 검색 조건이 붙은 목록도 행 누르기(onSelect)를 끝까지 넘긴다
+  const linked = cases.filter((c) => c.kind === 'list' && c.withSearch && c.input.input.detail);
+  has('검색 목록: onSelect 를 받아 목록까지 넘김', linked.length > 0 && linked.every((c) => (codeOf(c, /WithSearch\.tsx$/).match(/onSelect=\{onSelect\}/g) ?? []).length >= 2));
+  for (const c of of(/상태별 주문 목록 \(탭/)) has(`${c.name}: 탭 · 전체 · 라벨`, /value: undefined, label: '전체'/.test(main(c)) && /value: 'PAID', label: '결제완료'/.test(main(c)) && /'tab'|tab\b/.test(main(c)));
+  for (const c of of(/정렬되는 상품 목록/)) has(`${c.name}: 서버 정렬만 (페이지 안 열 정렬 없음)`, /const SORTS/.test(main(c)) && !/const sorted\b/.test(main(c)));
+  for (const c of of(/관리자 주문 목록/)) {
+    const w = codeOf(c, /WithSearch\.tsx$/);
+    has(`${c.name}: 탭 · 정렬은 목록에, 기간 · 검색어는 검색에 — 검색 전에도 목록`, /const TABS/.test(main(c)) && /const SORTS/.test(main(c)) && /검색어/.test(w) && !/주문 상태|label="정렬"/.test(w) && !/조건을 넣고 검색하세요/.test(w));
+  }
+  for (const c of of(/상품 리뷰 목록 \(카드/)) has(`${c.name}: ${c.level > 1 ? '무한 스크롤 훅 · 더 보기' : 'L1 은 일반 조회'}`, c.level > 1 ? /useReviewsInfinite|useGetReviewsInfinite/.test(main(c)) && /fetchNextPage/.test(main(c)) && /data\.pages\.flatMap/.test(main(c)) && !c.withSearch : !/Infinite/.test(main(c)));
+  for (const c of of(/numberTab/)) has(`${c.name}: 숫자 탭 값`, /value: 1, label: '이름 1'/.test(main(c)));
+  for (const c of of(/arrayTab/)) has(`${c.name}: 배열 파라미터는 배열로`, /tab === undefined \? undefined : \[tab\]/.test(main(c)));
+  for (const c of of(/requiredTab|pathTab/)) has(`${c.name}: 필수면 "전체" 없음`, !/label: '전체'/.test(main(c)));
+  for (const c of of(/requiredCondition/).filter((x) => x.withSearch)) has(`${c.name}: 필수 조건이 있으면 검색 뒤에 목록`, /조건을 넣고 검색하세요/.test(codeOf(c, /WithSearch\.tsx$/)));
+  // 검색 화면이 그리지 않는 필수 칸(페이지 · 크기 · 정렬)은 기본값이 있어야 검색이 막히지 않는다
+  const hidden = inputs.filter((i) => i.input.withSearch).flatMap((i) => i.input.form.fields.filter((f) => f.required && /^(page|size|sort)$/.test(f.name) && !f.defaultValue).map((f) => `${i.name}: ${f.name}`));
+  has(`숨긴 필수 칸에 기본값 (${hidden.join(' / ')})`, hidden.length === 0);
+
+  // 미리 보기 모듈 표에 생성 코드가 쓰는 sharedUI 부품이 모두 있는지 (빠지면 미리 보기만 깨진다)
+  const table = readFileSync(join(root, 'src/features/api-test/lib/sharedModules.ts'), 'utf8');
+  const missing = Object.values(m.SHARED_UI_PARTS).map((x) => x.from).filter((f) => !table.includes(`/sharedUI/${f}'`));
+  has(`미리 보기 모듈 표에 sharedUI 부품이 모두 있음 (${missing.join(', ')})`, missing.length === 0);
+
+  // 목 서버
+  const sp = COMPONENT_SAMPLES.find((s) => /정렬되는 상품/.test(s.name)).input().api;
+  const spec = m.buildSpec(sp, m.defaultApiSettings(), 2);
+  const ask = (qs, o = { pageStart: 1, slice: true }) => JSON.parse(m.listBody(spec, sp.responseExample, new URL(`http://mock.server/x?${qs}`), o)).data;
+  const prices = (d) => d.items.map((x) => x.price).join();
+  has('목 서버: 낮은 가격순 1페이지', prices(ask('sort=priceAsc&page=1&size=3')) === '15000,19000,25000');
+  has('목 서버: 높은 가격순 3페이지 (남은 1개)', prices(ask('sort=priceDesc&page=3&size=3')) === '15000');
+  has('목 서버: price,desc · -price 도 같은 뜻', prices(ask('sort=price,desc&page=1&size=1')) === '89000' && prices(ask('sort=-price&page=1&size=1')) === '89000');
+  has('목 서버: 최신순', ask('sort=latest').items.every((x, i, a) => !i || a[i - 1].createdAt >= x.createdAt));
+  has('목 서버: 0 부터 시작 · 모르는 정렬 값은 그대로', prices(ask('sort=zzz&page=0&size=2', { pageStart: 0, slice: true })) === '39000,25000');
+  has('목 서버: 전체 개수 유지', ask('page=2&size=3').totalCount === 7);
+
+  // 데이터 개수 — 응답 예시의 행을 늘려 요청까지 보내 본다 (감싸개 · 배열 · totalPages · 크기 없음 · 본문 조회 · 더 보기 · 행 1개)
+  const call = async (api, count, qs, { more = false, body, ignore = [] } = {}) => {
+    const st = m.defaultApiSettings();
+    const sp1 = m.buildSpec(api, st, 2);
+    const a = analyzeScreen(api, [api]);
+    const env = m.createEnv({ settings: st, all: [{ input: api, spec: sp1 }], mode: 'mock', scenario: 'ok', baseUrl: '', headers: {}, pagedMock: more, searchMock: { ignore }, listMock: { pageStart: a.pageStart, grow: count === null ? undefined : { count, idKey: a.idKey, columns: a.columns } } });
+    const path = sp1.rawPath.replace(/\{[^}]+\}/g, '1');
+    const r = await env.tracedFetch(`${path.startsWith('/') ? '' : '/'}${path}?${qs}`, body ? { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : undefined);
+    const j = await r.json();
+    return sp1.wrapper ? j[sp1.wrapper.key] : j;
+  };
+  const sampleApi = (re) => COMPONENT_SAMPLES.find((s) => re.test(s.name)).input().api;
+  const byStatus = sampleApi(/상태별 주문/);
+  const p1 = await call(byStatus, 100, 'page=1&size=3');
+  const p34 = await call(byStatus, 100, 'page=34&size=3');
+  has('개수 100: 3개씩 34페이지, 마지막은 1개', p1.items.length === 3 && p1.totalCount === 100 && p34.items.length === 1);
+  const every = await call(byStatus, 1000, 'page=1&size=1000');
+  has('개수 1000: 행 key 가 모두 다름', new Set(every.items.map((x) => x.orderId)).size === 1000);
+  const paid = await call(byStatus, 100, 'status=PAID&page=1&size=1000');
+  has('개수 100 + 탭: 전체 개수가 탭에 맞음', paid.items.length === paid.totalCount && paid.totalCount > 3 && paid.totalCount < 100 && paid.items.every((x) => x.status === 'PAID'));
+  has('개수 0: 빈 목록 · 0건', JSON.stringify(await call(byStatus, 0, 'page=1&size=3')) === '{"totalCount":0,"items":[]}');
+  has('개수 5: 예시보다 적으면 앞에서부터', (await call(byStatus, 5, 'page=1&size=100')).totalCount === 5);
+  has('예시 그대로: 8건', (await call(byStatus, null, 'page=1&size=3')).totalCount === 8);
+  const cheap = await call(sampleApi(/정렬되는 상품/), 100, 'sort=priceAsc&page=1&size=100');
+  has('개수 100 + 정렬: 가격 순서 · 숫자 key 모두 다름', cheap.items.every((x, i, l) => !i || l[i - 1].price <= x.price) && new Set(cheap.items.map((x) => x.id)).size === 100);
+  const noSize = await call(COMPONENT_SAMPLE_APIS.getOrders, 30, 'page=3');
+  has('개수 30 + 크기 없는 요청: 10개씩 · totalPages 3', noSize.items.length === 10 && noSize.totalPages === 3);
+  const review = sampleApi(/상품 리뷰/);
+  let cursor = '';
+  const got = [];
+  for (let i = 0; i < 20 && cursor !== null; i++) {
+    const d = await call(review, 25, `size=10${cursor ? `&cursor=${cursor}` : ''}`, { more: true });
+    got.push(d.items.length);
+    cursor = d.nextCursor;
+  }
+  has(`개수 25 + 더 보기: 10 · 10 · 5 에서 끝 (${got.join()})`, got.join() === '10,10,5');
+  has('개수 25: 별점은 범위를 벗어나지 않게 그대로', (await call(review, 25, 'size=25', { more: true })).items.every((x) => x.rating <= 5));
+  const one = { ...byStatus, responseExample: JSON.stringify({ code: 200, message: 'OK', data: { totalCount: 1, items: [{ orderId: 'O-1', status: 'PAID', ordererName: '홍길동', totalPrice: 1000, orderedAt: '2026-12-20T10:00:00' }] } }) };
+  one.schema = { ...byStatus.schema, response: { ...byStatus.schema.response, example: one.responseExample } };
+  has('행 1개(Swagger 예시): 상태를 돌아가며 — 탭마다 데이터', new Set((await call(one, 30, 'page=1&size=30')).items.map((x) => x.status)).size === 4);
+  const arr = { ...COMPONENT_SAMPLE_APIS.getOrders, unwrapKey: '', schema: undefined, responseExample: '[{"id":1,"name":"가"},{"id":2,"name":"나"}]' };
+  const arrRows = await call(arr, 30, 'page=2&size=20');
+  has('배열 응답: 2페이지 10개 · key 모두 다름', arrRows.length === 10 && new Set(arrRows.map((x) => x.id)).size === 10);
+  const post = { ...byStatus, method: 'POST', url: 'POST https://api.example.com/api/v1/orders/search', params: [], bodyExample: '{"page":1,"size":4}', schema: undefined };
+  has('본문 조회(POST): 본문의 page · size 로 나눔', (await call(post, 30, '', { body: { page: 8, size: 4 } })).items.length === 2);
+  // 검색 조건 — 기간 · 검색어 · 범위 · 연도 · 중첩 · 복수형 · 본문 (맞는 항목이 없으면 빈 목록)
+  const admin = sampleApi(/관리자 주문/);
+  const count = async (api, qs, opt) => {
+    const d = await call(api, null, qs, opt);
+    const list = Array.isArray(d) ? d : d.items;
+    if (!Array.isArray(d) && typeof d.totalCount === 'number' && qs + JSON.stringify(opt ?? '') !== '""' && d.totalCount !== list.length && !/size=/.test(qs)) fails.push(`목록 │ 검색 "${qs}": totalCount ${d.totalCount} ≠ ${list.length}`);
+    return /size=/.test(qs) ? d.totalCount : list.length;
+  };
+  const expectN = async (name, api, qs, want, opt) => {
+    const got = await count(api, qs, opt);
+    has(`검색 ${name}: ${qs || JSON.stringify(opt?.body)} → ${want}개 (나온 것 ${got})`, got === want);
+  };
+  await expectN('기간 밖 → 없음', admin, 'from=2030-01-01&to=2030-12-31', 0);
+  await expectN('기간 밖(앞) → 없음', admin, 'to=2020-01-01', 0);
+  await expectN('기간 안 (끝나는 날 포함)', admin, 'from=2026-12-18&to=2026-12-20', 3);
+  await expectN('시작일만', admin, 'from=2026-12-19', 2);
+  await expectN('시작일이 종료일보다 뒤 → 없음', admin, 'from=2026-12-20&to=2026-12-13', 0);
+  await expectN('검색어 (주문자)', admin, 'keyword=김철수', 2);
+  await expectN('검색어 (주문번호 일부 · 대소문자)', admin, 'keyword=o-20261220', 1);
+  await expectN('검색어 없음', admin, 'keyword=없는사람', 0);
+  await expectN('상태 + 기간 + 검색어 + 페이지', admin, 'status=PAID&from=2026-12-17&keyword=홍길동&page=1&size=3', 1);
+  await expectN('빈 값은 조건 없음', admin, 'from=&to=&keyword=', 8);
+  const P2 = (name, type = 'string', o = {}) => ({ id: name, name, type, in: 'query', required: false, desc: '', ...o });
+  const shop = (params, rows, o = {}) => ({ ...admin, schema: undefined, unwrapKey: '', params, url: `GET https://api.example.com/api/v1/things?${params.map((p) => `${p.name}={${p.name}}`).join('&')}`, responseExample: JSON.stringify({ totalCount: rows.length, items: rows }), ...o });
+  const goods = [
+    { id: 1, name: '무선 키보드', price: 39000, stock: 3, soldOut: false, category: { id: 7, name: '주변기기' }, createdAt: '2025-03-01T09:00:00', updatedAt: '2026-05-01T09:00:00' },
+    { id: 2, name: 'USB 허브', price: 25000, stock: 0, soldOut: true, category: { id: 8, name: '허브' }, createdAt: '2026-03-10T09:00:00', updatedAt: '2026-06-01T09:00:00' },
+    { id: 3, name: '무선 마우스', price: 19000, stock: 9, soldOut: false, category: { id: 7, name: '주변기기' }, createdAt: '2026-04-10T09:00:00', updatedAt: null },
+  ];
+  const g = (names, type) => shop(names.map((n) => (typeof n === 'string' ? P2(n, type) : n)), goods);
+  await expectN('검색어는 숫자 id 를 찾지 않음', g(['keyword']), 'keyword=1', 0);
+  await expectN('가격 범위', g(['minPrice', 'maxPrice'], 'number'), 'minPrice=20000&maxPrice=30000', 1);
+  await expectN('가격 범위 (priceFrom · priceTo)', g(['priceFrom', 'priceTo'], 'number'), 'priceFrom=25000&priceTo=39000', 2);
+  await expectN('연도', g(['year'], 'number'), 'year=2026', 2);
+  await expectN('월', g(['month']), 'month=2026-03', 1);
+  await expectN('이름 붙은 기간 → 그 필드', g(['updatedFrom']), 'updatedFrom=2026-05-15', 1);
+  await expectN('startDate · endDate', g(['startDate', 'endDate']), 'startDate=2026-03-10&endDate=2026-03-10', 1);
+  await expectN('줄임말 · 숫자 날짜 (bgnDe · endDe)', g(['bgnDe', 'endDe']), 'bgnDe=20260401&endDe=20260430', 1);
+  await expectN('하루 (createdDate)', g(['createdDate']), 'createdDate=2025-03-01', 1);
+  await expectN('중첩 필드 categoryId → category.id', g(['categoryId'], 'number'), 'categoryId=7', 2);
+  await expectN('여러 값 categoryIds', g([P2('categoryIds', 'number[]')]), 'categoryIds=7&categoryIds=8', 3);
+  await expectN('이름 일부', g(['name']), 'name=무선', 2);
+  await expectN('참 · 거짓', g(['soldOut'], 'boolean'), 'soldOut=true', 1);
+  await expectN('이을 필드가 없는 조건은 그대로', g(['inStock'], 'boolean'), 'inStock=true', 3);
+  await expectN('화면이 임시로 채운 조건은 그대로', g(['keyword']), 'keyword=test', 3, { ignore: ['keyword'] });
+  const wide = shop([], goods, { method: 'POST', url: 'POST https://api.example.com/api/v1/things/search', bodyExample: '{"keyword":"","categoryIds":[1],"priceRange":{"min":0,"max":1}}' });
+  await expectN('본문 조건 (검색어 · 안쪽 범위)', wide, '', 1, { body: { keyword: '무선', priceRange: { min: 0, max: 20000 } } });
+  await expectN('본문 조건 (여러 값)', wide, '', 1, { body: { categoryIds: [8] } });
+  has('이을 필드가 없는 조건을 알림', m.describeRules(m.filterRules(g(['inStock'], 'boolean'), m.buildSpec(g(['inStock'], 'boolean'), m.defaultApiSettings(), 2))).skipped.join() === 'inStock');
+  const two = await call(g(['sortBy', 'order']), null, 'sortBy=price&order=desc');
+  has('정렬: 필드와 방향을 따로 받는 API', two.items.map((x) => x.id).join() === '1,2,3' && (await call(g(['sortBy', 'order']), null, 'order=asc&sortBy=price')).items[0].id === 3);
+  const none = await call(review, null, 'cursor=', { more: true });
+  has('더 보기: 조건이 없으면 3건씩', none.items.length === 3);
+  has('본보기 행이 없으면 늘릴 수 없음', m.exampleRowCount(spec, '{"code":200,"message":"OK","data":{"totalCount":0,"items":[]}}') === 0);
 }
 
 if (fails.length) {

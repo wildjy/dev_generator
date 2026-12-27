@@ -1,5 +1,12 @@
 /** UI 컴포넌트(3단계) 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts) */
-import type { ApiInput, ColumnPlan, FlavorKind, FormInput, ScreenAnalysis, StoreKind } from '@/entities/api';
+import type { ApiInput, ColumnPlan, ControlOption, FlavorKind, FormInput, ScreenAnalysis, StoreKind } from '@/entities/api';
+
+/** 목록 위에서 고르는 요청 값 하나 (탭 · 정렬) */
+export interface ControlPlan {
+  /** 요청 파라미터 이름 */
+  param: string;
+  options: ControlOption[];
+}
 
 export interface ComponentInput {
   /** 가져온 API (1단계 쌓인 목록의 값을 복사 — 레벨별 훅 이름 · 인자 모양 · 응답 구조를 여기서 계산) */
@@ -22,6 +29,12 @@ export interface ComponentInput {
   form: FormInput | null;
   /** 목록 위에 검색 조건 (조회 API 이고 2단계 검색 조건에 입력칸이 있을 때) */
   withSearch: boolean;
+  /** 목록 위 탭 — 고른 값을 이 파라미터로 보낸다 (선택 파라미터면 맨 앞에 "전체"). 없으면 null (예전 저장값은 비어 있음) */
+  tabs?: ControlPlan | null;
+  /** 정렬 선택 상자 — 서버에 정렬 값을 보낸다 */
+  sort?: ControlPlan | null;
+  /** 페이지 번호 대신 "더 보기" (1단계 무한 스크롤 훅, L2+) */
+  more?: boolean;
   /** 2단계 출력 방식 — 같은 값으로 만든 2단계 폼 훅 · 화면 상태 훅을 가져온다 */
   flavor: FlavorKind;
   store: StoreKind;

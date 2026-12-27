@@ -1,5 +1,5 @@
-import { analyzeScreen, pascalCase, validateForm } from '@/entities/api';
-import type { ComponentInput } from '../model/types';
+import { analyzeScreen, isPagingParam, pascalCase, validateForm } from '@/entities/api';
+import type { ComponentInput, ControlPlan } from '../model/types';
 
 /** 입력 검증 — 비면 통과 */
 export function validateComponent(input: ComponentInput): string[] {
@@ -15,6 +15,29 @@ export function validateComponent(input: ComponentInput): string[] {
     else errs.push(...validateForm(input.form).map((e) => `2단계 입력칸: ${e.replace(/^[①②③] /, '')}`));
   }
   if (a.kind === 'form' || a.kind === 'file') return errs;
+  if (a.kind === 'list') {
+    const check = (what: string, plan: ControlPlan | null | undefined, hints = a.tabParams) => {
+      if (!plan) return;
+      const row = hints?.find((h) => h.param.name === plan.param)?.param;
+      if (!row) return errs.push(`② ${what} 파라미터 "${plan.param}" 이(가) 지금 API 에 없습니다 — 끄거나 다시 고르세요.`);
+      const values = plan.options.map((o) => o.value.trim());
+      if (values.length < 2 || values.some((x) => !x)) errs.push(`② ${what} 선택지를 두 개 이상, 값을 빠짐없이 적어 주세요 (${plan.param}).`);
+      const labels = plan.options.map((o) => o.label.trim() || o.value.trim());
+      if (new Set(values).size < values.length || new Set(labels).size < labels.length) errs.push(`② ${what} 선택지에 같은 값이나 같은 화면 글자가 있습니다 (${plan.param}).`);
+      if (what === '탭' && !row.required && labels.includes('전체')) errs.push('② 탭 "전체" 는 맨 앞에 저절로 붙습니다 — 그 줄을 지워 주세요.');
+      if (row.type.startsWith('number') && values.some((x) => x && Number.isNaN(Number(x)))) errs.push(`② ${what} 파라미터 ${plan.param} 은(는) 숫자입니다 — 값을 숫자로 적어 주세요.`);
+    };
+    check('탭', input.tabs);
+    check('정렬', input.sort, a.sortParams);
+    // 검색 화면이 그리지 않는 필수 칸이 비어 있으면 검증에 걸려 검색이 안내 없이 막힌다
+    if (input.withSearch && input.form) {
+      const picked = [input.tabs?.param, input.sort?.param, a.pageParam?.name, a.sizeParam?.name];
+      for (const f of input.form.fields) {
+        const n = f.name.trim();
+        if (f.required && !f.defaultValue.trim() && (picked.includes(n) || isPagingParam(n))) errs.push(`2단계 입력칸 "${n}" 은(는) 필수인데 검색 화면에 보이지 않습니다 — "2단계에서 다듬기" 로 가서 기본값을 넣어 주세요.`);
+      }
+    }
+  }
   if (a.kind !== 'none' && !input.columns.some((c) => c.show && a.fields.some((f) => f.key === c.key))) errs.push('③ 화면 설계표에서 보일 열을 하나 이상 켜 주세요.');
   const labels = input.columns.filter((c) => c.show).map((c) => c.label.trim() || c.key);
   const dup = labels.find((l, i) => labels.indexOf(l) !== i);

@@ -23,6 +23,8 @@ export interface SearchResult {
   modelTypes: string[];
   /** 그 밖의 import (같은 화면 슬라이스의 목록 화면 등) — [이름, 파일 경로] */
   local: [string, string][];
+  /** 같은 화면 슬라이스에서 가져올 타입 — [이름, 파일 경로] */
+  localTypes?: [string, string][];
 }
 
 export interface FormScreenOptions {
@@ -32,6 +34,10 @@ export interface FormScreenOptions {
   slice: string;
   /** 그리지 않을 입력칸 (화면이 정하는 페이지 · 크기) */
   skip?: string[];
+  /** 조건을 넣기 전에도 결과를 그린다 (목록 위 탭 · 정렬이 처음부터 보이게) */
+  always?: boolean;
+  /** 화면이 더 받는 선택 props */
+  props?: { name: string; type: string; doc: string }[];
   result?: (fc: FormCtx) => SearchResult;
 }
 
@@ -47,7 +53,7 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
   const L1 = level === 1;
   const screen = L1 ? null : screenHookOf(fc);
   const result = o.result?.(fc);
-  const view = formViewParts(fc, screen?.provider, { kit, name: o.name, skip: o.skip, result: result?.jsx });
+  const view = formViewParts(fc, screen?.provider, { kit, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx });
   const search = fc.kind === 'search';
   // 2단계 폼 모델 — 검색: 조건 타입 · 요청 인자 변환(결과) · L3+ 조건 → 입력칸 값
   const modelValues = search ? [...(result?.modelValues ?? []), ...(level >= 3 ? [n.toValues] : [])] : [];
@@ -68,6 +74,7 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
     add(screen!.path, [screen!.provider, n.screen].filter((x): x is string => !!x));
   }
   for (const [name, to] of result?.local ?? []) add(to, [name]);
+  for (const [name, to] of result?.localTypes ?? []) add(to, [], [name]);
   const lines = [...byFrom].flatMap(([from, { values, types }]) => {
     const v = [...new Set(values)];
     const all = [...v, ...[...new Set(types)].filter((t) => !v.includes(t)).map((t) => `type ${t}`)];

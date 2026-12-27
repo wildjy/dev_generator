@@ -5,7 +5,8 @@
 import type * as RTK from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
-import { analyzeScreen, defaultFormSettings, loadSavedTestValues } from '@/entities/api';
+import { analyzeScreen, type ApiInput, buildSpec, defaultFormSettings, loadApiSettings, loadSavedTestValues } from '@/entities/api';
+import { exampleRowCount } from '@/features/api-test';
 import { type ComponentInput, type ComponentSettings, previewComponent, previewProps } from '@/features/component-codegen';
 import { generateForm } from '@/features/form-codegen';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
@@ -28,6 +29,8 @@ export interface ComponentPreviewOptions {
   /** 3단계 생성 결과 */
   files: OutputFile[];
   scenario: PreviewScenario;
+  /** 목 서버의 목록 데이터 개수 — null 이면 응답 예시 그대로 */
+  rows?: number | null;
   onChange: () => void;
   onAlert: (m: string) => void;
 }
@@ -39,26 +42,41 @@ export interface ComponentPreviewRuntime {
   client: QueryClient;
   store?: RTK.EnhancedStore;
   exchanges: Runtime['exchanges'];
+  filters: Runtime['filters'];
   /** 함께 만든 2단계 파일 수 (입력 · 검색 화면) */
   formFiles: number;
   serverField?: string;
 }
 
+/** 데이터 개수를 바꿀 수 있는 목록인지 — 응답 예시에 본보기 행이 있어야 한다 (키 · 값 목록은 제외) */
+export function canGrow(api: ApiInput | null): boolean {
+  if (!api) return false;
+  const a = analyzeScreen(api);
+  return a.kind === 'list' && !a.entries && exampleRowCount(buildSpec(api, loadApiSettings(), 1), api.responseExample) > 0;
+}
+
 export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPreviewRuntime {
   const api = o.input.api;
   if (!api) throw new Error('가져온 API 가 없습니다.');
-  const kind = analyzeScreen(api).kind;
+  const a = analyzeScreen(api);
+  const kind = a.kind;
   const needsForm = !!o.input.form && (kind === 'form' || (kind === 'list' && o.input.withSearch));
   // 입력 · 검색 화면은 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다 (화면이 그 훅을 가져온다)
   const formFiles = needsForm ? generateForm(o.input.form!, defaultFormSettings(), o.level, { flavor: o.input.flavor, store: o.input.store }).files : [];
   const serverField = kind === 'form' ? o.input.form?.fields.find((f) => f.name.trim())?.name.trim() : undefined;
+  const saved = loadSavedTestValues(api);
+  const props: Record<string, unknown> = previewProps(o.input, o.settings, o.level, o.variants, saved);
+  // 저장값 없이 채운 props ('test' · 1) 는 검색 조건이 아니다
+  const autoValues = Object.entries(props).flatMap(([k, v]) => (k === 'params' && v ? Object.keys(v) : [k])).filter((k) => !saved[k]);
   const rt = buildRuntime({
+    autoValues,
     apis: [api],
     level: o.level,
     files: [...formFiles, ...o.files],
     scenario: o.scenario,
     override: o.scenario === 'validation' && kind === 'form' ? validationOverride(defaultFormSettings(), serverField) : undefined,
     store: needsForm ? o.input.store : undefined,
+    list: kind === 'list' ? { pageStart: a.pageStart, more: !!o.input.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     sharedUiPath: o.settings.sharedUiPath,
     onChange: o.onChange,
     onAlert: o.onAlert,
@@ -68,8 +86,7 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
   if (!file) throw new Error(`생성 코드에서 화면(${name}.tsx)을 찾지 못했습니다.`);
   const View = rt.load(file.path)[name] as ComponentType<Record<string, unknown>> | undefined;
   if (typeof View !== 'function') throw new Error(`${file.path} 에 ${name} 이(가) 없습니다.`);
-  const props: Record<string, unknown> = previewProps(o.input, o.settings, o.level, o.variants, loadSavedTestValues(api));
   // 행을 누르면 상세로 — 미리 보기에서는 넘긴 값을 알림으로
   if (/\bonSelect\b/.test(file.code)) props.onSelect = (v: unknown) => o.onAlert(`onSelect(${JSON.stringify(v)}) — 실제 화면에서는 상세로 이동`);
-  return { View, props, name, client: rt.client, store: rt.reduxStore, exchanges: rt.exchanges, formFiles: formFiles.length, serverField };
+  return { View, props, name, client: rt.client, store: rt.reduxStore, exchanges: rt.exchanges, filters: rt.filters, formFiles: formFiles.length, serverField };
 }

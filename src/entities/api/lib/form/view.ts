@@ -165,6 +165,10 @@ export interface ViewOptions {
   result?: (applied: string) => string;
   /** 조건을 넣기 전 안내 */
   idle?: string;
+  /** 조건을 넣기 전에도 결과를 그린다 — result 가 비어 있는 조건(null)도 받을 때 */
+  always?: boolean;
+  /** 화면이 더 받는 선택 props (행 누르기 등) — 결과에 넘기는 것은 result 가 한다 */
+  props?: { name: string; type: string; doc: string }[];
 }
 
 /** 검색 결과 — 1단계 조회 훅 (L1 은 useQuery + API 함수) */
@@ -200,6 +204,20 @@ function resultLines(c: Ctx): string[] {
   ];
 }
 
+/** 화면 props 에 선택 속성을 더한다 (enabled 조건 props 가 있으면 같은 타입에) */
+function withProps(c: Ctx, gp: ReturnType<typeof gateProps>, extra: NonNullable<ViewOptions['props']>): ReturnType<typeof gateProps> {
+  if (!extra.length) return gp;
+  const type = `${c.n.view}Props`;
+  const names = [...(c.gate ? [c.gate] : []), ...extra.map((p) => p.name)];
+  const lines = extra.flatMap((p) => [`  /** ${p.doc} */`, `  ${p.name}?: ${p.type};`]);
+  const at = gp.decl.lastIndexOf('}');
+  return {
+    decl: at < 0 ? [`export interface ${type} {`, ...lines, '}', ''] : [...gp.decl.slice(0, at), ...lines, ...gp.decl.slice(at)],
+    sig: `{ ${names.join(', ')} }: ${type}`,
+    pass: names.map((n) => ` ${n}={${n}}`).join(''),
+  };
+}
+
 export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): ViewParts {
   const n = c.n;
   const ui: Ui = { kit: opts.kit ?? 'tailwind', used: new Set() };
@@ -212,7 +230,7 @@ export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): Vi
   const react: string[] = [];
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
   const inner = provider || wrapSuspense ? `${view}Inner` : view;
-  const gp = gateProps(c);
+  const gp = withProps(c, gateProps(c), opts.props ?? []);
   const props = gp.decl.length && view !== n.view ? { ...gp, decl: gp.decl.map((l) => l.replace(`${n.view}Props`, `${view}Props`)), sig: gp.sig.replace(`${n.view}Props`, `${view}Props`) } : gp;
   const out: string[] = [...props.decl];
   if (provider || wrapSuspense) {
@@ -264,7 +282,7 @@ export function viewParts(c: Ctx, provider?: string, opts: ViewOptions = {}): Vi
       ...ind([...button(ui, '검색', { submit: true, primary: true }), ...button(ui, '초기화', { onClick: 'reset' })], 10),
       `        </div>`,
       `      </form>`,
-      `      {${applied} ? ${result} : ${note(opts.idle ?? '조건을 넣고 검색하세요.')}}`,
+      opts.always ? `      ${result}` : `      {${applied} ? ${result} : ${note(opts.idle ?? '조건을 넣고 검색하세요.')}}`,
       `    </section>`,
       `  );`,
       `}`,

@@ -4,7 +4,7 @@
  *   L3   : queryKeys 객체에 xxxInfinite 키 + 훅
  *   L4/5 : key factory · queryOptions 객체에 xxxInfinite 항목 (infiniteQueryOptions) + 훅, L5 는 prefetch 도
  */
-import { type Arg, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
+import { type Arg, infiniteHook, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
 import { jsdoc } from '../codeUtil';
 import { apiCall, enabledByArg, enabledExpr, keyArray, lines, optionLines } from './helpers';
 
@@ -18,7 +18,7 @@ export function nextFn(next: string): string {
   return `(${NEXT_ARGS.slice(0, last + 1).map((n, i) => (used[i] ? n : `_${n}`)).join(', ')}) => ${next}`;
 }
 
-export const infiniteHook = (s: Spec) => `${s.hookName}Infinite`;
+export { infiniteHook };
 export const infiniteName = (s: Spec) => `${s.fnName}Infinite`;
 const pageName = (s: Spec) => s.infinite!.param.name;
 

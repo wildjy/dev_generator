@@ -70,6 +70,9 @@ export function autoInfiniteNext(mode: Exclude<InfiniteMode, ''>, root: Shape | 
   return { next: 'undefined', how: '응답에서 목록 · 전체 개수 · 다음 여부 필드를 찾지 못함' };
 }
 
+/** 무한 스크롤 훅 이름 — 일반 조회 훅 옆에 함께 만들어진다 (1단계 생성 · 3단계 "더 보기" 목록이 같이 쓴다) */
+export const infiniteHook = (s: { hookName: string }) => `${s.hookName}Infinite`;
+
 export interface InfiniteInputs {
   mode: InfiniteMode | undefined;
   param: string | undefined;

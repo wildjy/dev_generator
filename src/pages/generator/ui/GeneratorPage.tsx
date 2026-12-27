@@ -33,6 +33,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
               const s = gen.samples[i];
               if (!s) return;
               setInput(s.input());
+              for (const [key, value] of Object.entries(s.variants ?? {})) setVariant(key, value);
               notify(`예시 "${s.name}" 을(를) 불러왔습니다.`);
             }}
           />

@@ -79,6 +79,18 @@ export interface SearchHint {
   why: string;
 }
 
+/** 화면에서 고르는 요청 값 (탭 · 정렬) 의 선택지 하나 */
+export interface ControlOption {
+  value: string;
+  label: string;
+}
+/** 목록 위 탭 · 정렬로 쓸 수 있는 요청 파라미터 */
+export interface ControlHint {
+  param: ParamRow;
+  /** API 문서의 선택지 (Swagger enum) — 없으면 사용자가 적는다 */
+  options: ControlOption[];
+}
+
 export interface ScreenAnalysis {
   /** form = 변경 API 의 입력 화면 (입력칸은 2단계 상태 · 폼 입력) · file = 파일 · 이미지 응답 (이미지면 <img>, 아니면 내려받기) */
   kind: 'list' | 'detail' | 'form' | 'file' | 'none';
@@ -112,6 +124,12 @@ export interface ScreenAnalysis {
   shape: 'table' | 'cards';
   /** 함께 쌓인 상세 API — 행을 누르면 그 화면으로 (id 를 넘김) */
   detail?: { fnName: string; param: string; field: string };
+  /** 탭으로 쓸 수 있는 파라미터 — 첫째가 추천 (선택지가 있는 상태 값 먼저) */
+  tabParams?: ControlHint[];
+  /** 정렬 파라미터 — 첫째가 추천 */
+  sortParams?: ControlHint[];
+  /** 1단계 무한 스크롤 훅이 있어 "더 보기" 목록을 만들 수 있다 (L2+) */
+  more?: boolean;
   /** 검색 조건 바 후보 (목록 위 검색 조건 — 2단계 검색 조건 폼이 실제 입력칸을 정한다) */
   search: SearchHint[];
   /** 화면 값으로 바꿀 원본의 구조 — 목록은 행, 상세는 응답 객체 (L5 경계값 점검의 예시 값) */
@@ -133,11 +151,18 @@ export const ROLE_RULES = {
   longText: /(description|content|memo|comment|note|body|detail|summary|html|intro)/i,
 } as const;
 
+/** 정렬 파라미터 이름 (앞의 것이 먼저) */
+const SORT_PARAMS = [/^(sort|sorting|sortBy|sortType|sortKey|orderBy|ordering)$/i, /^order$/i];
+/** 탭으로 추천할 선택지 개수 — 하나면 고를 것이 없고, 많으면 선택 상자가 낫다 */
+const TAB_MAX = 8;
+
 /** 페이지 번호 · 크기 파라미터 이름 */
 const PAGE_PARAM = /^(page|pageNo|pageNum|pageNumber|pageIndex|currentPage)$/i;
 const SIZE_PARAM = /^(size|pageSize|limit|perPage|rows|rowCount|count)$/i;
 const SORT_CURSOR = /^(sort|order|orderBy|direction|cursor|nextCursor)$/i;
 /** 화면이 정하는 값(페이지 · 크기 · 정렬 · 커서) — 검색 조건 입력칸으로 그리지 않는다 */
+export const isPageParam = (name: string) => PAGE_PARAM.test(name);
+export const isSizeParam = (name: string) => SIZE_PARAM.test(name);
 export const isPagingParam = (name: string) => PAGE_PARAM.test(name) || SIZE_PARAM.test(name) || SORT_CURSOR.test(name);
 const TOTAL_PAGES = ['totalPages', 'totalPage', 'pageCount', 'lastPage'];
 /** 목록 표에 기본으로 보일 열 수 — 넘치는 필드는 숨김(설계표에서 켤 수 있다) */
@@ -294,6 +319,20 @@ function linkedDetail(api: ApiInput, fields: FieldAccess[], idKey: string | unde
   return undefined;
 }
 
+/** 목록 위 탭 · 정렬로 쓸 수 있는 파라미터 — 경로 · 쿼리 · 본문 행 (이름으로 넘기는 값). 본문 예시(JSON 통째)의 필드는 뺀다 */
+function controlHints(rows: ParamRow[]): Pick<ScreenAnalysis, 'tabParams' | 'sortParams'> {
+  const hint = (param: ParamRow): ControlHint => ({ param, options: (param.enum ?? []).map((v) => ({ value: String(v), label: String(v) })) });
+  const named = rows.filter((p) => p.name.trim() && p.type !== 'boolean');
+  const sorts = SORT_PARAMS.flatMap((re) => named.filter((p) => re.test(p.name) && !p.type.endsWith('[]')));
+  const rank = (p: ParamRow) => {
+    const n = p.enum?.length ?? 0;
+    const fits = n >= 2 && n <= TAB_MAX;
+    return (fits ? 0 : 2) + (ROLE_RULES.status.test(p.name) ? 0 : 1);
+  };
+  const tabs = named.filter((p) => !isPagingParam(p.name) && !sorts.includes(p)).sort((a, b) => rank(a) - rank(b));
+  return { tabParams: tabs.map(hint), sortParams: sorts.map(hint) };
+}
+
 /** API 하나를 화면으로 분석 (stack = 함께 쌓인 API — 이어지는 상세 찾기) */
 export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnalysis {
   const none = (why: string[]): ScreenAnalysis => ({ kind: 'none', why, rowsKey: null, pageStart: 1, paging: 'none', fields: [], columns: [], shape: 'cards', search: [] });
@@ -334,6 +373,12 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
     if (id) why.push(`행 key ${id.key}`);
     const fields = fieldsOf(item);
     const columns = defaultColumns('list', fields);
+    const controls = controlHints([...spec.pathParams, ...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])]);
+    const tab = controls.tabParams?.[0];
+    if (tab?.options.length) why.push(`파라미터 ${tab.param.name} 의 선택지 ${tab.options.length}개 → 목록 위 탭으로 쓸 수 있음`);
+    const sort = controls.sortParams?.[0];
+    if (sort) why.push(`정렬 파라미터 ${sort.param.name}${sort.options.length ? ` (선택지 ${sort.options.length}개)` : ' (선택지는 직접 적기)'} → 정렬 선택 상자로 쓸 수 있음`);
+    if (spec.infinite) why.push(`1단계 무한 스크롤(${spec.infinite.param.name}) → "더 보기" 목록으로 만들 수 있음 (L2 부터)`);
     const detail = linkedDetail(api, fields, id?.key, stack);
     if (detail) why.push(`상세 API ${detail.fnName}(${detail.param}) 가 함께 쌓여 있음 → 행을 누르면 ${detail.field} 를 넘김`);
     const shown = columns.filter((c) => c.show).length;
@@ -359,6 +404,8 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       detail,
       search: searchHints(api.params, skip),
       source: item,
+      ...controls,
+      more: !!spec.infinite,
     };
   }
   const obj = unwrap(root).shape;

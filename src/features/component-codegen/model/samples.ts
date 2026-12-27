@@ -138,10 +138,158 @@ const tuned = (a: ApiInput, patch: Record<string, Partial<FormField>>): FormInpu
 
 const from = (a: ApiInput, stack: ApiInput[], form?: FormInput): ComponentInput => ({ ...defaultComponentInput(), ...componentFromApi(a, stack, form) });
 
-export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput }[] = [
+/* ───────── 실무에서 자주 쓰는 목록 — 탭 · 정렬 · 더 보기 ───────── */
+
+const STATUS_LABEL: Record<string, string> = { PAID: '결제완료', SHIPPING: '배송중', DELIVERED: '배송완료', CANCELLED: '취소' };
+const STATUSES = Object.keys(STATUS_LABEL);
+const SORT_LABEL: Record<string, string> = { latest: '최신순', priceAsc: '낮은 가격순', priceDesc: '높은 가격순' };
+const pageParams = [emptyParam({ name: 'page', type: 'number', in: 'query', required: false, desc: '페이지 (1부터)' }), emptyParam({ name: 'size', type: 'number', in: 'query', required: false, desc: '페이지 크기' })];
+const statusParam = emptyParam({ name: 'status', in: 'query', required: false, desc: '주문 상태', enum: STATUSES });
+
+const orderRows = ['PAID', 'SHIPPING', 'DELIVERED', 'PAID', 'CANCELLED', 'SHIPPING', 'PAID', 'DELIVERED'].map((status, i) => ({
+  orderId: `O-202612${20 - i}-000${i + 1}`,
+  status,
+  ordererName: ['홍길동', '김철수', '이영희', '박민수'][i % 4],
+  totalPrice: [39000, 128000, 9900, 54000][i % 4] + i * 1000,
+  orderedAt: `2026-12-${20 - i}T10:${10 + i}:00`,
+}));
+const orderSchema = {
+  'data.items[].orderId': { desc: '주문번호' },
+  'data.items[].status': { enum: STATUSES, desc: '주문 상태' },
+  'data.items[].ordererName': { desc: '주문자' },
+  'data.items[].totalPrice': { desc: '결제 금액' },
+  'data.items[].orderedAt': { format: 'date-time', desc: '주문 일시' },
+};
+const orderPage = json({ code: 200, message: 'OK', data: { totalCount: orderRows.length, items: orderRows } });
+
+const getOrdersByStatus = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/orders/by-status?status={status}&page={page}&size={size}',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'order',
+    fnName: 'getOrdersByStatus',
+    description: '상태별 주문 목록',
+    typeName: 'OrderStatusPage',
+    unwrapKey: 'data',
+    keyStyle: 'paramsObject',
+    params: [statusParam, ...pageParams],
+    responseExample: orderPage,
+  }),
+  orderSchema,
+);
+
+const getSortedProducts = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/products/sorted?sort={sort}&page={page}&size={size}',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'product',
+    fnName: 'getSortedProducts',
+    description: '정렬되는 상품 목록',
+    typeName: 'SortedProductPage',
+    unwrapKey: 'data',
+    keyStyle: 'paramsObject',
+    params: [emptyParam({ name: 'sort', in: 'query', required: false, desc: '정렬', enum: Object.keys(SORT_LABEL) }), ...pageParams],
+    responseExample: json({
+      code: 200,
+      message: 'OK',
+      data: {
+        totalCount: 7,
+        items: ['무선 키보드', 'USB-C 허브', '무선 마우스', '모니터 받침대', '웹캠', '노트북 파우치', '블루투스 스피커'].map((name, i) => ({ id: 101 + i, name, price: [39000, 25000, 19000, 32000, 57000, 15000, 89000][i], soldOut: i === 1, createdAt: `2026-12-${String(10 + ((i * 5) % 9)).padStart(2, '0')}T09:00:00` })),
+      },
+    }),
+  }),
+  { 'data.items[].name': { desc: '상품명' }, 'data.items[].price': { desc: '가격' }, 'data.items[].soldOut': { desc: '품절' }, 'data.items[].createdAt': { format: 'date-time', desc: '등록일' } },
+);
+
+const getAdminOrders = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/admin/orders?status={status}&from={from}&to={to}&keyword={keyword}&sort={sort}&page={page}&size={size}',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'order',
+    fnName: 'getAdminOrders',
+    description: '관리자 주문 목록',
+    typeName: 'AdminOrderPage',
+    unwrapKey: 'data',
+    keyStyle: 'paramsObject',
+    params: [
+      statusParam,
+      emptyParam({ name: 'from', in: 'query', required: false, desc: '시작일', rules: { format: 'date' } }),
+      emptyParam({ name: 'to', in: 'query', required: false, desc: '종료일', rules: { format: 'date' } }),
+      emptyParam({ name: 'keyword', in: 'query', required: false, desc: '검색어 (주문번호 · 주문자)' }),
+      emptyParam({ name: 'sort', in: 'query', required: false, desc: '정렬', enum: ['orderedAt,desc', 'totalPrice,desc', 'totalPrice,asc'] }),
+      ...pageParams,
+    ],
+    responseExample: orderPage,
+  }),
+  orderSchema,
+);
+
+const getReviews = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/products/{productId}/reviews?cursor={cursor}&size={size}',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'review',
+    fnName: 'getReviews',
+    description: '상품 리뷰 목록',
+    typeName: 'ReviewPage',
+    params: [
+      emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' }),
+      emptyParam({ name: 'cursor', in: 'query', required: false, desc: '다음 페이지 커서' }),
+      emptyParam({ name: 'size', type: 'number', in: 'query', required: false, desc: '한 번에 받을 개수' }),
+    ],
+    infinite: 'cursor',
+    infiniteParam: 'cursor',
+    responseExample: json({
+      items: [
+        { reviewId: 1, writer: '홍길동', rating: 5, comment: '조용하고 가벼워요.', createdAt: '2026-12-20T09:00:00' },
+        { reviewId: 2, writer: '김철수', rating: 4, comment: '배송이 빨랐습니다.', createdAt: '2026-12-19T18:30:00' },
+        { reviewId: 3, writer: '이영희', rating: 3, comment: '키감은 보통이에요.', createdAt: '2026-12-18T12:10:00' },
+      ],
+      nextCursor: 'c-3',
+    }),
+  }),
+  { 'items[].writer': { desc: '작성자' }, 'items[].rating': { desc: '별점' }, 'items[].comment': { desc: '내용' }, 'items[].createdAt': { format: 'date-time', desc: '작성일' } },
+);
+
+/** 상태 열 · 탭에 사람이 읽을 라벨 (설계표에서 고친 것처럼) */
+const withStatusLabels = (v: ComponentInput): ComponentInput => ({ ...v, columns: v.columns.map((c) => (c.key === 'status' ? { ...c, options: c.options.map((o) => ({ ...o, label: STATUS_LABEL[String(o.value)] ?? o.label })) } : c)) });
+const statusTabs = { param: 'status', options: STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] })) };
+
+export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; variants?: Record<string, string> }[] = [
   {
     name: '목록 │ 주문 목록 (Swagger 선택지 → 상태 배지 · 날짜 · 메일 · 페이지 번호, 위에 검색 조건)',
     input: () => from(getOrders, [getOrders], tuned(getOrders, { keyword: { label: '검색어', rules: { maxLength: 50 } } })),
+  },
+  {
+    name: '목록 │ 상태별 주문 목록 (탭 + 페이지 번호)',
+    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderStatusList', tabs: statusTabs, withSearch: false, pageSize: 3 }),
+  },
+  {
+    name: '목록 │ 정렬되는 상품 목록 (최신순 · 가격순 + 페이지 번호)',
+    input: () => ({ ...from(getSortedProducts, [getSortedProducts]), name: 'SortedProductList', sort: { param: 'sort', options: Object.entries(SORT_LABEL).map(([value, label]) => ({ value, label })) }, pageSize: 3 }),
+  },
+  {
+    name: '목록 │ 관리자 주문 목록 (탭 + 기간 · 검색어 + 정렬 + 페이지 번호)',
+    input: () => ({
+      ...withStatusLabels(from(getAdminOrders, [getAdminOrders])),
+      name: 'AdminOrderList',
+      tabs: statusTabs,
+      sort: { param: 'sort', options: [{ value: 'orderedAt,desc', label: '최신 주문순' }, { value: 'totalPrice,desc', label: '높은 금액순' }, { value: 'totalPrice,asc', label: '낮은 금액순' }] },
+      pageSize: 3,
+    }),
+  },
+  {
+    name: '목록 │ 상품 리뷰 목록 (카드 + 더 보기 — 커서, L2 부터)',
+    input: () => {
+      const v = from(getReviews, [getReviews]);
+      // 상품 상세 안에 놓는 목록 — 상품 ID 는 검색 조건이 아니라 props 로 받는다
+      return { ...v, name: 'ReviewList', withSearch: false, columns: v.columns.map((c) => (c.key === 'comment' ? { ...c, show: true } : c)) };
+    },
+    variants: { shape: 'cards' },
   },
   { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(getProducts, [getProducts, getProduct]) },
   { name: '상세 │ 상품 상세 (경로 파라미터 → 항목 : 값 · 묶음 · 옵션 목록 · 긴 글)', input: () => from(getProduct, [getProducts, getProduct]) },

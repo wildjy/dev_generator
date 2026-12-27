@@ -68,7 +68,7 @@ export interface MockRoute {
   re: RegExp;
   /** 경로 파라미터 개수 — 여러 경로가 맞으면 고정 조각이 많은(파라미터가 적은) 쪽 (/user/login 이 /user/{username} 보다 먼저) */
   params?: number;
-  body: (s: Scenario, url: URL) => string;
+  body: (s: Scenario, url: URL, reqBody: string | null) => string;
   /** 파일 · 이미지 응답 (Blob) — 정상 응답으로 자리 표시 이미지(SVG)를 돌려준다 */
   file?: boolean;
   check?: (url: URL, body: string | null) => string | null;
@@ -119,12 +119,13 @@ export async function mockRespond(req: Request, scenario: Scenario, routes: Mock
   if (!route) return make(404, JSON.stringify({ code: 404, message: `목 서버에 ${req.method} ${path} 경로가 없습니다.` }));
   const url = new URL(req.url);
   // 정상 응답 시나리오에서만 — 요청 값을 API 정보로 검사해 틀리면 실제 서버처럼 400 (오류 시나리오는 위에서 이미 돌려줌)
+  const reqBody = ['GET', 'HEAD'].includes(req.method) ? null : await req.clone().text();
   if (route.check && scenario !== 'shape') {
-    const bad = route.check(url, ['GET', 'HEAD'].includes(req.method) ? null : await req.clone().text());
+    const bad = route.check(url, reqBody);
     if (bad) return make(400, bad);
   }
   if (route.file) return make(200, mockImage(path), { 'content-type': 'image/svg+xml' });
-  const body = route.body(scenario, url);
+  const body = route.body(scenario, url, reqBody);
   if (!body) return make(204, null, {});
   let isJson = true;
   try {

@@ -3,13 +3,14 @@
  * 경로 · 쿼리 파라미터, 요청 본문(예시 · Swagger 스키마)의 원시 값 · 원시 값 배열 · 한 단계 중첩 객체가 입력칸이 되고,
  * 그 밖의 본문 값(객체 배열 · 깊은 중첩 · 모르는 값)은 예시 값 그대로 보내는 고정 값이 된다.
  */
-import type { ApiInput } from '../../model/types';
+import type { ApiInput, ParamRow } from '../../model/types';
 import type { Shape, ValueRules } from '../../model/shape';
 import { buildSpec } from '../../model/spec';
 import { defaultApiSettings } from '../../model/defaults';
 import { infer, parseExample } from '../inferType';
 import { pascalCase } from '../naming';
 import { schemaShape } from '../params';
+import { isPageParam, isPagingParam, isSizeParam } from '../uiPlan';
 import { emptyField } from '../../model/form.defaults';
 import type { Control, FieldType, FixedValue, FormField, FormInput, FormKind } from '../../model/form.types';
 
@@ -88,6 +89,17 @@ export function listBaseName(api: ApiInput): string {
   return `${one}List`;
 }
 
+/**
+ * 필수인 페이지 · 크기 · 정렬의 기본값 — 3단계 검색 화면은 이 칸들을 그리지 않으므로, 비어 있으면 검증에 걸려 검색이 안내 없이 막힌다.
+ * (선택 값은 비워 두면 요청에서 빠지므로 그대로)
+ */
+function pagingDefault(p: ParamRow, api: ApiInput): string {
+  if (!p.required || p.type.endsWith('[]') || !isPagingParam(p.name)) return '';
+  if (p.enum?.length) return String(p.enum[0]);
+  if (isPageParam(p.name)) return api.infiniteStart?.trim() || (/0\s*부터/.test(p.desc) ? '0' : '1');
+  return isSizeParam(p.name) ? '20' : '';
+}
+
 /** ApiInput → 폼 입력 (필드 · 고정 값 · 종류 · 이름) */
 export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'name' | 'description' | 'fields' | 'fixed'> {
   const kind: FormKind = api.purpose === 'query' ? 'search' : 'form';
@@ -106,7 +118,7 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
         control: controlFor(p.type, p.name, options, p.rules ?? {}),
         in: p.in,
         required: p.required,
-        defaultValue: p.type === 'boolean' ? 'false' : '',
+        defaultValue: p.type === 'boolean' ? 'false' : pagingDefault(p, api),
         options: options.join(', '),
         rules: { ...(p.rules ?? {}) },
       }),
@@ -124,6 +136,9 @@ export function formFromApi(api: ApiInput): Pick<FormInput, 'api' | 'kind' | 'na
           const { shape: s, nullable } = unwrapNull(f.shape);
           const row = fieldFrom(f.key, s, !f.optional, nullable, f.desc, 'body');
           if (row) {
+            // 본문의 필수 페이지 · 크기 · 정렬도 검색 화면에 그리지 않으므로 예시 값으로 채운다
+            const ex = pick(pr.value, f.key);
+            if (kind === 'search' && row.required && isPagingParam(f.key) && ['string', 'number'].includes(typeof ex)) row.defaultValue = String(ex);
             fields.push(row);
             continue;
           }

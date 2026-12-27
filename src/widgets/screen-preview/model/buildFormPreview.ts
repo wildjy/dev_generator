@@ -5,7 +5,7 @@
 import type * as RTK from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
-import { buildSpec } from '@/entities/api';
+import { buildSpec, loadApiSettings } from '@/entities/api';
 import type { FormInput, FormSettings } from '@/features/form-codegen';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import type { PreviewNavigation } from './navigation';
@@ -42,6 +42,7 @@ export interface FormPreviewRuntime {
   store?: RTK.EnhancedStore;
   nav: PreviewNavigation;
   exchanges: Runtime['exchanges'];
+  filters: Runtime['filters'];
   /** 서버 검증 오류 시나리오가 오류를 붙이는 입력칸 */
   serverField?: string;
 }
@@ -60,8 +61,11 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   const api = o.input.api;
   if (!api) throw new Error('가져온 API 가 없습니다.');
   const serverField = o.input.fields.find((f) => f.name.trim())?.name.trim();
+  // enabled 조건은 임시 값('test')이라 검색 조건으로 거르지 않는다
+  const gate = o.input.kind === 'search' ? buildSpec(api, loadApiSettings(), o.level).enabledBy : undefined;
   const rt = buildRuntime({
     apis: [api],
+    autoValues: gate ? [gate] : [],
     level: o.level,
     files: o.files,
     scenario: o.scenario,
@@ -77,7 +81,6 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   const name = viewFile.path.split('/').pop()!.replace(/\.tsx$/, '');
   const View = rt.load(viewFile.path)[name] as ComponentType<Record<string, string>> | undefined;
   if (typeof View !== 'function') throw new Error(`${viewFile.path} 에 ${name} 이(가) 없습니다.`);
-  const spec = buildSpec(api, rt.apiSettings, o.level);
-  const props: Record<string, string> = o.input.kind === 'search' && spec.enabledBy ? { [spec.enabledBy]: 'test' } : {};
-  return { View, props, name, client: rt.client, store: rt.reduxStore, nav: rt.nav, exchanges: rt.exchanges, serverField };
+  const props: Record<string, string> = gate ? { [gate]: 'test' } : {};
+  return { View, props, name, client: rt.client, store: rt.reduxStore, nav: rt.nav, exchanges: rt.exchanges, filters: rt.filters, serverField };
 }

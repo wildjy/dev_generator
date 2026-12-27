@@ -8,6 +8,7 @@ import { stripOrigin } from '@/shared/lib/url';
 import { ApiSelect, cn, Field, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
 import { FormSource } from './FormSource';
+import { ListControls } from './ListControls';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 
 const apiPath = (a: ApiInput) => stripOrigin(a.url.replace(/^[A-Z]+\s+/, ''));
@@ -50,7 +51,7 @@ const hasSavedFor = (api: ApiInput) => {
 function withSavedForm(v: ComponentInput): ComponentInput {
   if (!v.api) return v;
   const form = formFor(v.api, savedForm(v.api));
-  return { ...v, form, withSearch: v.api.purpose === 'query' ? v.withSearch && hasSearchFields(v.api, form) : false, ...savedVariants() };
+  return { ...v, form, withSearch: v.api.purpose === 'query' ? v.withSearch && hasSearchFields(v.api, form, [v.tabs?.param, v.sort?.param]) : false, ...savedVariants() };
 }
 /** 2단계 입력을 따라간다 — 입력칸은 여기서 고치지 않으므로, 2단계에 이 API 입력이 있으면 늘 그 값으로 (바뀐 것이 없으면 그대로) */
 function followSaved(v: ComponentInput): ComponentInput {
@@ -206,12 +207,13 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
                 행을 누르면 상세({v.detail.fnName})로 <span className="font-mono">{v.detail.field}</span> 를 넘깁니다 (onSelect)
               </label>
             )}
+            {kind === 'list' && v.api && <ListControls value={v} api={v.api} onChange={onChange} />}
             {(kind === 'form' || kind === 'list') && v.api && (
               <FormSource
                 value={v}
                 set={set}
                 saved={fromSaved(v)}
-                canSearch={kind === 'list' ? hasSearchFields(v.api, v.form) : null}
+                canSearch={kind === 'list' ? hasSearchFields(v.api, v.form, [v.tabs?.param, v.sort?.param]) : null}
                 listName={v.name || screenName(v.api, 'list')}
                 onReload={() => {
                   onChange(withSavedForm(v));

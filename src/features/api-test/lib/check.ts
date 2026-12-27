@@ -4,9 +4,11 @@
  * 1) checkRequest: 받은 요청(쿼리 · 본문)을 API 정보(필수 · 형식 · 선택지 · 규칙)로 검사 → 틀린 칸 목록 (있으면 400)
  * 2) filterBody : 조회 응답의 목록을 검색 조건으로 거른다 — 쿼리 이름과 같은 필드가 항목에 있으면 값이 같은 항목만 (없으면 빈 목록)
  *
+ * 미리 보기(2 · 3단계)는 기간 · 검색어 · 범위까지 보는 filterRows.ts 를 쓴다.
  * 같은 값인지만 본다 (부분 검색 · 기간 · 크다/작다는 서버마다 달라 거르지 않는다). 페이지 · 크기 · 정렬 · 커서는 빼고 본다.
  */
 import { type ApiInput, isPagingParam, type ParamRow, schemaShape, type Shape, type Spec, type ValueRules } from '@/entities/api';
+import { isObj, listKeyOf, type Obj, TOTAL_KEYS } from './listShape';
 
 export interface RequestIssue {
   /** 틀린 칸 (본문 안쪽은 a.b · a[0].b) */
@@ -14,10 +16,7 @@ export interface RequestIssue {
   message: string;
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const empty = (v: unknown) => v === undefined || v === null || v === '';
-const LIST_KEYS = ['items', 'content', 'list', 'data', 'rows', 'results', 'records'];
 
 const FORMATS: Record<string, [RegExp, string]> = {
   email: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, '이메일 형식'],
@@ -163,11 +162,11 @@ function filterList(list: unknown[], conds: [string, string[]][]): unknown[] {
 
 /** 목록을 담은 객체 — 목록을 거르고 전체 개수도 맞춘다 */
 function filterHolder(o: Obj, conds: [string, string[]][]): Obj {
-  const key = LIST_KEYS.find((k) => Array.isArray(o[k])) ?? Object.keys(o).find((k) => Array.isArray(o[k]));
+  const key = listKeyOf(o);
   if (!key) return o;
   const list = filterList(o[key] as unknown[], conds);
   const out: Obj = { ...o, [key]: list };
-  for (const k of ['totalCount', 'total', 'totalElements', 'totalItems', 'count']) if (typeof out[k] === 'number') out[k] = list.length;
+  for (const k of TOTAL_KEYS) if (typeof out[k] === 'number') out[k] = list.length;
   return out;
 }
 

@@ -7,7 +7,7 @@ import { ChipGroup, Input, Notice, ToolButton } from '@/shared/ui';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { buildFormPreview, PREVIEW_SCENARIOS, type PreviewScenario } from '../model/buildFormPreview';
 import { useSavedFill } from '../model/useSavedFill';
-import { Boundary, ExchangeList, SavedFillNote } from './parts';
+import { Boundary, ExchangeList, FilterNote, SavedFillNote } from './parts';
 
 /** sessionStorage 의 미리 보기 임시 저장(L5 작성 중 값 · 마지막 검색 조건) 지우기 */
 const clearDrafts = () => {
@@ -87,7 +87,8 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
       </div>
       <ul className="flex flex-col gap-0.5 text-2xs text-gray-500">
         <li>※ 같은 레벨의 1단계 코드와 함께 브라우저에서 실행합니다. 요청은 목 서버로 가고, 응답은 API 의 응답 예시입니다.</li>
-        <li>※ 목 서버는 받은 값을 API 정보(필수 · 형식 · 선택지 · 규칙)로 검사해 틀리면 400 오류로, 검색 조건은 응답 예시의 같은 이름 필드로 걸러 맞는 항목만 (없으면 빈 목록) 돌려줍니다.</li>
+        <li>※ 목 서버는 받은 값을 API 정보(필수 · 형식 · 선택지 · 규칙)로 검사해 틀리면 400 오류로, 검색 조건에 맞는 항목만 (없으면 빈 목록) 돌려줍니다.</li>
+        <FilterNote filters={rt.filters} />
         {input.fields.length > 0 && <SavedFillNote applied={filled.applied} fill={fill} onFill={setFill} />}
         <li>※ Swagger 에서 가져온 응답 예시는 배열마다 1건입니다. 실제 값으로 보려면 "실행 테스트" 에서 실제 서버로 실행한 뒤 "받은 응답을 응답 예시로 저장" 하세요.</li>
         {sc === 'validation' && <li>※ 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다. L4 부터 그 입력칸 아래에 보이고, L3 까지는 화면 위 오류 문구로만 보입니다.</li>}

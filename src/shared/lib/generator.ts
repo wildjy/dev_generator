@@ -91,7 +91,7 @@ export interface Generator<Input, Settings> {
   /** 입력 검증. 오류 메시지 배열 (비면 통과) */
   validate: (input: Input) => string[];
   /** 예시 입력들 */
-  samples: { name: string; input: () => Input }[];
+  samples: { name: string; input: () => Input; /** 이 예시에 맞는 출력 방식 (예: 카드 모양) */ variants?: Variants }[];
   /**
    * (선택) 쌓기 — 여러 입력을 한 번에 생성해 같은 파일로 합친다.
    * 구현하면 "출력" 때마다 입력이 목록에 쌓이고 결과가 누적된다.

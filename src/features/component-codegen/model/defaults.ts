@@ -1,5 +1,5 @@
-import { type ApiInput, analyzeScreen, isPagingParam, apiItemKey, defaultFormInput, FLAVORS, formBaseName, formFromApi, type FormInput, mergeFormApi, pascalCase, singular, STORES } from '@/entities/api';
-import type { ComponentInput, ComponentSettings } from './types';
+import { type ApiInput, analyzeScreen, type ControlHint, isPagingParam, apiItemKey, defaultFormInput, FLAVORS, formBaseName, formFromApi, type FormInput, mergeFormApi, pascalCase, singular, STORES } from '@/entities/api';
+import type { ComponentInput, ComponentSettings, ControlPlan } from './types';
 
 export const defaultComponentInput = (): ComponentInput => ({
   api: null,
@@ -11,6 +11,9 @@ export const defaultComponentInput = (): ComponentInput => ({
   pageSize: 20,
   form: null,
   withSearch: false,
+  tabs: null,
+  sort: null,
+  more: false,
   flavor: FLAVORS[0].value,
   store: STORES[0].value,
 });
@@ -38,11 +41,17 @@ export function formFor(api: ApiInput, saved?: FormInput | null): FormInput {
   return { ...defaultFormInput(), ...formFromApi(api) };
 }
 
-/** 검색 조건에 쓸 입력칸이 있는지 — 화면이 정하는 페이지 · 크기 · 정렬 · 커서는 빼고 센다 */
-export function hasSearchFields(api: ApiInput, form: FormInput | null): boolean {
+/** 추천 파라미터 → 탭 · 정렬 설계 (선택지가 없으면 빈 목록 — 사용자가 적는다). 탭 라벨은 같은 이름의 상태 열 라벨을 따른다 */
+export function controlPlan(hint: ControlHint, columns: ComponentInput['columns'] = []): ControlPlan {
+  const labels = columns.find((c) => c.key === hint.param.name)?.options ?? [];
+  return { param: hint.param.name, options: hint.options.map((o) => ({ ...o, label: labels.find((l) => String(l.value) === o.value)?.label || o.label })) };
+}
+
+/** 검색 조건에 쓸 입력칸이 있는지 — 화면이 정하는 페이지 · 크기 · 정렬 · 커서와 탭 · 정렬로 고르는 값(picked)은 빼고 센다 */
+export function hasSearchFields(api: ApiInput, form: FormInput | null, picked: (string | undefined)[] = []): boolean {
   if (!form || api.purpose !== 'query') return false;
   const a = analyzeScreen(api);
-  const own = new Set([a.pageParam?.name, a.sizeParam?.name].filter(Boolean));
+  const own = new Set([a.pageParam?.name, a.sizeParam?.name, ...picked].filter(Boolean));
   return form.fields.some((f) => f.name.trim() && !own.has(f.name.trim()) && !isPagingParam(f.name.trim()));
 }
 
@@ -50,6 +59,9 @@ export function hasSearchFields(api: ApiInput, form: FormInput | null): boolean 
 export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormInput | null): Omit<ComponentInput, 'pageSize' | 'linkDetail' | 'flavor' | 'store'> {
   const a = analyzeScreen(api, stack);
   const form = a.kind === 'form' || a.kind === 'list' ? formFor(api, saved) : null;
+  // 정렬은 지금까지 화면에서 바꿀 곳이 없었으므로 선택지를 알면 켠다. 탭은 검색 조건의 선택 상자와 겹쳐 추천만 하고 사용자가 켠다
+  const sortHint = a.sortParams?.[0];
+  const sort = sortHint && sortHint.options.length > 1 ? controlPlan(sortHint) : null;
   return {
     api,
     name: a.kind === 'none' ? screenName(api, 'list') : screenName(api, a.kind),
@@ -57,6 +69,10 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     columns: a.columns,
     detail: a.detail ?? null,
     form,
-    withSearch: a.kind === 'list' && hasSearchFields(api, form),
+    withSearch: a.kind === 'list' && hasSearchFields(api, form, [sort?.param]),
+    tabs: null,
+    sort,
+    // 전체 페이지 수를 몰라 페이지 번호를 못 만드는 목록(커서 등)은 더 보기로 — 아니면 첫 페이지만 보인다
+    more: !!a.more && a.paging === 'none',
   };
 }

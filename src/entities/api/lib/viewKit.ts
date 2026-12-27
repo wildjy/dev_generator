@@ -17,6 +17,7 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   NoData: { from: 'NoData', named: true },
   StatusBadge: { from: 'Badge', named: true },
   Pagination: { from: 'Pagination/Pagination', named: true },
+  Tab: { from: 'Tab/Tab', named: false },
   // 입력 화면 (3단계 입력 · 검색 — entities/api/lib/form/view)
   Field: { from: 'Input/Field', named: true },
   TextArea: { from: 'Input/TextArea', named: true },
@@ -56,7 +57,14 @@ export interface Kit {
   toneClassDecl(): string[];
   /** 페이지 번호 넘김 — current · total = 1부터 센 식, go(to) = 그 쪽(1부터)으로 옮기는 식 */
   pagination(current: string, total: string, go: (to: string) => string): string[];
+  /** 탭 줄 — list = { value, label }[] 상수 이름, value = 고른 값 식, set = 바꾸는 함수 이름 */
+  tabs(list: string, value: string, set: string): string[];
+  /** 정렬 선택 상자 — 인자는 tabs 와 같다 */
+  sortSelect(list: string, value: string, set: string): string[];
 }
+
+/** 선택 상자 글자 → 선택지의 값 (숫자 값도 글자로 오므로 목록에서 찾는다) */
+const pickOption = (list: string, set: string) => `(e) => ${set}((${list}.find((o) => String(o.value) === e.target.value) ?? ${list}[0]).value)`;
 
 export function tailwindKit(): Kit {
   return {
@@ -144,6 +152,31 @@ export function tailwindKit(): Kit {
       '    다음',
       '  </button>',
       '</nav>',
+    ],
+    tabs: (list, value, set) => [
+      '<div role="tablist" className="flex overflow-x-auto border-b border-gray-200">',
+      `  {${list}.map((t) => (`,
+      '    <button',
+      '      key={t.label}',
+      '      type="button"',
+      '      role="tab"',
+      `      aria-selected={t.value === ${value}}`,
+      `      className={\`h-9 shrink-0 border-b-2 px-4 text-sm \${t.value === ${value} ? 'border-blue-700 font-semibold text-blue-700' : 'border-transparent text-gray-500'}\`}`,
+      `      onClick={() => ${set}(t.value)}`,
+      '    >',
+      '      {t.label}',
+      '    </button>',
+      '  ))}',
+      '</div>',
+    ],
+    sortSelect: (list, value, set) => [
+      `<select aria-label="정렬" className="h-9 self-end rounded-lg border border-gray-300 px-3 text-sm" value={String(${value})} onChange={${pickOption(list, set)}}>`,
+      `  {${list}.map((o) => (`,
+      '    <option key={String(o.value)} value={String(o.value)}>',
+      '      {o.label}',
+      '    </option>',
+      '  ))}',
+      '</select>',
     ],
   };
 }
@@ -243,6 +276,28 @@ export function sharedUiKit(): Kit {
     badge: (tone, label) => (use('StatusBadge'), `<StatusBadge tone={${tone}}>${label}</StatusBadge>`),
     toneClassDecl: () => [],
     pagination: (current, total, go) => (use('Pagination'), [`<Pagination currentPage={${current}} totalPages={${total}} onPageChange={(p) => ${go('p')}} />`]),
+    tabs: (list, value, set) => (
+      use('Tab'),
+      [
+        `<Tab initTab={${list}.findIndex((t) => t.value === ${value})} modeType="type4">`,
+        '  <Tab.List>',
+        `    {${list}.map((t) => (`,
+        `      <Tab.Button key={t.label} returnIndex={(i) => ${set}(${list}[i].value)}>`,
+        '        {t.label}',
+        '      </Tab.Button>',
+        '    ))}',
+        '  </Tab.List>',
+        '</Tab>',
+      ]
+    ),
+    sortSelect: (list, value, set) => (
+      use('Select'),
+      [
+        '<div className="self-end">',
+        `  <Select size="sm" aria-label="정렬" label="정렬" options={${list}.map((o) => ({ value: String(o.value), label: o.label }))} value={String(${value})} onChange={${pickOption(list, set)}} />`,
+        '</div>',
+      ]
+    ),
   };
 }
 

@@ -55,7 +55,7 @@ export function FormSource({
           {reloaded ? '2단계 입력을 다시 읽었습니다.' : '2단계에 이 API 의 입력이 없어 처음 분석대로 채웠습니다 — "2단계에서 다듬기" 로 가서 이 API 를 가져오면 생깁니다.'}
         </span>
       )}
-      {isList && !canSearch && <span className="text-2xs text-gray-500">이 조회 API 는 페이지 · 크기 말고 받을 조건이 없어 검색 조건을 만들지 않습니다.</span>}
+      {isList && !canSearch && <span className="text-2xs text-gray-500">이 조회 API 는 페이지 · 크기 · 탭 · 정렬 말고 받을 조건이 없어 검색 조건을 만들지 않습니다.</span>}
       {on && form && (
         <>
           <Notice
