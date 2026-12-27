@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type ApiInput, CONTROL_OPTIONS, FLAVORS, type FormInput, isEditApi, isPropField, linkedSource, STORES } from '@/entities/api';
+import { type ApiInput, CONTROL_OPTIONS, FLAVORS, type FormInput, isDirectForm, isEditApi, isPropField, linkedSource, STORES } from '@/entities/api';
 import { Field, Notice, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import type { ComponentInput } from '../model/types';
 import { FormStepLink } from './FormStepLink';
@@ -87,6 +87,13 @@ export function FormSource({
               </label>
               {!source && <span className="text-2xs text-gray-500">같은 주소의 상세 조회(GET) API 를 1단계에 함께 쌓으면 켤 수 있습니다. 지금은 빈 입력으로 시작합니다.</span>}
             </div>
+          )}
+          {!isList && !v.source && !isDirectForm(form) && (
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              <Toggle size="sm" checked={!!v.openForm} onChange={(e) => set('openForm', e.target.checked)} aria-label="처음부터 열기" />
+              처음부터 열기
+              <span className="text-2xs text-gray-500">{v.openForm ? '바로 폼을 보이고, 저장한 뒤 할 일은 onSuccess 로 받습니다 (4단계 등록 페이지).' : '"입력 열기" 버튼을 눌러 엽니다. 4단계 등록 페이지에 놓으려면 켜세요.'}</span>
+            </label>
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field label="폼 방식 (2단계와 같게)">

@@ -1,10 +1,11 @@
 # 다음 작업 (이어서 할 일)
 
-> 기록: 2026-12-27 · 기준 커밋 `dae1522` 다음. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
+> 기록: 2026-12-28 · 기준 커밋 `91eb594` 다음. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
 > 작업 규칙은 `CLAUDE.md` · `.claude/skills/dev-generator/SKILL.md` (한국어로만, push 는 승인 후, FSD, 작업 뒤 문서 갱신).
 
 ## 지금까지 (최근 마친 것)
 
+- **4단계 페이지 조립 완료** (4-0 · 4-A · 4-B): 목록 · 상세 · 등록 페이지와 주소를 오가는 미리 보기. 자세히 [page-generator.md](page-generator.md).
 - **3단계 예시 3개 더**: 주문 상세 · 로그인 · 공지사항 (목록 판단 · 비밀번호 입력칸 버그도 고침). 경로 ID 를 props 로 받기 · 삭제 확인 창 · 지금 값을 채운 상품 수정도 끝남. 체크박스 일괄 처리 · 대시보드 요약 카드 · 파일 업로드도 끝남.
 - **3단계 실무 목록 예시 4개**: 상태 탭 · 서버 정렬 · 탭 + 검색 + 정렬 · 더 보기. 다음 후보는 체크박스 선택 · 일괄 처리, 상품 수정 폼(4단계와 함께).
 - **3단계 UI 컴포넌트 3-B 완료** (`625b7f6`): 입력 화면(변경 API) · 목록 위 검색 조건 — 2단계 폼 바탕을 `entities/api/lib/form` 으로 내려 2 · 3단계가 같이 씀.
@@ -18,7 +19,7 @@
 ## 1. 남은 메뉴 — [roadmap.md](roadmap.md)
 
 - 3단계 3-A · 3-B · 3-C 완료 — 전체 설명 [ui-component-stage3.md](ui-component-stage3.md). 사용자 수정 계획을 받아 이어 간다. 남은 정리 후보: 같은 도메인 목록 · 상세의 표시 규칙(라벨 맵) 합치기.
-- **지금: 4단계 페이지 조립** — 범위 설계 초안 [page-assembly-plan.md](page-assembly-plan.md). "정할 것" 4가지의 답을 받고 4-0(3단계 고치기 — 남은 것 2 · 3 · 4번)부터. 그 뒤 목 데이터 · 테스트. 새 단계는 `.claude/skills/add-generator` 절차. 새 생성기도 경로는 `Generator.generate` 의 `project.structure` 로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact`.
+- **다음: 5단계 목 데이터 · 테스트** — 범위 설계부터. 그 전에 할 만한 것: 4-C 수정 페이지 · 삭제(상세 → 수정, 삭제 뒤 목록으로), 설명서 반영(대기 항목이 여럿). 새 단계는 `.claude/skills/add-generator` 절차. 새 생성기도 경로는 `Generator.generate` 의 `project.structure` 로 정하고, 출력 패널 칩은 `FilesAside: StructurePickerCompact`.
 
 ## 2. 조건 분기 · 예외 처리 자동화 (구상 — 추후)
 

@@ -3,11 +3,11 @@ import { useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'rea
 import { Provider as ReduxProvider } from 'react-redux';
 import { loadSavedTestValues } from '@/entities/api';
 import { type FormInput, type FormSettings, generateForm, withTestValues } from '@/features/form-codegen';
-import { ChipGroup, Input, Notice, ToolButton } from '@/shared/ui';
+import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { buildFormPreview, PREVIEW_SCENARIOS, type PreviewScenario } from '../model/buildFormPreview';
 import { useSavedFill } from '../model/useSavedFill';
-import { Boundary, ExchangeList, FilterNote, SavedFillNote } from './parts';
+import { AddressBar, Boundary, ExchangeList, FilterNote, SavedFillNote } from './parts';
 
 /** sessionStorage 의 미리 보기 임시 저장(L5 작성 중 값 · 마지막 검색 조건) 지우기 */
 const clearDrafts = () => {
@@ -65,7 +65,6 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
   const rt = built.rt;
   const nav = rt?.nav;
   const url = useSyncExternalStore(nav?.subscribe ?? (() => () => {}), nav?.getUrl ?? (() => ''));
-  const [urlDraft, setUrlDraft] = useState<string | null>(null);
   // 검색 조건이 URL 쿼리와 맞춰지는 경우만 (입력칸 없는 목록은 쿼리가 없다)
   const showUrl = input.kind === 'search' && input.fields.length > 0 && level >= 3 && variants.store === 'query';
 
@@ -110,7 +109,6 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
           mode="tertiary"
           onClick={() => {
             setAlerts([]);
-            setUrlDraft(null);
             setNonce((n) => n + 1);
           }}
         >
@@ -119,18 +117,7 @@ export function FormPreview({ input, settings, level, variants, result }: Previe
         </span>
       </div>
 
-      {showUrl && (
-        <div className="flex items-center gap-2">
-          <span className="shrink-0 text-2xs text-gray-500">주소</span>
-          <Input mono value={urlDraft ?? url} onChange={(e) => setUrlDraft(e.target.value)} aria-label="미리 보기 주소" />
-          <ToolButton addClass="shrink-0 whitespace-nowrap" onClick={() => (urlDraft !== null ? (nav!.go(urlDraft), setUrlDraft(null)) : undefined)} disabled={urlDraft === null}>
-            이동
-          </ToolButton>
-          <ToolButton addClass="shrink-0 whitespace-nowrap" onClick={() => nav!.back()} disabled={!nav!.canBack()}>
-            ← 뒤로
-          </ToolButton>
-        </div>
-      )}
+      {showUrl && <AddressBar key={nonce} nav={nav!} url={url} />}
 
       <div className="rounded-xl border-2 border-blue-600 bg-white p-4 min-h-[120px]">
         <Boundary key={`${nonce}-${mount}-${sc}-${level}-${JSON.stringify(variants)}`}>

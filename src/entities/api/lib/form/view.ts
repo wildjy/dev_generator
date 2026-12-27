@@ -230,6 +230,8 @@ export interface ViewParts {
 }
 
 export interface ViewOptions {
+  /** 입력 폼을 처음부터 연다 — 화면 상태(열림 · 저장 횟수) 없이 onSuccess props 를 받는다 */
+  open?: boolean;
   /** 지금 값을 조회해 채우고 연다 (수정 화면) — 조회 줄 · 불러오는 중 / 오류 줄 · 입력칸 값 줄. 화면 상태(열기 · 저장 횟수) 없이 바로 폼 */
   source?: { query: string; guards: string[]; initial: string[] };
   /** 화면 부품 (기본 tailwind = 2단계 화면 예시) */
@@ -376,7 +378,7 @@ function confirmView(c: Ctx, ui: Ui, o: { inner: string; exp: string; sig: strin
 export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {}): ViewParts {
   const login = isLogin(c);
   const source = opts.source;
-  const direct = isDirectForm(c.input) || !!source;
+  const direct = isDirectForm(c.input) || !!source || (!!opts.open && c.kind === 'form');
   const provider = direct ? undefined : screenProvider;
   // 다른 항목으로 바뀌면 쓰던 입력을 버리고 새로 그린다 (앞 상품에 쓰던 값이 다음 상품에 저장되지 않게)
   const keyed = (c.level >= 3 || !!source) && c.ids.length > 0 && !c.bare;

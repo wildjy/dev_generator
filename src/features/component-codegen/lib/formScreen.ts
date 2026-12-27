@@ -63,10 +63,11 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
   const imp = (to: string) => importSpec(rule, path, to);
   const L1 = level === 1;
   const source = input.source ? sourcePlan(fc, input.source, level) : null;
-  const screen = L1 || source || isDirectForm(input.form) ? null : screenHookOf(fc);
+  const open = !!input.openForm && fc.kind === 'form';
+  const screen = L1 || source || open || isDirectForm(input.form) ? null : screenHookOf(fc);
   const result = o.result?.(fc);
   const k = kitOf(kit);
-  const view = formViewParts(fc, screen?.provider, { kit, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx, source: source ? { query: source.query, guards: guardLines(k), initial: source.initial } : undefined });
+  const view = formViewParts(fc, screen?.provider, { kit, open, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx, source: source ? { query: source.query, guards: guardLines(k), initial: source.initial } : undefined });
   for (const u of k.used) view.shared.add(u);
   const search = fc.kind === 'search';
   // 2단계 폼 모델 — 검색: 조건 타입 · 요청 인자 변환(결과) · L3+ 조건 → 입력칸 값

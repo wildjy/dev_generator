@@ -91,6 +91,8 @@
 
 - **단계 이동**: 맨 위 단계 줄 · 이전 단계 버튼이 가져온 API 를 들고 간다. 2단계가 다른 API 를 하고 있으면 2단계에 보관된 이 API 의 입력(`state-form:drafts`)을 쓴다.
 - **입력칸 출처**: 2단계에 저장된 입력(`state-form:input`)이 같은 API · 같은 종류면 그것(라벨 · 입력칸 종류 · 규칙을 다듬은 값), 아니면 `formFromApi` 로 새로 (`model/defaults.ts` `formFor`). 3단계에서는 입력칸을 고치지 않는다 — "2단계에서 다듬기" 로 가서 고치고 "2단계 입력 다시 읽기".
+- **처음부터 열기** (`openForm`, ② 의 토글): 켜면 열기 버튼 · 저장 횟수 없이 바로 폼을 보이고 저장한 뒤 할 일을 `onSuccess` props 로 받는다 (4단계 등록 페이지). 새로 가져오면 켜짐, 예전에 저장한 입력은 꺼짐. 켜면 화면 상태 방식은 쓰이지 않는다.
+- **목록 위 검색 조건**: 검색하기 전에도 조건 없이 조회한다. 꼭 넣어야 하는 조건이 있는 API 만 "조건을 넣고 검색하세요".
 - **경로 값**(상품 ID 등): 입력칸 대신 화면 props. 규칙은 2단계와 같다 (form-generator.md).
 - **체크박스 · 일괄 처리**(`ComponentInput.bulk`, `entities/api/lib/bulk.ts` · `lib/bulkBar.ts`): `bulkActions` 가 쌓인 변경 API 에서 행 ID(`idKey`)를 받는 값을 찾는다 — 배열(`ids` · `productIds`)이면 한 번에, 경로 값이면 행마다. 흔한 이름 `id` 는 도메인과 주소가 같은 자원일 때만. 나머지 필수 값은 선택지가 있는 것 하나까지(선택 상자), 그 밖에는 화면이 넣을 값을 몰라 뺀다. 인자는 `bulkArgs` 가 레벨별 모양으로. 확인 창은 입력 화면과 같은 `confirmPopup`.
 - **수정 화면의 지금 값**(`entities/api/lib/form/source.ts`): `ComponentInput.source` 의 상세 조회를 불러 입력칸을 채운다. `linkedSource` 는 쌓인 GET 조회 중 주소가 같거나 앞부분이 같고(`PATCH /products/{id}/price` ← `GET /products/{id}`) 경로 값 개수가 같으며 객체를 주는 것을 고른다. 목록 응답 · 필수 쿼리 · `enabledBy` · 겹치는 필드 없음은 제외. 경로 값은 이름이 달라도 자리로 맞춘다. 응답에 없는 입력칸은 경고.

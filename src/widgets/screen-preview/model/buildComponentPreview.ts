@@ -5,9 +5,9 @@
 import type * as RTK from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
-import { analyzeScreen, type ApiInput, bulkActions, buildSpec, defaultFormSettings, isDirectForm, isPropField, propSamples, loadApiSettings, loadSavedTestValues } from '@/entities/api';
+import { analyzeScreen, type ApiInput, bulkActions, buildSpec, defaultFormSettings, isDirectForm, isPropField, propSamples, loadApiSettings, loadSavedTestValues, screenComponent } from '@/entities/api';
 import { exampleRowCount } from '@/features/api-test';
-import { type ComponentInput, type ComponentSettings, previewComponent, previewProps } from '@/features/component-codegen';
+import { type ComponentInput, type ComponentSettings, previewProps } from '@/features/component-codegen';
 import { generateForm } from '@/features/form-codegen';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { validationOverride } from './buildFormPreview';
@@ -57,9 +57,16 @@ export function canGrow(api: ApiInput | null): boolean {
 }
 
 /** 일괄 처리 요청을 하나 걸러 하나씩 실패시킨다 (행마다 보내는 API 는 일부만 실패) — 첫 요청부터 */
-function bulkFailOverride(method: string) {
+export function bulkFailOverride(method: string) {
   let n = 0;
   return (req: Request) => (req.method === method && n++ % 2 === 0 ? new Response(JSON.stringify({ code: 500, message: '처리하지 못했습니다. (목 서버)' }), { status: 500, headers: { 'content-type': 'application/json' } }) : null);
+}
+
+/** 목록의 일괄 처리 — 부르는 API 와, 성공하면 목 서버 목록에 반영하는 방법 */
+export function bulkPlan(input: ComponentInput) {
+  const a = input.api && input.bulk ? analyzeScreen(input.api) : null;
+  const bulk = a?.kind === 'list' ? bulkActions(input.api!, [input.bulk!])[0] : undefined;
+  return bulk ? { bulk, edits: { api: bulk.api, rowKey: a!.idKey!, idName: bulk.many ? bulk.id.name.trim() : null, field: bulk.pick ? bulk.pick.name.trim() : /^(DELETE)$/.test(bulk.api.method) || /(delete|remove)/i.test(bulk.api.fnName) ? null : undefined } } : null;
 }
 
 export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPreviewRuntime {
@@ -71,7 +78,7 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
   // 입력 · 검색 화면은 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다 (화면이 그 훅을 가져온다)
   const formFiles = needsForm ? generateForm(o.input.form!, defaultFormSettings(), o.level, { flavor: o.input.flavor, store: o.input.store }).files : [];
   const serverField = kind === 'form' ? o.input.form?.fields.find((f) => f.name.trim() && !isPropField(o.input.form!, f))?.name.trim() : undefined;
-  const bulk = kind === 'list' && o.input.bulk ? bulkActions(api, [o.input.bulk])[0] : undefined;
+  const bulk = bulkPlan(o.input)?.bulk;
   const saved = loadSavedTestValues(api);
   const props: Record<string, unknown> = kind === 'form' && o.input.form ? propSamples(o.input.form, saved) : previewProps(o.input, o.settings, o.level, o.variants, saved);
   // 저장값 없이 채운 props ('test' · 1) 는 검색 조건이 아니다
@@ -80,18 +87,18 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
     autoValues,
     // 수정 화면은 지금 값을 주는 상세 조회도 목 서버에
     apis: kind === 'form' && o.input.source ? [api, o.input.source] : bulk ? [api, bulk.api] : [api],
-    rowEdits: bulk ? { api: bulk.api, rowKey: a.idKey!, idName: bulk.many ? bulk.id.name.trim() : null, field: bulk.pick ? bulk.pick.name.trim() : /^(DELETE)$/.test(bulk.api.method) || /(delete|remove)/i.test(bulk.api.fnName) ? null : undefined } : undefined,
+    rowEdits: bulkPlan(o.input)?.edits,
     level: o.level,
     files: [...formFiles, ...o.files],
     scenario: o.scenario,
     override: o.scenario === 'validation' && kind === 'form' ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && bulk ? bulkFailOverride(bulk.api.method) : undefined,
-    store: needsForm && !isDirectForm(o.input.form) ? o.input.store : undefined,
+    store: needsForm && !isDirectForm(o.input.form) && !(kind === 'form' && o.input.openForm) ? o.input.store : undefined,
     list: kind === 'list' ? { pageStart: a.pageStart, more: !!o.input.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     sharedUiPath: o.settings.sharedUiPath,
     onChange: o.onChange,
     onAlert: o.onAlert,
   });
-  const name = previewComponent(o.input);
+  const name = screenComponent(o.input);
   const file = o.files.find((f) => f.path.endsWith(`/${name}.tsx`) || f.path === `${name}.tsx`);
   if (!file) throw new Error(`생성 코드에서 화면(${name}.tsx)을 찾지 못했습니다.`);
   const View = rt.load(file.path)[name] as ComponentType<Record<string, unknown>> | undefined;

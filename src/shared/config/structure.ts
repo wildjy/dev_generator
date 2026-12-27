@@ -59,6 +59,19 @@ export type FormFileKind =
   /** createSlice 방식의 store 구성 (makeStore · 타입 훅) */
   | 'appStore';
 
+/** 4단계 페이지 파일 종류 (Next.js App Router) */
+export type PageFileKind =
+  /** 라우트 파일 — {r} 주소 폴더 + page.tsx · error.tsx */
+  | 'route'
+  /** 페이지 컴포넌트 (ProductListPage.tsx) */
+  | 'view'
+  /** 페이지 슬라이스 공개 API — 페이지마다 슬라이스를 따로 두는 구조만 */
+  | 'index'
+  /** 경로 상수 · 주소 값 해석 ({d}.routes.ts) */
+  | 'routes'
+  /** 루트의 빈 pages 폴더를 남기는 안내 파일 — Next.js 가 src/pages 를 예전 방식 라우터로 읽지 않게 */
+  | 'keep';
+
 export interface StructureRule {
   id: StructureId;
   label: string;
@@ -83,6 +96,10 @@ export interface StructureRule {
   screenSlice: string | null;
   /** 3단계 UI 컴포넌트 파일 경로 ({f} = 화면 이름 케밥 · {d} 도메인 · {name} 파일 이름) */
   screen: Record<ScreenFileKind, string | null>;
+  /** 4단계 페이지 슬라이스 폴더 (페이지마다 따로). 없으면 화면과 같은 폴더에 둔다 */
+  pageSlice: string | null;
+  /** 4단계 페이지 파일 경로 ({r} 주소 폴더 · {f} 페이지 이름 케밥 · {d} 도메인 · {name} 파일 이름) */
+  page: Record<PageFileKind, string | null>;
 }
 
 export const STRUCTURES: StructureRule[] = [
@@ -124,6 +141,14 @@ export const STRUCTURES: StructureRule[] = [
       index: 'src/widgets/{f}/index.ts',
       format: 'src/shared/lib/format.ts',
     },
+    pageSlice: 'src/pages/{f}',
+    page: {
+      route: 'app/{r}{name}',
+      view: 'src/pages/{f}/ui/{name}',
+      index: 'src/pages/{f}/index.ts',
+      routes: 'src/shared/config/{name}',
+      keep: 'pages/README.md',
+    },
   },
   {
     id: 'domain',
@@ -162,6 +187,14 @@ export const STRUCTURES: StructureRule[] = [
       index: null,
       format: 'src/utils/format.ts',
     },
+    pageSlice: null,
+    page: {
+      route: 'src/app/{r}{name}',
+      view: 'src/features/{d}/components/{name}',
+      index: null,
+      routes: 'src/config/{name}',
+      keep: null,
+    },
   },
   {
     id: 'layer',
@@ -199,6 +232,14 @@ export const STRUCTURES: StructureRule[] = [
       model: 'src/utils/{name}',
       index: null,
       format: 'src/utils/format.ts',
+    },
+    pageSlice: null,
+    page: {
+      route: 'src/app/{r}{name}',
+      view: 'src/components/{d}/{name}',
+      index: null,
+      routes: 'src/constants/{name}',
+      keep: null,
     },
   },
   {
@@ -239,6 +280,14 @@ export const STRUCTURES: StructureRule[] = [
       index: null,
       format: null,
     },
+    pageSlice: null,
+    page: {
+      route: 'app/{r}{name}',
+      view: 'ui/{name}',
+      index: null,
+      routes: 'config/{name}',
+      keep: null,
+    },
   },
 ];
 
@@ -258,6 +307,13 @@ export function screenPathOf(rule: StructureRule, kind: ScreenFileKind, vars: { 
   const t = rule.screen[kind];
   if (!t) return null;
   return t.replace(/\{f\}/g, vars.f).replace(/\{d\}/g, vars.d).replace(/\{name\}/g, vars.name ?? '');
+}
+
+/** 4단계 페이지 파일 경로 — {r} 주소 폴더(끝에 / 포함, 첫 화면이면 빈 값) · {f} 페이지 이름(케밥). 그 구조에 없는 파일이면 null */
+export function pagePathOf(rule: StructureRule, kind: PageFileKind, vars: { r?: string; f?: string; d?: string; name?: string } = {}): string | null {
+  const t = rule.page[kind];
+  if (!t) return null;
+  return t.replace(/\{r\}/g, vars.r ?? '').replace(/\{f\}/g, vars.f ?? '').replace(/\{d\}/g, vars.d ?? '').replace(/\{name\}/g, vars.name ?? '');
 }
 
 /** 템플릿 → 경로 (도메인 · 종류 · 이름 채우기). 그 구조에 없는 파일이면 null */

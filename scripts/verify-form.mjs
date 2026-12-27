@@ -119,10 +119,11 @@ for (const it of inputs) {
 write(
   join(out, 'stubs/next-navigation.d.ts'),
   [
+    // null 이 섞인 타입 — pages 폴더가 함께 있는 프로젝트(FSD)의 Next.js 와 같게 (더 엄격한 쪽)
     "declare module 'next/navigation' {",
     '  export function useRouter(): { push(href: string): void; replace(href: string): void; back(): void; refresh(): void };',
-    '  export function usePathname(): string;',
-    '  export function useSearchParams(): URLSearchParams;',
+    '  export function usePathname(): string | null;',
+    '  export function useSearchParams(): URLSearchParams | null;',
     '}',
     '',
   ].join('\n'),

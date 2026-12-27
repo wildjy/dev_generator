@@ -93,7 +93,7 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
     const form = s.input();
     const kind = analyzeScreen(form.api).kind;
     if (kind === 'detail' || kind === 'none') continue;
-    const input = { ...defaultComponentInput(), ...componentFromApi(form.api, [form.api], form) };
+    const input = { ...defaultComponentInput(), ...componentFromApi(form.api, [form.api], form), openForm: false }; // 열기 버튼 · 화면 상태 방식도 계속 본다
     if (kind === 'list' && !input.withSearch) continue;
     inputs.push({ name: `2단계 │ ${s.name}`, input, stack: [form.api] });
   }
@@ -348,10 +348,11 @@ for (const it of inputs) {
 write(
   join(out, 'stubs/next-navigation.d.ts'),
   [
+    // null 이 섞인 타입 — pages 폴더가 함께 있는 프로젝트(FSD)의 Next.js 와 같게 (더 엄격한 쪽)
     "declare module 'next/navigation' {",
     '  export function useRouter(): { push(href: string): void; replace(href: string): void; back(): void; refresh(): void };',
-    '  export function usePathname(): string;',
-    '  export function useSearchParams(): URLSearchParams;',
+    '  export function usePathname(): string | null;',
+    '  export function useSearchParams(): URLSearchParams | null;',
     '}',
     '',
   ].join('\n'),
@@ -624,6 +625,21 @@ let checks = 0;
       }
   }
   has('파일 업로드 예시가 검사에 들어 있음', cases.some((x) => /입력 │ 상품 이미지 등록/.test(x.name)));
+  // 처음부터 열린 입력 화면 — 열기 버튼 · 저장 횟수 없이 onSuccess props, 끄면 예전 그대로
+  for (const c of cases.filter((x) => x.kind === 'form' && !x.input.input.source && x.level >= 2 && !/로그인|삭제/.test(x.name))) {
+    const v = c.files.find((f) => f.path.endsWith('.tsx')).code;
+    if (/^\w+ │ 2단계/.test(c.name)) continue;
+    has(`${c.name}: 처음부터 열림 · onSuccess`, /onSuccess\?: \(\) => void/.test(v) && !/입력 열기|savedCount/.test(v));
+  }
+  has('openForm 을 끄면 열기 버튼', cases.some((x) => x.kind === 'form' && x.input.input.openForm === false && x.level === 3 && x.files.some((f) => /입력 열기/.test(f.code) && /savedCount/.test(f.code))));
+  // 검색 조건이 있어도 처음부터 목록 — 꼭 넣어야 하는 조건이 있을 때만 안내
+  for (const c of cases.filter((x) => x.withSearch)) {
+    const { spec, a } = { spec: buildSpec(c.input.input.api, defaultApiSettings(), c.level), a: analyzeScreen(c.input.input.api) };
+    const own = [a.pageParam?.name, a.sizeParam?.name, c.input.input.tabs?.param, c.input.input.sort?.param];
+    const must = spec.bodyMode === 'exampleFields' || [...spec.pathParams, ...spec.queryParams, ...(spec.bodyMode === 'rows' ? spec.bodyRows : [])].some((r) => r.required && !own.includes(r.name));
+    const w = c.files.find((f) => /WithSearch\.tsx$/.test(f.path)).code;
+    has(`${c.name}: ${must ? '필수 조건 → 검색한 뒤 목록' : '검색 전에도 목록'}`, /조건을 넣고 검색하세요/.test(w) === must);
+  }
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
   has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
 }

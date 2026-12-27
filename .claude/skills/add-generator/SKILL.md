@@ -1,6 +1,6 @@
 ---
 name: add-generator
-description: dev-generator 프레임에 새 코드 생성기(메뉴의 "준비 중" 단계 — UI 컴포넌트, 페이지 조립, 목 데이터·테스트 등)를 추가하는 절차. Generator 플러그인 구현, registry · 메뉴 연결, 검증 추가, 문서화까지.
+description: dev-generator 프레임에 새 코드 생성기(메뉴의 "준비 중" 단계 — 목 데이터·테스트 등)를 추가하는 절차. Generator 플러그인 구현, registry · 메뉴 연결, 검증 추가, 문서화까지.
 ---
 
 # 새 생성기 추가

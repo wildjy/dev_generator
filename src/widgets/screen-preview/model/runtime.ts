@@ -17,7 +17,7 @@ import { type ApiInput, type ApiSettings, buildSpec, loadApiSettings } from '@/e
 import { generateApi, generateApiStack } from '@/features/api-codegen';
 import { createEnv, createRowEdits, type RowEditPlan, describeRules, filterRules, type GrowPlan, makeLoader, moduleOf, sharedUiExternals } from '@/features/api-test';
 import type { Level, OutputFile } from '@/shared/lib/generator';
-import { createNavigation, type PreviewNavigation } from './navigation';
+import { createNavigation, type NavigationOptions, type PreviewNavigation } from './navigation';
 
 /** 목 서버 시나리오 — 미리 보기 공통 (서버 검증 오류는 상태 · 폼 입력 폼만) */
 export type PreviewScenario = 'ok' | 'slow' | 'validation' | 'bulkFail' | '500' | 'network';
@@ -41,6 +41,8 @@ export interface RuntimeOptions {
   rowEdits?: Omit<RowEditPlan, 'spec'> & { api: ApiInput };
   /** 화면이 임시로 채운 조건 (사용자가 넣은 값이 아님) — 목 서버가 거르지 않는다 */
   autoValues?: string[];
+  /** 주소 — 페이지 조립은 여러 페이지를 오간다 */
+  navigation?: NavigationOptions;
   /** sharedUI 부품 경로 (생성 코드의 import) */
   sharedUiPath?: string;
   onChange: () => void;
@@ -67,7 +69,7 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
   // 2 · 3단계 코드(o.files)도 같은 폴더 구조로 만들어져 있다 (생성기가 같은 설정을 읽음)
   const apiSettings: ApiSettings = loadApiSettings();
   const apiFiles = o.apis.length === 1 ? generateApi(o.apis[0], apiSettings, o.level).files : generateApiStack(o.apis, apiSettings, o.level).files;
-  const nav = createNavigation();
+  const nav = createNavigation(o.navigation);
   const auto = new Set(o.autoValues ?? []);
   const filters = describeRules(filterRules(o.apis[0], buildSpec(o.apis[0], apiSettings, o.level)).filter((r) => !auto.has(r.name)));
   const env = createEnv({
@@ -80,7 +82,8 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     onChange: o.onChange,
     override: o.override,
     errorKeys: o.errorKeys,
-    listMock: o.list,
+    // 목록 흉내는 화면의 API(첫째)에만 — 함께 부르는 상세의 하위 목록을 늘리거나 자르지 않게
+    listMock: o.list && { ...o.list, only: o.apis[0] },
     pagedMock: o.list?.more,
     rowEdits: o.rowEdits ? createRowEdits({ ...o.rowEdits, spec: buildSpec(o.rowEdits.api, apiSettings, o.level) }) : undefined,
     searchMock: { ignore: [...auto] },

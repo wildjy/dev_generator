@@ -10,6 +10,11 @@ import {
   isPagingParam,
   isStat,
   argsFor,
+  type Call,
+  callOf,
+  requestRows,
+  screenProps,
+  selectField,
   buildSpec,
   defaultApiSettings,
   exampleFromShape,
@@ -87,9 +92,6 @@ interface Ctx {
   hook: string;
 }
 
-/** 이름으로 넘기는 요청 값 — 경로 · 쿼리 · 본문 행 */
-const requestRows = (s: Spec): ParamRow[] => [...s.pathParams, ...s.queryParams, ...(s.bodyMode === 'rows' ? s.bodyRows : [])];
-
 function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Level, variants: Variants, structure?: StructureId): Ctx {
   const api = input.api!;
   const spec = buildSpec(api, defaultApiSettings(), level);
@@ -115,7 +117,7 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
   const apiFile = pathOf(rule, 'api', { d })!;
   const fill = (p: string) => p.replace(/\{domain\}/g, d);
   const model = level >= 3 ? screenPathOf(rule, 'model', { f, d, name: `${camel}.${level >= 4 ? 'view' : 'display'}.ts` }) : null;
-  const sel = input.linkDetail && input.detail && a.kind === 'list' ? (a.fields.find((x) => x.key === input.detail!.field && x.path.length === 1) ?? null) : null;
+  const sel = selectField(input, a);
   const rows = requestRows(spec);
   const control = (plan: ControlPlan | null | undefined, what: string): Control | null => {
     if (!plan || a.kind !== 'list') return null;
@@ -166,77 +168,6 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
 }
 
 /* ───────────────────────── 인자 · props ───────────────────────── */
-
-interface Call {
-  /** props 줄 (이름 · 타입 · 선택) */
-  props: { name: string; type: string; optional: boolean; doc?: string }[];
-  /** 훅 · 함수에 넘길 식 */
-  args: string[];
-  /** 페이지 번호 상태가 필요 */
-  page: boolean;
-  /** L1 enabled 조건 (조회 조건 인자) */
-  gate: string;
-}
-
-const conv = (p: ParamRow | undefined, expr: string) => (p?.type === 'string' ? `String(${expr})` : expr);
-
-/** 훅(L2+) · API 함수(L1) 인자 — 페이지 · 크기는 화면이 정하고, 나머지는 props 로 받는다 */
-function callOf(c: Ctx): Call {
-  const s = c.spec;
-  const a = c.a;
-  // 더 보기 훅은 페이지 · 커서를 스스로 정하므로 인자에서 뺀다
-  const pageName = c.more ? undefined : a.pageParam?.name;
-  const sizeName = a.sizeParam?.name;
-  const taken = c.more ? s.infinite!.param.name : undefined;
-  const callee = c.level === 1 ? s.fnName : c.hook;
-  const gateArg = s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : [];
-  const out: Call = { props: [], args: [], page: !!pageName, gate: '' };
-  const sub = (name: string) => (name === pageName ? conv(a.pageParam, 'page') : name === sizeName ? conv(a.sizeParam, 'PAGE_SIZE') : undefined);
-  if (c.level === 1) {
-    positionalArgs(s).forEach((arg, i) => {
-      const x = sub(arg.name);
-      if (x) out.args.push(x);
-      else {
-        out.props.push({ name: arg.name, type: `Parameters<typeof ${callee}>[${i}]`, optional: arg.optional, doc: arg.desc });
-        out.args.push(arg.name);
-      }
-    });
-    if (s.enabledBy) {
-      out.props.push({ name: s.enabledBy, type: 'string', optional: false, doc: '조회 조건 (비어 있으면 요청하지 않는다)' });
-      out.gate = s.enabledBy;
-    }
-    return out;
-  }
-  if (c.level <= 3) {
-    positionalArgs(s, gateArg).filter((arg) => arg.name !== taken).forEach((arg, i) => {
-      const x = sub(arg.name);
-      if (x) out.args.push(x);
-      else {
-        out.props.push({ name: arg.name, type: `Parameters<typeof ${callee}>[${i}]`, optional: arg.optional, doc: arg.desc });
-        out.args.push(arg.name);
-      }
-    });
-    return out;
-  }
-  // L4+: Params 객체 하나 (+ enabled 조건)
-  // 더 보기 훅의 Params 에는 페이지 · 커서가 없고, 그것뿐이면 인자도 없다
-  const noParams = c.more && s.pathParams.length + s.queryParams.length <= 1;
-  argsFor(s, gateArg).filter((arg) => !(noParams && arg.name === 'params')).forEach((arg, i) => {
-    if (arg.name === 'params' && (pageName || sizeName)) {
-      const omit = [pageName, sizeName].filter((x): x is string => !!x);
-      const rest = requestRows(s).filter((r) => !omit.includes(r.name) && r.name !== taken);
-      const fill = omit.map((nm) => (sub(nm) === nm ? nm : `${nm}: ${sub(nm)}`)).join(', ');
-      if (rest.length) {
-        out.props.push({ name: 'params', type: `Omit<NonNullable<Parameters<typeof ${callee}>[${i}]>, ${omit.map(quote).join(' | ')}>`, optional: false, doc: '조회 조건 (페이지는 화면이 정한다)' });
-        out.args.push(`{ ...params, ${fill} }`);
-      } else out.args.push(`{ ${fill} }`);
-      return;
-    }
-    out.props.push({ name: arg.name, type: `Parameters<typeof ${callee}>[${i}]`, optional: arg.optional && !c.more, doc: arg.desc });
-    out.args.push(arg.name);
-  });
-  return out;
-}
 
 /** 목록을 그리는 컴포넌트 이름 — 위에 탭 · 정렬이 있으면 안쪽 컴포넌트({이름}Result)로 나눈다 (불러오는 중 · 오류에도 탭이 남게) */
 const innerOf = (c: Ctx) => (c.tabs || c.sort ? { comp: `${c.n.comp}Result`, props: `${c.n.comp}ResultProps`, exp: '' } : { comp: c.n.comp, props: c.n.props, exp: 'export ' });
@@ -552,13 +483,6 @@ function pageState(c: Ctx, call: Call): string[] {
   ];
 }
 
-/** 화면 밖에서 받는 조회 조건 — 탭 · 정렬로 고르는 값은 뺀다. L4+ 는 params 안에서 빠지고, 남는 값이 없으면 params 도 없다 */
-function publicProps(c: Ctx, call: Call): Call['props'] {
-  const own = ownNames(c);
-  if (c.level <= 3) return call.props.filter((p) => !own.includes(p.name));
-  const hidden = [...own, c.a.sizeParam?.name, c.more ? c.spec.infinite!.param.name : c.a.pageParam?.name];
-  return call.props.filter((p) => p.name !== 'params' || !own.length || requestRows(c.spec).some((r) => !hidden.includes(r.name)));
-}
 const ownNames = (c: Ctx) => [c.tabs, c.sort].flatMap((x) => (x ? [x.row.name] : []));
 
 /** 탭 · 정렬을 가진 바깥 컴포넌트 (없으면 빈 배열) — 고른 값을 안쪽 목록의 조회 조건으로 넘긴다 */
@@ -567,7 +491,7 @@ function controlsShell(c: Ctx, call: Call, k: Kit, doc: string[]): string[] {
   const inner = innerOf(c);
   const L4 = c.level >= 4;
   const own = ownNames(c);
-  const pub = publicProps(c, call);
+  const pub = screenProps(c, ownNames(c), call);
   const hasProps = pub.length > 0 || !!c.select;
   const hasParams = pub.some((p) => p.name === 'params');
   const lit = (row: ParamRow, v: string) => (row.type.startsWith('number') ? String(Number(v)) : quote(v));
@@ -711,7 +635,7 @@ function listL1(c: Ctx): OutputFile[] {
           '  ))}',
           '</ul>',
         ];
-  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? '표' : '카드'}${controlDoc(c)})`, usageOf(c, [...publicProps(c, call), ...extra]));
+  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? '표' : '카드'}${controlDoc(c)})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
   const bulkLines = bulkDecl(c, k, 'Row');
   const qk = [quote(s.fnName), ...call.args.map((x) => x)].join(', ');
@@ -904,7 +828,7 @@ function listL2(c: Ctx): OutputFile[] {
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
   const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : [])];
-  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page ? ' · 페이지 번호' : ''}${c.more ? ' · 더 보기' : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...publicProps(c, call), ...extra]));
+  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page ? ' · 페이지 번호' : ''}${c.more ? ' · 더 보기' : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
   const bulkLines = bulkDecl(c, k, Row);
   const sortBlock = colSort
@@ -1226,11 +1150,11 @@ function searchScreen(c: Ctx, structure?: StructureId): OutputFile {
   const s = c.spec;
   const g = s.enabledBy;
   const gateArg = g ? [{ name: g, type: 'string', optional: false }] : [];
-  const props = new Set(publicProps(c, call).map((p) => p.name));
+  const props = new Set(screenProps(c, ownNames(c), call).map((p) => p.name));
   const own = ownNames(c);
-  // 탭 · 정렬이 있으면 처음부터 목록을 보인다 — 꼭 넣어야 하는 조건이 있으면 검색한 뒤에
+  // 처음부터 조건 없이 조회한다 — 꼭 넣어야 하는 조건이 있으면 검색한 뒤에
   const hiddenNames = [...own, c.a.pageParam?.name, c.a.sizeParam?.name];
-  const always = own.length > 0 && s.bodyMode !== 'exampleFields' && !requestRows(s).some((r) => r.required && !hiddenNames.includes(r.name));
+  const always = s.bodyMode !== 'exampleFields' && !requestRows(s).some((r) => r.required && !hiddenNames.includes(r.name));
   const onSelect = c.select ? ' onSelect={onSelect}' : '';
   // 화면이 정하는 값 — 목록이 쓰는 페이지 · 크기, 그 밖의 페이지 · 크기 · 정렬 · 커서 이름 (값은 2단계 기본값 그대로)
   const skip = (c.input.form?.fields ?? []).map((f) => f.name.trim()).filter((nm) => nm === c.a.pageParam?.name || nm === c.a.sizeParam?.name || own.includes(nm) || isPagingParam(nm));
@@ -1350,7 +1274,7 @@ export function previewProps(input: ComponentInput, settings: ComponentSettings,
     return row?.type === 'number' ? 1 : row?.type === 'boolean' ? false : 'test';
   };
   const out: Record<string, unknown> = {};
-  for (const p of publicProps(c, callOf(c))) {
+  for (const p of screenProps(c, ownNames(c), callOf(c))) {
     if (p.name === g) out[p.name] = 'test';
     else if (p.name === 'params') {
       const own = new Set([c.a.pageParam?.name, c.a.sizeParam?.name, ...ownNames(c), c.more ? c.spec.infinite!.param.name : undefined]);
@@ -1362,9 +1286,3 @@ export function previewProps(input: ComponentInput, settings: ComponentSettings,
   }
   return out;
 }
-
-/** 미리 보기로 그릴 컴포넌트 — 검색 조건이 있으면 {목록}WithSearch, 아니면 이름 그대로 */
-export const previewComponent = (input: ComponentInput) => {
-  const name = pascalCase(input.name) || 'Screen';
-  return input.api && analyzeScreen(input.api).kind === 'list' && input.withSearch && input.form ? `${name}WithSearch` : name;
-};

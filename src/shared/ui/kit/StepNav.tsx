@@ -11,7 +11,7 @@ import { buttonScaleVariants, ToolLink } from './buttons';
 
 /** 단계 줄의 한 칸 — 지금 화면은 파란 바탕 */
 export const stepLinkVariants = cva(
-  'w-auto h-8 min-w-0 grow-0 shrink-0 gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-md leading-none no-underline sm:h-8 sm:text-xs md:h-8 md:w-auto md:min-w-0 md:px-3 md:text-sm lg:text-sm',
+  'w-auto h-8 min-w-0 grow-0 shrink-0 gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-md leading-none no-underline sm:h-8 sm:text-xs md:h-8 md:w-auto md:min-w-0 md:gap-1.5 md:px-3 md:text-sm lg:text-sm',
   {
     variants: {
       active: {
@@ -34,7 +34,7 @@ interface StepProps {
 const carry = (to: WorkStep, apiKey?: string | null) => apiKey && save(to.pickKey, apiKey);
 
 /**
- * 단계 줄 — 1 API 연동 › API 테스트 › 2 상태 · 폼 › 3 UI 컴포넌트. 네 화면 모두 툴바 맨 위 같은 자리 (PageToolbar 의 nav).
+ * 단계 줄 — 1 API 연동 › API 테스트 › 2 상태 · 폼 › 3 UI 컴포넌트 › 4 페이지 조립. 다섯 화면 모두 툴바 맨 위 같은 자리 (PageToolbar 의 nav). 모바일은 화살표를 빼 360px 에서도 한 줄에 들어간다.
  * 지금 API 를 들고 간다. 받는 화면이 다른 API 를 하던 중이면 그 입력은 API 별로 보관된다 (shared/lib/drafts).
  */
 export function StepNav({ current, apiKey }: StepProps) {
@@ -44,7 +44,7 @@ export function StepNav({ current, apiKey }: StepProps) {
         const on = s.id === current;
         return (
           <Fragment key={s.id}>
-            {i > 0 && <Icon name="right" size="xs" addClass="shrink-0 text-gray-400" />}
+            {i > 0 && <Icon name="right" size="xs" addClass="hidden shrink-0 text-gray-400 md:block" />}
             <ButtonLink
               tag="a"
               mode="text"

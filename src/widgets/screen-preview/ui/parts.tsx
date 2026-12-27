@@ -1,6 +1,8 @@
 /** 미리 보기 공통 부품 — 오류 경계 · 요청 기록 (상태 · 폼 · UI 컴포넌트 미리 보기) */
-import { Component, type ReactNode } from 'react';
-import { cn, Notice, Toggle } from '@/shared/ui';
+import { Component, type ReactNode, useState } from 'react';
+import { DEFAULT_SIZE, MAX_ROWS } from '@/features/api-test';
+import { ChipGroup, cn, Input, Notice, Toggle, ToolButton } from '@/shared/ui';
+import type { PreviewNavigation } from '../model/navigation';
 import type { Runtime } from '../model/runtime';
 
 /** 목 서버가 검색 조건을 어떤 필드로 거르는지 — 거를 수 없는 조건도 알린다 */
@@ -72,4 +74,68 @@ export function ExchangeList({ exchanges, empty }: { exchanges: Runtime['exchang
       )}
     </div>
   );
+}
+
+/** 주소 막대 — 미리 보기 안의 주소를 보고 · 바꾸고 · 뒤로. "처음부터" 로 새로 만들면 key 를 바꿔 준다 */
+export function AddressBar({ nav, url }: { nav: PreviewNavigation; url: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const go = () => {
+    if (draft === null) return;
+    nav.go(draft);
+    setDraft(null);
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <span className="shrink-0 text-2xs text-gray-500">주소</span>
+      <Input mono value={draft ?? url} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} aria-label="미리 보기 주소" />
+      <ToolButton addClass="shrink-0 whitespace-nowrap" onClick={go} disabled={draft === null}>
+        이동
+      </ToolButton>
+      <ToolButton
+        addClass="shrink-0 whitespace-nowrap"
+        onClick={() => {
+          setDraft(null);
+          nav.back();
+        }}
+        disabled={!nav.canBack()}
+      >
+        ← 뒤로
+      </ToolButton>
+    </div>
+  );
+}
+
+/** 목 서버의 목록 데이터 개수 — 미리 보기에만 쓰고 생성 코드 · 응답 예시는 바꾸지 않는다 */
+const ROW_CHOICES = [
+  { value: 'example', label: '예시 그대로' },
+  { value: '0', label: '0개' },
+  { value: '30', label: '30개' },
+  { value: '100', label: '100개' },
+  { value: 'custom', label: '직접 입력' },
+];
+
+/** 데이터 개수 고르기 상태 — on 이 false(늘릴 본보기 행이 없음)면 늘 예시 그대로 */
+export function useRowCount(on: boolean) {
+  const [choice, setChoice] = useState('example');
+  const [custom, setCustom] = useState('50');
+  const rows = !on || choice === 'example' ? null : Math.min(MAX_ROWS, Number(choice === 'custom' ? custom : choice));
+  return { rows, choice, setChoice, custom, setCustom };
+}
+
+export function RowCountPicker({ choice, setChoice, custom, setCustom }: ReturnType<typeof useRowCount>) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span className="w-16 shrink-0 text-2xs text-gray-500">데이터 개수</span>
+      <ChipGroup options={ROW_CHOICES} value={choice} onChange={setChoice} />
+      {choice === 'custom' && (
+        <div className="w-24">
+          <Input mono inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, '') && String(Math.min(MAX_ROWS, Number(e.target.value.replace(/\D/g, '')))))} aria-label={`데이터 개수 (최대 ${MAX_ROWS})`} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function RowCountNote({ rows }: { rows: number | null }) {
+  return rows === null ? null : <li>※ 데이터 개수: 응답 예시의 행을 돌려써 {rows.toLocaleString()}개로 만든 것입니다 (최대 {MAX_ROWS.toLocaleString()}개). 미리 보기에만 쓰고 생성 코드 · 응답 예시는 바뀌지 않습니다. 요청에 페이지 크기가 없으면 {DEFAULT_SIZE}개씩 나눕니다.</li>;
 }

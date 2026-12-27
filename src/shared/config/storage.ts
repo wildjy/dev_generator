@@ -29,6 +29,9 @@ export const STATE_FORM_MENU_ID = 'state';
 /** "UI 컴포넌트" 생성기 id · 메뉴 id */
 export const COMPONENT_ID = 'component';
 
+/** "페이지 조립" 생성기 id · 메뉴 id */
+export const PAGE_ID = 'page';
+
 export const STORAGE_KEY = {
   theme: 'theme',
   /** 프레임 공통 설정 — 모든 단계가 같이 따른다 (shared/lib/project) */
@@ -60,6 +63,10 @@ export const STORAGE_KEY = {
   component: {
     /** 단계 이동(StepNav · 다음 단계 버튼)이 넘긴 API 키(apiItemKey) — UI 컴포넌트가 열리며 그 API 를 가져오고 지운다 */
     pick: 'component:pick',
+  },
+  page: {
+    /** 단계 이동이 넘긴 API 키 — 페이지 조립이 열리며 그 API 의 화면을 고른다 */
+    pick: 'page:pick',
   },
   swagger: {
     profiles: 'swagger:profiles',

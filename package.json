@@ -12,6 +12,7 @@
     "verify": "node scripts/verify-all.mjs",
     "verify:form": "node scripts/verify-form.mjs",
     "verify:component": "node scripts/verify-component.mjs",
+    "verify:page": "node scripts/verify-page.mjs",
     "verify:guide": "node scripts/verify-guide.mjs",
     "check:fsd": "node scripts/check-fsd.mjs",
     "pregate": "npm run build",

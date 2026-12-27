@@ -1,4 +1,4 @@
-import { API_QUERY_ID, COMPONENT_ID, STATE_FORM_MENU_ID, STORAGE_KEY } from './storage';
+import { API_QUERY_ID, COMPONENT_ID, PAGE_ID, STATE_FORM_MENU_ID, STORAGE_KEY } from './storage';
 
 /** 작업 순서 한 칸 — id 는 메뉴 id (menuHref) */
 export interface WorkStep {
@@ -18,4 +18,5 @@ export const WORK_STEPS: WorkStep[] = [
   { id: 'api-test', label: 'API 테스트', short: '테스트', pickKey: STORAGE_KEY.tester.selected },
   { id: STATE_FORM_MENU_ID, no: 2, label: '상태 · 폼', short: '폼', pickKey: STORAGE_KEY.form.pick },
   { id: COMPONENT_ID, no: 3, label: 'UI 컴포넌트', short: 'UI', pickKey: STORAGE_KEY.component.pick },
+  { id: PAGE_ID, no: 4, label: '페이지 조립', short: '페이지', pickKey: STORAGE_KEY.page.pick },
 ];

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, FLAVORS, type FormInput, isStat, loadApiStack, mergeColumns, mergeFormApi, STORES, TONES, type Tone } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, isStat, loadApiStack, mergeColumns, mergeFormApi, savedForm, savedVariants, TONES, type Tone } from '@/entities/api';
 import { COMPONENT_ID, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
-import type { Variants } from '@/shared/lib/generator';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { readDraft, stashDraft } from '@/shared/lib/drafts';
 import { stripOrigin } from '@/shared/lib/url';
@@ -30,18 +29,6 @@ function freshen(first: ComponentInput, list: ApiInput[]): ComponentInput {
   return followSaved(next);
 }
 
-/** 2단계 상태 · 폼에 저장된 입력 · 출력 방식 (입력 · 검색 화면의 바탕) */
-const savedForm = (api: ApiInput): FormInput | null => {
-  const cur = loadRaw<FormInput | null>(workspaceKeys(STATE_FORM_ID).input, null);
-  // 2단계가 지금 다른 API 를 하고 있으면 이 API 로 보관해 둔 입력
-  return cur?.api && apiItemKey(cur.api) === apiItemKey(api) ? cur : (readDraft<FormInput>(workspaceKeys(STATE_FORM_ID).drafts, apiItemKey(api)) ?? cur);
-};
-function savedVariants(): Pick<ComponentInput, 'flavor' | 'store'> | null {
-  const x = loadRaw<Variants>(workspaceKeys(STATE_FORM_ID).variants, {});
-  const flavor = FLAVORS.find((o) => o.value === x.flavor)?.value;
-  const store = STORES.find((o) => o.value === x.store)?.value;
-  return flavor && store ? { flavor, store } : null;
-}
 /** 입력칸이 2단계 저장 입력에서 왔는지 */
 const fromSaved = (v: ComponentInput) => {
   const s = v.form?.api ? savedForm(v.form.api) : null;

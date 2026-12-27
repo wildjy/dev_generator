@@ -2,12 +2,12 @@
 
 ## 페이지 생성 단계 (메뉴의 "준비 중")
 
-2단계 상태 · 폼은 완성 (→ [form-generator.md](form-generator.md)). 3단계 UI 컴포넌트는 3-A 목록 · 상세, 3-B 입력 화면 · 목록 위 검색 조건까지 (→ [component-generator.md](component-generator.md)).
+2단계 상태 · 폼은 완성 (→ [form-generator.md](form-generator.md)). 3단계 UI 컴포넌트는 3-A 목록 · 상세, 3-B 입력 화면 · 목록 위 검색 조건까지 (→ [component-generator.md](component-generator.md)). 4단계 페이지 조립은 목록 · 상세 · 등록까지 (→ [page-generator.md](page-generator.md)).
 
 | 단계 | 내용 | 메모 |
 |---|---|---|
 | 3 UI 컴포넌트 | 목록 · 상세 · 입력 화면 (sharedUI 조합) | **3-A 목록 · 상세 · 3-B 입력 · 검색 · 3-C 미리 보기 · L5 경계값 점검 완료**. 남은 정리: 같은 도메인 표시 규칙 합치기 |
-| 4 페이지 조립 | 라우트 · 레이아웃 · 로딩 / 에러 / 빈 화면 | 1단계 훅 + 3단계 컴포넌트 |
+| 4 페이지 조립 | 목록 · 상세 · 등록을 주소에 놓고 잇기 | **완료**. 남은 것(4-C): 수정 페이지 · 삭제, 같은 도메인 표시 규칙 합치기 |
 | 5 목 데이터 · 테스트 | 목 API 응답, 테스트 코드 | Swagger 예시 · `exampleFromShape` 재사용 가능 |
 
 새 단계는 `add-generator` 스킬 절차로 만든다. 각 단계는 `features/<이름>` 슬라이스가 되고, FSD 규칙상 feature 끼리는 가져올 수 없으므로 1단계 결과는 `entities/api`(`ApiInput` · `Spec` · 타입 모델)를 함께 쓰거나 localStorage(`api-query:stack`)로 이어받는다. 단계 사이에서 공유할 모델이 생기면 `entities` 에 새 슬라이스를 둔다.
@@ -25,6 +25,7 @@
 - 무한 스크롤은 GET · 쿼리 파라미터 페이지/커서만 (헤더 커서 · 이전 페이지 `getPreviousPageParam` 없음).
 - 캐시 직접 갱신 대상은 하나 (목록 캐시 안의 항목 수정 · 추가 · 삭제는 무효화로만). 낙관적 병합은 얕은 병합.
 - API 테스트 입력 기본값은 1 / `test` — Swagger 예시값을 쓰면 더 편해진다.
+- 2단계는 폼마다 `app/store.ts` 를 따로 만든다 — createSlice 폼이 둘 이상이면 사용자가 합친다. 경로 파라미터 이름이 `params` 면 1단계 L4+ 코드가 타입 오류.
 - 상태 · 폼: 객체 배열 · 두 단계 이상 중첩 본문은 입력칸 없이 예시 값 그대로 보냄(경고). `enabledBy` 가 있는 조회 API · 배열 본문 API 는 폼을 만들지 않음. 화면 예시는 최소 마크업(Tailwind) — sharedUI 입력 화면은 3단계 UI 컴포넌트. 검색 폼의 선택 boolean 은 꺼도 `false` 로 보냄. 실행 검사는 L2~5 모델 · createSlice · zustand 만(L1 · context · 훅은 타입 검사만, 화면은 미리 보기로 브라우저에서 확인). 미리 보기는 목 서버만 (실제 서버 호출 없음).
 
 ## 아이디어

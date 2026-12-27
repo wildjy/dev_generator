@@ -38,6 +38,7 @@ function sliceInfo(rule: StructureRule, path: string): { dir: string; index: boo
     [rule.slice, !!rule.paths.index],
     [rule.formSlice, !!rule.form.index],
     [rule.screenSlice, !!rule.screen.index],
+    [rule.pageSlice, !!rule.page.index],
   ];
   for (const [tpl, index] of pairs) {
     const dir = tpl ? slicePattern(tpl).exec(path)?.[1] : undefined;
@@ -61,9 +62,9 @@ export function importSpec(rule: StructureRule, from: string, to: string): strin
   return directSpec(from, to);
 }
 
-/** 공개 API 를 거치지 않고 그 파일을 바로 가리키는 import 경로 (같은 폴더 · src/ 밖은 상대경로, 그 밖은 '@/…') */
+/** 공개 API 를 거치지 않고 그 파일을 바로 가리키는 import 경로 (같은 폴더 · src/ 밖을 가져올 때는 상대경로, 그 밖은 '@/…' — FSD 의 루트 app/ 에서 src/ 도) */
 export function directSpec(from: string, to: string): string {
-  if (dirOf(from) === dirOf(to) || !to.startsWith('src/') || !from.startsWith('src/')) return relativeSpec(from, to);
+  if (dirOf(from) === dirOf(to) || !to.startsWith('src/')) return relativeSpec(from, to);
   return `@/${noExt(to).replace(/^src\//, '')}`;
 }
 
