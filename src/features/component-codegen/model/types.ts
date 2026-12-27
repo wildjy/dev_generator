@@ -35,6 +35,8 @@ export interface ComponentInput {
   tabs?: ControlPlan | null;
   /** 정렬 선택 상자 — 서버에 정렬 값을 보낸다 */
   sort?: ControlPlan | null;
+  /** 행을 체크해 한꺼번에 처리할 변경 API (함께 쌓인 것 중에서). 없으면 체크박스 없음 */
+  bulk?: ApiInput | null;
   /** 페이지 번호 대신 "더 보기" (1단계 무한 스크롤 훅, L2+) */
   more?: boolean;
   /** 2단계 출력 방식 — 같은 값으로 만든 2단계 폼 훅 · 화면 상태 훅을 가져온다 */

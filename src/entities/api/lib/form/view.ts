@@ -36,13 +36,13 @@ const TEXTAREA = 'rounded border border-gray-300 px-3 py-2';
 const TITLE = 'text-sm font-semibold';
 
 /** 화면 부품 — Tailwind(2단계 화면 예시) / sharedUI(3단계 입력 · 검색 화면). used = 쓴 sharedUI 부품 (import 를 만든다) */
-interface Ui {
+export interface Ui {
   kit: UsageFlavor;
   used: Set<string>;
 }
 
 /** 버튼 — primary = 제출 (sharedUI Button 은 type="submit" 만 제출 버튼으로 그린다) */
-function button(ui: Ui, label: string, o: { submit?: boolean; onClick?: string; disabled?: string; primary?: boolean }): string[] {
+export function button(ui: Ui, label: string, o: { submit?: boolean; onClick?: string; disabled?: string; primary?: boolean }): string[] {
   if (ui.kit === 'sharedui') {
     ui.used.add('Button');
     const props = [o.submit ? 'type="submit"' : '', 'size="sm"', `mode="${o.primary ? 'primary' : 'tertiary'}"`, o.onClick ? `onClick={${o.onClick}}` : '', o.disabled ? `disabled={${o.disabled}}` : '']
@@ -239,40 +239,53 @@ function withProps(c: Ctx, gp: ReturnType<typeof gateProps>, extra: NonNullable<
   };
 }
 
+/**
+ * 확인 창 (공통) — 화면의 close(닫기) · isPending(보내는 중)을 쓴다. text = 묻는 글(JSX), error = 창 안에 보일 오류 줄, run = 확인을 눌렀을 때.
+ * 입력 화면의 삭제 버튼과 목록의 일괄 처리가 같이 쓴다
+ */
+export function confirmPopup(ui: Ui, o: { title: string; text: string; error?: string; label: string; run: string }): string[] {
+  const body = [
+    `<h2 className="text-lg font-semibold">${jsxText(o.title)}</h2>`,
+    `<p className="mt-2 break-all text-sm text-gray-700">${o.text}</p>`,
+    ...(o.error ? [o.error] : []),
+    `<div className="mt-5 flex justify-end gap-2">`,
+    // 첫 버튼(취소)에 초점이 간다 — Enter 를 잘못 눌러도 지워지지 않게
+    ...ind([...button(ui, '취소', { onClick: 'close' }), ...button(ui, `{isPending ? '처리 중…' : '${o.label}'}`, { onClick: o.run, primary: true, disabled: 'isPending' })], 2),
+    `</div>`,
+  ];
+  return ui.kit === 'sharedui'
+  ? (ui.used.add('LayerPopup'), [`<LayerPopup isOpen OpenEvent={close} close={false} role="alertdialog" aria-modal="true" aria-label=${attr(o.title)} addClass="w-[90vw] md:w-[400px] md:px-6 md:py-6 md:pt-6">`, ...ind(body, 2), `</LayerPopup>`])
+  : [
+      `<dialog`,
+      `  ref={(el) => {`,
+      `    if (el && !el.open) el.showModal();`,
+      `  }}`,
+      `  role="alertdialog"`,
+      `  aria-label=${attr(o.title)}`,
+      `  // Esc — 보내는 중에는 닫지 않는다`,
+      `  onCancel={(e) => {`,
+      `    e.preventDefault();`,
+      `    close();`,
+      `  }}`,
+      `  className="m-auto w-[90vw] rounded-lg bg-white p-6 text-gray-900 backdrop:bg-black/60 md:w-[400px]"`,
+      `>`,
+      ...ind(body, 2),
+      `</dialog>`,
+    ];
+}
+
 /** 버튼 → 확인 창 → 보내기. 오류는 창 안에 보이고, 보내는 중에는 닫히지 않는다 */
 function confirmView(c: Ctx, ui: Ui, o: { inner: string; exp: string; sig: string; label: string }): string[] {
   const { label } = o;
   const title = shortDesc(c) || label;
   const which = c.ids.map((i) => `${jsxText(i.label)} {${i.key}}`).join(' · ');
-  const body = [
-    `<h2 className="text-lg font-semibold">${jsxText(title)}</h2>`,
-    `<p className="mt-2 break-all text-sm text-gray-700">${which ? `${which} — ` : ''}${c.spec.method === 'DELETE' ? '삭제할까요?' : '진행할까요?'}</p>`,
-    `{error && <p role="alert" className="mt-2 text-sm text-red-600">{error.message}</p>}`,
-    `<div className="mt-5 flex justify-end gap-2">`,
-    // 첫 버튼(취소)에 초점이 간다 — Enter 를 잘못 눌러도 지워지지 않게
-    ...ind([...button(ui, '취소', { onClick: 'close' }), ...button(ui, `{isPending ? '처리 중…' : '${label}'}`, { onClick: '() => submit()', primary: true, disabled: 'isPending' })], 2),
-    `</div>`,
-  ];
-  const popup =
-    ui.kit === 'sharedui'
-      ? (ui.used.add('LayerPopup'), [`<LayerPopup isOpen OpenEvent={close} close={false} role="alertdialog" aria-modal="true" aria-label=${attr(title)} addClass="w-[90vw] md:w-[400px] md:px-6 md:py-6 md:pt-6">`, ...ind(body, 2), `</LayerPopup>`])
-      : [
-          `<dialog`,
-          `  ref={(el) => {`,
-          `    if (el && !el.open) el.showModal();`,
-          `  }}`,
-          `  role="alertdialog"`,
-          `  aria-label=${attr(title)}`,
-          `  // Esc — 보내는 중에는 닫지 않는다`,
-          `  onCancel={(e) => {`,
-          `    e.preventDefault();`,
-          `    close();`,
-          `  }}`,
-          `  className="m-auto w-[90vw] rounded-lg bg-white p-6 text-gray-900 backdrop:bg-black/60 md:w-[400px]"`,
-          `>`,
-          ...ind(body, 2),
-          `</dialog>`,
-        ];
+  const popup = confirmPopup(ui, {
+    title,
+    text: `${which ? `${which} — ` : ''}${c.spec.method === 'DELETE' ? '삭제할까요?' : '진행할까요?'}`,
+    error: `{error && <p role="alert" className="mt-2 text-sm text-red-600">{error.message}</p>}`,
+    label,
+    run: '() => submit()',
+  });
   return [
     `/** ${c.input.description || label} — ${label} 버튼 → 확인 창 → 보내기 */`,
     `${o.exp}function ${o.inner}(${o.sig}) {`,

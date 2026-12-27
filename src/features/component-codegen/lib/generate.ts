@@ -6,6 +6,7 @@
  */
 import {
   analyzeScreen,
+  bulkActions,
   isPagingParam,
   argsFor,
   buildSpec,
@@ -37,6 +38,7 @@ import { loadStructure } from '@/shared/lib/project';
 import type { ComponentInput, ComponentSettings, ControlPlan } from '../model/types';
 import type { KitKind, ShapeKind } from '../model/constants';
 import { formScreen } from './formScreen';
+import { type Bulk, bulkBar, bulkImport, makeBulk } from './bulkBar';
 import { accessExpr, newUses, optionKey, plainExpr, quote, richExpr, ruleNames, typePath, type Uses, viewField, type ViewField } from './cells';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n' });
@@ -76,6 +78,8 @@ interface Ctx {
   select: FieldAccess | null;
   tabs: Control | null;
   sort: Control | null;
+  /** 체크박스 · 일괄 처리 */
+  bulk: Bulk | null;
   /** 더 보기 (1단계 무한 스크롤 훅) */
   more: boolean;
   /** 1단계 조회 훅 이름 (더 보기면 무한 스크롤 훅) */
@@ -120,7 +124,9 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
   };
   // 무한 스크롤 훅은 L2 부터 있다 — L1 은 일반 조회로
   const more = !!input.more && a.kind === 'list' && !!spec.infinite && level >= 2;
+  const action = input.bulk && a.kind === 'list' ? bulkActions(api, [input.bulk])[0] : undefined;
   return {
+    bulk: action ? makeBulk(action, settings, level, rule.id) : null,
     tabs: control(input.tabs, '탭'),
     sort: control(input.sort, '정렬'),
     more,
@@ -602,6 +608,61 @@ function controlsShell(c: Ctx, call: Call, k: Kit, doc: string[]): string[] {
   ];
 }
 
+/* 체크박스 · 일괄 처리 — 고른 값은 목록이 갖고, 요청 · 확인 창은 BulkBar (bulkBar.ts) */
+const idOf = (c: Ctx) => prop('row', c.a.idKey!);
+const idField = (c: Ctx) => c.a.fields.find((f) => f.key === c.a.idKey)!;
+const bulkDecl = (c: Ctx, k: Kit, Row: string) => (c.bulk ? bulkBar(c.bulk, k, typePath(Row, idField(c), true), c.input.columns) : []);
+const bulkState = (c: Ctx) => (c.bulk ? ['  const [selected, setSelected] = useState<Id[]>([]);'] : []);
+/** 화면에 있는 행만 고른 것으로 친다 — 다른 페이지 · 지난 조건에서 체크한 행이 보이지 않는 채로 처리되지 않게 */
+const bulkPicked = (c: Ctx, call: Call) => {
+  if (!c.bulk) return [];
+  const id = idOf(c);
+  return [
+    `  const ids = rows.${idField(c).nullable ? `flatMap((row) => (${id} == null ? [] : [${id}]))` : `map((row) => ${id})`};`,
+    '  // 화면에 있는 행만 (다른 페이지에서 체크한 행이 보이지 않는 채로 처리되지 않게)',
+    '  const picked = ids.filter((id) => selected.includes(id));',
+    '  const toggle = (id: Id, on: boolean) => setSelected(on ? [...picked, id] : picked.filter((x) => x !== id));',
+    ...(call.page ? ['  // 마지막 페이지를 모두 지웠으면 남은 마지막 페이지로', `  if (${shownPage(c)} > totalPages) ${goPage(c)('totalPages')};`] : []),
+  ];
+};
+const checkAll = (c: Ctx, k: Kit, text?: string) => k.rowCheck({ aria: '"모두 선택"', checked: 'ids.length > 0 && picked.length === ids.length', onChange: '(e) => setSelected(e.target.checked ? ids : [])', text });
+const checkRow = (c: Ctx, k: Kit) => {
+  const id = idOf(c);
+  const maybe = idField(c).nullable;
+  return k.rowCheck({
+    aria: `\`\${${id}} 선택\``,
+    checked: `${maybe ? `${id} != null && ` : ''}picked.includes(${id})`,
+    onChange: maybe ? `(e) => { if (${id} != null) toggle(${id}, e.target.checked); }` : `(e) => toggle(${id}, e.target.checked)`,
+    disabled: maybe ? `${id} == null` : undefined,
+  });
+};
+/** 체크 칸을 눌러도 행 누르기(상세)로 가지 않게 */
+const STOP = (c: Ctx) => (c.select ? ' onClick={(e) => e.stopPropagation()}' : '');
+const checkTh = (c: Ctx, k: Kit) => (c.bulk ? ['<th scope="col" className="w-10 px-3 py-2">', ...ind(checkAll(c, k), 2), '</th>'] : []);
+const checkTd = (c: Ctx, k: Kit) => (c.bulk ? [`<td className="w-10 px-3 py-2"${STOP(c)}>`, ...ind(checkRow(c, k), 2), '</td>'] : []);
+const checkCard = (c: Ctx, k: Kit) => (c.bulk ? [`<div className="mb-2 flex w-fit"${STOP(c)}>`, ...ind(checkRow(c, k), 2), '</div>'] : []);
+/** 목록 위 한 줄 — cards: 표 머리가 없는 카드는 "모두 선택" 도 여기에 (always = 늘, mobile = 모바일만) */
+const bulkRow = (c: Ctx, k: Kit, cards: 'always' | 'mobile' | null) =>
+  c.bulk
+    ? [
+        '<div className="flex min-h-9 flex-wrap items-center gap-3">',
+        ...(cards === 'mobile' ? ['  <div className="md:hidden">', ...ind(checkAll(c, k, '모두 선택'), 4), '  </div>'] : cards ? ind(checkAll(c, k, '모두 선택'), 2) : []),
+        '  <BulkBar',
+        '    ids={picked}',
+        '    onDone={(failed) => {',
+        '      setSelected(failed);',
+        '      refetch();',
+        '    }}',
+        '  />',
+        '</div>',
+      ]
+    : [];
+/** 1단계 import 줄 — 같은 파일에서 오면 한 줄로 */
+const withBulkImport = (c: Ctx, name: string, from: string) => {
+  const [n, f] = c.bulk ? bulkImport(c.bulk, c.files.view) : [name, from];
+  return f === from ? [`import { ${[...new Set([name, n])].join(', ')} } from '${from}';`] : [`import { ${name} } from '${from}';`, `import { ${n} } from '${f}';`];
+};
+
 /** L1 — 한 파일, 열을 그대로 펼친다 */
 function listL1(c: Ctx): OutputFile[] {
   const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
@@ -622,12 +683,14 @@ function listL1(c: Ctx): OutputFile[] {
           `  ${TABLE.table}`,
           `    ${TABLE.thead}`,
           '      <tr>',
+          ...ind(checkTh(c, k), 8),
           ...c.cols.map((col) => `        <th scope="col" className="px-3 py-2 font-medium">${jsxText(col.label)}</th>`),
           '      </tr>',
           '    </thead>',
           '    <tbody>',
           `      {rows.map((row${usesIndex(c) ? ', index' : ''}) => (`,
           `        <tr key={${key}} className="${TABLE.tr}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
+          ...ind(checkTd(c, k), 10),
           ...c.cols.map((col) => `          <td className="px-3 py-2">{${cellLines(c, col, 'row', k, u)[0]}}</td>`),
           '        </tr>',
           '      ))}',
@@ -639,6 +702,7 @@ function listL1(c: Ctx): OutputFile[] {
           '<ul className="flex flex-col gap-2">',
           `  {rows.map((row${usesIndex(c) ? ', index' : ''}) => (`,
           `    <li key={${key}} className="${CARD}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
+          ...ind(checkCard(c, k), 6),
           `      <dl className="${DL}">`,
           ...c.cols.flatMap((col) => [`        <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `        <dd className="min-w-0 break-words text-gray-900">{${cellLines(c, col, 'row', k, u)[0]}}</dd>`]),
           '      </dl>',
@@ -648,20 +712,23 @@ function listL1(c: Ctx): OutputFile[] {
         ];
   const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? '표' : '카드'}${controlDoc(c)})`, usageOf(c, [...publicProps(c, call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
+  const bulkLines = bulkDecl(c, k, 'Row');
   const qk = [quote(s.fnName), ...call.args.map((x) => x)].join(', ');
   const code = [
-    ...(call.page || c.tabs || c.sort ? ["import { useState } from 'react';"] : []),
+    ...(call.page || c.tabs || c.sort || c.bulk ? ["import { useState } from 'react';"] : []),
     "import { useQuery } from '@tanstack/react-query';",
-    `import { ${s.fnName} } from '${c.apiFrom(c.files.view)}';`,
+    ...withBulkImport(c, s.fnName, c.apiFrom(c.files.view)),
     '@@SHARED@@',
     '',
-    ...(sel ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
+    ...(sel || c.bulk ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
     ...(c.a.sizeParam ? [`const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    ...bulkLines,
     ...pr.decl,
     ...shell,
     ...(shell.length ? ['/** 고른 조건의 목록 — 로딩 · 오류 · 표시 */'] : doc),
     `${innerOf(c).exp}function ${innerOf(c).comp}(${pr.sig}) {`,
     ...pageState(c, call),
+    ...bulkState(c),
     `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`,
     '',
     `  if (isLoading) return ${k.loading()};`,
@@ -673,9 +740,11 @@ function listL1(c: Ctx): OutputFile[] {
     '',
     `  const rows = ${rowsExpr(c, 'data')};`,
     ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
+    ...bulkPicked(c, call),
     '  return (',
     '    <section className="flex flex-col gap-3">',
     `      ${k.count(total)}`,
+    ...ind(bulkRow(c, k, c.shape === 'cards' ? 'always' : null), 6),
     '      {rows.length === 0 ? (',
     `        ${k.message('데이터가 없습니다.')}`,
     '      ) : (',
@@ -690,7 +759,7 @@ function listL1(c: Ctx): OutputFile[] {
 }
 
 /** 화면 머리 주석에 붙는 말 */
-const controlDoc = (c: Ctx) => `${c.tabs ? ' · 탭' : ''}${c.sort ? ' · 서버 정렬' : ''}`;
+const controlDoc = (c: Ctx) => `${c.tabs ? ' · 탭' : ''}${c.sort ? ' · 서버 정렬' : ''}${c.bulk ? ` · 체크박스 · ${c.bulk.label}` : ''}`;
 
 const sharedUiImportsFor = (c: Ctx, k: Kit) => (k.flavor === 'sharedui' ? sharedUiImports(k.used, c.settings.sharedUiPath) : []);
 
@@ -755,13 +824,14 @@ function listL2(c: Ctx): OutputFile[] {
     `  ${TABLE.table}`,
     `    ${TABLE.thead}`,
     '      <tr>',
+    ...ind(checkTh(c, k), 8),
     ...ind(th, 8),
     '      </tr>',
     '    </thead>',
     '    <tbody>',
     ...ind(
       each(
-        [`<tr key={${key}} className="${TABLE.tr}${sel ? ` ${TABLE.click}` : ''}"${click}>`, '  {columns.map((c) => (', `    <td key={c.key} className={${tdClass}}>`, `      {c.render(${arg})}`, '    </td>', '  ))}'],
+        [`<tr key={${key}} className="${TABLE.tr}${sel ? ` ${TABLE.click}` : ''}"${click}>`, ...ind(checkTd(c, k), 2), '  {columns.map((c) => (', `    <td key={c.key} className={${tdClass}}>`, `      {c.render(${arg})}`, '    </td>', '  ))}'],
         ['</tr>'],
       ),
       6,
@@ -776,6 +846,7 @@ function listL2(c: Ctx): OutputFile[] {
       each(
         [
           `<li key={${key}} className="${CARD}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
+          ...ind(checkCard(c, k), 2),
           `  <dl className="${DL}">`,
           '    {columns.map((c) => (',
           '      <Fragment key={c.key}>',
@@ -810,9 +881,11 @@ function listL2(c: Ctx): OutputFile[] {
     '',
     ...(colSort ? [] : [`  const rows = ${rowsExpr(c, 'data')};`]),
     ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
+    ...bulkPicked(c, call).map((l) => l.replace('const ids = rows.', `const ids = ${rowsVar}.`)),
     '  return (',
     '    <section className="flex flex-col gap-3">',
     `      ${k.count(total)}`,
+    ...ind(bulkRow(c, k, c.shape === 'cards' ? 'always' : L5 ? 'mobile' : null), 6),
     `      {${rowsVar}.length === 0 ? (`,
     `        ${k.message('데이터가 없습니다.')}`,
     '      ) : (',
@@ -829,9 +902,10 @@ function listL2(c: Ctx): OutputFile[] {
     if (u.format.size) fromModel.push(...[...u.format].sort());
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
-  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || colSort || c.tabs || c.sort ? ['useState'] : []), ...(colSort ? ['useMemo'] : [])];
+  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : [])];
   const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page ? ' · 페이지 번호' : ''}${c.more ? ' · 더 보기' : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...publicProps(c, call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
+  const bulkLines = bulkDecl(c, k, Row);
   const sortBlock = colSort
     ? [
         '/** 정렬 — 열을 누를 때마다 오름 → 내림 → 끄기 (받은 페이지 안에서만) */',
@@ -854,7 +928,7 @@ function listL2(c: Ctx): OutputFile[] {
     : [];
   const code = [
     `import { ${reactNames.join(', ')} } from 'react';`,
-    `import { ${c.hook} } from '${c.hookFrom(c.files.view)}';`,
+    ...withBulkImport(c, c.hook, c.hookFrom(c.files.view)),
     ...(L4 ? [] : apiTypeImport(c)),
     ...(fromModel.length ? [`import { ${fromModel.join(', ')} } from '${modelSpec}';`] : []),
     '@@SHARED@@',
@@ -876,11 +950,13 @@ function listL2(c: Ctx): OutputFile[] {
     '];',
     '',
     ...sortBlock,
+    ...bulkLines,
     ...pr.decl,
     ...shell,
     ...(shell.length ? ['/** 고른 조건의 목록 — 로딩 · 오류 · 빈 화면 · 표시 */'] : doc),
     `${innerOf(c).exp}function ${innerOf(c).comp}(${pr.sig}) {`,
     ...pageState(c, call),
+    ...bulkState(c),
     ...(colSort ? ['  const [sort, setSort] = useState<Sort>(null);', '  const toggleSort = (key: string) => setSort((s) => (s?.key !== key ? { key, desc: false } : s.desc ? null : { key, desc: true }));'] : []),
     ...screen,
     '}',

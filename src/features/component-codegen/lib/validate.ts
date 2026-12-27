@@ -1,4 +1,4 @@
-import { analyzeScreen, isPagingParam, pascalCase, validateForm } from '@/entities/api';
+import { analyzeScreen, bulkActions, isPagingParam, pascalCase, validateForm } from '@/entities/api';
 import type { ComponentInput, ControlPlan } from '../model/types';
 
 /** 입력 검증 — 비면 통과 */
@@ -27,6 +27,7 @@ export function validateComponent(input: ComponentInput): string[] {
       if (what === '탭' && !row.required && labels.includes('전체')) errs.push('② 탭 "전체" 는 맨 앞에 저절로 붙습니다 — 그 줄을 지워 주세요.');
       if (row.type.startsWith('number') && values.some((x) => x && Number.isNaN(Number(x)))) errs.push(`② ${what} 파라미터 ${plan.param} 은(는) 숫자입니다 — 값을 숫자로 적어 주세요.`);
     };
+    if (input.bulk && !bulkActions(input.api, [input.bulk]).length) errs.push(`② 일괄 처리 API ${input.bulk.fnName} 이(가) 이 목록과 맞지 않습니다 (행 ID 와 고를 값 하나만 받는 변경 API) — 끄거나 다시 고르세요.`);
     check('탭', input.tabs);
     check('정렬', input.sort, a.sortParams);
     // 검색 화면이 그리지 않는 필수 칸이 비어 있으면 검증에 걸려 검색이 안내 없이 막힌다

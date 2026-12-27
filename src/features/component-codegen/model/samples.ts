@@ -187,6 +187,18 @@ const orderSchema = {
 };
 const orderPage = json({ code: 200, message: 'OK', data: { totalCount: orderRows.length, items: orderRows } });
 
+const updateOrdersStatus = api({
+  url: 'PATCH https://api.example.com/api/v1/orders/status',
+  method: 'PATCH',
+  purpose: 'mutation',
+  domain: 'order',
+  fnName: 'updateOrdersStatus',
+  description: '주문 상태 변경',
+  typeName: 'OrdersStatusUpdated',
+  params: [emptyParam({ name: 'orderIds', type: 'string[]', in: 'body', desc: '주문번호 목록' }), emptyParam({ name: 'status', in: 'body', desc: '주문 상태', enum: STATUSES })],
+  responseExample: json({ updatedCount: 2 }),
+});
+
 const getOrdersByStatus = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/orders/by-status?status={status}&page={page}&size={size}',
@@ -424,6 +436,14 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
     },
     variants: { shape: 'cards' },
   },
+  {
+    name: '목록 │ 상품 관리 (체크박스 → 선택 삭제)',
+    input: () => ({ ...from(getProducts, [getProducts, getProduct]), name: 'ProductManageList', withSearch: false, bulk: deleteProduct, pageSize: 3 }),
+  },
+  {
+    name: '목록 │ 주문 관리 (체크박스 → 선택한 주문 상태 변경 + 탭)',
+    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderManageList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3 }),
+  },
   { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(getProducts, [getProducts, getProduct]) },
   {
     name: '목록 │ 공지사항 목록 (제목 검색 + 페이지 번호, 상세로 이어짐)',
@@ -483,4 +503,4 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
 ];
 
 /** 검사 · 예시용 API 묶음 (verify-component) */
-export const COMPONENT_SAMPLE_APIS = { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct };
+export const COMPONENT_SAMPLE_APIS = { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, getOrdersByStatus, updateOrdersStatus };

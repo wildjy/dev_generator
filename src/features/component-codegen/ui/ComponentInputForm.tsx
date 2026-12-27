@@ -18,8 +18,10 @@ const KIND_LABEL = { list: '목록 화면', detail: '상세 화면', form: '입�
 /** API 별 입력 보관 자리 */
 const DRAFTS = workspaceKeys(COMPONENT_ID).drafts;
 /** 1단계 쌓기 목록의 최신 정보 · 2단계 입력에 맞춘다 — 설계표는 지키고 새 필드만 더한다 (바뀐 것이 없으면 그대로) */
-function freshen(cur0: ComponentInput, list: ApiInput[]): ComponentInput {
-  if (!cur0.api) return cur0;
+function freshen(first: ComponentInput, list: ApiInput[]): ComponentInput {
+  if (!first.api) return first;
+  const act = first.bulk && list.find((a) => apiItemKey(a) === apiItemKey(first.bulk!));
+  const cur0 = act && JSON.stringify(act) !== JSON.stringify(first.bulk) ? { ...first, bulk: act } : first;
   // 지금 값을 주는 상세 조회도 최신 정보로 (목록에서 빠졌으면 가진 것 그대로)
   const src = cur0.source && list.find((a) => apiItemKey(a) === apiItemKey(cur0.source!));
   const cur = src && JSON.stringify(src) !== JSON.stringify(cur0.source) ? { ...cur0, source: src } : cur0;
@@ -210,7 +212,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
                 행을 누르면 상세({v.detail.fnName})로 <span className="font-mono">{v.detail.field}</span> 를 넘깁니다 (onSelect)
               </label>
             )}
-            {kind === 'list' && v.api && <ListControls value={v} api={v.api} onChange={onChange} />}
+            {kind === 'list' && v.api && <ListControls value={v} api={v.api} stack={stack} onChange={onChange} />}
             {(kind === 'form' || kind === 'list') && v.api && (
               <FormSource
                 stack={stack}

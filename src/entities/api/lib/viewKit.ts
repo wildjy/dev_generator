@@ -61,8 +61,10 @@ export interface Kit {
   pagination(current: string, total: string, go: (to: string) => string): string[];
   /** 탭 줄 — list = { value, label }[] 상수 이름, value = 고른 값 식, set = 바꾸는 함수 이름 */
   tabs(list: string, value: string, set: string): string[];
-  /** 정렬 선택 상자 — 인자는 tabs 와 같다 */
-  sortSelect(list: string, value: string, set: string): string[];
+  /** 정렬 선택 상자 — 인자는 tabs 와 같다. label 을 주면 그 이름의 선택 상자 (줄 안에 그대로 놓임) */
+  sortSelect(list: string, value: string, set: string, label?: string): string[];
+  /** 행 고르기 체크박스 — aria · checked · onChange 는 식, text 는 옆에 보일 글자 */
+  rowCheck(o: { aria: string; checked: string; onChange: string; disabled?: string; text?: string }): string[];
 }
 
 /** 선택 상자 글자 → 선택지의 값 (숫자 값도 글자로 오므로 목록에서 찾는다) */
@@ -171,8 +173,12 @@ export function tailwindKit(): Kit {
       '  ))}',
       '</div>',
     ],
-    sortSelect: (list, value, set) => [
-      `<select aria-label="정렬" className="h-9 self-end rounded-lg border border-gray-300 px-3 text-sm" value={String(${value})} onChange={${pickOption(list, set)}}>`,
+    rowCheck: (o) => {
+      const box = `<input type="checkbox" className="h-4 w-4 align-middle"${o.text ? '' : ` aria-label=${o.aria.startsWith('"') ? o.aria : `{${o.aria}}`}`} checked={${o.checked}}${o.disabled ? ` disabled={${o.disabled}}` : ''} onChange={${o.onChange}} />`;
+      return o.text ? ['<label className="flex items-center gap-2 text-sm">', `  ${box}`, `  ${jsxText(o.text)}`, '</label>'] : [box];
+    },
+    sortSelect: (list, value, set, label) => [
+      `<select aria-label="${label ?? '정렬'}" className="h-9 ${label ? '' : 'self-end '}rounded-lg border border-gray-300 px-3 text-sm" value={String(${value})} onChange={${pickOption(list, set)}}>`,
       `  {${list}.map((o) => (`,
       '    <option key={String(o.value)} value={String(o.value)}>',
       '      {o.label}',
@@ -292,11 +298,12 @@ export function sharedUiKit(): Kit {
         '</Tab>',
       ]
     ),
-    sortSelect: (list, value, set) => (
+    rowCheck: (o) => (use('CheckBox'), [`<CheckBox size="sm"${o.text ? ` label=${JSON.stringify(o.text)}` : ` aria-label=${o.aria.startsWith('"') ? o.aria : `{${o.aria}}`}`} checked={${o.checked}}${o.disabled ? ` disabled={${o.disabled}}` : ''} onChange={${o.onChange}} />`]),
+    sortSelect: (list, value, set, label) => (
       use('Select'),
       [
-        '<div className="self-end">',
-        `  <Select size="sm" aria-label="정렬" label="정렬" options={${list}.map((o) => ({ value: String(o.value), label: o.label }))} value={String(${value})} onChange={${pickOption(list, set)}} />`,
+        label ? '<div>' : '<div className="self-end">',
+        `  <Select size="sm" aria-label="${label ?? '정렬'}" label="${label ?? '정렬'}" options={${list}.map((o) => ({ value: String(o.value), label: o.label }))} value={String(${value})} onChange={${pickOption(list, set)}} />`,
         '</div>',
       ]
     ),

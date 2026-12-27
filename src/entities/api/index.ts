@@ -28,5 +28,6 @@ export * from './lib/viewKit';
 export * from './lib/uiPlan';
 export { exampleFromShape } from './lib/example';
 export * from './lib/form';
+export * from './lib/bulk';
 // 화면
 export * from './ui/ApiGuideModal';

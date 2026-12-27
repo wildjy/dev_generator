@@ -24,7 +24,7 @@ await build({
       "export { validateComponent } from './features/component-codegen/lib/validate';",
       "export { COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS } from './features/component-codegen/model/samples';",
       "export { componentFromApi, hasSearchFields, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
-      "export { analyzeScreen, linkedSource, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
+      "export { analyzeScreen, bulkActions, linkedSource, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
       "export { generateForm } from './features/form-codegen/lib/generate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { API_SAMPLES } from './features/api-codegen/model/samples';",
@@ -35,6 +35,7 @@ await build({
       "export { growBody, exampleRowCount } from './features/api-test/lib/growRows';",
       "export { controlFor } from './entities/api/lib/form/fromApi';",
       "export { filterRules, describeRules } from './features/api-test/lib/filterRows';",
+      "export { createRowEdits } from './features/api-test/lib/editRows';",
       "export { createEnv } from './features/api-test/model/env';",
       "export { buildSpec, defaultApiSettings, SHARED_UI_PARTS } from './entities/api';",
       "export { STRUCTURES } from './shared/config/structure';",
@@ -49,7 +50,7 @@ await build({
   logLevel: 'error',
 });
 const m = await import(pathToFileURL(join(out, 'gen.mjs')).href);
-const { generateComponent, validateComponent, COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS, componentFromApi, hasSearchFields, defaultComponentInput, defaultComponentSettings, analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES, generateForm, FORM_SAMPLES, API_SAMPLES, generateApiStack, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES } = m;
+const { generateComponent, validateComponent, COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS, componentFromApi, hasSearchFields, defaultComponentInput, defaultComponentSettings, analyzeScreen, validateForm, defaultFormSettings, FLAVORS, STORES, generateForm, FORM_SAMPLES, API_SAMPLES, generateApiStack, readOpenApi, toApiInput, uniqueFnNames, resolveSpec, relativeSpec, STRUCTURES, bulkActions, createRowEdits, buildSpec, defaultApiSettings } = m;
 
 const apiSettings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -248,6 +249,44 @@ const sourceCases = {};
   add('확인 창: 주문 취소', { ...put('cancelOrder', '/orders/{orderId}/cancel', [P('orderId', 'string')], null, 'POST'), description: '주문 취소 — 배송 전만' }, []);
   add('확인 창 없음: 공개', { ...put('publishThing', '/things/{thingId}/publish', [P('thingId')], null, 'POST'), description: '상품 공개' }, []);
 }
+/* 체크박스 · 일괄 처리의 경우의 수 — [이름, 목록 값, 변경 API, 기대(many · conv · pick) 또는 null] */
+const bulkCases = [];
+{
+  const A = COMPONENT_SAMPLE_APIS;
+  const url = (m, u) => `${m} https://api.example.com/api/v1${u}`;
+  const P = (name, where, type = 'number', o = {}) => ({ id: `b-${name}`, name, type, in: where, required: true, desc: name, ...o });
+  const act = (fnName, method, u, params, body, o = {}) => ({ ...A.deleteProduct, fnName, typeName: `${fnName[0].toUpperCase()}${fnName.slice(1)}Done`, method, url: url(method, u), params, bodyExample: body ? JSON.stringify(body) : '', ...o });
+  const plain = (row, o = {}) => ({ ...A.getProducts, fnName: 'getThings', typeName: 'ThingPage', url: url('GET', '/products'), params: [], unwrapKey: '', schema: undefined, responseExample: JSON.stringify([row]), ...o });
+  const num = plain({ id: 1, name: 'a', status: 'ON' });
+  const code = plain({ productId: 'P-1', name: 'a' });
+  const maybe = { ...num, schema: { response: { example: num.responseExample, shape: { kind: 'array', item: { kind: 'object', fields: [{ key: 'id', optional: true, shape: { kind: 'prim', t: 'number' } }, { key: 'name', optional: false, shape: { kind: 'prim', t: 'string' } }] } } } } };
+  const ON = { enum: ['ON', 'OFF'] };
+  const add = (name, list, api, want, patch = {}) => {
+    bulkCases.push({ name, list, api, want });
+    if (want) inputs.push({ name: `일괄 │ ${name}`, input: { ...defaultComponentInput(), ...componentFromApi(list, [list]), withSearch: false, bulk: api, ...patch }, stack: [list, api] });
+  };
+  add('행마다 삭제', num, A.deleteProduct, 'each');
+  add('페이지 · 검색 조건 있는 목록', A.getProducts, A.deleteProduct, 'each', { withSearch: true });
+  add('쿼리 ids 로 삭제', num, act('deleteThings', 'DELETE', '/products?ids={ids}', [P('ids', 'query', 'number[]')]), 'many');
+  add('본문 행 ids 로 삭제', num, act('deleteBulk', 'POST', '/products/bulk-delete', [P('ids', 'body', 'number[]')]), 'many');
+  add('본문 예시 productIds', num, act('deleteByBody', 'POST', '/products/bulk-delete', [], { productIds: [1, 2] }), 'many');
+  add('본문 예시 + 상태', num, act('changeThings', 'PATCH', '/products/status', [P('ids', 'body', 'number[]'), P('status', 'body', 'string', ON)]), 'many pick');
+  add('행마다 상태 변경', num, act('changeThing', 'PATCH', '/products/{productId}/status', [P('productId', 'path'), P('status', 'body', 'string', ON)]), 'each pick');
+  add('행마다 상태 변경 (쿼리)', num, act('changeByQuery', 'PATCH', '/products/{id}/status?status={status}', [P('id', 'path'), P('status', 'query', 'string', { ...ON, required: false })]), 'each pick');
+  add('숫자 선택지', num, act('changeLevel', 'PATCH', '/products/level', [P('ids', 'body', 'number[]'), P('level', 'body', 'number', { enum: [1, 2] })]), 'many pick');
+  add('행마다 처리 (고를 값 없음)', num, act('hideThing', 'POST', '/products/{id}/hide', [P('id', 'path')], null, { description: '숨기기' }), 'each');
+  add('글자 ID → 숫자', code, act('deleteNum', 'DELETE', '/products/{productId}', [P('productId', 'path')]), 'each Number');
+  add('숫자 ID → 글자 목록', num, act('deleteText', 'POST', '/products/bulk-delete', [P('ids', 'body', 'string[]')]), 'many String');
+  add('ID 가 없을 수 있는 행', maybe, A.deleteProduct, 'each');
+  add('짝 없음: 다른 자원', num, act('deleteOrder', 'DELETE', '/orders/{orderId}', [P('orderId', 'path')], null, { domain: 'order' }), null);
+  add('짝 없음: 흔한 id 인데 다른 주소', num, act('deleteReview', 'DELETE', '/reviews/{id}', [P('id', 'path')]), null);
+  add('짝 없음: 모르는 필수 값', num, act('renameThings', 'PATCH', '/products/name', [P('ids', 'body', 'number[]'), P('name', 'body', 'string')]), null);
+  add('짝 없음: 상품 수정', num, A.updateProduct, null);
+  add('짝 없음: 등록', num, A.createProduct, null);
+  add('짝 없음: 조회', num, A.getProduct, null);
+  add('짝 없음: 행 ID 가 없음', plain({ name: 'a' }), A.deleteProduct, null);
+}
+
 /** 상세 조회 응답에 없는 입력칸이 있는 입력 → 경고에 적힐 이름 */
 const MISSING_FIELDS = [
   [/PUT · 변경 │ 상품 전체 수정/, 'categoryId'],
@@ -333,7 +372,7 @@ for (const rule of STRUCTURES) {
     // 2단계 폼 훅을 쓰는 화면 — 2단계 코드를 같은 레벨 · 폼 방식 · 화면 상태로 함께 만든다
     const needsForm = kind === 'form' || it.input.withSearch;
     // 1단계: 이 API (+ 이어지는 상세 API — 행 누르기 타입 확인용)
-    const apis = [it.input.api, ...(it.input.source ? [it.input.source] : []), ...((it.stack ?? []).filter((a) => it.input.detail && a.fnName === it.input.detail.fnName && a !== it.input.api))];
+    const apis = [it.input.api, ...(it.input.source ? [it.input.source] : []), ...(it.input.bulk ? [it.input.bulk] : []), ...((it.stack ?? []).filter((a) => it.input.detail && a.fnName === it.input.detail.fnName && a !== it.input.api))];
     for (const level of [1, 2, 3, 4, 5]) {
       const api = generateApiStack(apis, st, level);
       const base = rule.id === 'fsd' ? KITS.flatMap((kit) => (one ? ['table'] : SHAPES).map((shape) => ({ kit, shape }))) : [{ kit: KITS[level % 2], shape: one ? 'table' : SHAPES[(level >> 1) % 2] }];
@@ -720,6 +759,43 @@ let checks = 0;
 
   for (const c of of(/상세 │ 주문 상세/)) { const v = c.files.map((f) => f.code).join('\n'); if (/<dl className="grid /.test(v) && /\.productName/.test(v)) has(`${c.name}: 안쪽 묶음은 모바일에서 한 줄에 하나`, /grid grid-cols-1 gap-x-3/.test(v)); }
 
+  // 체크박스 · 일괄 처리
+  for (const c of bulkCases) {
+    const b = bulkActions(c.list, [c.list, c.api])[0];
+    const got = b ? [b.many ? 'many' : 'each', b.conv, b.pick && 'pick'].filter(Boolean).join(' ') : null;
+    has(`일괄 │ ${c.name}: ${got} (기대 ${c.want})`, got === c.want);
+    if (!c.want) has(`일괄 │ ${c.name}: 맞지 않는 API 를 고르면 알림`, validateComponent({ ...defaultComponentInput(), ...componentFromApi(c.list, []), withSearch: false, bulk: c.api }).some((e) => e.includes('일괄 처리 API')));
+  }
+  has('일괄 처리는 저절로 켜지지 않음', componentFromApi(COMPONENT_SAMPLE_APIS.getProducts, [COMPONENT_SAMPLE_APIS.deleteProduct]).bulk === null);
+  const bulkCode = (re, level, kit = 'tailwind', shape = 'table') => { const c = cases.find((x) => x.structure === 'fsd' && x.level === level && x.kit === kit && x.name.includes(`/ ${shape}`) && re.test(x.name)); return c ? main(c) : ''; };
+  const sends = (re, level, want) => { const v = bulkCode(re, level); has(`일괄 │ ${re.source} L${level}: ${want}`, v.includes(want)); };
+  sends(/일괄 │ 행마다 삭제/, 1, 'target.map((id) => deleteProduct(id))');
+  sends(/일괄 │ 행마다 삭제/, 3, 'target.map((id) => mutateAsync(id))');
+  sends(/일괄 │ 행마다 삭제/, 4, 'target.map((id) => mutateAsync({ productId: id }))');
+  sends(/일괄 │ 본문 예시 productIds/, 2, 'mutateAsync({ productIds: target })');
+  sends(/일괄 │ 행마다 상태 변경 \//, 3, 'mutateAsync({ productId: id, status: value })');
+  sends(/일괄 │ 글자 ID → 숫자/, 3, 'mutateAsync(Number(id))');
+  sends(/일괄 │ 숫자 ID → 글자 목록/, 5, 'mutateAsync({ ids: target.map(String) })');
+  for (const level of [1, 2, 3, 4, 5]) for (const kit of ['sharedui', 'tailwind']) for (const shape of ['table', 'cards']) {
+    const v = bulkCode(/상품 관리/, level, kit, shape);
+    has(`상품 관리 L${level} ${kit} ${shape}: 체크 · 확인 창 · 다시 불러오기 · 체크 칸은 상세로 가지 않음`, /picked\.includes\(row\.id\)/.test(v) && /'?모두 선택/.test(v) && /alertdialog/.test(v) && /refetch\(\)/.test(v) && /stopPropagation/.test(v));
+    has(`상품 관리 L${level} ${kit} ${shape}: 마지막 페이지를 모두 지우면 앞 페이지로`, /> totalPages\) setPage\(/.test(v));
+  }
+  // 목 서버 — 지우고 바꾼 결과가 다시 불러온 목록에 보인다
+  {
+    const spec = (api) => buildSpec(api, defaultApiSettings(), 3);
+    const A = COMPONENT_SAMPLE_APIS;
+    const list = spec(A.getOrdersByStatus);
+    const body = JSON.stringify({ code: 200, message: 'OK', data: { totalCount: 9, items: [{ orderId: 'A', status: 'PAID' }, { orderId: 'B', status: 'PAID' }] } });
+    const e = createRowEdits({ spec: spec(A.updateOrdersStatus), rowKey: 'orderId', idName: 'orderIds', field: 'status' });
+    has('목 서버: 처리 전에는 그대로', e.apply(list, body) === body);
+    e.record('PATCH', new URL('http://x/api/v1/orders/status'), JSON.stringify({ orderIds: ['B'], status: 'SHIPPING' }));
+    has('목 서버: 상태 변경 반영', JSON.parse(e.apply(list, body)).data.items.map((r) => r.status).join() === 'PAID,SHIPPING');
+    const d = createRowEdits({ spec: spec(A.deleteProduct), rowKey: 'orderId', idName: null, field: null });
+    d.record('DELETE', new URL('http://x/api/v1/products/A'), null);
+    const left = JSON.parse(d.apply(list, body)).data;
+    has('목 서버: 삭제 반영 · 전체 개수도 줄어듦', left.items.length === 1 && left.items[0].orderId === 'B' && left.totalCount === 8);
+  }
   // 수정 화면의 지금 값
   const src = (n) => sourceCases[n].source?.fnName ?? null;
   const srcGot = Object.keys(sourceCases).filter((n) => !/확인 창/.test(n)).map((n) => `${n}=${src(n)}`);

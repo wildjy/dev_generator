@@ -14,6 +14,7 @@ export const defaultComponentInput = (): ComponentInput => ({
   withSearch: false,
   tabs: null,
   sort: null,
+  bulk: null,
   more: false,
   flavor: FLAVORS[0].value,
   store: STORES[0].value,
@@ -74,6 +75,8 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     withSearch: a.kind === 'list' && hasSearchFields(api, form, [sort?.param]),
     tabs: null,
     sort,
+    // 추천만 하고 사용자가 켠다 (ListControls)
+    bulk: null,
     // 전체 페이지 수를 몰라 페이지 번호를 못 만드는 목록(커서 등)은 더 보기로 — 아니면 첫 페이지만 보인다
     more: !!a.more && a.paging === 'none',
   };

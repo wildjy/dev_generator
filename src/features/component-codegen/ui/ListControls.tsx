@@ -1,4 +1,4 @@
-import { analyzeScreen, type ApiInput, type ControlHint } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, bulkActions, type ControlHint } from '@/entities/api';
 import { Field, Input, RowActions, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { controlPlan, hasSearchFields } from '../model/defaults';
 import type { ComponentInput, ControlPlan } from '../model/types';
@@ -57,8 +57,10 @@ function ControlEditor({ title, note, plan, hints, columns, onChange }: { title:
 }
 
 /** 목록 위에서 고르는 값 — 탭 · 정렬, 그리고 페이지 번호 / 더 보기 */
-export function ListControls({ value: v, api, onChange }: { value: ComponentInput; api: ApiInput; onChange: (next: ComponentInput) => void }) {
+export function ListControls({ value: v, api, stack, onChange }: { value: ComponentInput; api: ApiInput; /** 1단계에 쌓인 API — 일괄 처리에 쓸 변경 API 를 찾는다 */ stack: ApiInput[]; onChange: (next: ComponentInput) => void }) {
   const a = analyzeScreen(api);
+  // 고른 것이 쌓인 목록에서 빠졌어도(예시) 고를 수 있게 함께 본다
+  const bulks = bulkActions(api, [...stack, ...(v.bulk && !stack.some((x) => apiItemKey(x) === apiItemKey(v.bulk!)) ? [v.bulk] : [])]);
   // 탭 · 정렬로 고르는 값은 검색 조건에서 빠진다 — 남는 입력칸이 없으면 검색 조건을 끈다
   const change = (p: Partial<ComponentInput>) => {
     const next = { ...v, ...p };
@@ -68,6 +70,23 @@ export function ListControls({ value: v, api, onChange }: { value: ComponentInpu
     <div className="flex flex-col gap-3 rounded-lg border border-grayBlue-100 p-3">
       <ControlEditor title="목록 위에 탭" note={'고른 값을 요청에 보냅니다. 선택 파라미터면 맨 앞에 "전체" 가 붙습니다.'} plan={v.tabs ?? null} hints={a.tabParams ?? []} columns={v.columns} onChange={(tabs) => change({ tabs })} />
       <ControlEditor title="정렬 선택 상자" note="서버에 정렬 값을 보냅니다. 첫째가 처음 값입니다." plan={v.sort ?? null} hints={a.sortParams ?? []} columns={[]} onChange={(sort) => change({ sort })} />
+      <div className="flex flex-col gap-2">
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <Toggle size="sm" checked={!!v.bulk} disabled={!v.bulk && !bulks.length} onChange={(e) => change({ bulk: e.target.checked ? (bulks[0]?.api ?? null) : null })} aria-label="체크박스 · 일괄 처리" />
+          체크박스 · 일괄 처리
+          <span className="text-2xs text-gray-500">{bulks.length ? '고른 행을 확인 창을 거쳐 한꺼번에 처리하고 목록을 다시 불러옵니다.' : '행 ID 로 지우거나 상태를 바꾸는 변경 API 를 1단계에 함께 쌓으면 켤 수 있습니다.'}</span>
+        </label>
+        {v.bulk && bulks.length > 0 && (
+          <Field label="처리할 API">
+            <SelectBox
+              name="bulk-api"
+              value={apiItemKey(v.bulk)}
+              options={bulks.map((b) => ({ value: apiItemKey(b.api), label: `${b.api.fnName} — ${b.many ? '한 번에' : '행마다 한 번씩'}` }))}
+              onChange={(key) => change({ bulk: bulks.find((b) => apiItemKey(b.api) === key)?.api ?? null })}
+            />
+          </Field>
+        )}
+      </div>
       {a.more && (
         <label className="flex flex-wrap items-center gap-2 text-sm">
           <Toggle size="sm" checked={!!v.more} onChange={(e) => change({ more: e.target.checked })} aria-label="더 보기" />

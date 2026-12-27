@@ -15,12 +15,12 @@ import * as Zod from 'zod';
 import * as Zustand from 'zustand';
 import { type ApiInput, type ApiSettings, buildSpec, loadApiSettings } from '@/entities/api';
 import { generateApi, generateApiStack } from '@/features/api-codegen';
-import { createEnv, describeRules, filterRules, type GrowPlan, makeLoader, moduleOf, sharedUiExternals } from '@/features/api-test';
+import { createEnv, createRowEdits, type RowEditPlan, describeRules, filterRules, type GrowPlan, makeLoader, moduleOf, sharedUiExternals } from '@/features/api-test';
 import type { Level, OutputFile } from '@/shared/lib/generator';
 import { createNavigation, type PreviewNavigation } from './navigation';
 
 /** 목 서버 시나리오 — 미리 보기 공통 (서버 검증 오류는 상태 · 폼 입력 폼만) */
-export type PreviewScenario = 'ok' | 'slow' | 'validation' | '500' | 'network';
+export type PreviewScenario = 'ok' | 'slow' | 'validation' | 'bulkFail' | '500' | 'network';
 
 export interface RuntimeOptions {
   /** 1단계 API (목 서버 경로 · 1단계 코드) — 첫째가 화면의 API */
@@ -37,6 +37,8 @@ export interface RuntimeOptions {
   store?: string;
   /** 목 서버의 목록 흉내 — 정렬 · 페이지 나누기, more 면 이어지는 페이지 (UI 컴포넌트 목록 화면) */
   list?: { pageStart: number; more: boolean; grow?: GrowPlan };
+  /** 일괄 처리 — 성공한 삭제 · 변경을 목록에 반영 */
+  rowEdits?: Omit<RowEditPlan, 'spec'> & { api: ApiInput };
   /** 화면이 임시로 채운 조건 (사용자가 넣은 값이 아님) — 목 서버가 거르지 않는다 */
   autoValues?: string[];
   /** sharedUI 부품 경로 (생성 코드의 import) */
@@ -72,7 +74,7 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     settings: apiSettings,
     all: o.apis.map((input) => ({ input, spec: buildSpec(input, apiSettings, o.level) })),
     mode: 'mock',
-    scenario: o.scenario === 'validation' ? 'ok' : o.scenario,
+    scenario: o.scenario === 'validation' || o.scenario === 'bulkFail' ? 'ok' : o.scenario,
     baseUrl: '',
     headers: {},
     onChange: o.onChange,
@@ -80,6 +82,7 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     errorKeys: o.errorKeys,
     listMock: o.list,
     pagedMock: o.list?.more,
+    rowEdits: o.rowEdits ? createRowEdits({ ...o.rowEdits, spec: buildSpec(o.rowEdits.api, apiSettings, o.level) }) : undefined,
     searchMock: { ignore: [...auto] },
   });
   const loader = makeLoader(

@@ -35,7 +35,7 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
   const tickRef = useRef(tick);
   tickRef.current = tick;
   const kind = input.api ? analyzeScreen(input.api).kind : 'none';
-  const scenarios = COMPONENT_SCENARIOS.filter((s) => !s.form || kind === 'form');
+  const scenarios = COMPONENT_SCENARIOS.filter((s) => (!s.form || kind === 'form') && (!s.bulk || (kind === 'list' && !!input.bulk)));
   const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
 
   const growable = useMemo(() => canGrow(input.api), [input.api]);

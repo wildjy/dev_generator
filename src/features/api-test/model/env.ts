@@ -10,6 +10,7 @@ import { checkRequest, filterBody } from '../lib/check';
 import { delay, findRoute, mockBody, mockRespond, type MockRoute, routeRegExp } from '../lib/mock';
 import { filterRules, searchBody } from '../lib/filterRows';
 import { growBody, type GrowPlan } from '../lib/growRows';
+import type { RowEdits } from '../lib/editRows';
 import { askedSize, DEFAULT_SIZE, listBody } from '../lib/listMock';
 import { pagedBody } from '../lib/paged';
 import { MOCK_ORIGIN, timeoutsFor } from './constants';
@@ -30,6 +31,8 @@ export interface EnvOptions {
   pagedMock?: boolean;
   /** 목록 API 는 목 서버가 정렬 · 페이지 나누기를 흉내 낸다 (lib/listMock — 응답 예시의 행 안에서). pageStart = 첫 페이지 번호 */
   listMock?: { pageStart: number; /** 응답 예시의 행을 이 개수로 (미리 보기의 "데이터 개수") — 없으면 예시 그대로 */ grow?: GrowPlan };
+  /** 성공한 일괄 처리를 목록 응답에 반영한다 (lib/editRows) */
+  rowEdits?: RowEdits;
   /** 조회 조건으로 실제 서버처럼 거른다 — 기간 · 검색어 · 범위 (lib/filterRows). ignore = 화면이 임시로 채운 조건. 없으면 같은 값만 본다 */
   searchMock?: { ignore: string[] };
   /** 목 서버 요청 검사 오류 본문의 키 (상태 · 폼 설정의 서버 오류 키와 맞추면 L4 부터 그 입력칸 아래에 보인다). 기본 errors · field · message */
@@ -55,10 +58,14 @@ export function createEnv(o: EnvOptions) {
     // 조회는 검색 조건으로 응답 목록을 거른 뒤 (맞는 항목이 없으면 빈 목록) 페이지를 흉내 낸다
     body: (sc: Scenario, url: URL, reqBody: string | null) => {
       const grow = sc === 'shape' ? undefined : o.listMock?.grow;
-      const raw = mockBody(input, spec, sc);
-      const found = sc === 'shape' ? raw : (o.searchMock ? searchBody(spec, grow ? growBody(spec, raw, grow) : raw, url, reqBody, filterRules(input, spec).filter((r) => !o.searchMock!.ignore.includes(r.name))) : filterBody(spec, grow ? growBody(spec, raw, grow) : raw, url));
+      const edit = (b: string) => (o.rowEdits && sc !== 'shape' ? o.rowEdits.apply(spec, b) : b);
+      // 이어지는 페이지(더 보기)는 행 ID 를 새로 만들므로 만든 뒤에, 나머지는 거르고 자르기 전에 반영한다
+      const first = mockBody(input, spec, sc);
+      const grown = grow ? growBody(spec, first, grow) : first;
+      const raw = o.pagedMock ? grown : edit(grown);
+      const found = sc === 'shape' ? raw : (o.searchMock ? searchBody(spec, raw, url, reqBody, filterRules(input, spec).filter((r) => !o.searchMock!.ignore.includes(r.name))) : filterBody(spec, raw, url));
       const base = o.listMock && sc !== 'shape' ? listBody(spec, found, url, { pageStart: o.listMock.pageStart, slice: !o.pagedMock, reqBody, counted: !!grow }) : found;
-      return o.pagedMock ? pagedBody(input, spec, base, url, grow ? askedSize(url) || DEFAULT_SIZE : undefined) : base;
+      return o.pagedMock ? edit(pagedBody(input, spec, base, url, grow ? askedSize(url) || DEFAULT_SIZE : undefined)) : base;
     },
     check: (url: URL, body: string | null) => {
       const issues = checkRequest(input, spec, url, body);
@@ -98,6 +105,7 @@ export function createEnv(o: EnvOptions) {
         if (o.delayMs) await delay(o.delayMs, req.signal);
         res = o.override?.(req) ?? (await mockRespond(req, scenarioFor(req), routes));
       } else res = hasGate() ? await gateFetch(req) : await fetch(req);
+      if (o.mode === 'mock' && res.ok) o.rowEdits?.record(req.method, new URL(req.url), ex.reqBody ?? null);
       ex.ms = Math.round(performance.now() - t0);
       ex.status = res.status;
       ex.statusText = res.statusText;
