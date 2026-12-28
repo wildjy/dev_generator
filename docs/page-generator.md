@@ -85,7 +85,7 @@
 
 ## 미리 보기
 
-`widgets/screen-preview` 의 `PagePreview` · `buildPagePreview`. 1 · 2 · 3단계 코드를 같은 레벨로 함께 만들어 라우트 파일을 주소에 맞춰 그린다. 흉내 라우터(`model/navigation.ts`)는 경로 이동 · 주소 값 · 뒤로 가기를 한다. 목 서버는 응답 예시만 돌려주므로 상세는 어느 행이든 같은 내용이고 등록 · 수정한 값은 다시 불러오면 보이지 않는다. 삭제한 항목은 목록에서 빠진다.
+`widgets/screen-preview` 의 `PagePreview` · `buildPagePreview`. 1 · 2 · 3단계 코드를 같은 레벨로 함께 만들어 라우트 파일을 주소에 맞춰 그린다. 흉내 라우터(`model/navigation.ts`)는 경로 이동 · 주소 값 · 뒤로 가기를 한다. 목 서버는 응답 예시만 돌려주므로 상세는 어느 행이든 같은 내용이고 등록 · 수정한 값은 다시 불러오면 보이지 않는다. 삭제한 항목은 목록에서 빠진다. API 테스트에서 저장한 요청 값은 화면마다 입력칸 · 처음 주소에 채운다 (`model/fillPage.ts`, 켜고 끄기 · 출력 코드는 그대로).
 
 ## 검증 — `npm run verify:page`
 

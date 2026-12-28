@@ -31,6 +31,7 @@ await build({
       "export { apiItemKey, componentFromApi, defaultComponentInput, defaultComponentSettings, defaultFormSettings, FLAVORS, SCREEN_SAMPLES, screenCall, screenComponent, SHARED_UI_PARTS, STORES } from './entities/api';",
       "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
       "export { STRUCTURES } from './shared/config/structure';",
+      "export { fillPage } from './widgets/screen-preview/model/fillPage';",
       "export { createNavigation, matchRoute } from './widgets/screen-preview/model/navigation';",
     ].join('\n'),
     resolveDir: join(root, 'src'),
@@ -39,7 +40,8 @@ await build({
   bundle: true,
   format: 'esm',
   platform: 'node',
-  external: ['react'],
+  external: ['react', 'react-dom'],
+  loader: { '.css': 'empty', '.svg': 'dataurl' },
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
@@ -417,6 +419,34 @@ for (const rule of m.STRUCTURES)
 writeFileSync(join(out, 'index.txt'), cases.map((c) => `${c.dir}  ←  ${c.name}`).join('\n'));
 if (print) console.log('앞 단계 파일끼리 내용이 다른 것:', [...sameFile]);
 const PARTS = 2;
+/* ───────── API 테스트 저장값이 4단계 미리 보기까지 ───────── */
+{
+  const listApi = { ...A.getOrders, fnName: 'getShopOrders', url: url('GET', '/orders?categoryId={categoryId}&page={page}'), params: [P('categoryId', 'number', { in: 'query' }), P('page', 'number', { in: 'query', required: false })], responseExample: JSON.stringify({ pageSize: 20, page: 1, rows: [{ id: 1, name: 'a' }] }) };
+  delete listApi.schema;
+  const base = page([listApi]);
+  const values = (v, saved) => m.fillPage(v, (api) => saved[m.apiItemKey(api)] ?? {});
+  const def = (s, name) => s.form.fields.find((f) => f.name === name)?.defaultValue;
+  const saved = { [m.apiItemKey(listApi)]: { categoryId: '77', page: '3' } };
+  const got = values(base, saved);
+  has('저장값: 필수 검색 조건', base.main.withSearch && def(got.input.main, 'categoryId') === '77' && got.applied.map((a) => `${a.name}=${a.value}`).join() === 'categoryId=77', JSON.stringify(got.applied));
+  has('저장값: 원래 입력 · 출력 코드는 그대로', def(base.main, 'categoryId') !== '77');
+  has('저장값: 없으면 그대로', values(base, {}).applied.length === 0 && values(base, {}).input.main === base.main);
+  has('저장값: 검색 조건을 끄면 채울 칸이 없음', values({ ...base, main: { ...base.main, withSearch: false } }, saved).applied.length === 0);
+  for (const { value: flavor } of m.FLAVORS) for (const { value: store } of m.STORES) for (const level of [1, 2, 3, 4, 5]) {
+    const code = m.generateForm(got.input.main.form, m.defaultFormSettings(), level, { flavor, store }).files.map((f) => f.code).join('\n');
+    has(`저장값: 폼 코드에 들어감 ${flavor} · ${store} · L${level}`, /categoryId: '?77/.test(code));
+  }
+  // 등록 (본문 JSON 통째로 저장) — 여러 화면이면 이름 앞에 화면
+  const field = base && screen(create).form.fields.find((f) => f.in === 'body' && f.type === 'string' && f.control === 'text').name;
+  const both = values(page([listApi, create], { form: screen(create, [create], { openForm: true }) }), { ...saved, [m.apiItemKey(create)]: { __body: JSON.stringify({ [field]: '저장한 이름' }) } });
+  has('저장값: 등록 본문', def(both.input.form, field) === '저장한 이름' && both.applied.some((a) => a.name === `등록 ${field}`) && both.applied.some((a) => a.name === '첫 화면 categoryId'), JSON.stringify(both.applied));
+  // 상세 · 수정부터 여는 묶음은 주소 값으로, 목록이 있으면 고른 행의 값으로
+  const id = m.screenCall(screen(A.getProduct), 3).spec.pathParams[0].name;
+  const one = { [m.apiItemKey(A.getProduct)]: { [id]: '205' } };
+  const alone = m.putScreen(m.defaultPageInput(), 'detail', screen(A.getProduct));
+  has('저장값: 상세만이면 주소 값', values(alone, one).item === '205' && values(alone, {}).item === undefined);
+  has('저장값: 목록이 있으면 주소 값은 행에서', values(page([products, A.getProduct]), one).item === undefined);
+}
 const parts = Array.from({ length: PARTS }, (_, k) => cases.filter((_, i) => i % PARTS === k).map((c) => `${relative(out, c.dir).replace(/\\/g, '/')}/**/*`));
 parts.forEach((include, k) =>
   write(

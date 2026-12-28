@@ -2,13 +2,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, useReducer, useRef, useState } from 'react';
 import { Provider as ReduxProvider } from 'react-redux';
 import { analyzeScreen, loadSavedTestValues } from '@/entities/api';
-import { withTestValues } from '@/features/form-codegen';
 import type { ComponentInput, ComponentSettings } from '@/features/component-codegen';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import { buildComponentPreview, canGrow, COMPONENT_SCENARIOS } from '../model/buildComponentPreview';
+import { fillScreen } from '../model/fillScreen';
 import type { PreviewScenario } from '../model/runtime';
-import { useSavedFill } from '../model/useSavedFill';
+import { clearDrafts, useSavedFill } from '../model/useSavedFill';
 import { Boundary, ExchangeList, FilterNote, RowCountNote, RowCountPicker, SavedFillNote, useRowCount } from './parts';
 
 /**
@@ -33,14 +33,15 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
   // 입력 · 검색 화면의 2단계 폼 — API 테스트 저장값으로 채우기 (상태 · 폼 미리 보기와 같은 규칙)
   const { fill, setFill, seq: savedSeq } = useSavedFill();
   const filled = useMemo(() => {
-    const r = input.form && input.api ? withTestValues(input.form, loadSavedTestValues(input.api)) : null;
-    return { input: fill && r?.applied.length ? { ...input, form: r.input } : input, applied: r?.applied ?? [] };
+    const r = input.api ? fillScreen(input, loadSavedTestValues(input.api)) : { input, applied: [] };
+    return { input: fill ? r.input : input, applied: r.applied };
     // savedSeq: API 테스트에서 저장값이 바뀌면 다시 읽는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input, fill, savedSeq]);
 
   const built = useMemo(() => {
     try {
+      clearDrafts();
       return {
         rt: buildComponentPreview({
           input: filled.input,

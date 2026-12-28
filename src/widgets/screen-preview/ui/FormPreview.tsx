@@ -6,13 +6,8 @@ import { type FormInput, type FormSettings, generateForm, withTestValues } from 
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { buildFormPreview, PREVIEW_SCENARIOS, type PreviewScenario } from '../model/buildFormPreview';
-import { useSavedFill } from '../model/useSavedFill';
+import { clearDrafts, useSavedFill } from '../model/useSavedFill';
 import { AddressBar, Boundary, ExchangeList, FilterNote, SavedFillNote } from './parts';
-
-/** sessionStorage 의 미리 보기 임시 저장(L5 작성 중 값 · 마지막 검색 조건) 지우기 */
-const clearDrafts = () => {
-  for (const k of Object.keys(sessionStorage)) if (/^(draft|last-search):/.test(k)) sessionStorage.removeItem(k);
-};
 
 /**
  * 상태 · 폼 미리 보기 — 생성된 화면(…View)을 실제로 그린다.

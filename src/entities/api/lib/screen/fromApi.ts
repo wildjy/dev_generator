@@ -74,12 +74,18 @@ export function controlPlan(hint: ControlHint, columns: ComponentInput['columns'
   return { param: hint.param.name, options: hint.options.map((o) => ({ ...o, label: labels.find((l) => String(l.value) === o.value)?.label || o.label })) };
 }
 
-/** 검색 조건에 쓸 입력칸이 있는지 — 화면이 정하는 페이지 · 크기 · 정렬 · 커서와 탭 · 정렬로 고르는 값(picked)은 빼고 센다 */
-export function hasSearchFields(api: ApiInput, form: FormInput | null, picked: (string | undefined)[] = []): boolean {
-  if (!form || api.purpose !== 'query') return false;
+/** 목록 화면이 스스로 정해 검색 조건 칸으로 그리지 않는 값 — 페이지 · 크기 · 정렬 · 커서와 탭 · 정렬로 고르는 값(picked) */
+export function screenOwned(api: ApiInput, picked: (string | undefined)[] = []): (name: string) => boolean {
   const a = analyzeScreen(api);
   const own = new Set([a.pageParam?.name, a.sizeParam?.name, ...picked, ...picked.map((p) => sortDirOf(a, p)?.name)].filter(Boolean));
-  return form.fields.some((f) => f.name.trim() && !own.has(f.name.trim()) && !isPagingParam(f.name.trim()));
+  return (name) => own.has(name) || isPagingParam(name);
+}
+
+/** 검색 조건에 쓸 입력칸이 있는지 — 화면이 정하는 값은 빼고 센다 */
+export function hasSearchFields(api: ApiInput, form: FormInput | null, picked: (string | undefined)[] = []): boolean {
+  if (!form || api.purpose !== 'query') return false;
+  const own = screenOwned(api, picked);
+  return form.fields.some((f) => f.name.trim() && !own(f.name.trim()));
 }
 
 /** 목록 설계표 — full: 2단계 결과 화면처럼 전부, 아니면 표에 맞춰 줄인 열 */

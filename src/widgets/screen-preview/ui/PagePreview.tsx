@@ -6,8 +6,10 @@ import type { PreviewProps } from '@/shared/lib/generator';
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import { canGrow, COMPONENT_SCENARIOS } from '../model/buildComponentPreview';
 import { buildPagePreview, type PagePreviewRuntime } from '../model/buildPagePreview';
+import { fillPage } from '../model/fillPage';
 import type { PreviewScenario } from '../model/runtime';
-import { AddressBar, Boundary, ExchangeList, FilterNote, RowCountNote, RowCountPicker, useRowCount } from './parts';
+import { clearDrafts, useSavedFill } from '../model/useSavedFill';
+import { AddressBar, Boundary, ExchangeList, FilterNote, RowCountNote, RowCountPicker, SavedFillNote, useRowCount } from './parts';
 
 /** 지금 주소의 페이지 */
 function CurrentPage({ rt, url }: { rt: PagePreviewRuntime; url: string }) {
@@ -33,11 +35,23 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
   const rowCount = useRowCount(growable);
   const { rows } = rowCount;
 
+  // 검색 조건 · 등록 · 수정 칸과 주소 값 — API 테스트 저장값으로 채우기 (2 · 3단계 미리 보기와 같은 규칙)
+  const { fill, setFill, seq: savedSeq } = useSavedFill();
+  const filled = useMemo(() => {
+    const r = fillPage(input);
+    return fill ? r : { input, applied: r.applied };
+    // savedSeq: API 테스트에서 저장값이 바뀌면 다시 읽는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input, fill, savedSeq]);
+  const fillable = filled.applied.length > 0 || !!input.main?.withSearch || !!input.form || !!input.edit || !input.main;
+
   const built = useMemo(() => {
     try {
+      clearDrafts();
       return {
         rt: buildPagePreview({
-          input,
+          input: filled.input,
+          item: filled.item,
           settings,
           level,
           variants,
@@ -53,7 +67,7 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
     }
     // nonce: "처음부터" 로 다시 만든다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, settings, level, variants, result, sc, rows, nonce]);
+  }, [filled, settings, level, variants, result, sc, rows, nonce]);
 
   const rt = built.rt;
   const url = useSyncExternalStore(rt?.nav.subscribe ?? (() => () => {}), rt?.nav.getUrl ?? (() => ''));
@@ -72,6 +86,7 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
         <li>※ 목 서버는 응답 예시만 돌려줍니다 — 상세는 어느 행을 눌러도 같은 내용이고, 등록 · 수정한 값은 다시 불러오면 보이지 않습니다. 삭제한 항목은 목록에서 빠집니다.</li>
         <RowCountNote rows={rows} />
         {input.main?.withSearch && <FilterNote filters={rt.filters} />}
+        {fillable && <SavedFillNote applied={filled.applied} fill={fill} onFill={setFill} />}
         {sc === 'validation' && <li>※ {input.form ? '등록' : '수정'}하면 서버가 "{rt.serverField}" 칸에 오류를 돌려줍니다.</li>}
       </ul>
 
@@ -90,7 +105,7 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
       <AddressBar key={nonce} nav={rt.nav} url={url} />
 
       <div className="min-h-[120px] rounded-xl border-2 border-blue-600 bg-white">
-        <Boundary key={`${nonce}-${sc}-${rows}-${level}-${JSON.stringify(variants)}-${url.split('?')[0]}`}>
+        <Boundary key={`${nonce}-${fill}-${savedSeq}-${sc}-${rows}-${level}-${JSON.stringify(variants)}-${url.split('?')[0]}`}>
           <QueryClientProvider client={rt.client}>{rt.store ? <ReduxProvider store={rt.store}>{page}</ReduxProvider> : page}</QueryClientProvider>
         </Boundary>
       </div>

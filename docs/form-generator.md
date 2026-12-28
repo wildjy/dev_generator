@@ -166,4 +166,5 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 ## API 테스트 저장값 채우기
 
 - 미리 보기: API 테스트에서 "저장" 한 요청 값(`tester:values`, `entities/api` `loadSavedTestValues`)을 입력칸 이름으로 맞춰 기본값으로 바꾼 입력(`withTestValues`)으로 코드를 한 번 더 만들어 그린다 — 출력 코드는 그대로. 켜고 끄기 · 채운 값 표시. 본문 JSON 통째(`__body`)는 쓰지 않음.
+- 3 · 4단계 미리 보기도 같은 규칙 (`widgets/screen-preview` 의 `fillScreen` · `fillPage`): 화면에 있는 칸만 채운다 — 목록이 정하는 페이지 · 정렬 · 탭 값은 빼고. 4단계는 첫 화면의 검색 조건 · 등록 · 수정, 목록 없이 상세 · 수정부터 여는 묶음은 처음 주소의 값.
 - ③ 입력칸 "API 테스트 저장값을 기본값으로": 출력 코드의 기본값에도 넣고 싶을 때만.

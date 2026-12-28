@@ -18,6 +18,8 @@ import { buildRuntime, type PreviewScenario, type Runtime } from './runtime';
 
 export interface PagePreviewOptions {
   input: PageInput;
+  /** 상세 · 수정부터 여는 묶음의 주소 값 — 없으면 1 */
+  item?: string;
   settings: PageSettings;
   level: Level;
   variants: Variants;
@@ -75,7 +77,7 @@ export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
     store: main?.form && screenCall(main, o.level).search && !isDirectForm(main.form) ? main.store : undefined,
     list: a?.kind === 'list' ? { pageStart: a.pageStart, pageSize: main!.pageSize || undefined, more: !!main!.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     rowEdits: [...(plan ? [plan.edits] : []), ...gone],
-    navigation: { start: routes.find((r) => r.slot === 'main')?.url ?? routes.find((r) => r.slot === 'form')?.url ?? routes[0].url.replace(/\[[^\]]+\]/, '1'), routes: urls },
+    navigation: { start: routes.find((r) => r.slot === 'main')?.url ?? routes.find((r) => r.slot === 'form')?.url ?? routes[0].url.replace(/\[[^\]]+\]/, () => encodeURIComponent(o.item ?? '1')), routes: urls },
     sharedUiPath: o.settings.sharedUiPath,
     onChange: o.onChange,
     onAlert: o.onAlert,
