@@ -84,6 +84,8 @@ for (const s of FORM_SAMPLES.filter((x) => x.input().api?.enabledBy)) {
   const input = s.input();
   inputs.push({ name: `조회 옵션 │ ${s.name}`, input: { ...input, api: { ...input.api, enabledBy: 'isOpen', enabledByType: 'boolean', staleTime: 'Infinity', gcTime: 'Infinity', retry: 'false' } }, queryOptions: true });
 }
+// 입력을 멈추면 바로 검색 (디바운스) — 검색 조건 예시 모두
+for (const s of FORM_SAMPLES.filter((x) => x.input().kind === 'search' && x.input().fields.length)) inputs.push({ name: `바로 검색 │ ${s.name}`, input: { ...s.input(), autoSearch: true } });
 // 경로 값 → 화면 props 의 경우들: 경로만(삭제 버튼) · 경로 두 개 · 전에 저장한 입력(입력칸 그대로) · 화면 안 이름과 겹침 · 선택지
 {
   const base = FORM_SAMPLES.find((x) => x.name.includes('상품 수정')).input().api;

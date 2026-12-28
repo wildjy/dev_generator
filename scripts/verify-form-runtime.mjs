@@ -3,8 +3,9 @@
 //   통과: 올바른 값 → 요청 값 타입(숫자 · 배열 · 선택지) · 비운 선택 필드는 undefined(null)
 //   변환: toArgs 에 모든 값이 들어가는지 · toValues · URL 쿼리 왕복 · 서버 오류 → 입력칸 오류 · store 동작
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { mock } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 /** 글자로 — 파일은 JSON 에 담기지 않아 이름 · 크기로 */
@@ -127,6 +128,31 @@ const leaves = (v, out = []) => {
   else out.push(J(v));
   return out;
 };
+
+/** 훅 하나만 돌리는 작은 react 대역 — 화면 없이 상태 · effect 순서를 본다 (useState 방식 훅용) */
+const REACT_SHIM = `
+const same = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+let host;
+export const mount = (hook, props) => {
+  const h = { cells: [], i: 0, effects: [], dirty: false, props, out: null };
+  const render = () => {
+    do {
+      host = h; h.i = 0; h.dirty = false; h.effects = [];
+      h.out = hook(h.props);
+      const run = h.effects;
+      for (const c of run) c.clean?.();
+      for (const c of run) c.clean = c.fn();
+    } while (h.dirty);
+  };
+  render();
+  return { get out() { return h.out; }, set: (p) => { h.props = { ...h.props, ...p }; render(); }, act: (f) => { f(h.out); render(); } };
+};
+const cell = (make) => { const h = host; const i = h.i++; return [h, (h.cells[i] ??= make())]; };
+export const useState = (init) => { const [h, c] = cell(() => ({ v: typeof init === 'function' ? init() : init })); c.set ??= (n) => { const v = typeof n === 'function' ? n(c.v) : n; if (!Object.is(v, c.v)) { c.v = v; h.dirty = true; } }; return [c.v, c.set]; };
+export const useRef = (v) => cell(() => ({ current: v }))[1];
+export const useCallback = (fn, deps) => { const [, c] = cell(() => ({})); if (!same(c.deps, deps)) { c.deps = deps; c.fn = fn; } return c.fn; };
+export const useEffect = (fn, deps) => { const [h, c] = cell(() => ({})); if (!deps || !same(c.deps, deps)) { c.deps = deps; c.fn = fn; h.effects.push(c); } };
+`;
 
 async function load(out, entry, tag) {
   const file = join(out, 'rt', `${tag}.mjs`);
@@ -337,5 +363,72 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
     run((a, p) => (st = slice.reducer(st, slice.actions[a](p))), () => st, `createSlice(${kind})`);
     run((a, p) => zs.getState()[a](p), () => zs.getState(), `zustand(${kind})`);
   }
+
+  // 9) 바로 검색(디바운스) — 멈추면 한 번 · 돌아온 조건이 더 친 글자를 덮지 않음 · 바깥에서 바뀐 조건은 따라감 · 초기화
+  mkdirSync(join(out, 'rt'), { recursive: true });
+  const shim = join(out, 'rt', 'react-shim.mjs');
+  writeFileSync(shim, REACT_SHIM);
+  const auto = cases.filter((c) => c.input.autoSearch && c.flavor === 'state' && c.level >= 2 && (c.level === 2 || c.store === 'query'));
+  const seen = new Set();
+  let ran = 0;
+  for (const c of auto) {
+    const key = `${c.input.name} ${c.level}`;
+    const infos = fieldInfos(c.input);
+    const text = infos.find((i) => i.path.length === 1 && i.valueTs === 'string' && !i.isNum && !i.isArr && !i.opts.length && !i.f.sendAs && !Object.entries(i.f.rules ?? {}).some(([r, x]) => r !== 'maxLength' && x !== undefined && x !== '') && !i.f.required);
+    if (seen.has(key) || !text) continue;
+    seen.add(key);
+    const hookFile = c.files.find((f) => /use\w+Form\.ts$/.test(f));
+    const modelFile = c.files.find((f) => /\.(form|model|schema)\.ts$/.test(f));
+    const entry = join(out, 'rt', `auto-${ran}.entry.ts`);
+    const from = (f) => JSON.stringify(join(c.dir, f).replace(/\\/g, '/'));
+    writeFileSync(entry, `export * from ${from(hookFile)};\nexport * from ${from(modelFile)};\nexport { mount } from 'react';\n`);
+    const file = join(out, 'rt', `auto-${ran++}.mjs`);
+    await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: file, alias: { react: shim }, logLevel: 'error' });
+    const m = await import(pathToFileURL(file).href);
+    const hook = Object.entries(m).find(([k]) => /^use\w+Form$/.test(k))[1];
+    const toValues = Object.entries(m).find(([k]) => /^to\w+Values$/.test(k))?.[1];
+    const tag = `바로 검색 ${c.name}`;
+    const store = new Map();
+    globalThis.window = { sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) } };
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const calls = [];
+      const h = m.mount(hook, { initial: null, onSearch: (d) => calls.push(d), onReset: () => calls.push('reset') });
+      for (const i of infos.filter((x) => x.f.required)) h.act((o) => o.setField(i.key, goodValue(i)));
+      const k = text.key;
+      const type = (v) => h.act((o) => o.setField(k, v));
+      const wait = (ms = 400) => { mock.timers.tick(ms); h.act(() => {}); };
+      const val = () => h.out.values[k];
+      type('가'); wait(200); type('가나'); wait(399);
+      ok(calls.length === 0, `${tag}: 멈추기 전에 검색함`);
+      wait(1);
+      ok(calls.length === 1 && calls[0][k] === '가나', `${tag}: 멈춘 뒤 마지막 값으로 한 번 검색하지 않음 — ${J(calls)}`);
+      type('다'); h.act((o) => o.submit()); wait();
+      ok(calls.length === 2 && calls[1][k] === '다', `${tag}: 검색 버튼 뒤에 또 검색함 — ${J(calls)}`);
+      if (c.level >= 3) {
+        const back = (d) => h.set({ initial: d && toValues(d) });
+        type('다라'); back(calls[0]); back(calls[1]);
+        ok(val() === '다라', `${tag}: 돌아온 조건이 더 친 글자를 덮음 (${val()})`);
+        wait(); type('다라마'); back(calls[2]);
+        ok(calls.length === 3 && val() === '다라마', `${tag}: 두 번째로 돌아온 조건이 덮음 (${val()})`);
+        type('다라'); wait();
+        ok(calls.length === 3, `${tag}: 이미 찾은 조건으로 다시 검색함`);
+        back({ ...calls[0], [k]: '밖' }); wait();
+        ok(val() === '밖' && calls.length === 3, `${tag}: 바깥에서 바뀐 조건을 따라가지 않거나 다시 검색함 (${val()})`);
+        type('바'); h.act((o) => o.reset()); wait();
+        ok(calls.length === 4 && calls[3] === 'reset' && !val(), `${tag}: 초기화 뒤에 검색하거나 값이 남음 — ${J(calls.slice(3))}`);
+        back(null);
+        for (const i of infos.filter((x) => x.f.required)) h.act((o) => o.setField(i.key, goodValue(i)));
+        type('밖'); wait();
+        ok(calls.length === 5 && calls[4][k] === '밖', `${tag}: 초기화한 뒤 전에 찾던 조건으로 검색되지 않음`);
+        back(calls[4]); back(calls[0]);
+        ok(val() === '가나', `${tag}: 전에 넘긴 조건으로 바깥이 되돌아가도 따라가지 않음 (${val()})`);
+      }
+    } finally {
+      mock.timers.reset();
+      delete globalThis.window;
+    }
+  }
+  ok(ran >= 4, `바로 검색 실행 검사가 ${ran}개뿐`);
   return { checks, failures };
 }

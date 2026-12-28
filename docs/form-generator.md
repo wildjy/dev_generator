@@ -106,6 +106,14 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 - 이름(`listBaseName`): 동사를 떼고 단수형 + `List` — getCategories → CategoryList, getOrderStatuses → OrderStatusList, getRegions → RegionList (이미 `…List` 면 그대로).
 - 입력 화면 ③ 은 목록 모드 안내, ② 이름 힌트는 `use{Name}Screen · {Name}View (목록)`. 미리 보기는 주소 막대를 숨긴다(쿼리가 없음).
 
+## 바로 검색 (`autoSearch`, 검색 조건)
+
+② 에서 켜면 폼 훅이 입력을 멈춘 지 0.4초 뒤 스스로 검색한다 (`genHook.ts` `autoLines`). 화면 · 화면 상태 코드는 그대로다.
+
+- 검증에 걸리면 기다린다 — 오류는 "검색" 을 누를 때만 보인다. "검색" · "초기화" 는 기다리던 검색을 취소한다.
+- L3+ 는 넘긴 조건이 URL · store 를 돌아 `initial` 로 들어온다. 넘긴 조건을 `sent` 에 적어 두고, 그것이 돌아온 것이면 입력칸을 덮지 않는다(그사이 더 친 글자 보호). 바깥에서 바뀐 조건은 전처럼 따라간다.
+- 처음 값은 꺼짐 — 조회할 때마다 기록이 남거나 무거운 API 에는 맞지 않는다.
+
 ## 레벨
 
 | 레벨 | 더해지는 것 |

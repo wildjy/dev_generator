@@ -185,6 +185,13 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               저장에 성공하면 입력을 기본값으로 비웁니다
             </label>
           )}
+          {v.kind === 'search' && inputCount > 0 && (
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              <Toggle size="sm" checked={!!v.autoSearch} onChange={(e) => set('autoSearch', e.target.checked)} aria-label="입력을 멈추면 바로 검색" />
+              입력을 멈추면 바로 검색 (디바운스 0.4초)
+              <span className="text-2xs text-gray-500">검색 버튼은 그대로 있습니다. 값이 규칙에 맞지 않으면 기다리고, 버튼을 누르면 이유를 보여 줍니다. 조회할 때마다 기록이 남거나 무거운 API 에는 켜지 마세요.</span>
+            </label>
+          )}
         </div>
       </Section>
 

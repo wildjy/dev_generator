@@ -62,6 +62,8 @@ export interface FormInput {
   fixed: FixedValue[];
   /** 제출(검색)에 성공하면 입력을 기본값으로 되돌린다 — 입력 폼 */
   resetAfterSubmit: boolean;
+  /** 검색 버튼을 누르지 않아도 입력을 멈추면 검색한다 (디바운스) — 검색 조건. 예전 저장값은 비어 있음 = 버튼으로만 */
+  autoSearch?: boolean;
 }
 
 /** 폼 방식 — 직접 useState / react-hook-form + zod */

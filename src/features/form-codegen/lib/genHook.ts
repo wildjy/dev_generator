@@ -23,9 +23,78 @@ function setFieldLines(c: Ctx): string[] {
     `  const setField = (name: ${c.n.field}, value: string | boolean | string[]${hasFile(c) ? ' | File | null | File[]' : ''}) => {`,
     ...body,
     `    setErrors((prev) => ({ ...prev, [name]: undefined }));`,
+    ...(isAuto(c) ? [`    schedule();`] : []),
     `  };`,
   ];
 }
+
+/** 입력을 멈추면 검색 */
+const isAuto = (c: Ctx) => c.kind === 'search' && !!c.input.autoSearch && c.fields.length > 0;
+/** 입력을 멈춘 뒤 기다리는 시간 (ms) */
+const SEARCH_DELAY = 400;
+
+/** 디바운스 훅 선언 */
+const debounceDecl = (): string[] => [
+  `/** 입력을 멈춘 뒤 검색까지 기다리는 시간 (ms) */`,
+  `const SEARCH_DELAY = ${SEARCH_DELAY};`,
+  '',
+  `/** 디바운스 — schedule 을 부른 뒤 delay 동안 더 부르지 않으면 run 을 한 번 실행한다. cancel = 기다리던 실행 취소 */`,
+  `function useDebounced(run: () => void, delay: number) {`,
+  `  const latest = useRef(run);`,
+  `  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);`,
+  `  // 기다리는 동안 값이 바뀌어도 마지막 값으로 실행한다`,
+  `  useEffect(() => {`,
+  `    latest.current = run;`,
+  `  });`,
+  `  const cancel = useCallback(() => clearTimeout(timer.current), []);`,
+  `  const schedule = useCallback(() => {`,
+  `    clearTimeout(timer.current);`,
+  `    timer.current = setTimeout(() => latest.current(), delay);`,
+  `  }, [delay]);`,
+  `  useEffect(() => cancel, [cancel]);`,
+  `  return { schedule, cancel };`,
+  `}`,
+];
+
+/**
+ * 조건 넘기기(send) · 입력을 멈추면 실행 — 검증에 걸리는 동안은 기다린다 (오류는 "검색" 을 누를 때만 보인다).
+ * L3+ 는 넘긴 조건이 화면 상태(URL · store)를 돌아 initial 로 들어온다. 그사이 더 친 글자를 덮지 않게 넘긴 조건을 적어 두고 거른다
+ */
+function autoLines(c: Ctx, values: string, save: string[]): string[] {
+  const n = c.n;
+  const L3 = c.level >= 3;
+  const rhf = c.flavor === 'rhf';
+  return [
+    ...(L3
+      ? [
+          `  /** 넘겼지만 아직 initial 로 돌아오지 않은 조건 */`,
+          `  const sent = useRef<string[]>([]);`,
+          `  const lastKey = () => sent.current[sent.current.length - 1] ?? JSON.stringify(initial ?? null);`,
+          `  const send = (data: ${n.data}, auto = false) => {`,
+          `    const key = JSON.stringify(${n.toValues}(data));`,
+          `    if (key !== lastKey()) sent.current.push(key);`,
+          `    else if (auto) return; // 이미 찾은 조건`,
+          ...save,
+          `    onSearch(data);`,
+          `  };`,
+        ]
+      : []),
+    `  // 입력을 멈추면 검색 — 검증에 걸리는 동안은 기다린다 (오류는 "검색" 을 누를 때 보인다)`,
+    `  const { schedule, cancel } = useDebounced(() => {`,
+    `    const result = ${rhf ? `${n.schema}.safeParse(form.getValues())` : `${n.parse}(${values})`};`,
+    `    if (result.${rhf ? 'success' : 'ok'}) ${L3 ? 'send(result.data, true)' : 'onSearch(result.data)'};`,
+    `  }, SEARCH_DELAY);`,
+  ];
+}
+/** 돌아온 조건 거르기 (L3+ 의 initial 맞추기 effect 맨 앞) */
+const skipSent = [
+  `    const at = sent.current.indexOf(JSON.stringify(initial ?? null));`,
+  `    if (at >= 0) {`,
+  `      sent.current.splice(0, at + 1); // 여기서 넘긴 조건이 돌아온 것 — 입력칸은 그대로`,
+  `      return;`,
+  `    }`,
+];
+const resetSent = (c: Ctx) => [`    cancel();`, ...(c.level >= 3 ? [`    if (lastKey() !== 'null') sent.current.push('null');`] : [])];
 
 const hasFile = (c: Ctx) => c.fields.some((i) => i.isFile);
 /** 파일 칸을 비운 값 (image: null, files: []) — 저장한 뒤 같은 파일을 다시 보내지 않게 */
@@ -223,27 +292,43 @@ function formHook(c: Ctx): string[] {
 function searchHook(c: Ctx): string[] {
   const n = c.n;
   const L5 = c.level >= 5;
+  const auto = isAuto(c);
+  const save = L5 ? [`    window.sessionStorage.setItem(STORAGE_KEY, ${savedText(c, c.flavor === 'rhf' ? 'form.getValues()' : 'values')});`] : [];
   const props = `{ initial, onSearch, onReset }: { initial?: ${n.values} | null; onSearch: (data: ${n.data}) => void; onReset?: () => void }`;
   if (c.flavor === 'rhf') {
     return [
       `/** ${c.input.description || n.form} — 검색 조건 폼 (react-hook-form + zod). 검증을 통과한 조건을 onSearch 로 넘긴다 */`,
       `export function ${n.hook}(${props}) {`,
       `  const form = useForm({ resolver: zodResolver(${n.schema}), defaultValues: initial ?? ${n.defaults} });`,
+      ...(auto ? autoLines(c, '', save) : []),
       ...(c.level >= 3
         ? [
             `  // 바깥(URL · 화면 상태)의 조건이 바뀌면 입력칸도 맞춘다 (뒤로 가기 등)${L5 ? ' — 없으면 마지막 검색 조건' : ''}`,
             `  useEffect(() => {`,
+            ...(auto ? skipSent : []),
             `    const next = initial${L5 ? ' ?? loadSaved()' : ''};`,
             `    if (next) form.reset(next);`,
             `  }, [form, initial]);`,
           ]
         : []),
+      ...(auto
+        ? [
+            `  useEffect(() => {`,
+            `    // 사용자가 고칠 때만 (reset 으로 채울 때는 type 이 없다)`,
+            `    const sub = form.watch((_values, { type }) => {`,
+            `      if (type === 'change') schedule();`,
+            `    });`,
+            `    return () => sub.unsubscribe();`,
+            `  }, [form, schedule]);`,
+          ]
+        : []),
       '',
       `  const submit = form.handleSubmit((data) => {`,
-      ...(L5 ? [`    window.sessionStorage.setItem(STORAGE_KEY, ${savedText(c, 'form.getValues()')});`] : []),
-      `    onSearch(data);`,
+      ...(auto ? [`    cancel();`] : []),
+      ...(auto && c.level >= 3 ? [`    send(data);`] : [...save, `    onSearch(data);`]),
       `  });`,
       `  const reset = () => {`,
+      ...(auto ? resetSent(c) : []),
       `    form.reset(${n.defaults});`,
       ...(L5 ? [`    window.sessionStorage.removeItem(STORAGE_KEY);`] : []),
       `    onReset?.();`,
@@ -258,10 +343,12 @@ function searchHook(c: Ctx): string[] {
     `export function ${n.hook}(${props}) {`,
     `  const [values, setValues] = useState<${n.values}>(initial ?? ${n.defaults});`,
     `  const [errors, setErrors] = useState<${n.errors}>({});`,
+    ...(auto ? autoLines(c, 'values', save) : []),
     ...(c.level >= 3
       ? [
           `  // 바깥(URL · 화면 상태)의 조건이 바뀌면 입력칸도 맞춘다 (뒤로 가기 등)${L5 ? ' — 없으면 마지막 검색 조건 (마운트 후)' : ''}`,
           `  useEffect(() => {`,
+          ...(auto ? skipSent : []),
           `    const next = initial${L5 ? ' ?? loadSaved()' : ''};`,
           `    if (next) setValues(next);`,
           `  }, [initial]);`,
@@ -272,16 +359,17 @@ function searchHook(c: Ctx): string[] {
     '',
     `  const submit = (e?: FormEvent) => {`,
     `    e?.preventDefault();`,
+    ...(auto ? [`    cancel();`] : []),
     `    const result = ${n.parse}(values);`,
     `    if (!result.ok) {`,
     `      setErrors(result.errors);`,
     `      return;`,
     `    }`,
     `    setErrors({});`,
-    ...(L5 ? [`    window.sessionStorage.setItem(STORAGE_KEY, ${savedText(c, 'values')});`] : []),
-    `    onSearch(result.data);`,
+    ...(auto && c.level >= 3 ? [`    send(result.data);`] : [...save, `    onSearch(result.data);`]),
     `  };`,
     `  const reset = () => {`,
+    ...(auto ? resetSent(c) : []),
     `    setValues(${n.defaults});`,
     `    setErrors({});`,
     ...(L5 ? [`    window.sessionStorage.removeItem(STORAGE_KEY);`] : []),
@@ -295,7 +383,7 @@ function searchHook(c: Ctx): string[] {
 
 /** 훅 본문 (import 제외) */
 export function hookBody(c: Ctx): string[] {
-  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...snapshotLines(c), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
+  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...snapshotLines(c), ...(isAuto(c) ? [...debounceDecl(), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
 }
 
 /** 훅이 쓰는 react · 라이브러리 import (같은 파일의 모델 · 1단계 import 는 generate 에서) */
@@ -307,6 +395,7 @@ export function hookLibImports(c: Ctx): { react: string[]; reactTypes: string[];
     reactTypes.add('FormEvent');
   }
   if (c.level >= 5 || (c.kind === 'search' && c.level >= 3)) react.add('useEffect');
+  if (isAuto(c)) react.add('useCallback').add('useEffect').add('useRef');
   if (c.bare) return { react: [], reactTypes: ['FormEvent'], lines: c.level === 1 ? ["import { useMutation } from '@tanstack/react-query';"] : [] };
   const lines: string[] = [];
   if (c.flavor === 'rhf') lines.push("import { zodResolver } from '@hookform/resolvers/zod';", "import { useForm } from 'react-hook-form';");
@@ -319,7 +408,7 @@ export function hookModelNames(c: Ctx): { values: string[]; types: string[] } {
   const n = c.n;
   const ids = c.ids.length ? [n.ids] : [];
   if (c.bare) return { values: [n.toArgs], types: ids };
-  const values = [n.defaults, c.flavor === 'rhf' ? n.schema : n.parse, ...(c.kind === 'form' ? [n.toArgs] : []), ...(c.level >= 4 && c.kind === 'form' ? [`read${n.base}ServerErrors`] : [])];
+  const values = [n.defaults, c.flavor === 'rhf' ? n.schema : n.parse, ...(isAuto(c) && c.level >= 3 ? [n.toValues] : []), ...(c.kind === 'form' ? [n.toArgs] : []), ...(c.level >= 4 && c.kind === 'form' ? [`read${n.base}ServerErrors`] : [])];
   const types = [
     ...(c.flavor === 'state' || c.level >= 5 ? [n.values] : []),
     ...(c.flavor === 'state' ? [n.errors, n.field] : c.level >= 4 && c.kind === 'form' ? [n.field] : []),
