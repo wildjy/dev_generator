@@ -38,7 +38,7 @@ export interface RuntimeOptions {
   /** 2단계 화면 상태 방식 — createSlice · Redux Toolkit + React Query 면 Redux store 를 만든다 (L2+) */
   store?: string;
   /** 목 서버의 목록 흉내 — 정렬 · 페이지 나누기, more 면 이어지는 페이지 (UI 컴포넌트 목록 화면) */
-  list?: { pageStart: number; more: boolean; grow?: GrowPlan };
+  list?: { pageStart: number; pageSize?: number; more: boolean; grow?: GrowPlan };
   /** 일괄 처리 · 삭제 버튼 — 성공한 삭제 · 변경을 목록에 반영 */
   rowEdits?: (Omit<RowEditPlan, 'spec'> & { api: ApiInput })[];
   /** 화면이 임시로 채운 조건 (사용자가 넣은 값이 아님) — 목 서버가 거르지 않는다 */

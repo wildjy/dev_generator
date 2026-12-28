@@ -219,8 +219,15 @@ const pageRows = (c: Ctx, data: string) =>
 const rowsType = (c: Ctx, data: string) =>
   c.a.entries ? `{ key: string; value: ${data}[string] }` : c.a.rowsKey ? (c.a.rowsOptional ? `NonNullable<${data}[${quote(c.a.rowsKey)}]>[number]` : `${data}[${quote(c.a.rowsKey)}][number]`) : `${data}[number]`;
 /** 전체 개수 · 전체 페이지 수 식 — 선택 필드면 대신 쓸 값 */
+/** 페이지 정보 필드 식 — 묶음 객체(pagination 등) 안이면 그 안에서 */
+const metaExpr = (c: Ctx, data: string, key: string) => {
+  if (!c.a.metaKey) return prop(data, key);
+  const box = prop(data, c.a.metaKey);
+  const tail = prop('', key);
+  return !c.a.metaOptional ? box + tail : tail.startsWith('.') ? `${box}?${tail}` : `${box}?.${tail}`;
+};
 const totalExpr = (c: Ctx, fallback: string) => {
-  const v = prop(c.more ? 'data.pages[0]' : 'data', c.a.totalKey!);
+  const v = metaExpr(c, c.more ? 'data.pages[0]' : 'data', c.a.totalKey!);
   return c.a.totalOptional ? `(${v} ?? ${fallback})` : v;
 };
 
@@ -233,7 +240,9 @@ const apiTypeImport = (c: Ctx) => [`import type { ${apiName(c)} } from '${c.apiF
 
 /** 전체 페이지 수 식 */
 function totalPagesExpr(c: Ctx): string {
-  if (c.a.totalPagesKey) return `Math.max(1, ${c.a.totalPagesOptional ? `${prop('data', c.a.totalPagesKey)} ?? 1` : prop('data', c.a.totalPagesKey)})`;
+  if (c.a.totalPagesKey) return `Math.max(1, ${metaExpr(c, 'data', c.a.totalPagesKey)}${c.a.totalPagesOptional ? ' ?? 1' : ''})`;
+  // 응답의 크기가 비었거나 0 이면 설정한 개수로 (0 으로 나누지 않게)
+  if (c.a.respSizeKey) return `Math.max(1, Math.ceil(${totalExpr(c, '0')} / (${metaExpr(c, 'data', c.a.respSizeKey)} || ${c.input.pageSize || 20})))`;
   return `Math.max(1, Math.ceil(${totalExpr(c, '0')} / PAGE_SIZE))`;
 }
 
@@ -518,7 +527,9 @@ const clientRows = (c: Ctx, rows: string) =>
 /** 목록 아래 페이지 번호 — 화면에서 나누는 목록은 두 페이지부터 */
 const pageNav = (c: Ctx, call: Call, k: Kit) =>
   c.client ? ['{totalPages > 1 && (', ...ind(k.pagination('current', 'totalPages', (to) => `setPage(${to})`), 2), ')}'] : call.page ? k.pagination(shownPage(c), 'totalPages', goPage(c)) : [];
-const pageSizeDoc = (c: Ctx) => (c.client ? '한 페이지에 보일 개수 — API 가 전부 돌려주는 목록을 화면에서 나눈다' : `한 페이지 개수 (요청의 ${c.a.sizeParam!.name})`);
+/** PAGE_SIZE 상수가 필요한지 */
+const needsSize = (c: Ctx, call: Call) => !!c.a.sizeParam || c.client || (!!c.a.manualSize && call.page);
+const pageSizeDoc = (c: Ctx) => (c.client ? '한 페이지에 보일 개수 — API 가 전부 돌려주는 목록을 화면에서 나눈다' : c.a.manualSize ? '서버가 한 페이지에 주는 개수 — 전체 페이지 수 계산에만 쓴다 (요청에는 보내지 않음)' : `한 페이지 개수 (요청의 ${c.a.sizeParam!.name})`);
 
 /** 탭 · 정렬을 가진 바깥 컴포넌트 (없으면 빈 배열) — 고른 값을 안쪽 목록의 조회 조건으로 넘긴다 */
 function controlsShell(c: Ctx, call: Call, k: Kit, doc: string[]): string[] {
@@ -697,7 +708,7 @@ function listL1(c: Ctx): OutputFile[] {
     '@@SHARED@@',
     '',
     ...(sel || c.bulk ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
-    ...(c.a.sizeParam || c.client ? [...(c.client ? [`/** ${pageSizeDoc(c)} */`] : []), `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    ...(needsSize(c, call) ? [...(c.client || c.a.manualSize ? [`/** ${pageSizeDoc(c)} */`] : []), `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
     ...bulkLines,
     ...pr.decl,
     ...shell,
@@ -914,7 +925,7 @@ function listL2(c: Ctx): OutputFile[] {
     '@@SHARED@@',
     '',
     ...(L4 ? [] : [`type Data = ${dataType(c)};`, `type Row = ${rowsType(c, 'Data')};`, '']),
-    ...(c.a.sizeParam || c.client ? [`/** ${pageSizeDoc(c)} */`, `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    ...(needsSize(c, call) ? [`/** ${pageSizeDoc(c)} */`, `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
     '/** 표 · 카드 열 — 순서 · 라벨 · 값 (열을 바꿀 때는 여기만) */',
     'interface Column {',
     '  key: string;',

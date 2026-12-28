@@ -73,7 +73,7 @@ export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
     scenario: o.scenario,
     override: o.scenario === 'validation' && form ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && plan ? bulkFailOverride(plan.bulk.api.method) : undefined,
     store: main?.form && screenCall(main, o.level).search && !isDirectForm(main.form) ? main.store : undefined,
-    list: a?.kind === 'list' ? { pageStart: a.pageStart, more: !!main!.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
+    list: a?.kind === 'list' ? { pageStart: a.pageStart, pageSize: main!.pageSize || undefined, more: !!main!.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     rowEdits: [...(plan ? [plan.edits] : []), ...gone],
     navigation: { start: routes.find((r) => r.slot === 'main')?.url ?? routes.find((r) => r.slot === 'form')?.url ?? routes[0].url.replace(/\[[^\]]+\]/, '1'), routes: urls },
     sharedUiPath: o.settings.sharedUiPath,

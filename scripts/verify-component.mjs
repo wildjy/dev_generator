@@ -156,6 +156,12 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
       inputs.push({ name: `Swagger ${ver === '3' ? '3.x' : '2.0'} │ required 없음 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
     }
   }
+  // 페이지 정보 묶음 · 개수 · 크기가 모두 선택인 문서
+  {
+    const d = readOpenApi({ openapi: '3.0.1', info: { title: 'info', version: '1' }, paths: { '/info': { get: { operationId: 'getInfoList', parameters: [{ name: 'page', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } } }, pageInfo: { type: 'object', properties: { totalCount: { type: 'integer' }, pageSize: { type: 'integer' } } } } } } } } } } } } });
+    const api = toApiInput(d, d.ops[0]).input;
+    inputs.push({ name: 'Swagger │ 선택 페이지 정보 묶음', input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
+  }
   // 키가 자유로운 객체(Record) 응답 — 값이 숫자 · 글자 · 객체 · null 섞임 → 키 · 값 목록
   const recDoc = readOpenApi({
     openapi: '3.0.1',
@@ -191,6 +197,23 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
     inputs.push({ name: `Swagger │ 이미지 · 파일 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
   }
 }
+/** 요청에 크기 파라미터가 없는 목록의 응답 모양 → 기대하는 전체 페이지 수 식 (pages 없음 = 페이지 번호를 만들 수 없음) */
+const SIZELESS = (() => {
+  const rows = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }];
+  return [
+    { name: 'sizeInResponse', body: { totalCount: 45, pageSize: 20, page: 1, items: rows }, pages: 'Math.ceil(data.totalCount / (data.pageSize || 20))' },
+    { name: 'domainTotal', body: { orderCount: 45, pageSize: 20, page: 1, myPage: 1, hiddenReason: null, rows }, pages: 'Math.ceil(data.orderCount / (data.pageSize || 20))' },
+    { name: 'domainTotalText', body: { orderCount: 45, pageSize: 20, page: 1, rows }, pageType: 'string', pages: 'Math.ceil(data.orderCount / (data.pageSize || 20))' },
+    { name: 'nestedPages', body: { items: rows, pagination: { page: 1, totalPages: 3, totalCount: 45 } }, pages: 'Math.max(1, data.pagination.totalPages)' },
+    { name: 'nestedSize', body: { content: rows, page: { size: 20, number: 0, totalElements: 45 } }, pages: 'Math.ceil(data.page.totalElements / (data.page.size || 20))' },
+    { name: 'pageCountName', body: { items: rows, totalPageCount: 3 }, pages: 'Math.max(1, data.totalPageCount)' },
+    { name: 'manualSize', body: { totalCount: 45, items: rows }, plan: { pageSize: 15 }, manual: true, pages: 'Math.ceil(data.totalCount / PAGE_SIZE)' },
+    { name: 'manualNoPages', body: { totalCount: 45, items: rows }, plan: { noPages: true }, manual: true },
+    { name: 'ambiguousTotal', body: { readyCount: 3, doneCount: 4, page: 1, pageSize: 20, rows }, none: true },
+    { name: 'partTotal', body: { unreadCount: 3, page: 1, pageSize: 20, rows }, none: true },
+    { name: 'onlyHasNext', body: { hasNext: true, items: rows }, none: true },
+  ];
+})();
 /* 탭 · 정렬 · 더 보기의 경우의 수 — 파라미터 자리(경로 · 쿼리 · 본문) · 타입(숫자 · 배열 · 글자) · 필수 여부 · 선택지 없음 · 페이지 번호형 무한 스크롤 */
 {
   const rowsOf = (keys) => JSON.stringify({ totalCount: 7, items: [1, 2].map((i) => Object.fromEntries(keys.map((k) => [k, k === 'id' ? i : `${k}${i}`]))) });
@@ -213,6 +236,8 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
   mk('requiredCondition', `/shops/{shopId}/items${q('state', 'sort', 'keyword', 'page', 'size')}`, [P('shopId', { in: 'path', required: true, type: 'number' }), P('state'), P('sort'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, sort: { param: 'sort', options: opts('x', 'y') } });
   mk('moreByPage', `/e${q('state', 'keyword', 'page', 'size')}`, [P('state'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, more: true }, { infinite: 'page', infiniteParam: 'page' });
   mk('moreOnlyPage', `/f${q('page')}`, [P('page', { type: 'number' })], { more: true, autoMore: true }, { infinite: 'page', infiniteParam: 'page' });
+  // 요청에 크기가 없는 목록 — 응답의 크기 · 묶음 안의 페이지 정보 · 업무 이름의 전체 개수 · 직접 적은 개수 (예시: 행 2개)
+  for (const x of SIZELESS) mk(x.name, `/s/${x.name}${q('state', 'page')}`, [P('state'), P('page', { type: x.pageType ?? 'number' })], x.plan ?? {}, { responseExample: JSON.stringify(x.body), ...x.api });
   // 페이지 번호를 끈 목록 — 첫 페이지 값(숫자 · 글자 · 필수)만 보낸다
   mk('noPagesNumber', `/i${q('state', 'page', 'size')}`, [P('state'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, noPages: true });
   mk('noPagesText', `/j${q('keyword', 'page', 'size')}`, [P('keyword'), P('page', { required: true }), P('size', { type: 'number', required: true })], { noPages: true });
@@ -355,6 +380,16 @@ for (const it of inputs) {
   expect('주문 목록: orderId 는 글자 식별자라 보임', col(o, 'orderId')?.role === 'id' && col(o, 'orderId').show, JSON.stringify(col(o, 'orderId')));
   expect('주문 목록: orderedAt 날짜 · ordererEmail 메일 · memo 긴 글(숨김)', col(o, 'orderedAt')?.role === 'date' && col(o, 'ordererEmail')?.role === 'email' && col(o, 'memo')?.role === 'longText' && !col(o, 'memo').show, o.columns.map((c) => `${c.key}:${c.role}`).join(' '));
   expect('주문 목록: 검색 후보 keyword → search', o.search.some((s) => s.name === 'keyword' && s.control === 'search') && !o.search.some((s) => s.name === 'page' || s.name === 'size'), JSON.stringify(o.search));
+  for (const x of SIZELESS) {
+    const api = inputs.find((i) => i.name.endsWith(`│ ${x.name}`)).input.api;
+    const r = analyzeScreen(api, [api]);
+    expect(`크기 없는 요청 ${x.name}`, r.kind === 'list' && r.paging === (x.none ? 'none' : 'pages') && !!r.manualSize === !!x.manual, `${r.paging} / ${r.totalKey} / ${r.respSizeKey} / ${r.manualSize}`);
+    if (!x.none) expect(`크기 없는 요청 ${x.name}: 무한 스크롤을 켜면`, componentFromApi({ ...api, infinite: 'page', infiniteParam: 'page' }, [api]).more === !!x.manual, '더 보기 기본값');
+  }
+  // required 를 안 적은 문서 — 묶음 · 개수 · 크기가 모두 선택
+  const optDoc = readOpenApi({ openapi: '3.0.1', info: { title: 'o', version: '1' }, paths: { '/o': { get: { operationId: 'getO', parameters: [{ name: 'page', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' } } } }, pageInfo: { type: 'object', properties: { totalCount: { type: 'integer' }, pageSize: { type: 'integer' } } } } } } } } } } } } });
+  const opt = analyzeScreen(toApiInput(optDoc, optDoc.ops[0]).input);
+  expect('선택 묶음 pageInfo', opt.metaKey === 'pageInfo' && opt.metaOptional && opt.totalOptional && opt.respSizeKey === 'pageSize', JSON.stringify([opt.metaKey, opt.metaOptional, opt.respSizeKey]));
   const p = analyzeScreen(A.getProducts, [A.getProducts, A.getProduct]);
   expect('상품 목록: 개수 ÷ 크기 페이지', p.paging === 'pages' && p.sizeParam?.name === 'size' && p.totalKey === 'totalCount', `${p.paging} ${p.sizeParam?.name}`);
   expect('상품 목록: 숫자 id 숨김 · 썸네일 이미지 · category.name 보임 · category 묶음 숨김', !col(p, 'id').show && col(p, 'thumbnailUrl')?.role === 'image' && col(p, 'category.name')?.show && !col(p, 'category')?.show, p.columns.map((c) => `${c.show ? '' : '-'}${c.key}:${c.role}`).join(' '));
@@ -455,6 +490,12 @@ for (const rule of STRUCTURES) {
           if (code.includes('<AutoMore ') !== auto || code.includes('IntersectionObserver') !== auto) fails.push(`${name}: 자동 더 보기가 ${auto ? '없음' : '켜지 않았는데 있음'}`);
           if (auto && !(code.includes('!isFetching && !isError') && code.includes("'더 보기'"))) fails.push(`${name}: 자동 더 보기의 멈춤 조건 · 버튼이 없음`);
           for (const m of code.match(/<img [^>]*className="h-10[^>]*>/g) ?? []) if (!m.includes('loading="lazy"')) fails.push(`${name}: 썸네일에 loading="lazy" 가 없음`);
+        }
+        const sizeless = SIZELESS.find((x) => it.name.endsWith(`│ ${x.name}`));
+        if (sizeless) {
+          const code = res.files.map((f) => f.code).join('\n');
+          if (code.includes('totalPages') !== !!sizeless.pages || (sizeless.pages && !code.includes(sizeless.pages))) fails.push(`${name}: 전체 페이지 수 식이 다름 (${/const totalPages = .*/.exec(code)?.[0] ?? '없음'})`);
+          if (code.includes('PAGE_SIZE') !== !!(sizeless.manual && sizeless.pages)) fails.push(`${name}: PAGE_SIZE 상수가 잘못됨`);
         }
         if (it.queryOptions) {
           const code = res.files.map((f) => f.code).join('\n');
@@ -785,6 +826,25 @@ let checks = 0;
   has('목 서버: 필드 · 방향 따로', prices(ask('sortBy=price&order=desc&page=1&size=1')) === '89000' && prices(ask('orderBy=price&sort=ASC&page=1&size=1')) === '15000' && prices(ask('sort_by=price&sort_order=desc&page=1&size=1')) === '89000');
   has('목 서버: skip 만큼 건너뜀', prices(ask('sortBy=price&order=asc&skip=0&limit=3')) === '15000,19000,25000' && prices(ask('sortBy=price&order=asc&offset=6&limit=3')) === '89000');
   has('목 서버: 전체 개수 유지', ask('page=2&size=3').totalCount === 7);
+  // 크기 없는 요청 — 데이터 45개로 늘렸을 때 화면이 계산하는 페이지 수와 목 서버가 나누는 페이지 수가 같은지
+  for (const x of SIZELESS.filter((v) => v.pages)) {
+    const input = inputs.find((i) => i.name.endsWith(`│ ${x.name}`)).input;
+    const { api } = input;
+    const sp2 = m.buildSpec(api, m.defaultApiSettings(), 2);
+    const a = analyzeScreen(api, [api]);
+    for (const zero of [false, true]) {
+      // Swagger 로 만든 예시처럼 숫자가 모두 0 이어도
+      const example = zero ? JSON.stringify(x.body, (k, v) => (typeof v === 'number' && k !== 'id' ? 0 : v)) : api.responseExample;
+      const env = m.createEnv({ settings: m.defaultApiSettings(), all: [{ input: { ...api, responseExample: example }, spec: sp2 }], mode: 'mock', scenario: 'ok', baseUrl: '', headers: {}, searchMock: { ignore: [] }, listMock: { pageStart: a.pageStart, pageSize: input.pageSize, grow: { count: 45, idKey: a.idKey, columns: a.columns } } });
+      const get = async (page) => (await env.tracedFetch(`${sp2.rawPath.startsWith('/') ? '' : '/'}${sp2.rawPath}?page=${page}`)).json();
+      const one = await get(1);
+      const pages = new Function('data', 'PAGE_SIZE', `return ${x.pages}`)(one, input.pageSize);
+      const last = await get(pages);
+      const over = await get(pages + 1);
+      const n = [one, last, over].map((d) => d[a.rowsKey].length);
+      has(`목 서버: 크기 없는 요청 ${x.name}${zero ? ' (예시가 0)' : ''} — ${pages}쪽 · 행 ${n.join('/')}`, pages > 1 && n[0] > 0 && n[1] === 45 - n[0] * (pages - 1) && n[2] === 0);
+    }
+  }
 
   // 데이터 개수 — 응답 예시의 행을 늘려 요청까지 보내 본다 (감싸개 · 배열 · totalPages · 크기 없음 · 본문 조회 · 더 보기 · 행 1개)
   const call = async (api, count, qs, { more = false, body, ignore = [] } = {}) => {

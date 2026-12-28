@@ -137,8 +137,8 @@ export function ListControls({ value: v, api, stack, onChange }: { value: Compon
             <span className="text-2xs text-gray-500">목록 끝이 보이면 다음을 불러옵니다. 버튼은 키보드 사용 · 오류 뒤 다시 시도를 위해 남습니다. 목록 아래에 푸터처럼 꼭 봐야 할 내용이 있으면 끄세요.</span>
           </label>
         )}
-        {((a.whole && paged) || a.sizeParam) && (
-          <Field label={a.sizeParam ? `한 페이지 개수 (요청의 ${a.sizeParam.name})` : '한 페이지 개수'}>
+        {(((a.whole || a.manualSize) && paged && !(v.more && can.more)) || a.sizeParam) && (
+          <Field label={a.sizeParam ? `한 페이지 개수 (요청의 ${a.sizeParam.name})` : '한 페이지 개수'} hint={a.manualSize ? '요청 · 응답에 크기가 없는 API 입니다. 서버가 한 페이지에 주는 개수와 같게 적으세요 — 전체 페이지 수 계산에만 쓰고 요청에는 보내지 않습니다.' : undefined}>
             <NumberInput value={v.pageSize} onChange={(pageSize) => change({ pageSize })} addClass="md:w-32" aria-label="한 페이지 개수" />
           </Field>
         )}

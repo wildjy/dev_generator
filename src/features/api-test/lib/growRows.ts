@@ -4,7 +4,7 @@
  * 그 밖의 값은 그대로 둔다 — 별점 같은 숫자는 범위를 벗어날 수 있고, categoryId 같은 값은 검색 조건과 맞아야 한다.
  */
 import type { FieldRole, Spec } from '@/entities/api';
-import { isObj, listKeyOf, type Obj, TOTAL_KEYS } from './listShape';
+import { isObj, listKeyOf, type Obj, withTotal } from './listShape';
 
 /** 직접 입력할 수 있는 최대 개수 */
 export const MAX_ROWS = 1000;
@@ -70,9 +70,8 @@ export function growBody(spec: Spec, body: string, plan: GrowPlan): string {
   const holder = (h: Obj): Obj => {
     const key = listKeyOf(h);
     if (!key) return h;
-    const out: Obj = { ...h, [key]: growRows(h[key] as unknown[], plan) };
-    for (const k of TOTAL_KEYS) if (typeof out[k] === 'number') out[k] = (out[key] as unknown[]).length;
-    return out;
+    const grown = growRows(h[key] as unknown[], plan);
+    return withTotal({ ...h, [key]: grown }, () => grown.length);
   };
   const fix = (x: unknown) => (Array.isArray(x) ? growRows(x, plan) : isObj(x) ? holder(x) : x);
   try {

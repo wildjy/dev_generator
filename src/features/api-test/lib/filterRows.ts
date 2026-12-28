@@ -5,7 +5,7 @@
  * (거기서는 'test' 같은 임시 값을 자동으로 보내므로 검색어까지 거르면 늘 빈 목록이 된다).
  */
 import { analyzeScreen, type ApiInput, type FieldRole, isDelayParam, isFieldsParam, isOffsetParam, isPagingParam, type Spec, DATE_WORDS, nameWords, periodOf, sameWords } from '@/entities/api';
-import { isObj, listKeyOf, type Obj, TOTAL_KEYS } from './listShape';
+import { isObj, listKeyOf, type Obj, withTotal } from './listShape';
 
 type How = 'same' | 'contains' | 'keyword' | 'from' | 'to' | 'min' | 'max' | 'day' | 'year' | 'month';
 export interface FilterRule {
@@ -159,9 +159,7 @@ export function searchBody(spec: Spec, body: string, url: URL, reqBody: string |
       const key = listKeyOf(h);
       if (!key) return h;
       const list = rowsOf(h[key] as unknown[]);
-      const out: Obj = { ...h, [key]: list };
-      for (const k of TOTAL_KEYS) if (typeof out[k] === 'number') out[k] = list.length;
-      return out;
+      return withTotal({ ...h, [key]: list }, () => list.length);
     };
     const fix = (x: unknown) => (Array.isArray(x) ? rowsOf(x) : isObj(x) ? holder(x) : x);
     const parsed: unknown = JSON.parse(body);

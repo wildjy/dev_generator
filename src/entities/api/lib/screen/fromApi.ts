@@ -103,8 +103,8 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     sort,
     // 추천만 하고 사용자가 켠다 (ListControls)
     bulk: null,
-    // 전체 페이지 수를 몰라 페이지 번호를 못 만드는 목록(커서 등)은 더 보기로 — 아니면 첫 페이지만 보인다
-    more: !!a.more && a.paging === 'none',
+    // 전체 페이지 수를 몰라 페이지 번호를 못 만들거나 한 페이지 개수를 모르는 목록은 더 보기로
+    more: !!a.more && (a.paging === 'none' || !!a.manualSize),
     clientPages: !!a.whole,
     summary: !!a.stats?.recommended,
   };

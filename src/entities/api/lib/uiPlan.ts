@@ -13,7 +13,7 @@ import { buildSpec } from '../model/spec';
 import { parseExample } from './inferType';
 import { isEnglish, koLabel } from './koLabel';
 import { camelCase, singular } from './naming';
-import { idOf, listOf, numField, primOf, totalOf, unwrap, wrapperKeyOf } from './respView';
+import { idOf, listOf, numField, pageMetaOf, primOf, SIZE_KEYS, TOTAL_PAGES, totalOf, unwrap, wrapperKeyOf } from './respView';
 
 /** 필드 역할 — 화면에서 어떻게 보일지 */
 export type FieldRole = 'id' | 'title' | 'status' | 'flag' | 'money' | 'number' | 'date' | 'image' | 'link' | 'email' | 'phone' | 'longText' | 'text' | 'object' | 'list';
@@ -114,6 +114,13 @@ export interface ScreenAnalysis {
   entries?: boolean;
   totalKey?: string;
   totalPagesKey?: string;
+  /** 전체 개수 · 페이지 수가 든 묶음 객체 (pagination · pageInfo …) — 없으면 응답 바로 아래 */
+  metaKey?: string;
+  metaOptional?: boolean;
+  /** 요청에 크기가 없을 때 — 응답이 알려 주는 한 페이지 개수 필드 */
+  respSizeKey?: string;
+  /** 요청 · 응답 어디에도 크기가 없음 — 사용자가 적은 개수로 페이지 수만 계산한다 (요청에는 보내지 않음) */
+  manualSize?: boolean;
   /** 페이지 번호를 보내는 쿼리 파라미터 · 크기 파라미터 · 첫 페이지 번호 */
   pageParam?: ParamRow;
   sizeParam?: ParamRow;
@@ -188,7 +195,6 @@ export const isSizeParam = (name: string) => SIZE_PARAM.test(name);
 const CUT_PARAM = /^(offset|skip|start|after|before|cursor|nextCursor|nextToken|nextPageToken|nextKey|lastId|pageToken)$/i;
 const cuts = (name: string) => PAGE_PARAM.test(name) || SIZE_PARAM.test(name) || CUT_PARAM.test(name);
 export const isPagingParam = (name: string) => PAGE_PARAM.test(name) || SIZE_PARAM.test(name) || SORT_CURSOR.test(name) || SORT_PARAMS.some((re) => re.test(name)) || DIR_NAME.test(name);
-const TOTAL_PAGES = ['totalPages', 'totalPage', 'pageCount', 'lastPage'];
 /** 목록 표에 기본으로 보일 열 수 — 넘치는 필드는 숨김(설계표에서 켤 수 있다) */
 export const MAX_COLUMNS = 7;
 
@@ -419,24 +425,31 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
     if (item.kind !== 'object' || !item.fields.length) return none(['목록 항목이 객체가 아닙니다 (값 목록) — 표 · 카드로 나눌 필드가 없습니다.']);
     why.push(list.field ? `응답의 ${list.field.key} 가 객체 배열 → 목록 화면` : '응답이 객체 배열 → 목록 화면');
     why.push(...wrapHint);
-    const total = totalOf(root);
-    const totalPages = numField(root, TOTAL_PAGES);
+    const meta = pageMetaOf(root);
+    const total = totalOf(meta.shape);
+    const totalPages = numField(meta.shape, TOTAL_PAGES);
     // 쿼리와 본문(POST 조회) 어디에 있어도 화면이 정한다 — 본문은 칸으로 적은 것 · JSON 예시 모두
     const bodyPrims = (spec.bodyFields ?? []).flatMap((f) => (f.row ? [f.row] : []));
     const named = [...api.params.filter((p) => p.in === 'query' && p.name.trim()), ...(spec.bodyMode === 'rows' ? spec.bodyRows : bodyPrims)];
     const infiniteName = api.infinite === 'page' ? (api.infiniteParam?.trim() || 'page') : '';
     const numbered = named.find((p) => (infiniteName ? p.name === infiniteName : PAGE_PARAM.test(p.name)) && p.type !== 'boolean' && !p.type.endsWith('[]'));
-    const sizeParam = named.find((p) => SIZE_PARAM.test(p.name) && p.type === 'number');
+    const sizeParam = named.find((p) => SIZE_PARAM.test(p.name) && (p.type === 'number' || (p.type === 'string' && !p.enum?.length)));
     // 페이지 번호 대신 건너뛸 개수를 받는 API (limit · skip) — 전체 개수와 크기를 알면 번호로 바꿔 보낸다
     const skipParam = !numbered && !spec.infinite && total && sizeParam ? named.find((p) => OFFSET_PARAM.test(p.name) && (p.type === 'number' || p.type === 'string')) : undefined;
     const pageParam = numbered ?? skipParam;
     const start = skipParam ? 1 : Number(api.infiniteStart?.trim() || (/0\s*부터/.test(pageParam?.desc ?? '') || pastedZero(api, pageParam) ? 0 : 1)) || 0;
     let paging: ScreenAnalysis['paging'] = 'none';
+    let respSize: ReturnType<typeof numField>;
     if (total) why.push(`전체 개수 ${total.key} → "총 n건"`);
     if (pageParam && (totalPages || (total && sizeParam))) {
       paging = 'pages';
       why.push(skipParam ? `건너뛸 개수 ${skipParam.name} + 크기 ${sizeParam!.name} + ${total!.key} → 페이지 번호` : totalPages ? `페이지 파라미터 ${pageParam.name} + 전체 페이지 수 ${totalPages.key} → 페이지 번호` : `페이지 파라미터 ${pageParam.name} + ${total!.key} ÷ ${sizeParam!.name} → 페이지 번호`);
-    } else if (pageParam) why.push(`페이지 파라미터 ${pageParam.name} 는 있지만 전체 페이지 수(totalPages · 개수 + 크기)가 없어 첫 페이지만 보입니다.`);
+    } else if (pageParam && total && !named.some((p) => SIZE_PARAM.test(p.name))) {
+      // 크기를 보내지 않는 API — 서버가 정한 개수를 응답에서 읽고, 없으면 사용자가 적는다
+      paging = 'pages';
+      respSize = numField(meta.shape, SIZE_KEYS);
+      why.push(respSize ? `페이지 파라미터 ${pageParam.name} + ${total.key} ÷ 응답의 ${respSize.key} → 페이지 번호` : `페이지 파라미터 ${pageParam.name} + ${total.key} → 페이지 번호. 한 페이지 개수가 요청 · 응답에 없으니 "한 페이지 개수" 를 서버와 같게 적어 주세요.`);
+    } else if (pageParam) why.push(`페이지 파라미터 ${pageParam.name} 는 있지만 전체 페이지 수(totalPages) · 전체 개수가 없어 첫 페이지만 보입니다.`);
     const whole = paging === 'none' && !spec.infinite && !totalPages && !api.params.some((p) => cuts(p.name.trim())) && ![...api.bodyExample.matchAll(/"([\w-]+)"\s*:/g)].some((m) => cuts(m[1]));
     if (whole) why.push('페이지 · 개수를 받지 않아 전부 돌려주는 목록 → 화면에서 나눠 페이지 번호를 둘 수 있음');
     const id = idOf(item);
@@ -459,9 +472,13 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       rowsKey: list.field?.key ?? '',
       rowsOptional: list.field?.optional || undefined,
       totalKey: total?.key,
-      totalOptional: total?.optional || undefined,
+      totalOptional: total?.optional || meta.optional || undefined,
       totalPagesKey: totalPages?.key,
-      totalPagesOptional: totalPages?.optional || undefined,
+      totalPagesOptional: totalPages?.optional || meta.optional || undefined,
+      metaKey: meta.key,
+      metaOptional: meta.optional || undefined,
+      respSizeKey: respSize?.key,
+      manualSize: (paging === 'pages' && !totalPages && !sizeParam && !respSize) || undefined,
       pageParam: paging === 'pages' ? pageParam : undefined,
       sizeParam: paging === 'pages' && (!totalPages || skipParam) ? sizeParam : undefined,
       offset: !!skipParam || undefined,

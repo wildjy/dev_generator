@@ -5,11 +5,10 @@
 import type { Field, Shape } from '../model/shape';
 import type { InfiniteSpec } from '../model/spec.types';
 import type { InfiniteMode, ParamRow } from '../model/types';
+import { TOTAL_KEYS, TOTAL_PAGES } from './respView';
 
 const HAS_NEXT = ['hasNext', 'hasNextPage', 'hasMore', 'next'];
 const IS_LAST = ['last', 'isLast', 'lastPage'];
-const TOTAL_PAGES = ['totalPages', 'totalPage', 'pageCount', 'lastPage'];
-const TOTAL_COUNT = ['totalCount', 'total', 'totalElements', 'totalItems', 'count'];
 const LIST_KEYS = ['items', 'content', 'list', 'data', 'rows', 'results', 'records'];
 const CURSOR_KEYS = ['nextCursor', 'cursor', 'next', 'nextToken', 'nextPageToken', 'nextKey', 'lastId'];
 
@@ -60,7 +59,7 @@ export function autoInfiniteNext(mode: Exclude<InfiniteMode, ''>, root: Shape | 
     return { next: `${cur} < lastPage.${pages.key} ? ${plus} : undefined`, how: `읽은 페이지 수가 ${pages.key} 에 닿으면 끝` };
   }
   const list = required(root, LIST_KEYS, (s) => s.kind === 'array') ?? (root.kind === 'object' ? root.fields.find((f) => !f.optional && f.shape.kind === 'array') : undefined);
-  const total = required(root, TOTAL_COUNT, isPrim('number'));
+  const total = required(root, TOTAL_KEYS, isPrim('number'));
   if (list && total)
     return {
       next: `allPages.reduce((n, p) => n + p.${list.key}.length, 0) < lastPage.${total.key} ? ${plus} : undefined`,

@@ -8,7 +8,7 @@
  * 같은 값인지만 본다 (부분 검색 · 기간 · 크다/작다는 서버마다 달라 거르지 않는다). 페이지 · 크기 · 정렬 · 커서는 빼고 본다.
  */
 import { acceptsFile, type ApiInput, isFileType, isPagingParam, type ParamRow, schemaShape, type Shape, type Spec, type ValueRules } from '@/entities/api';
-import { isObj, listKeyOf, type Obj, TOTAL_KEYS } from './listShape';
+import { isObj, listKeyOf, type Obj, withTotal } from './listShape';
 
 export interface RequestIssue {
   /** 틀린 칸 (본문 안쪽은 a.b · a[0].b) */
@@ -173,9 +173,7 @@ function filterHolder(o: Obj, conds: [string, string[]][]): Obj {
   const key = listKeyOf(o);
   if (!key) return o;
   const list = filterList(o[key] as unknown[], conds);
-  const out: Obj = { ...o, [key]: list };
-  for (const k of TOTAL_KEYS) if (typeof out[k] === 'number') out[k] = list.length;
-  return out;
+  return withTotal({ ...o, [key]: list }, () => list.length);
 }
 
 /** 조회 응답 본문을 검색 조건으로 거른다 — 거를 수 없으면 원래 본문 */

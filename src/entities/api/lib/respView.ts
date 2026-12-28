@@ -7,7 +7,27 @@
 import type { Field, Shape } from '../model/shape';
 
 const LIST_KEYS = ['items', 'content', 'list', 'data', 'rows', 'results', 'records'];
-const TOTAL_KEYS = ['totalCount', 'total', 'totalElements', 'totalItems', 'count'];
+/** 전체 개수 · 전체 페이지 수 · 한 페이지 개수 필드 이름 — 분석 · 무한 스크롤 · 목 서버가 같이 쓴다 */
+export const TOTAL_KEYS = ['totalCount', 'total', 'totalElements', 'totalItems', 'count'];
+export const TOTAL_PAGES = ['totalPages', 'totalPage', 'totalPageCount', 'pageCount', 'lastPage'];
+export const SIZE_KEYS = ['pageSize', 'size', 'perPage', 'limit'];
+/** 페이지 정보를 따로 묶은 객체 이름 ({ items, pagination: { … } }) */
+export const META_KEYS = ['pagination', 'paging', 'pageInfo', 'page', 'pageable', 'meta'];
+
+const PAGE_MARK = /^(page|pageNo|pageNum|pageNumber|pageIndex|currentPage|pageSize|perPage)$/;
+const COUNT_NAME = /(Count|Cnt|Total)$/;
+/** 전체 개수가 아닌 개수 (안 읽은 수 · 이 페이지 행 수 …) */
+const PART_COUNT = /[pP]age|^(unread|new|remain|remaining|current|my|selected|view|like|read|row|error|fail|failed)(?=[A-Z_])/;
+/**
+ * 전체 개수 이름 — 아는 이름이 없으면 업무 이름(orderCount · orderCnt)을 짐작한다.
+ * 페이지 정보(page · pageSize)와 나란히 있고 후보가 하나일 때만. names = 숫자 필드 이름
+ */
+export function totalName(names: string[]): string | undefined {
+  const known = TOTAL_KEYS.find((k) => names.includes(k));
+  if (known || !names.some((n) => PAGE_MARK.test(n))) return known;
+  const found = names.filter((n) => COUNT_NAME.test(n) && !PART_COUNT.test(n));
+  return found.length === 1 ? found[0] : undefined;
+}
 /** 변경 폼의 입력칸 최대 수 (조회 화면은 응답 값을 전부 보여 준다) */
 export const MAX_ITEMS = 10;
 /** 조회 화면에서 중첩을 펼쳐 그리는 깊이 — 더 깊으면 JSON 으로 */
@@ -95,7 +115,7 @@ export function cellExpr(obj: string, f: Field): string {
 
 
 /** 페이지로 나뉜 목록이라는 표시 (total · count 는 주문 합계 · 품목 수일 수도 있어 뺀다) */
-const PAGED = /^(totalCount|totalElements|totalItems|totalPages?|pageCount|lastPage|page|pageNo|pageNum|pageNumber|pageIndex|currentPage|size|pageSize|limit|perPage|hasNext|hasNextPage|hasMore|hasPrevious|last|isLast|nextCursor|cursor|nextToken|nextPageToken|nextKey|lastId|pageable|pagination|pageInfo|paging)$/;
+const PAGED = /^(totalCount|totalElements|totalItems|totalPages?|totalPageCount|pageCount|lastPage|page|pageNo|pageNum|pageNumber|pageIndex|currentPage|size|pageSize|limit|perPage|hasNext|hasNextPage|hasMore|hasPrevious|last|isLast|nextCursor|cursor|nextToken|nextPageToken|nextKey|lastId|pageable|pagination|pageInfo|paging)$/;
 /** 화면에 그릴 내용이 아닌 값 — 처리 결과 · 추적 · 주소 */
 const NOT_CONTENT = /code|message|msg|result|success|error|timestamp|path|links?$|sort|^(status|total|count|meta)$|^(request|trace|correlation|transaction|tx|session|next|prev|last|first|page|cursor)/i;
 
@@ -132,7 +152,23 @@ export function listOf(root: Shape | undefined, paged = false): { field?: Field;
 }
 
 /** 전체 개수 필드 (목록과 함께 오는 totalCount 등) */
-export const totalOf = (root: Shape | undefined): Field | undefined => numField(root, TOTAL_KEYS);
+export function totalOf(root: Shape | undefined): Field | undefined {
+  if (root?.kind !== 'object') return undefined;
+  const guess = totalName(root.fields.filter((f) => f.shape.kind === 'prim' && f.shape.t === 'number').map((f) => f.key));
+  return numField(root, TOTAL_KEYS) ?? (guess ? numField(root, [guess]) : undefined);
+}
+
+/** 페이지 정보가 든 곳 — 응답 바로 아래(key 없음) 또는 묶음 객체 (pagination · pageInfo …) */
+export function pageMetaOf(root: Shape): { key?: string; optional: boolean; shape: Shape } {
+  const flat = { optional: false, shape: root };
+  if (root.kind !== 'object' || numField(root, [...TOTAL_KEYS, ...TOTAL_PAGES])) return flat;
+  for (const key of META_KEYS) {
+    const f = root.fields.find((x) => x.key === key);
+    const u = f && unwrap(f.shape);
+    if (f && u?.shape.kind === 'object' && (totalOf(u.shape) || numField(u.shape, TOTAL_PAGES))) return { key, optional: f.optional || u.nullable, shape: u.shape };
+  }
+  return flat;
+}
 
 /** 이름 후보 중 숫자 · 참거짓 필드 — 필수가 먼저, 없으면 선택 (required 를 안 적는 문서) */
 export function numField(root: Shape | undefined, names: string[], t: 'number' | 'boolean' = 'number'): Field | undefined {

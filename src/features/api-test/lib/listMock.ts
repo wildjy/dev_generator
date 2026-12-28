@@ -2,8 +2,8 @@
  * 목 서버의 목록 흉내 (UI 컴포넌트 미리 보기) — 정렬 값대로 줄을 세우고, 페이지 · 크기대로 잘라 준다.
  * 응답 예시의 행만 쓴다 (없는 행을 지어내지 않음). 정렬 값에서 필드를 알 수 없거나 행이 한 페이지보다 적으면 그대로.
  */
-import { isOffsetParam, isPageParam, isSizeParam, type Spec } from '@/entities/api';
-import { isObj, listKeyOf, type Obj, PAGES_KEYS } from './listShape';
+import { isOffsetParam, isPageParam, isSizeParam, SIZE_KEYS, type Spec, TOTAL_PAGES } from '@/entities/api';
+import { eachMeta, isObj, listKeyOf, type Obj, sizeIn } from './listShape';
 
 /** "데이터 개수" 를 정했는데 요청에 크기가 없을 때 한 페이지 개수 */
 export const DEFAULT_SIZE = 10;
@@ -59,6 +59,8 @@ export interface ListMockOptions {
   reqBody?: string | null;
   /** "데이터 개수" 를 정함 — 크기가 없는 요청도 페이지로 나누고, 페이지 수 · 다음 여부를 늘 맞춘다 */
   counted?: boolean;
+  /** 요청 · 응답 어디에도 크기가 없을 때 화면이 정한 한 페이지 개수 */
+  pageSize?: number;
 }
 
 /** 응답 본문을 요청의 정렬 · 페이지 · 크기에 맞춘다. pageStart = 첫 페이지 번호, slice = 페이지로 자를지 (더 보기 흉내는 paged.ts) */
@@ -71,7 +73,17 @@ export function listBody(spec: Spec, body: string, url: URL, o: ListMockOptions)
   const sort = field && dir && !/(asc|desc)$/i.test(field) ? `${field},${/^d/i.test(dir) ? 'desc' : 'asc'}` : field;
   const pageAsked = asked(url, o.reqBody, isPageParam);
   const skipAsked = pageAsked ? '' : asked(url, o.reqBody, isOffsetParam);
-  const size = askedSize(url, o.reqBody) || (o.counted && (pageAsked || skipAsked) ? DEFAULT_SIZE : 0);
+  /** 요청의 크기 → 응답이 알려 주는 크기 (pageSize) → 화면이 정한 크기 */
+  const told = (): number => {
+    try {
+      const b: unknown = JSON.parse(body);
+      const d = spec.wrapper && isObj(b) ? b[spec.wrapper.key] : b;
+      return isObj(d) ? sizeIn(d) : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const size = askedSize(url, o.reqBody) || (pageAsked ? told() : 0) || (o.counted && (pageAsked || skipAsked) ? o.pageSize || DEFAULT_SIZE : 0);
   // 건너뛸 개수(skip · offset)를 받는 API 는 그만큼 뒤부터
   const from = Math.max(0, skipAsked ? Number(skipAsked) || 0 : (Number(pageAsked || o.pageStart) - o.pageStart) * size);
   const page = size > 0 ? Math.floor(from / size) : 0;
@@ -84,9 +96,14 @@ export function listBody(spec: Spec, body: string, url: URL, o: ListMockOptions)
     for (const k of Object.keys(out)) if (skipAsked && typeof out[k] === 'number') out[k] = isOffsetParam(k) ? from : isSizeParam(k) && size ? size : out[k];
     if (o.slice && size > 0 && (o.counted || rows.length > size)) {
       const pages = Math.ceil(rows.length / size);
-      for (const k of PAGES_KEYS) if (typeof out[k] === 'number') out[k] = pages;
-      for (const k of ['hasNext', 'hasNextPage', 'hasMore']) if (typeof out[k] === 'boolean') out[k] = page < pages - 1;
-      for (const k of ['last', 'isLast']) if (typeof out[k] === 'boolean') out[k] = page >= pages - 1;
+      return eachMeta(out, (h) => {
+        for (const k of TOTAL_PAGES) if (typeof h[k] === 'number') h[k] = pages;
+        // Swagger 로 만든 예시는 크기가 0 — 실제로 나눈 개수로 채운다
+        for (const k of SIZE_KEYS) if (h[k] === 0) h[k] = size;
+        for (const k of ['hasNext', 'hasNextPage', 'hasMore']) if (typeof h[k] === 'boolean') h[k] = page < pages - 1;
+        for (const k of ['last', 'isLast']) if (typeof h[k] === 'boolean') h[k] = page >= pages - 1;
+        return h;
+      });
     }
     return out;
   };

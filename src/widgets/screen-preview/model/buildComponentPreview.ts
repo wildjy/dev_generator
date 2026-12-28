@@ -93,7 +93,7 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
     scenario: o.scenario,
     override: o.scenario === 'validation' && kind === 'form' ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && bulk ? bulkFailOverride(bulk.api.method) : undefined,
     store: needsForm && !isDirectForm(o.input.form) && !(kind === 'form' && o.input.openForm) ? o.input.store : undefined,
-    list: kind === 'list' ? { pageStart: a.pageStart, more: !!o.input.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
+    list: kind === 'list' ? { pageStart: a.pageStart, pageSize: o.input.pageSize || undefined, more: !!o.input.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     sharedUiPath: o.settings.sharedUiPath,
     onChange: o.onChange,
     onAlert: o.onAlert,

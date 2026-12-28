@@ -7,8 +7,8 @@
  * size 를 주면 (미리 보기의 "데이터 개수") 행을 지어내지 않고 받은 목록을 size 개씩 잘라 끝까지 이어 준다.
  * 페이지 번호 = 요청의 페이지 파라미터 − 첫 페이지 번호, 커서 = 이 함수가 앞 페이지에서 돌려준 값 (mock-1, mock-2 …)
  */
-import type { ApiInput, Spec } from '@/entities/api';
-import { isObj, listKeyOf, type Obj, PAGES_KEYS, TOTAL_KEYS } from './listShape';
+import { type ApiInput, type Spec, TOTAL_PAGES } from '@/entities/api';
+import { isObj, eachMeta, listKeyOf, type Obj, withTotal } from './listShape';
 
 export const PAGES = 3;
 const CURSOR_KEYS = ['nextCursor', 'cursor', 'next', 'nextToken', 'nextPageToken', 'nextKey', 'lastId'];
@@ -52,17 +52,18 @@ function pageOf(data: unknown, spec: Spec, k: number, size?: number): unknown {
   const last = k >= pages - 1;
   if (listKey && size) out[listKey] = cut(out[listKey] as unknown[]);
   else if (listKey) out[listKey] = k >= PAGES ? [] : (out[listKey] as unknown[]).map((x) => shiftItem(x, k));
-  for (const key of Object.keys(out)) {
-    const v = out[key];
-    if (TOTAL_KEYS.includes(key) && typeof v === 'number') out[key] = size ? len : len * PAGES;
-    else if (PAGES_KEYS.includes(key) && typeof v === 'number') out[key] = pages;
-    else if (['hasNext', 'hasNextPage', 'hasMore'].includes(key) && typeof v === 'boolean') out[key] = !last;
-    else if (['last', 'isLast'].includes(key) && typeof v === 'boolean') out[key] = last;
-    else if (key === inf.param.name && inf.mode === 'page' && typeof v === 'number') out[key] = Number(inf.initial) + k;
-    else if (inf.mode === 'cursor' && CURSOR_KEYS.includes(key) && (typeof v === 'string' || typeof v === 'number' || v === null))
-      out[key] = last ? null : typeof v === 'number' ? k + 1 : `mock-${k + 1}`;
-  }
-  return out;
+  return eachMeta(withTotal(out, () => (size ? len : len * PAGES)), (h) => {
+    for (const key of Object.keys(h)) {
+      const v = h[key];
+      if (TOTAL_PAGES.includes(key) && typeof v === 'number') h[key] = pages;
+      else if (['hasNext', 'hasNextPage', 'hasMore'].includes(key) && typeof v === 'boolean') h[key] = !last;
+      else if (['last', 'isLast'].includes(key) && typeof v === 'boolean') h[key] = last;
+      else if (key === inf.param.name && inf.mode === 'page' && typeof v === 'number') h[key] = Number(inf.initial) + k;
+      else if (inf.mode === 'cursor' && CURSOR_KEYS.includes(key) && (typeof v === 'string' || typeof v === 'number' || v === null))
+        h[key] = last ? null : typeof v === 'number' ? k + 1 : `mock-${k + 1}`;
+    }
+    return h;
+  });
 }
 
 /** 무한 스크롤 API 의 응답 예시를 k 번째 페이지로 바꾼 본문. 바꿀 수 없으면 원래 본문 */

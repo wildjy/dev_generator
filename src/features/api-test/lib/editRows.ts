@@ -1,6 +1,6 @@
 /** 일괄 처리 미리 보기 — 목 서버가 성공시킨 삭제 · 변경을 목록 응답에 반영한다 (다시 불러오면 지운 행이 빠지고 바꾼 값이 보이게) */
 import type { Spec } from '@/entities/api';
-import { isObj, listKeyOf, type Obj, TOTAL_KEYS } from './listShape';
+import { isObj, listKeyOf, type Obj, withTotal } from './listShape';
 
 export interface RowEditPlan {
   /** 변경 API */
@@ -41,9 +41,8 @@ export function createRowEdits(plan: RowEditPlan): RowEdits {
     const key = listKeyOf(h);
     if (!key) return h;
     const before = h[key] as unknown[];
-    const out: Obj = { ...h, [key]: rows(before) };
-    for (const k of TOTAL_KEYS) if (typeof out[k] === 'number') out[k] = Math.max(0, (out[k] as number) - before.length + (out[key] as unknown[]).length);
-    return out;
+    const after = rows(before);
+    return withTotal({ ...h, [key]: after }, (n) => Math.max(0, n - before.length + after.length));
   };
   const fix = (x: unknown) => (Array.isArray(x) ? rows(x) : isObj(x) ? holder(x) : x);
   return {
