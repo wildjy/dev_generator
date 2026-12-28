@@ -77,7 +77,7 @@ export function PageInputForm({ value: v, onChange }: { value: PageInput; onChan
   const pick = (slot: Slot, i: string) => {
     const api = stack[Number(i)];
     if (!api) return;
-    if (slot === 'main') return onChange({ ...v, ...pageFromMain(api, stack), afterSave: v.afterSave, afterEdit: v.afterEdit, detailAs: v.detailAs, withScreens: v.withScreens });
+    if (slot === 'main') return onChange({ ...v, ...pageFromMain(api, stack), afterSave: v.afterSave, afterEdit: v.afterEdit, detailAs: v.detailAs, lazyDetail: v.lazyDetail, withScreens: v.withScreens });
     const next = putScreen(v, slot, screenInputOf(api, stack));
     // 목록의 행이 다른 상세로 이어져 있으면 고른 상세로 잇는다
     const to = slot === 'detail' ? api : slot === 'edit' && !v.detail ? next.edit?.source : null;

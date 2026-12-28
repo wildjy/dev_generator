@@ -54,6 +54,8 @@ export interface PageInput {
   afterEdit?: 'detail' | 'list';
   /** 상세를 여는 방법 — page: 따로 페이지, popup: 목록 위 레이어 팝업 (주소가 없다). 예전 저장값은 비어 있음 = page */
   detailAs?: 'page' | 'popup';
+  /** 팝업 상세의 코드를 팝업을 처음 열 때 받는다 (next/dynamic) — 팝업일 때만 */
+  lazyDetail?: boolean;
   /** 꾸밈 블록 — 자리(페이지)마다. 배열 순서 = 화면 순서 (at 별로) */
   blocks?: Partial<Record<Slot, PageBlock[]>>;
   /** 제목 옆 툴팁 */

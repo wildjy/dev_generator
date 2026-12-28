@@ -34,6 +34,13 @@ export function LinkSection({ value: v, onChange, onLink }: { value: PageInput; 
                       : [v.detail ? `상세로 갑니다 (${v.main.detail!.field} 값을 주소에 넣음). 상세에는 "목록으로" 버튼이 생깁니다.` : `상세가 없어 수정 페이지로 바로 갑니다 (${v.main.detail!.field} 값을 주소에 넣음).`]
                 }
               />
+              {popup && link.on && (
+                <label className="flex flex-wrap items-center gap-2 text-sm">
+                  <Toggle size="sm" checked={!!v.lazyDetail} onChange={(e) => onChange({ ...v, lazyDetail: e.target.checked })} aria-label="팝업을 처음 열 때 상세 코드 받기" />
+                  팝업을 처음 열 때 상세 코드 받기 (지연 로딩)
+                  <span className="text-2xs text-gray-500">첫 화면이 가벼워지는 대신 처음 열 때 잠깐 "불러오는 중" 이 보입니다. 상세 화면이 크거나 여는 사람이 적을 때 켜세요.</span>
+                </label>
+              )}
               {relinked && !link.on && (
                 <ToolButton addClass="self-start" onClick={() => onLink(relinked)}>
                   행을 이 상세로 잇기

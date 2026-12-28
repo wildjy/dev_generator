@@ -103,12 +103,24 @@ const domainOf = (p: PageInfo) => screenDomain(p.screen);
 const viewPath = (c: Ctx, p: PageInfo) => pagePathOf(c.rule, 'view', { f: kebab(p.page.replace(/Page$/, '')), d: domainOf(p), name: `${p.page}.tsx` })!;
 const routePath = (c: Ctx, dir: string, name = 'page.tsx') => pagePathOf(c.rule, 'route', { r: dir, name })!;
 
-/** 화면 컴포넌트 import — 3단계가 놓은 자리에서 */
-function screenImport(c: Ctx, screen: ComponentInput, from: string): string {
+/** 화면 컴포넌트의 import 경로 — 3단계가 놓은 자리에서 */
+function screenSpec(c: Ctx, screen: ComponentInput, from: string): string {
   const comp = screenComponent(screen);
   const to = screenPathOf(c.rule, 'view', { f: kebab(pascalCase(screen.name) || 'Screen'), d: screenDomain(screen), name: `${comp}.tsx` })!;
-  return `import { ${comp} } from '${importFrom(c, from, to, !!c.rule.screen.index)}';`;
+  return importFrom(c, from, to, !!c.rule.screen.index);
 }
+const screenImport = (c: Ctx, screen: ComponentInput, from: string) => `import { ${screenComponent(screen)} } from '${screenSpec(c, screen, from)}';`;
+/** 팝업을 처음 열 때 받는 화면 — 첫 화면의 코드에서 빠진다 */
+const lazyScreen = (c: Ctx, screen: ComponentInput, from: string): string[] => {
+  const comp = screenComponent(screen);
+  return [
+    '/** 팝업을 처음 열 때 코드를 받는다 — 첫 화면은 그만큼 가벼워진다 */',
+    `const ${comp} = dynamic(() => import('${screenSpec(c, screen, from)}').then((m) => m.${comp}), {`,
+    '  loading: () => <p role="status" className="text-sm text-gray-500">불러오는 중…</p>,',
+    '});',
+    '',
+  ];
+};
 
 const mainUrl = (c: Ctx) => c.pages.find((p) => p.slot === 'main')!.url;
 /** 이동할 주소 식 — L3+ 는 경로 상수 */
@@ -192,6 +204,7 @@ function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: stri
     else if (p.slot === 'detail' && x.name === c.id!.name) attrs.push(`${x.name}={${itemValue(c)}}`);
   }
   const popup = p.slot === 'main' ? c.popup : null;
+  const lazy = !!popup && !!c.v.lazyDetail;
   if (popup) {
     // 행의 값과 상세가 받는 값의 타입이 다르면 바꿔 넣는다
     const row = screenCall(p.screen, 3).select!.shape;
@@ -266,17 +279,19 @@ function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: stri
     `'use client';`,
     '',
     ...(nav.length ? [`import { ${nav.join(', ')} } from 'next/navigation';`] : []),
+    ...(lazy ? [`import dynamic from 'next/dynamic';`] : []),
     ...(popup ? [`import { useState } from 'react';`] : []),
     ...(refetch ? [`import { useQueryClient } from '@tanstack/react-query';`] : []),
     ...(u.link ? [`import Link from 'next/link';`] : []),
     ...(u.swiper ? [`import { SwiperSlide } from 'swiper/react';`] : []),
     ...(shared.size ? sharedUiImports(shared, c.sharedUi) : []),
     screenImport(c, p.screen, path),
-    ...(popup ? [screenImport(c, popup.screen, path)] : []),
+    ...(popup && !lazy ? [screenImport(c, popup.screen, path)] : []),
     ...([...actions, ...layer].some((x) => c.v.remove?.api && x.includes(`<${screenComponent(c.v.remove)} `)) ? [screenImport(c, c.v.remove!, path)] : []),
     ...(fromRoutes.length ? [`import { ${fromRoutes.join(', ')} } from '${directSpec(path, c.routesFile)}';`] : []),
     ...(content && u.consts.size ? [`import { ${[...u.consts.keys()].join(', ')} } from '${directSpec(path, content)}';`] : []),
     '',
+    ...(lazy ? lazyScreen(c, popup.screen, path) : []),
     ...(content ? [] : constLines(u, false)),
     `/** ${p.title} — ${p.url}. 불러오는 중 · 오류 · 빈 화면 처리는 ${comp} 안에 있다 */`,
     `export ${L1 ? 'default ' : ''}function ${p.page}() {`,

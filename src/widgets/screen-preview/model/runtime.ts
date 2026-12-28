@@ -18,6 +18,7 @@ import { type ApiInput, type ApiSettings, buildSpec, loadApiSettings } from '@/e
 import { generateApi, generateApiStack } from '@/features/api-codegen';
 import { createEnv, createRowEdits, mergeRowEdits, type RowEditPlan, describeRules, filterRules, type GrowPlan, makeLoader, moduleOf, sharedUiExternals } from '@/features/api-test';
 import type { Level, OutputFile } from '@/shared/lib/generator';
+import { dynamicModule } from './nextDynamic';
 import { createNavigation, type NavigationOptions, type PreviewNavigation } from './navigation';
 
 /** 목 서버 시나리오 — 미리 보기 공통 (서버 검증 오류는 상태 · 폼 입력 폼만) */
@@ -105,6 +106,7 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
       zustand: esm(Zustand),
       'next/navigation': nav.module,
       'next/link': nav.linkModule,
+      'next/dynamic': dynamicModule,
       'swiper/react': esm(SwiperReact),
       ...sharedUiExternals(o.sharedUiPath),
       [moduleOf(apiSettings.apiClientImport)]: env.clientModule,

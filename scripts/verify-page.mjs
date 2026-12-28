@@ -92,6 +92,8 @@ add('블록 모두 (켬)', { ...full, blocks: { main: every(true), detail: every
 add('블록 모두 (끔) · 팝업 상세', { ...full, detailAs: 'popup', blocks: { main: every(false), detail: every(false), form: every(false) }, tips: { main: tip, detail: tip } });
 add('슬라이더: 이미지 · 이동 주소 일부', { ...full, blocks: { main: [slides(['가', '글', '/a.png', '/products/1'], ['나', '', '', ''])], detail: [slides(['가', '', 'https://example.com/a.png', 'https://example.com'])] } });
 add('슬라이더: 이미지 · 이동 주소 전부', { ...full, blocks: { main: [slides(['가', '글', '/a.png', '/products/1'], ['나', '글', '/b.png', '/products/2'])] } });
+add('팝업 상세 · 처음 열 때 코드 받기', { ...full, detailAs: 'popup', lazyDetail: true });
+add('처음 열 때 코드 받기를 켰지만 상세 페이지', { ...full, lazyDetail: true });
 add('팝업 상세 (글자 값) · 등록 없음', page([A.getOrders, A.getOrderDetail], { detailAs: 'popup' }));
 add('팝업 상세 · 더 보기 · 페이지 번호 없음', (() => {
   const v = page([products, A.getProduct], { detailAs: 'popup' });
@@ -283,9 +285,9 @@ const write = (p, c) => {
 };
 const localize = (file, files) => {
   const exists = (p) => files.some((f) => f.path === p);
-  return file.code.replace(/from '(@\/[^']+)'/g, (mm, spec) => {
+  return file.code.replace(/(from |import\()'(@\/[^']+)'/g, (mm, head, spec) => {
     const t = m.resolveSpec(file.path, spec, exists);
-    return t ? `from '${m.relativeSpec(file.path, t)}'` : mm;
+    return t ? `${head}'${m.relativeSpec(file.path, t)}'` : mm;
   });
 };
 write(
@@ -301,6 +303,10 @@ write(
     '  export function useSearchParams(): URLSearchParams | null;',
     '  export function useParams<T extends Record<string, string | string[]> = Record<string, string | string[]>>(): T | null;',
     '}',
+    "declare module 'next/dynamic' {",
+    "  import type { ComponentType, ReactNode } from 'react';",
+    '  export default function dynamic<P = object>(loader: () => Promise<ComponentType<P> | { default: ComponentType<P> }>, options?: { loading?: () => ReactNode; ssr?: boolean }): ComponentType<P>;',
+    '}',
     '',
   ].join('\n'),
 );
@@ -312,7 +318,7 @@ function fsdCheck(name, files) {
   for (const f of files) {
     const mine = /^app\//.test(f.path) ? 'app' : /^src\/(\w+)\//.exec(f.path)?.[1];
     if (!(mine in RANK)) continue;
-    for (const [, spec] of f.code.matchAll(/from '(@\/[^']+)'/g)) {
+    for (const [, spec] of f.code.matchAll(/(?:from |import\()'(@\/[^']+)'/g)) {
       const [, layer, , deep] = /^@\/(\w+)\/([^/]+)(\/.+)?$/.exec(spec) ?? [];
       has(`${name} · ${f.path}: 아래 계층만 (${spec})`, RANK[layer] < RANK[mine]);
       if (layer !== 'shared') has(`${name} · ${f.path}: 공개 API 로만 (${spec})`, !deep);
@@ -364,6 +370,11 @@ for (const rule of m.STRUCTURES)
         if (level >= 3) has(`${name}: 이동 주소는 상수로만`, !res.files.some((f) => !/\.routes(\.check)?\.ts$/.test(f.path) && /router\.(push|replace)\(['`]/.test(inCode(f))));
         const code = res.files.map((f) => f.code).join('\n');
         if (popup) has(`${name}: 팝업이면 상세 주소가 없음`, !/\[\w+\]\/page\.tsx/.test(res.files.map((f) => f.path).join('\n')) && /<LayerPopup isOpen/.test(code) && !/router\.push\([^)]*detail/.test(code));
+        {
+          const lazy = popup && !!input.lazyDetail;
+          const comp = input.detail && m.screenComponent(input.detail);
+          has(`${name}: 지연 로딩은 팝업에서 켰을 때만`, /from 'next\/dynamic'/.test(code) === lazy && (!lazy || (new RegExp(`const ${comp} = dynamic\\(\\(\\) => import\\(`).test(code) && !new RegExp(`import \\{ ${comp} \\} from`).test(res.files.filter((f) => /ListPage|page\.tsx/.test(f.path)).map((f) => f.code).join('\n')))));
+        }
         if (popup) has(`${name}: 팝업 높이 제한 · 제목과 닫기는 고정 · 본문만 스크롤`, /max-h-\[min\(80dvh,560px\)\] landscape:max-h-\[min\(80dvh,560px\)\]/.test(code) && /<LayerPopup\.Header[\s\S]*<CloseButton[\s\S]*<\/LayerPopup\.Header>\s*<LayerPopup\.Body addClass="min-h-0/.test(code));
         else has(`${name}: 팝업은 골랐을 때만`, !/LayerPopup/.test(code));
         // 블록은 키트와 상관없이 sharedUI 공통 컴포넌트로

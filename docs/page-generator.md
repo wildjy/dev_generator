@@ -50,6 +50,7 @@
 
 - **UI 키트가 Tailwind 여도 블록 · 팝업은 sharedUI 를 가져온다** (기본 태그로 대신하지 않는다). 생성은 `lib/blocks.ts`, 종류 표는 `model/blocks.ts`. 부품을 더하면 `SHARED_UI_PARTS` 와 `sharedModules.ts` 에도 더한다.
 - 목록 내용은 상수로 — L1 · L2 는 페이지 파일 안, L3 부터 `{페이지}.content.ts`.
+- 팝업 상세 지연 로딩(`lazyDetail`): 상세를 `next/dynamic` 으로 가져와 팝업을 처음 열 때 코드를 받는다. 상세를 따로 페이지로 두면 Next.js 가 이미 나눠 주므로 쓰지 않는다.
 - 레이어 팝업: 고른 행의 값이 있을 때만 상세 화면을 그린다. 상세 라우트 · 경로 상수 · `parse…` 는 만들지 않는다. 주소가 없어 새로 고침하면 닫히고 공유할 수 없다. 상세의 블록 · 툴팁은 팝업 안에 들어간다. 높이는 화면의 80%(최대 560px)까지, 제목 · 닫기는 위에 고정하고 본문만 스크롤.
 - 화면 코드 함께 출력은 feature 끼리 가져올 수 없어 `widgets/screen-preview` 의 `withScreenFiles` 를 `app/registry.ts` 에서 끼운다.
 
