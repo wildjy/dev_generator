@@ -115,7 +115,7 @@ export function objectBody(s: Spec, pad: string, endpointExpr: string | null): s
   if (guardable) {
     const check = checkExpr(s.respModel!, s.respModel!.root, 'data');
     if (s.wrapper) {
-      out.push(`${pad}const result = await response.json<ApiResponse<unknown>>();`);
+      out.push(`${pad}const result = await response.json<${s.wrapper.sharedName}<unknown>>();`);
       out.push(`${pad}const data = ${access('result', s.wrapper.key)};`);
     } else out.push(`${pad}const data: unknown = await response.json();`);
     out.push(`${pad}if (!${/^[\w$.]+\([\w$.]*\)$/.test(check) ? check : `(${check})`}) warnShape('${s.apiObj}.${s.fnName}', data);`);

@@ -4,7 +4,7 @@ import type { Arg, Spec } from '../model/spec.types';
 /** 응답을 받을 때 쓸 타입식 (래퍼 포함) */
 export const wireRespExpr = (s: Spec): string => {
   if (!s.wrapper) return s.respExpr;
-  return s.level >= 4 ? `ApiResponse<${s.respExpr}>` : s.wrapper.concreteName;
+  return s.level >= 4 ? `${s.wrapper.sharedName}<${s.respExpr}>` : s.wrapper.concreteName;
 };
 
 /**

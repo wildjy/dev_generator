@@ -1,4 +1,4 @@
-import { type ApiInput, type ApiSettings, buildSpec, type Spec } from '@/entities/api';
+import { type ApiInput, type ApiSettings, buildSpec, pascalCase, type Spec } from '@/entities/api';
 import type { GenerateResult, Level, OutputFile } from '@/shared/lib/generator';
 import { declaredGuardNames, declaredTypeNames, genTypes } from './genTypes';
 import { assembleQuery } from './genQuery';
@@ -13,6 +13,22 @@ import { apiItemKey } from '@/entities/api';
 
 /** 타입 선언의 모양만 (주석 · 공백 제외) — 예시값 주석만 다른 같은 구조를 같은 타입으로 본다 */
 const shapeOf = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * L4+ 공통 래퍼 타입 이름 — 처음 쌓인 래퍼 키는 ApiResponse, 키가 다르면 따로 (result → ApiResultResponse).
+ * 이름으로 쓸 수 없는 키(한글 등)와 이미 쓰인 이름은 번호를 붙인다.
+ */
+function wrapperNameOf(key: string, names: Map<string, string>, used: (name: string) => boolean): string {
+  const made = names.get(key);
+  if (made) return made;
+  const word = pascalCase(key);
+  const base = names.size && /^[A-Za-z0-9]+$/.test(word) ? `Api${word}Response` : 'ApiResponse';
+  const taken = (n: string) => [...names.values()].includes(n) || (n !== 'ApiResponse' && used(n));
+  let name = base;
+  for (let i = 2; taken(name); i++) name = `${base}${i}`;
+  names.set(key, name);
+  return name;
+}
 
 /**
  * 여러 API 를 한 번에 생성. 같은 도메인끼리 파일을 합친다.
@@ -31,19 +47,23 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
   const typeCodes: string[] = [];
   /** 이름 → 처음 선언한 코드의 모양 (주석 제외, 비교용) */
   const registry = new Map<string, string>();
+  /** 래퍼 키 → 공통 래퍼 타입 이름 (L4+) */
+  const wrapperNames = new Map<string, string>();
 
   for (const input of inputs) {
     let taken: string[] = [];
     let spec = buildSpec(input, settings, level);
+    const shared = level >= 4 && spec.wrapper ? wrapperNameOf(spec.wrapper.key, wrapperNames, (n) => registry.has(n)) : undefined;
+    if (shared) spec = buildSpec(input, settings, level, taken, shared);
     let types = genTypes(spec);
     for (let tries = 0; tries < 4; tries++) {
       const clash = parseTypes(types)
         .flatMap((sec) => sec.chunks)
-        .filter((c) => c.name && c.name !== 'ApiResponse' && c.name !== 'isRecord' && registry.has(c.name) && registry.get(c.name) !== shapeOf(c.code))
+        .filter((c) => c.name && c.name !== shared && c.name !== 'isRecord' && registry.has(c.name) && registry.get(c.name) !== shapeOf(c.code))
         .map((c) => c.name);
       if (!clash.length) break;
       taken = [...new Set([...taken, ...clash])];
-      spec = buildSpec(input, settings, level, taken);
+      spec = buildSpec(input, settings, level, taken, shared);
       types = genTypes(spec);
     }
     if (taken.length) warnings.push(`[${spec.fnName}] 타입 이름 ${taken.join(', ')} 이(가) 먼저 쌓인 API 와 모양이 달라 다른 이름으로 만들었습니다.`);
@@ -156,7 +176,9 @@ function splitFiles(
   const out: OutputFile[] = [];
   const responsePath = P('response');
   const warnPath = P('warn');
-  let responseCode = '';
+  /** 공통 래퍼 타입 이름 → 코드 (래퍼 키마다 하나) */
+  const responses = new Map<string, string>();
+  const responseNames = [...new Set(specs.flatMap((s) => (level >= 4 && s.wrapper ? [s.wrapper.sharedName] : [])))];
   const keysOf = (ss: Spec[]) => ss.map((s) => keyOfSpec.get(s)!);
   const allQueries = specs.filter((s) => !s.isMutation);
 
@@ -180,15 +202,15 @@ function splitFiles(
       return {
         ...sec,
         chunks: sec.chunks.filter((c) => {
-          if (c.name !== 'ApiResponse') return true;
-          if (!responseCode) responseCode = c.code;
+          if (!responseNames.includes(c.name)) return true;
+          if (!responses.has(c.name)) responses.set(c.name, c.code);
           return false;
         }),
       };
     });
     let typesBody = isEmptyTypes(tf.code) ? '' : printTypes(sections);
     const typeNames = declaredTypeNames(typesBody);
-    const respImport = (from: string, body: string) => importLine(body, ['ApiResponse'], importSpec(rule, from, responsePath), true);
+    const respImport = (from: string, body: string) => importLine(body, responseNames, importSpec(rule, from, responsePath), true);
     typesBody = typesBody.trim()
       ? joinBlocks(respImport(typesPath, typesBody), typesBody)
       : `// 이 API 는 별도로 선언할 타입이 없습니다. (응답이 원시값/void, 파라미터가 원시값)\n${EMPTY_TYPES}\n`;
@@ -214,6 +236,7 @@ function splitFiles(
       endpoints: importSpec(rule, apiPath, endpointsPath),
       warn: importSpec(rule, apiPath, warnPath),
       response: importSpec(rule, apiPath, responsePath),
+      responseNames,
     });
     domainFiles.push({ label: baseName(apiPath), path: apiPath, code: a.api, items: keysOf(g) });
     if (a.endpoints) domainFiles.push({ label: baseName(endpointsPath), path: endpointsPath, code: a.endpoints, items: keysOf(g) });
@@ -228,6 +251,7 @@ function splitFiles(
         types: importSpec(rule, path, typesPath),
         keys: (dom) => importSpec(rule, path, P('queries', dom)),
         response: importSpec(rule, path, responsePath),
+        responseNames,
       });
       domainFiles.push({ label: baseName(path), path, code: q.code, items: keysOf(part) });
     }
@@ -242,7 +266,7 @@ function splitFiles(
     out.push(...domainFiles);
   }
 
-  if (responseCode) shared.push({ label: baseName(responsePath), path: responsePath, code: `${responseCode}\n`, items: keysOf(specs.filter((s) => s.wrapper)) });
+  if (responses.size) shared.push({ label: baseName(responsePath), path: responsePath, code: `${[...responses.values()].join('\n\n')}\n`, items: keysOf(specs.filter((s) => s.wrapper)) });
   if (level >= 5 && specs.some(needsWarn)) shared.push({ label: baseName(warnPath), path: warnPath, code: WARN_SHAPE_FILE, items: keysOf(specs.filter(needsWarn)) });
   return [...shared, ...out];
 }

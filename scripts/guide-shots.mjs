@@ -333,6 +333,16 @@ try {
   await shot('25c-page-popup.webp', `window.__g.rect([window.__g.section('연결')])`);
   await shot('26-page-blocks.webp', `window.__g.rect([window.__g.section('목록 기능'), window.__g.section('꾸밈 블록')])`);
 
+  /* ── 목 데이터 · 테스트(5단계) */
+  await navigate('mock-test');
+  await sleep(300);
+  await ev(`window.__g.pickSample('상품 관리')`);
+  await sleep(400);
+  await click('출력');
+  await sleep(600);
+  await shot('28-mock-input.webp', `window.__g.rect([window.__g.section('시험할 API')])`);
+  await shot('29-mock-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1000)`);
+
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');
   const connect = async (url) => {

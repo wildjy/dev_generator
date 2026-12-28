@@ -14,8 +14,9 @@ export interface QueryImports {
   types: string;
   /** 캐시 직접 갱신 대상 도메인의 key factory 가 있는 파일 */
   keys: (domain: string) => string;
-  /** 공통 응답 래퍼 ApiResponse (나눠 넣는 구조) */
+  /** 공통 응답 래퍼 파일과 그 타입 이름들 (나눠 넣는 구조) */
   response?: string;
+  responseNames?: string[];
 }
 
 export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Spec[], imp?: QueryImports): { code: string; tsx: boolean } {
@@ -64,6 +65,6 @@ export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Sp
     L <= 2
       ? `import { ${specs.map((x) => x.fnName).join(', ')} } from '${from.api}';`
       : `import { ${s.apiObj} } from '${from.api}';`;
-  const imports = [rqImport, ...extraImports, apiImport, from.response ? importLine(body, ['ApiResponse'], from.response, true) : '', importLine(body, typeNames, from.types, true)].filter(Boolean);
+  const imports = [rqImport, ...extraImports, apiImport, from.response ? importLine(body, from.responseNames ?? [], from.response, true) : '', importLine(body, typeNames, from.types, true)].filter(Boolean);
   return { code: joinBlocks(imports.join('\n'), body), tsx: L === 1 };
 }

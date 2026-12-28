@@ -4,14 +4,15 @@
 //   npm run verify            → 컴파일 + 실행 검증
 //   npm run verify -- --print → 생성된 코드도 출력
 import { build } from 'esbuild';
-import { execSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.verify-out');
-rmSync(out, { recursive: true, force: true });
+// 자기 결과만 비운다 — 다른 검사(form · component …)의 폴더는 두어 함께 돌릴 수 있다
+rmSync(join(out, 'cases'), { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 await build({
@@ -326,7 +327,22 @@ const all = BASIC_SAMPLES.map((x) => x.input());
 /** 필수 예시 — 함수명으로 찾는다 */
 const ess = (fn) => API_SAMPLES.map((x) => x.input()).find((i) => i.fnName === fn);
 const getOrder = { ...ess('getOrderItems'), url: 'GET /api/v1/orders/{orderId}', fnName: 'getOrder', description: '주문 상세', enabledBy: '', typeName: 'OrderDetail', responseExample: ess('updateOrderStatus').responseExample.replace('CANCELED', 'PAID') };
+/** 래퍼 키가 서로 다른 API — 키마다 공통 래퍼 타입이 따로 나와야 한다 (L4+) */
+const wrapped = (key, fnName, over = {}) => ({ ...all[1], fnName, url: `GET /api/v1/${fnName}/{productId}`, typeName: '', unwrapKey: key, responseExample: JSON.stringify({ code: 'OK', [key]: { id: 1, name: '가' } }), ...over });
+const WRAPS = [
+  wrapped('data', 'getAlpha'),
+  wrapped('result', 'getBeta'),
+  wrapped('result', 'getGamma', { domain: 'order' }),
+  wrapped('result-data', 'getDelta', { domain: 'order' }),
+  wrapped('응답', 'getEpsilon'),
+  // 공통 래퍼와 같은 이름을 쓰는 응답 타입
+  wrapped('data', 'getZeta', { typeName: 'ApiResultResponse' }),
+  wrapped('result', 'saveEta', { method: 'PUT', url: 'PUT /api/v1/eta/{productId}', purpose: 'mutation', cacheMode: 'setData', cacheTarget: 'getBeta' }),
+  wrapped('', 'getTheta', { responseExample: '{ "id": 1 }' }),
+];
 const stacks = [
+  { name: '쌓기: 래퍼 키가 다른 API (data · result · result-data · 응답 · 없음)', inputs: WRAPS },
+  { name: '쌓기: 래퍼 키가 다른 API (순서 반대)', inputs: [...WRAPS].reverse() },
   { name: '쌓기: 예시 전부', inputs: all },
   { name: '쌓기: 필수 예시 전부', inputs: API_SAMPLES.filter((x) => x.name.startsWith('필수')).map((x) => x.input()) },
   { name: '쌓기: 로그인 → 내 정보 (setData)', inputs: [ess('getMe'), ess('login')] },
@@ -349,6 +365,7 @@ const stacks = [
   // 폴더 구조 (기본 FSD 는 위 전부) — 나머지 세 구조는 대표 쌓기로: 예시 전부 + 다른 도메인 대상 캐시 갱신(도메인 폴더 밖 import)
   ...[['domain', '도메인 폴더형'], ['layer', '레이어형'], ['flat', '평면']].flatMap(([id, label]) => [
     { name: `구조 ${label}: 필수 + 기본 예시 전부`, inputs: API_SAMPLES.map((x) => x.input()), settings: { ...settings, structure: id } },
+    { name: `구조 ${label}: 래퍼 키가 다른 API`, inputs: WRAPS, settings: { ...settings, structure: id } },
     { name: `구조 ${label}: 낙관적 업데이트 (다른 도메인 대상)`, inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'getProduct', invalidateKeys: '' }], settings: { ...settings, structure: id } },
   ]),
   { name: '설정: 오류 타입 DefaultError', inputs: all, settings: { ...settings, errorType: 'DefaultError' } },
@@ -831,8 +848,11 @@ for (const set of openapiSets) {
 }
 writeFileSync(join(out, 'index.txt'), index.join('\n'));
 
-write(
-  join(out, 'tsconfig.json'),
+/** tsc 를 나눠 동시에 — 케이스끼리는 서로 import 하지 않는다 */
+const dirs = index.map((_, i) => `cases/c${String(i).padStart(3, '0')}/**/*`);
+const parts = [0, 1, 2, 3].map((k) => dirs.filter((_, i) => i % 4 === k));
+parts.forEach((include, k) => write(
+  join(out, `tsconfig.${k}.json`),
   JSON.stringify(
     {
       compilerOptions: {
@@ -856,22 +876,23 @@ write(
           'react/jsx-runtime': [join(root, 'node_modules/@types/react/jsx-runtime')],
         },
       },
-      include: ['cases/**/*'],
+      include: [...include, 'cases/shared/**/*'],
     },
     null,
     2,
   ),
-);
+));
 
 console.log(`생성 케이스: ${n}개 (단일 ${variants.length} + 쌓기 ${stacks.length}) × 5 레벨 + Swagger 변환 ${openapiCases.length}개 · 실사용 화면 코드 ${usageCount}개`);
 console.log('1) tsc 타입 검사 중...');
-try {
-  execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
-  console.log('   ✔ 모든 생성 코드가 타입 검사를 통과했습니다.');
-} catch {
+const codes = await Promise.all(
+  parts.map((_, k) => new Promise((done) => spawn(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(out, `tsconfig.${k}.json`)], { stdio: 'inherit' }).on('close', (code) => done(code ?? 1)).on('error', () => done(1)))),
+);
+if (codes.some((c) => c !== 0)) {
   console.error(`   ✘ 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
   process.exit(1);
 }
+console.log('   ✔ 모든 생성 코드가 타입 검사를 통과했습니다.');
 
 console.log('2) 실행 검사 중 (목 서버로 실제 요청)...');
 const { runRuntime } = await import('./verify-runtime.mjs');

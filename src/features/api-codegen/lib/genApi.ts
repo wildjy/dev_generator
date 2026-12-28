@@ -55,6 +55,8 @@ export interface SplitImports {
   endpoints: string;
   warn: string;
   response: string;
+  /** 공통 응답 래퍼 이름들 (래퍼 키마다 하나) */
+  responseNames: string[];
 }
 
 /**
@@ -72,7 +74,7 @@ export function assembleApiSplit(specs: Spec[], imp: SplitImports): { api: strin
     endpoints ? importLine(body, [endpointsName(specs[0])], imp.endpoints, false) : '',
     importLine(body, ['warnShape'], imp.warn, false),
     importLine(body, imp.guardNames, imp.guards, false),
-    importLine(body, ['ApiResponse'], imp.response, true),
+    importLine(body, imp.responseNames, imp.response, true),
     importLine(body, imp.typeNames, imp.types, true),
   ].filter(Boolean);
   return { api: joinBlocks(imports.join('\n'), body), endpoints };

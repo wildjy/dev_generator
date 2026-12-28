@@ -54,8 +54,8 @@ export interface Spec {
   /** 응답(래퍼 해제 후) 타입식 */
   respExpr: string;
   respModel?: TypeModel;
-  /** 래퍼 정보 */
-  wrapper?: { key: string; fields: { key: string; shape: Shape }[]; concreteName: string };
+  /** 래퍼 정보 — concreteName: L1 ~ L3 의 API 별 타입, sharedName: L4+ 의 공통 래퍼 타입 (래퍼 키마다 하나) */
+  wrapper?: { key: string; fields: { key: string; shape: Shape }[]; concreteName: string; sharedName: string };
   typesImport: string;
   enabledBy: string;
   enabledByType: 'string' | 'boolean';

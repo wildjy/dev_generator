@@ -29,7 +29,7 @@ export function genTypes(s: Spec): string {
     const fieldLines = wrapperFieldLines(s.wrapper.fields);
     if (L >= 4) {
       resp.push(
-        `/** 공통 응답 래퍼 — 모든 API 가 공유 (프로젝트에 이미 있다면 그것을 사용) */\nexport interface ApiResponse<T> {\n${[...fieldLines, `  ${propKey(s.wrapper.key)}: T;`].join('\n')}\n}`,
+        `/** 공통 응답 래퍼 — ${s.wrapper.sharedName === 'ApiResponse' ? '모든 API 가 공유' : `값이 ${s.wrapper.key} 에 담기는 API 가 공유`} (프로젝트에 이미 있다면 그것을 사용) */\nexport interface ${s.wrapper.sharedName}<T> {\n${[...fieldLines, `  ${propKey(s.wrapper.key)}: T;`].join('\n')}\n}`,
       );
     } else {
       const kw = L === 1 ? `export type ${s.wrapper.concreteName} = {` : `export interface ${s.wrapper.concreteName} {`;

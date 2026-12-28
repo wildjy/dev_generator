@@ -32,8 +32,8 @@ export function MockInputForm({ value: v, onChange }: { value: MockInput; onChan
     return () => offs.forEach((off) => off());
   }, []);
 
-  // 예시로 불러온 API 는 쌓인 목록에 없어도 보인다
-  const all = [...stack, ...v.apis.filter((a) => !has(stack, a))];
+  // 고른 API 는 실제로 쓰는 값으로 (이름이 같은 예시를 불러오면 쌓인 것과 주소가 다를 수 있다). 예시는 쌓인 목록에 없어도 보인다
+  const all = [...stack.map((a) => v.apis.find((x) => apiItemKey(x) === apiItemKey(a)) ?? a), ...v.apis.filter((a) => !has(stack, a))];
   const domains = [...new Set(all.map(domainOf))];
   const put = (list: ApiInput[], on: boolean) => onChange({ apis: on ? [...v.apis, ...list.filter((a) => !has(v.apis, a))] : v.apis.filter((a) => !has(list, a)) });
 

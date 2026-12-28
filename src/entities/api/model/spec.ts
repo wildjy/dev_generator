@@ -25,7 +25,7 @@ const cleanRows = (rows: ParamRow[]) =>
 /**
  * @param taken 이미 다른 API 가 다른 모양으로 쓰고 있는 타입 이름 (쌓기 시 충돌 회피)
  */
-export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, taken: string[] = []): Spec {
+export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, taken: string[] = [], sharedWrapper = 'ApiResponse'): Spec {
   const warnings: string[] = [];
   const parsed = parseUrl(input.url);
   const isMutation = fitPurpose(input.method, input.purpose) === 'mutation';
@@ -133,7 +133,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   let respModel: TypeModel | undefined;
   let wrapper: Spec['wrapper'];
   const ex = input.responseExample.trim();
-  const reserved = [paramsTypeName, bodyTypeName, ...(bodyModel?.decls.map((d) => d.name) ?? []), 'ApiResponse', ...taken];
+  const reserved = [paramsTypeName, bodyTypeName, ...(bodyModel?.decls.map((d) => d.name) ?? []), 'ApiResponse', sharedWrapper, ...taken];
 
   if (input.responseKind === 'blob') {
     // 파일 · 이미지 — 본문 구조가 없고 Blob 으로 받는다 (화면은 이미지면 <img>, 아니면 내려받기 링크)
@@ -171,6 +171,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
             key,
             fields: shape.fields.filter((f) => f.key !== key).map((f) => ({ key: f.key, shape: f.shape })),
             concreteName: `${typeName}Response`,
+            sharedName: sharedWrapper,
           };
           reserved.push(wrapper.concreteName);
           shape = inner.shape;
@@ -182,6 +183,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
             key,
             fields: Object.entries(obj).filter(([k]) => k !== key).map(([k, v]) => ({ key: k, shape: infer(v) })),
             concreteName: `${typeName}Response`,
+            sharedName: sharedWrapper,
           };
           reserved.push(wrapper.concreteName);
           value = obj[key];

@@ -154,7 +154,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 ### 응답
 
-- 래퍼(`unwrapKey`): 응답 최상위의 그 키만 꺼내 반환. L1~L3 은 구체 타입(`XxxResponse`), L4+ 는 `ApiResponse<T>`.
+- 래퍼(`unwrapKey`): 응답 최상위의 그 키만 꺼내 반환. L1~L3 은 구체 타입(`XxxResponse`), L4+ 는 `ApiResponse<T>`. 래퍼 키가 다른 API 를 함께 쌓으면 키마다 하나 (`Spec.wrapper.sharedName` — 처음 키 `ApiResponse`, `result` → `ApiResultResponse`, 이름으로 못 쓰면 번호).
 - `void`: 변경용이면 `Promise<void>`. **조회용인데 void** 면 `return null` (React Query 는 `undefined` 데이터를 오류로 본다) + 경고.
 - `text`: `response.text()` / `string`.
 - `blob` (파일 · 이미지): `response.blob()` / `Blob`. 화면은 공통 `FileView`(`entities/api` `fileViewDecl`) — 이미지면 `<img>`, 아니면 내려받기 링크.

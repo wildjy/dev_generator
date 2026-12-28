@@ -98,12 +98,12 @@ const uniq = (list) => {
     return true;
   });
 };
-/** 래퍼 키가 data 가 아닌 API — 1단계 L4 이상은 공통 래퍼 타입(ApiResponse)이 하나라 다른 키와 함께 쌓지 않는다 */
+/** 래퍼 키가 data 가 아닌 API — 다른 예시와 함께 쌓고(키마다 공통 래퍼 타입이 따로), 혼자 쌓은 것도 본다 */
 const OTHER_WRAP = [api('GET', '/wrapped', 'getWrapped', { unwrapKey: 'result', ...json({ 'result-code': 'OK', result: { id: 1 } }) })];
 const samples = m.MOCK_SAMPLES.flatMap((s) => s.input().apis);
 /** 도메인 수만 줄인다 (테스트 파일마다 jsdom 을 띄우는 시간) — API 는 그대로, 여러 도메인은 product · etc · case · code · admin 으로 본다 */
 const KEEP = ['product', 'case', 'code', 'admin'];
-const everything = uniq([...samples, ...m.API_SAMPLES.map((s) => s.input()), ...EDGE]).map((a) => (KEEP.includes(a.domain) ? a : { ...a, domain: 'etc' }));
+const everything = uniq([...samples, ...m.API_SAMPLES.map((s) => s.input()), ...EDGE, ...OTHER_WRAP]).map((a) => (KEEP.includes(a.domain) ? a : { ...a, domain: 'etc' }));
 
 /* ───────── 생성 ───────── */
 const LEVELS = [1, 2, 3, 4, 5];

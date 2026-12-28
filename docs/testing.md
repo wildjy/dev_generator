@@ -17,11 +17,11 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 1-1. **사용 가이드 검사** — 예시 API · 예시 Swagger 26개로 `buildApiGuide`: 파라미터가 꼭 넣을 값 / 선택 값에 맞게 들어갔는지, 예시 값 62개가 자기 규칙을 지키는지(`checkGuideValue`), 요청 주소에 `{}` 가 남지 않는지, 채우기 값(파라미터 · 본문 · enabled 조건). 단위 점검 13개(규칙 문장 · 설명에 적힌 값 · 빈 값 · 범위 · 정수 · 선택지 · 개수 · 이메일 · 패턴, 덮어쓰기로 필수 · 규칙 · 라벨 바꾸기).
 2. **케이스 생성** — `.verify-out/cases/cNNN/` 에 파일로 쓴다. 목록은 `.verify-out/index.txt`.
    - 예시 8종 × (조회/변경 반전 · keyStyle 5종) + 무한 스크롤 변형 9 (페이지 · 커서 × 판단식 자동 경우들) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST)
-   - 쌓기 (예시 전부 · 도메인 prefix 무효화 · 같은 모양 공유 · keyStyle 혼합 · 계층형 · setData · 낙관적 · 다른 도메인 낙관적 · 대상 없음(TODO)) + 훅 오류 타입 3종(`DefaultError` · `HTTPError` · 직접 만든 `ApiError`, 케이스별 `settings`)
+   - 쌓기 (예시 전부 · 도메인 prefix 무효화 · 같은 모양 공유 · keyStyle 혼합 · 계층형 · setData · 낙관적 · 다른 도메인 낙관적 · 대상 없음(TODO)) + 훅 오류 타입 3종(`DefaultError` · `HTTPError` · 직접 만든 `ApiError`, 케이스별 `settings`) + 래퍼 키가 다른 API(구조 4가지 · 순서 반대)
    - 예시 Swagger 문서: 전체 쌓기 + API 하나씩
    - `--openapi`: 그 문서 전체 쌓기 (+ `--singles` 면 하나씩)
    - 모두 L1~L5
-3. **tsc 타입 검사** — `ky` · `@tanstack/react-query` · `@types/react` 실제 타입으로 `strict` 검사. L2 이상 케이스는 **실사용 화면 코드**(`usageView`, Tailwind · sharedUI 두 버전)도 케이스의 `ui/` 에 써서 함께 검사한다 (`@/shared/ui/sharedUI/*` · `next/link` 는 저장소 원본으로 경로 연결).
+3. **tsc 타입 검사** (넷으로 나눠 동시에) — `ky` · `@tanstack/react-query` · `@types/react` 실제 타입으로 `strict` 검사. L2 이상 케이스는 **실사용 화면 코드**(`usageView`, Tailwind · sharedUI 두 버전)도 케이스의 `ui/` 에 써서 함께 검사한다 (`@/shared/ui/sharedUI/*` · `next/link` 는 저장소 원본으로 경로 연결).
 4. **실행 검사** (`scripts/verify-runtime.mjs`) — 케이스마다 esbuild 로 묶어 실제로 실행한다.
    - `@/shared/api` → ky 스텁(목 서버 주소), `@tanstack/react-query` → 훅 옵션을 가로채는 shim (렌더 없이 진짜 `QueryClient` 로 실행)
    - Node http 목 서버가 `responseExample` 을 돌려준다 (메서드 + 경로 정규식으로 라우팅, 경로 파라미터가 적은 고정 경로부터 — `/user/login` 이 `/user/{username}` 보다 먼저). L1 의 상대 · 절대 주소 fetch 도 목 서버로 돌린다.
@@ -44,7 +44,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 6. **UI 컴포넌트** (`scripts/verify-component.mjs`, `npm run verify:component` 로 따로도) — 화면 분석 기대값(주문 · 상품 목록, 상품 상세, 종속 조회, 변경 API = 입력 화면, 검색 조건 켬 · 끔), 입력 113개(3단계 예시 16 · 수정 화면 · 확인 창의 경우 14 · 일괄 처리의 경우 13 · 1단계 예시의 API · 2단계 예시의 입력 폼 · 검색 조건 · 예시 Swagger 문서의 상품 목록 · 상세) × L1~5 × UI 키트 2 × 목록 모양 2 (· 폼 방식 2 · 화면 상태 5 — FSD 전부, 나머지 구조는 레벨마다 하나) = **4,415 조합**을 1단계 코드 · 2단계 코드(같은 레벨 · 폼 방식 · 화면 상태)와 같은 폴더(`.verify-out/component/cases/kNNNN/`)에 써서 tsc(sharedUI · react-hook-form · zod · Redux Toolkit · zustand 실제 타입, `next/navigation` 은 stub, 메모리 때문에 4묶음으로 나눠 동시에) + FSD 계층(widgets) · 경로 겹침 · 경고 없음(응답에 없는 입력칸 경고는 정해 둔 입력에서만 — `MISSING_FIELDS`). 이어서 L4 뷰모델 실행 11개, 입력 · 검색 화면 글자 검사 6개. 자세한 내용 component-generator.md.
 7. **페이지 조립** (`scripts/verify-page.mjs`, `npm run verify:page` 로 따로도) — 묶음 51개 × 레벨 × 키트 × 구조 4 → 1,275개 조합 tsc, 계층 · 이어짐 · 추천 · 블록 · 수정 · 삭제 · 주소 판단 34,444개, L5 주소 값 점검 76개 실행. 자세히 [page-generator.md](page-generator.md) "검증".
 8. **목 데이터 · 테스트** (`scripts/verify-mock.mjs`, `npm run verify:mock` 로 따로도, 약 1분) — 생성된 테스트를 Vitest · Jest 로 실제 실행하고, 망가뜨린 1단계 코드를 잡아내는지 본다. 자세히 [mock-test-generator.md](mock-test-generator.md) "검증".
-9. **API 문서 조합** (`scripts/verify-matrix.mjs`, `npm run verify:matrix` 로 따로도, 약 10초) — "어떤 API 가 들어와도" 를 보는 검사. 11개 축(Swagger 버전 · 감싸개 · 목록 자리 · 전체 개수 · 페이지 방식 · 정렬 방식 · 기간 표기 · ID · GET / POST 본문 · 필수 여부 · 응답 예시)에서 **모든 두 값의 짝**이 한 번은 나오게 문서 54개를 만들고, 레벨 5 = 270묶음을 tsc. 목 서버에 759번 요청해 페이지를 이어 붙인 결과 · 정렬 순서 · 기간이 맞는지 1,221개 검사. 세 값 이상이 겹칠 때만 나는 문제와 축에 없는 모양은 보지 못한다. `verify.mjs` 는 `.verify-out` 을 비우므로 다른 검사와 동시에 돌리지 않는다.
+9. **API 문서 조합** (`scripts/verify-matrix.mjs`, `npm run verify:matrix` 로 따로도, 약 10초) — "어떤 API 가 들어와도" 를 보는 검사. 11개 축(Swagger 버전 · 감싸개 · 목록 자리 · 전체 개수 · 페이지 방식 · 정렬 방식 · 기간 표기 · ID · GET / POST 본문 · 필수 여부 · 응답 예시)에서 **모든 두 값의 짝**이 한 번은 나오게 문서 54개를 만들고, 레벨 5 = 270묶음을 tsc. 목 서버에 759번 요청해 페이지를 이어 붙인 결과 · 정렬 순서 · 기간이 맞는지 1,221개 검사. 세 값 이상이 겹칠 때만 나는 문제와 축에 없는 모양은 보지 못한다. 검사마다 `.verify-out` 안의 자기 폴더만 비우므로 급하면 따로따로 동시에 돌려도 된다.
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 
