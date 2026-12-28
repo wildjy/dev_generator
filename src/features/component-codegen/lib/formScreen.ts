@@ -80,7 +80,7 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
   for (const u of k.used) view.shared.add(u);
   const search = fc.kind === 'search';
   // 2단계 폼 모델 — 검색: 조건 타입 · 요청 인자 변환(결과) · L3+ 조건 → 입력칸 값
-  const modelValues = search ? [...(result?.modelValues ?? []), ...(level >= 3 ? [n.toValues] : [])] : [];
+  const modelValues = [...(search ? [...(result?.modelValues ?? []), ...(level >= 3 ? [n.toValues] : [])] : []), ...view.model];
   const modelTypes = search ? [...(result?.modelTypes ?? []), ...(L1 ? [n.data] : [])] : [];
   // 같은 파일(FSD 는 같은 공개 API)에서 가져오는 이름은 한 줄로
   const byFrom = new Map<string, { values: string[]; types: string[] }>();

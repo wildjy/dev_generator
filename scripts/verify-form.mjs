@@ -4,10 +4,10 @@
 //   2) 검증 함수 · 요청 값 변환 · URL 쿼리 · 서버 오류 · store 를 실제로 실행
 //   node scripts/verify-form.mjs [--print]   (npm run verify 가 마지막에 함께 실행)
 import { build } from 'esbuild';
-import { execSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tscParts } from './tsc-parts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.verify-out', 'form');
@@ -131,7 +131,62 @@ for (const s of FORM_SAMPLES.filter((x) => x.input().kind === 'search' && x.inpu
   }
 }
 
+// 입력칸 조건의 경우들 — 기준 칸(선택지 · 직접 적는 숫자 · 글자 · 체크박스 끔 · 여러 개 체크 · 중첩 · 날짜) × 걸린 칸(글자 · 숫자 · 비밀번호 · 목록 · 여러 개 체크 · 체크박스 · 파일 · 중첩 · nullable), 이어지는 조건, 검색 · 수정 화면
+const COND = {};
+{
+  const base = FORM_SAMPLES.find((x) => x.name.includes('주문 결제')).input().api;
+  const row = (name, type = 'string', x = {}) => ({ ...base.params[0], id: name, name, type, in: 'body', required: false, desc: name, enum: undefined, rules: undefined, ...x });
+  const api = (fnName, params, x = {}) => ({ ...base, fnName, method: 'POST', url: 'POST https://api.example.com/api/v1/things', params, bodyExample: '', schema: undefined, ...x });
+  const form = (a, patch, x = {}) => { const f = { ...defaultFormInput(), ...formFromApi(a), ...x }; return { ...f, fields: f.fields.map((i) => ({ ...i, ...(patch[i.name] ?? {}) })) }; };
+  const show = (field, values, required = false) => ({ required, when: { act: 'show', field, values } });
+  const need = (field, values) => ({ when: { act: 'require', field, values } });
+  const KIND = row('kind', 'string', { required: true, enum: ['A', 'B', 'C'] });
+  Object.assign(COND, {
+    kinds: form(api('createThing', [KIND, row('count', 'number', { rules: { min: 0 } }), row('level'), row('useMail', 'boolean'), row('days', 'string[]', { enum: ['MON', 'TUE', 'SUN'] }), row('ids', 'number[]'), row('secret', 'string'), row('agree', 'boolean'), row('tags', 'string[]'), row('grade', 'number', { enum: [1, 2, 3] })]), {
+      ids: show('kind', 'A, B', true),
+      secret: { ...show('count', '1, 2', true), control: 'password' },
+      agree: show('useMail', 'false'),
+      tags: need('days', 'SUN, TUE'),
+      grade: need('level', '급함'),
+    }),
+    chain: form(api('createChain', [KIND, row('sub', 'string', { enum: ['X', 'Y'] }), row('deep'), row('deeper', 'number', { rules: { integer: true } })]), { sub: show('kind', 'A', true), deep: show('sub', 'X', true), deeper: need('deep', 'go') }),
+    label: form(api('createLabel', [KIND, row('memo', 'string', { desc: '메모' }), row('etc')]), { memo: { ...need('kind', 'B'), label: "'따옴표' `백틱` ${x} \\ 끝" }, etc: { ...show('kind', 'C', true), label: "'따옴표' `백틱`" } }),
+    file: form(api('createFile', [KIND, row('image', 'File', { rules: { maxMb: 1 } }), row('images', 'File[]'), row('doc', 'File')]), { image: show('kind', 'A', true), images: need('kind', 'B'), doc: show('kind', 'C') }),
+    nested: (() => {
+      const S = (t, x = {}) => ({ kind: 'prim', t, ...x });
+      const opt = (key, shape) => ({ key, shape, optional: true });
+      const example = JSON.stringify({ delivery: { type: 'HOME', memo: 'a', box: 'b' }, reason: 'c' });
+      return form(api('createNested', [], { bodyExample: example, schema: { body: { example, shape: { kind: 'object', fields: [{ key: 'delivery', optional: false, shape: { kind: 'object', fields: [{ key: 'type', optional: false, shape: S('string', { enum: ['HOME', 'BOX'] }) }, opt('memo', S('string')), opt('box', S('string'))] } }, opt('reason', { kind: 'union', options: [S('string'), { kind: 'null' }] })] } } } }), { 'delivery.memo': show('delivery.type', 'HOME'), 'delivery.box': show('delivery.type', 'BOX', true), reason: need('delivery.type', 'BOX') });
+    })(),
+    search: form(api('getThings', [row('kind', 'string', { in: 'query', enum: ['A', 'B'] }), row('min', 'number', { in: 'query' }), row('from', 'string', { in: 'query', rules: { format: 'date' } }), row('onSale', 'boolean', { in: 'query' }), row('codes', 'string[]', { in: 'query', enum: ['x', 'y'] })], { method: 'GET', purpose: 'query', url: 'GET https://api.example.com/api/v1/things' }), { min: show('kind', 'A', true), from: need('min', '10'), onSale: show('kind', 'B'), codes: show('from', '2026-12-20') }),
+    edit: form(api('updateThing', [row('thingId', 'number', { in: 'path', required: true }), KIND, row('memo')], { method: 'PUT', url: 'PUT https://api.example.com/api/v1/things/{thingId}' }), { memo: show('kind', 'B', true) }),
+  });
+  COND.auto = { ...COND.search, autoSearch: true };
+  for (const [k, input] of Object.entries(COND)) inputs.push({ name: `입력칸 조건 │ ${k}`, input });
+}
+
 const fails = [];
+{
+  // 막아야 하는 조건 — 이유가 하나씩
+  const patch = (input, name, p) => ({ ...input, fields: input.fields.map((f) => (f.name === name ? { ...f, ...p } : f)) });
+  const w = (act, field, values) => ({ when: { act, field, values } });
+  const E = (what, input, re) => { const e = validateForm(input); if (e.length !== 1 || !re.test(e[0])) fails.push(`입력칸 조건 검증(${what}): ${e.join(' / ') || '(오류 없음)'}`); };
+  const { kinds, chain, edit } = COND;
+  E('기준 칸이 사라짐', { ...chain, fields: chain.fields.filter((f) => f.name !== 'kind') }, /기준 칸 "kind"/);
+  E('자기 자신', patch(kinds, 'ids', w('show', 'ids', '1')), /기준 칸 "ids"/);
+  E('비밀번호를 기준으로', patch(kinds, 'ids', w('show', 'secret', '1')), /기준 칸 "secret"/);
+  E('경로 값(props)을 기준으로', patch(edit, 'memo', w('show', 'thingId', '1')), /기준 칸 "thingId"/);
+  E('값이 없음', patch(kinds, 'ids', w('show', 'kind', ' , ')), /값을 하나 이상/);
+  E('선택지에 없는 값', patch(kinds, 'ids', w('show', 'kind', 'A, Z')), /값 Z 이\(가\)/);
+  E('숫자 칸에 글자', patch(kinds, 'ids', w('show', 'count', '많음')), /숫자입니다/);
+  E('체크박스의 필수', patch(kinds, 'agree', w('require', 'kind', 'A')), /체크박스는 늘/);
+  E('API 필수 값', patch(chain, 'kind', w('show', 'deeper', '1')), /API 에서 꼭 보내야/);
+  const loop = validateForm(patch(chain, 'sub', w('show', 'deep', 'x')));
+  if (!loop.length || !loop.every((e) => /물고 돕니다/.test(e))) fails.push(`입력칸 조건 검증(물고 도는 조건): ${loop.join(' / ') || '(오류 없음)'}`);
+  // 조건이 없으면 조건 코드도 없다
+  for (const s of FORM_SAMPLES.filter((x) => !x.input().fields.some((f) => f.when)))
+    for (const level of [1, 3, 5]) for (const flavor of ['state', 'rhf']) if (generateForm(s.input(), formSettings, level, { flavor, store: 'query' }, 'fsd').files.some((f) => /FormWhen|dropHidden|LINKED|FieldRules/.test(f.code))) fails.push(`조건이 없는데 조건 코드가 있음: ${s.name} L${level} ${flavor}`);
+}
 for (const it of inputs) {
   const errs = validateForm(it.input);
   if (errs.length) fails.push(`${it.name}: 입력 검증 실패 — ${errs.join(' / ')}`);
@@ -187,38 +242,33 @@ for (const rule of STRUCTURES) {
 }
 writeFileSync(join(out, 'index.txt'), cases.map((c) => `${c.dir}  ←  ${c.name}`).join('\n'));
 
-write(
-  join(out, 'tsconfig.json'),
-  JSON.stringify(
-    {
-      compilerOptions: {
-        target: 'ES2022',
-        module: 'ESNext',
-        moduleResolution: 'bundler',
-        jsx: 'react-jsx',
-        strict: true,
-        noEmit: true,
-        skipLibCheck: true,
-        types: ['node', 'react'],
-        typeRoots: [join(root, 'node_modules/@types')],
-        baseUrl: '.',
-        paths: { '@/shared/api': ['cases/shared/api/index.ts'], '@/shared/ui/sharedUI/*': [join(root, 'src/shared/ui/sharedUI/*')], 'next/link': [join(root, 'src/shared/lib/next-link.tsx')] },
-      },
-      include: ['cases/**/*', 'stubs/*.d.ts'],
-    },
-    null,
-    2,
-  ),
-);
-
 console.log(`   · 상태 · 폼: 예시 ${inputs.length}개 × 레벨 · 폼 방식 · 화면 상태 · UI 키트 × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
-try {
-  execSync(`node "${join(root, 'node_modules/typescript/bin/tsc')}" -p "${join(out, 'tsconfig.json')}"`, { stdio: 'inherit' });
-  console.log('   ✔ 상태 · 폼 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · react-hook-form · zod · Redux Toolkit · zustand · Next.js · sharedUI 타입).');
-} catch {
+const typed = await tscParts({
+  root,
+  out,
+  dirs: cases.map((c) => c.dir),
+  parts: 6,
+  atOnce: 3,
+  include: ['cases/shared/**/*', 'stubs/*.d.ts'],
+  compilerOptions: {
+    target: 'ES2022',
+    module: 'ESNext',
+    moduleResolution: 'bundler',
+    jsx: 'react-jsx',
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: ['node', 'react'],
+    typeRoots: [join(root, 'node_modules/@types')],
+    baseUrl: '.',
+    paths: { '@/shared/api': ['cases/shared/api/index.ts'], '@/shared/ui/sharedUI/*': [join(root, 'src/shared/ui/sharedUI/*')], 'next/link': [join(root, 'src/shared/lib/next-link.tsx')] },
+  },
+});
+if (!typed) {
   console.error(`   ✘ 상태 · 폼 생성 코드에 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
   process.exit(1);
 }
+console.log('   ✔ 상태 · 폼 생성 코드가 모두 타입 검사를 통과했습니다 (1단계 코드 · react-hook-form · zod · Redux Toolkit · zustand · Next.js · sharedUI 타입).');
 
 const { runFormRuntime } = await import('./verify-form-runtime.mjs');
 // 실행 검사: 모델 · store 코드는 구조와 무관(import 경로만 다름) — FSD 케이스로

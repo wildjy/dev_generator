@@ -49,7 +49,7 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
   },
   {
     name: '목록 │ 주문 관리 + 조건 (배송이 시작된 주문은 체크할 수 없음)',
-    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderShippingList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3, rules: { bulk: { field: 'status', values: 'SHIPPED, CANCELLED', reason: '배송이 시작됐거나 취소된 주문은 상태를 바꿀 수 없습니다.' } } }),
+    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderShippingList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3, rules: { bulk: { field: 'status', values: 'SHIPPING, DELIVERED, CANCELLED', reason: '배송이 시작됐거나 취소된 주문은 상태를 바꿀 수 없습니다.' } } }),
   },
   { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(getProducts, [getProducts, getProduct]) },
   {

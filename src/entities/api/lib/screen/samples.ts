@@ -475,14 +475,14 @@ const productEditForm = () =>
 /** 주문 상세의 조건 — 상태별 안내, 배송이 시작되면 수정 · 삭제 막기, 오류 번호별 안내 */
 const orderConditions: Pick<ComponentInput, 'rules' | 'notice' | 'errors'> = {
   rules: {
-    edit: { field: 'status', values: 'SHIPPED, CANCELLED', reason: '배송이 시작됐거나 취소된 주문은 고칠 수 없습니다.' },
-    remove: { field: 'status', values: 'SHIPPED', reason: '배송이 시작된 주문은 삭제할 수 없습니다.' },
+    edit: { field: 'status', values: 'SHIPPING, DELIVERED, CANCELLED', reason: '배송이 시작됐거나 취소된 주문은 고칠 수 없습니다.' },
+    remove: { field: 'status', values: 'SHIPPING, DELIVERED', reason: '배송이 시작된 주문은 삭제할 수 없습니다.' },
   },
   notice: {
     field: 'status',
     items: [
-      { value: 'PENDING', text: '오늘까지 입금해 주세요. 지나면 저절로 취소됩니다.', tone: 'warn' },
       { value: 'PAID', text: '결제가 끝났습니다. 배송을 준비하고 있습니다.', tone: 'info' },
+      { value: 'SHIPPING', text: '배송이 시작되어 받는 곳을 바꿀 수 없습니다.', tone: 'warn' },
       { value: 'CANCELLED', text: '취소된 주문입니다.', tone: 'error' },
     ],
   },

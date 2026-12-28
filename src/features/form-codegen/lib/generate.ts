@@ -73,7 +73,7 @@ function split(c: Ctx): OutputFile[] {
   // 로그인 · 입력칸 없는 화면은 열고 닫을 것이 없어 화면 상태를 만들지 않는다
   const st = isDirectForm(c.input) ? null : storeFiles(c);
   const view = viewParts(c, st?.provider, { kit: c.kit });
-  const viewModel = c.kind === 'search' ? named([n.toArgs, ...(c.level >= 3 ? [n.toValues] : [])], [n.data], c.imp(c.files.view, c.files.model)) : [];
+  const viewModel = named([...(c.kind === 'search' ? [n.toArgs, ...(c.level >= 3 ? [n.toValues] : [])] : []), ...view.model], c.kind === 'search' ? [n.data] : [], c.imp(c.files.view, c.files.model));
   const viewFile = file(c.files.view, [
     `'use client';`,
     '',

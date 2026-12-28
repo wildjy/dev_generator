@@ -75,6 +75,7 @@
 - **오류 번호별 안내**(`errors`): `errorGuide(error)` → `{ message, act: 'retry' | 'back' | 'none' }`. 목록 · 상세 · 파일 · 수정 화면의 지금 값 조회가 같이 쓴다. "목록으로" 는 상세 · 파일에만 있고 `onBack` 을 받아야 보인다.
 - **번호를 읽는 순서**: `error.response.status`(ky) → `error.status`(L1 함수 · 직접 만든 오류). HTTP 200 에 본문 `code` 만 422 인 서버는 apiClient 가 오류로 바꿔 던져야 한다. 서버 메시지는 apiClient 가 `error.message` 에 넣어 줘야 보인다(L1 은 "요청 실패: 422").
 - React Query 기본 재시도(3번) 뒤에 보인다 — 바로 보이려면 1단계 조회 옵션의 재시도를 끈다.
+- 선택지를 아는 필드에 없는 값을 조건 · 안내에 적으면 출력을 막는다 (영영 맞지 않는 조건).
 - 코드 자리: L1 · L2 는 화면 파일, L3+ 는 `.display.ts` · `.view.ts`. 파일 · 수정 화면은 늘 화면 파일.
 
 ## 레벨

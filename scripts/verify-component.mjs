@@ -6,10 +6,10 @@
 //   2) L4 뷰모델 실행 — 빈 값 · 0 · 모르는 코드 (실제 함수를 불러 결과 확인)
 //   node scripts/verify-component.mjs [--print]   (npm run verify 가 함께 실행)
 import { build } from 'esbuild';
-import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, relative } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tscParts } from './tsc-parts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.verify-out', 'component');
@@ -577,49 +577,33 @@ for (const rule of STRUCTURES) {
   }
 }
 writeFileSync(join(out, 'index.txt'), cases.map((c) => `${c.dir}  ←  ${c.name}`).join('\n'));
-// 조합이 많아 한 번에 검사하면 메모리가 모자란다 — 케이스 폴더를 나눠 동시에 (빠지는 폴더가 없게 목록으로 넣는다)
-const PARTS = 8;
-/** 동시에 돌리는 수 — 묶음을 잘게, 몇 개씩만 (다른 프로그램과 함께 써도 메모리가 남게) */
-const AT_ONCE = 3;
-const parts = Array.from({ length: PARTS }, (_, k) => cases.filter((_, i) => i % PARTS === k).map((c) => `${relative(out, c.dir).replace(/\\/g, '/')}/**/*`));
-parts.forEach((include, k) => write(
-  join(out, `tsconfig.${k}.json`),
-  JSON.stringify(
-    {
-      compilerOptions: {
-        target: 'ES2022',
-        module: 'ESNext',
-        moduleResolution: 'bundler',
-        jsx: 'react-jsx',
-        strict: true,
-        noEmit: true,
-        skipLibCheck: true,
-        types: ['node', 'react'],
-        typeRoots: [join(root, 'node_modules/@types')],
-        baseUrl: '.',
-        paths: {
-          '@/shared/api': ['cases/shared/api/index.ts'],
-          '@/shared/ui/sharedUI/*': [join(root, 'src/shared/ui/sharedUI/*')],
-          'next/link': [join(root, 'src/shared/lib/next-link.tsx')],
-        },
-      },
-      include: [...include, 'cases/shared/**/*', 'stubs/*.d.ts'],
-    },
-    null,
-    2,
-  ),
-));
 console.log(`   · UI 컴포넌트: 입력 ${inputs.length}개(입력 화면 ${inputs.filter((i) => analyzeScreen(i.input.api).kind === 'form').length} · 검색 조건 ${inputs.filter((i) => i.input.withSearch).length}) × 레벨 · UI 키트 · 목록 모양(· 폼 방식 · 화면 상태) × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
-const codes = [];
-const queue = parts.map((_, k) => k);
-await Promise.all(
-  Array.from({ length: AT_ONCE }, async () => {
-    for (let k = queue.shift(); k !== undefined; k = queue.shift())
-      codes[k] = await new Promise((done) => spawn(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(out, `tsconfig.${k}.json`)], { stdio: 'inherit' }).on('close', (code) => done(code ?? 1)).on('error', () => done(1)));
-  }),
-);
-if (codes.length !== PARTS) throw new Error('돌리지 않은 타입 검사 묶음이 있습니다.');
-if (codes.some((c) => c !== 0)) {
+const typed = await tscParts({
+  root,
+  out,
+  dirs: cases.map((c) => c.dir),
+  parts: 8,
+  atOnce: 3,
+  include: ['cases/shared/**/*', 'stubs/*.d.ts'],
+  compilerOptions: {
+    target: 'ES2022',
+    module: 'ESNext',
+    moduleResolution: 'bundler',
+    jsx: 'react-jsx',
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: ['node', 'react'],
+    typeRoots: [join(root, 'node_modules/@types')],
+    baseUrl: '.',
+    paths: {
+      '@/shared/api': ['cases/shared/api/index.ts'],
+      '@/shared/ui/sharedUI/*': [join(root, 'src/shared/ui/sharedUI/*')],
+      'next/link': [join(root, 'src/shared/lib/next-link.tsx')],
+    },
+  },
+});
+if (!typed) {
   console.error(`   ✘ UI 컴포넌트 생성 코드에 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
   process.exit(1);
 }
@@ -887,6 +871,7 @@ let checks = 0;
   has('검증: 그대로면 통과', errs({}) === '');
   has('검증: 값이 없음', /삭제 버튼 조건의 값을/.test(errs({ rules: { remove: { field: 'status', values: ' , ', reason: '' } } })));
   has('검증: 사라진 필드', /"gone" 이\(가\) 지금 응답에 없습니다/.test(errs({ rules: { edit: { field: 'gone', values: 'A', reason: '' } } })) && /"gone"/.test(errs({ notice: { field: 'gone', items: [{ value: 'A', text: 'x', tone: 'info' }] } })));
+  has('검증: 선택지에 없는 값', /값 NOPE 이\(가\) status 의 선택지에/.test(errs({ rules: { remove: { field: 'status', values: 'NOPE', reason: '' } } })) && /상태별 안내의 값 NOPE/.test(errs({ notice: { field: 'status', items: [{ value: 'NOPE', text: '글', tone: 'info' }] } })));
   has('검증: 묶음은 조건으로 쓸 수 없음', /"delivery"/.test(errs({ rules: { edit: { field: 'delivery', values: 'A', reason: '' } } })));
   has('검증: 숫자 필드에 글자', /숫자입니다/.test(errs({ rules: { edit: { field: 'level', values: '2, 높음', reason: '' } } })));
   has('검증: 안내 — 모두 빔 · 값이 겹침', /하나 이상/.test(errs({ notice: { field: 'status', items: [{ value: 'ON', text: '', tone: 'info' }] } })) && /두 번/.test(errs({ notice: { field: 'status', items: [{ value: 'ON', text: 'a', tone: 'info' }, { value: 'ON', text: 'b', tone: 'info' }] } })));

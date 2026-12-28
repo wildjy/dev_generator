@@ -71,6 +71,27 @@ const createOrder = api({
   ],
 });
 
+/** 결제 방법 · 영수증 종류에 따라 넣을 값이 달라지는 요청 */
+const createPayment = api({
+  url: 'POST https://api.example.com/api/v1/payments',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'payment',
+  fnName: 'createPayment',
+  description: '주문 결제',
+  typeName: 'Payment',
+  responseExample: json({ paymentId: 'P-1', amount: 25000 }),
+  params: [
+    emptyParam({ name: 'payMethod', in: 'body', required: true, desc: '결제 방법', enum: ['CARD', 'TRANSFER', 'POINT'] }),
+    emptyParam({ name: 'installment', type: 'number', in: 'body', required: false, desc: '할부 개월', rules: { integer: true, min: 0, max: 12 } }),
+    emptyParam({ name: 'depositorName', in: 'body', required: false, desc: '입금자명', rules: { maxLength: 20 } }),
+    emptyParam({ name: 'receiptType', in: 'body', required: true, desc: '현금 영수증', enum: ['NONE', 'PERSONAL', 'BUSINESS'] }),
+    emptyParam({ name: 'receiptNumber', in: 'body', required: false, desc: '영수증 번호', rules: { pattern: '^[0-9]+$' } }),
+    emptyParam({ name: 'isGift', type: 'boolean', in: 'body', required: false, desc: '선물 포장' }),
+    emptyParam({ name: 'giftMessage', in: 'body', required: false, desc: '선물 메시지', rules: { maxLength: 100 } }),
+  ],
+});
+
 const uploadProductImages = api({
   url: 'POST https://api.example.com/api/v1/products/{productId}/images',
   method: 'POST',
@@ -191,6 +212,17 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   },
   { name: '검색 조건 │ 상품 검색 (쿼리 · 여러 개 체크 · 체크박스 · 범위)', input: () => from(getProducts) },
   { name: '입력 폼 │ 주문 생성 (body 행 · 정수 범위)', input: () => from(createOrder) },
+  {
+    name: '입력 폼 │ 주문 결제 (입력칸 조건 — 고른 값에 따라 보이기 · 필수)',
+    input: () =>
+      tune(from(createPayment), {
+        payMethod: { control: 'radio' },
+        installment: { required: true, when: { act: 'show', field: 'payMethod', values: 'CARD' } },
+        depositorName: { required: true, when: { act: 'show', field: 'payMethod', values: 'TRANSFER' } },
+        receiptNumber: { when: { act: 'require', field: 'receiptType', values: 'PERSONAL, BUSINESS' } },
+        giftMessage: { control: 'text', when: { act: 'show', field: 'isGift', values: 'true' } },
+      }),
+  },
   { name: '입력 폼 │ 상품 이미지 등록 (파일 · 형식 · 크기 · 개수 → FormData)', input: () => from(uploadProductImages) },
   { name: '목록 │ 카테고리 목록 (조건 없음 · 배열 응답 · 고르기)', input: () => from(getCategories) },
   { name: '목록 │ 주문 상태 목록 (조건 없음 · 응답 안 items 배열)', input: () => from(getOrderStatuses) },

@@ -9,6 +9,7 @@ import { STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/stora
 import { ApiSelect, ChipGroup, cn, Field, Input, MethodPill, Notice, RemoveButton, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { CONTROL_OPTIONS, KIND_OPTIONS, SEND_AS_OPTIONS, TYPE_OPTIONS } from '../model/constants';
 import { rulesToText, textToRules } from '../model/rulesText';
+import { FieldWhenEditor } from './FieldWhenEditor';
 
 /** API 별 입력 보관 자리 */
 const DRAFTS = workspaceKeys(STATE_FORM_ID).drafts;
@@ -232,7 +233,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
                   <Input mono value={f.name} onChange={(e) => setField(f.id, { name: e.target.value })} placeholder="name" aria-label="요청 키" />
                   <Input value={f.label} onChange={(e) => setField(f.id, { label: e.target.value })} placeholder="라벨 (화면 · 오류 문구)" aria-label="라벨" />
                   <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
-                    <Toggle size="sm" checked={f.required} disabled={f.type === 'boolean'} onChange={(e) => setField(f.id, { required: e.target.checked })} aria-label={`${f.name || '입력칸'} 필수`} />
+                    <Toggle size="sm" checked={f.required} disabled={f.type === 'boolean' || f.when?.act === 'require'} onChange={(e) => setField(f.id, { required: e.target.checked })} aria-label={`${f.name || '입력칸'} 필수`} />
                     필수
                   </label>
                   <RowActions first={i === 0} last={i === v.fields.length - 1} onMove={(d) => move(f.id, d)} onRemove={() => set('fields', v.fields.filter((x) => x.id !== f.id))} />
@@ -254,6 +255,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
                     입력칸 대신 화면이 props 로 받기
                   </label>
                 )}
+                <FieldWhenEditor input={v} field={f} onChange={(p) => setField(f.id, p)} />
                 <div className={cn('grid grid-cols-1 md:grid-cols-[0.8fr_1.8fr_1.2fr] gap-2', isPropField(v, f) && 'hidden')}>
                   <Input value={f.defaultValue} disabled={isFileType(f.type)} onChange={(e) => setField(f.id, { defaultValue: e.target.value })} placeholder="기본값" aria-label="기본값" />
                   <RulesInput field={f} onChange={(p) => setField(f.id, p)} />

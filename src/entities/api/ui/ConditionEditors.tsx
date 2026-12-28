@@ -16,14 +16,16 @@ const fieldOptions = (fields: MatchField[], cur: string) => [
 ];
 
 /** 조건 고르기 (공통) — 응답의 필드 하나가 어떤 값일 때. 선택지를 알면 누르고, 모르면 쉼표로 적는다 */
-function MatchPicker<T extends FieldMatch>({ name, fields, value, onChange }: { name: string; fields: MatchField[]; value: T; onChange: (next: T) => void }) {
+export function MatchPicker<T extends FieldMatch>({ name, fields, value, onChange }: { name: string; fields: MatchField[]; value: T; onChange: (next: T) => void }) {
   const field = fields.find((f) => f.key === value.field);
   const picked = matchValues(value);
+  // 선택지에서 사라진 값도 보이게 — 눌러서 뺄 수 있어야 한다
+  const lost = field?.options.length ? picked.filter((x) => !field.options.some((o) => o.value === x)) : [];
   return (
     <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:items-center">
       <SelectBox name={`${name}-field`} value={value.field} options={fieldOptions(fields, value.field)} onChange={(key) => onChange({ ...value, field: key, values: '' })} />
       {field?.options.length ? (
-        <ChipChecks label={`${name} 값`} options={field.options} values={picked} onChange={(next) => onChange({ ...value, values: next.join(', ') })} />
+        <ChipChecks label={`${name} 값`} options={[...field.options, ...lost.map((x) => ({ value: x, label: `${x} — 선택지에 없음` }))]} values={picked} onChange={(next) => onChange({ ...value, values: next.join(', ') })} />
       ) : (
         <Input mono value={value.values} onChange={(e) => onChange({ ...value, values: e.target.value })} placeholder="값 (여러 개는 쉼표로)" aria-label={`${name} 값`} />
       )}

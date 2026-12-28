@@ -4,14 +4,14 @@
  */
 import type { ButtonKey, ButtonRule, ComponentInput, ErrorPlan, FieldMatch } from '../model/screen.types';
 import type { ApiInput } from '../model/types';
+import { matchValues } from './matchValues';
 import { analyzeScreen, type FieldAccess, type ScreenAnalysis } from './uiPlan';
 
 export const BUTTON_LABEL: Record<ButtonKey, string> = { edit: '수정', remove: '삭제', bulk: '선택' };
 /** 이유를 적지 않았을 때 보일 글 */
 export const DEFAULT_REASON: Record<ButtonKey, string> = { edit: '지금 상태에서는 수정할 수 없습니다.', remove: '지금 상태에서는 삭제할 수 없습니다.', bulk: '지금 상태에서는 선택할 수 없습니다.' };
 
-/** 쉼표로 적은 값 목록 */
-export const matchValues = (m: Pick<FieldMatch, 'values'>): string[] => [...new Set(m.values.split(',').map((x) => x.trim()).filter(Boolean))];
+export { matchValues };
 
 export interface MatchField {
   key: string;
@@ -91,11 +91,18 @@ export function conditionErrors(v: ComponentInput): string[] {
   if (!v.api) return [];
   const a = analyzeScreen(v.api);
   const errs: string[] = [];
+  /** 선택지를 아는 필드인데 거기 없는 값 — 그 조건은 영영 맞지 않는다 */
+  const checkKnown = (what: string, key: string, values: string[]) => {
+    const known = matchFields(a, v.columns).find((f) => f.key === key)?.options.map((o) => o.value) ?? [];
+    const lost = known.length ? values.filter((x) => !known.includes(x)) : [];
+    if (lost.length) errs.push(`② ${what}의 값 ${lost.join(', ')} 이(가) ${key} 의 선택지에 없습니다.`);
+  };
   const check = (what: string, m: FieldMatch | undefined) => {
     if (!m) return;
     if (!fieldOf(a, m.field)) return errs.push(`② ${what} 조건의 필드 "${m.field}" 이(가) 지금 응답에 없습니다 — 다시 고르거나 끄세요.`);
     const values = matchValues(m);
     if (!values.length) errs.push(`② ${what} 조건의 값을 하나 이상 고르세요.`);
+    checkKnown(`${what} 조건`, m.field, values);
     const sh = fieldOf(a, m.field)!.shape;
     if (sh.kind === 'prim' && sh.t === 'number' && values.some((x) => Number.isNaN(Number(x)))) errs.push(`② ${what} 조건의 ${m.field} 은(는) 숫자입니다 — 값을 숫자로 적어 주세요.`);
   };
@@ -106,6 +113,7 @@ export function conditionErrors(v: ComponentInput): string[] {
       if (!fieldOf(a, v.notice.field)) errs.push(`② 상태별 안내의 필드 "${v.notice.field}" 이(가) 지금 응답에 없습니다 — 다시 고르거나 끄세요.`);
       const rows = v.notice.items;
       const values = rows.map((x) => x.value.trim());
+      checkKnown('상태별 안내', v.notice.field, rows.filter((x) => x.text.trim() && x.value.trim()).map((x) => x.value.trim()));
       if (!rows.some((x) => x.text.trim())) errs.push('② 상태별 안내 문구를 하나 이상 적어 주세요.');
       if (rows.some((x) => x.text.trim() && !x.value.trim())) errs.push('② 상태별 안내에 값이 빈 줄이 있습니다.');
       if (new Set(values).size < values.length) errs.push('② 상태별 안내에 같은 값이 두 번 있습니다.');

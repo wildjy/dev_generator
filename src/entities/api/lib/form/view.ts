@@ -9,6 +9,7 @@ import { inlineQueryOptions } from '../queryOptions';
 import { ind, jsxText, responseView } from '../respView';
 import { FILE_VIEW, fileViewDecl, type UsageFlavor } from '../viewKit';
 import { type Ctx, gateProps } from './ctx';
+import { isHideable, linkedFields, whenCall } from './when';
 import { CONTROL_HEIGHT, CONTROL_MIN_HEIGHT } from '@/shared/ui/sharedUI/common/controlSize';
 
 const q = (s: string) => `'${s.replace(/'/g, "\\'")}'`;
@@ -64,15 +65,27 @@ export function button(ui: Ui, label: string, o: { submit?: boolean; onClick?: s
  * 에러 줄은 아래로만 늘어나 다른 칸을 밀지 않는다 (폼은 items-start).
  */
 function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
+  const jsx = inputJsx(c, i, ui);
+  return isHideable(i) ? [`{${whenCall(c.n.when, i, 'values')} && (`, ...ind(jsx, 2), ')}'] : jsx;
+}
+
+function inputJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
   const inRow = c.kind === 'search';
   const rhf = c.flavor === 'rhf';
   const key = i.key;
   const v = at('values', i.path);
   const seg = (p: string) => (isIdent(p) ? p : `[${q(p)}]`);
   const err = rhf ? `errors.${i.path.map(seg).join('?.')}?.message`.replace('.[', '[').replace(/\?\.\[/g, '?.[') : `errors[${q(key)}]`;
-  const reg = `{...register(${q(key)})}`;
+  // 기준 칸이 바뀌면 조건이 걸린 칸의 오류를 지운다 (직접 useState 는 setField 가 한다)
+  const linked = linkedFields(c.fields).get(key);
+  const reg = linked ? `{...register(${q(key)}, { onChange: () => form.clearErrors([${linked.map(q).join(', ')}]) })}` : `{...register(${q(key)})}`;
   const set = (val: string) => `onChange={(e) => setField(${q(key)}, ${val})}`;
-  const label = `${i.label}${i.f.required && i.f.type !== 'boolean' ? ' *' : ''}`;
+  const star = i.when?.act === 'require' ? `${whenCall(c.n.when, i, 'values')} ? ' *' : ''` : '';
+  const fixedLabel = `${i.label}${!star && i.f.required && i.f.type !== 'boolean' ? ' *' : ''}`;
+  /** 제목 글자 · sharedUI Field 의 label 속성 값 */
+  const text = jsxText(i.label);
+  const label = star ? `${text}{${star}}` : jsxText(fixedLabel);
+  const labelAttr = star ? `{\`${i.label.replace(/[\\`$]/g, '\\$&')}\${${star}}\`}` : attr(fixedLabel);
   const errLine = `  {${err} && <span role="alert" className="text-xs text-red-600">{${err}}</span>}`;
   const opts = i.opts.map(String);
   const control = (i.f.control === 'select' || i.f.control === 'radio' || i.f.control === 'checks') && !opts.length ? (i.isArr ? 'list' : 'text') : i.f.control;
@@ -92,15 +105,15 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
       `    onChange={(files) => ${put(i.isArr ? 'files' : 'files[0] ?? null')}}`,
       `  />`,
     ];
-    if (ui.kit === 'sharedui') return (ui.used.add('Field'), [`<Field label=${attr(label)}>`, ...input, errLine, `</Field>`]);
+    if (ui.kit === 'sharedui') return (ui.used.add('Field'), [`<Field label=${labelAttr}>`, ...input, errLine, `</Field>`]);
     return [`<div className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</div>`];
   }
-  if (ui.kit === 'sharedui') return sharedField(ui, { control, secret, label, title: i.label, inRow, rhf, key, v, reg, set, errLine, opts });
+  if (ui.kit === 'sharedui') return sharedField(ui, { control, secret, label: labelAttr, title: i.label, inRow, rhf, key, v, reg, set, errLine, opts });
   // 가로 배치(검색)는 다른 칸처럼 제목 줄 + 입력 줄, 세로 배치(입력 폼)는 체크박스 옆에 글자
   if (control === 'checkbox' && inRow)
     return [
       `<label className="flex flex-col gap-1">`,
-      `  <span className="${TITLE}">${i.label}</span>`,
+      `  <span className="${TITLE}">${text}</span>`,
       `  <span className="flex h-9 items-center">`,
       `    <input type="checkbox" ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`,
       `  </span>`,
@@ -108,7 +121,7 @@ function fieldJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
       `</label>`,
     ];
   if (control === 'checkbox')
-    return [`<label className="flex items-center gap-2">`, `  <input type="checkbox" ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`, `  <span>${i.label}</span>`, `</label>`];
+    return [`<label className="flex items-center gap-2">`, `  <input type="checkbox" ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`, `  <span>${text}</span>`, `</label>`];
   if (control === 'radio' || control === 'checks') {
     const each = opts.map((o) =>
       control === 'radio'
@@ -191,11 +204,11 @@ function sharedField(
 ): string[] {
   const { control, rhf, key, v, reg, set, errLine, opts } = o;
   const use = (...names: string[]) => names.forEach((n) => ui.used.add(n));
-  const field = (body: string[], label = o.label) => (use('Field'), [`<Field label=${attr(label)}${o.inRow ? ' addClass="min-w-40"' : ''}>`, ...body, errLine, `</Field>`]);
+  const field = (body: string[], label = o.label) => (use('Field'), [`<Field label=${label}${o.inRow ? ' addClass="min-w-40"' : ''}>`, ...body, errLine, `</Field>`]);
   if (control === 'checkbox') {
     use('CheckBox');
     const box = `<CheckBox label=${attr(o.title)} ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`;
-    return o.inRow ? field([`  <span className="flex ${CONTROL_HEIGHT.sm} items-center">`, `    ${box}`, `  </span>`], o.title) : [box];
+    return o.inRow ? field([`  <span className="flex ${CONTROL_HEIGHT.sm} items-center">`, `    ${box}`, `  </span>`], attr(o.title)) : [box];
   }
   if (control === 'radio' || control === 'checks') {
     use(control === 'radio' ? 'Radio' : 'CheckBox');
@@ -228,6 +241,8 @@ export interface ViewParts {
   react: string[];
   /** 쓴 sharedUI 부품 (kit = sharedui) */
   shared: Set<string>;
+  /** 폼 모델에서 더 가져올 이름 (입력칸 조건) */
+  model: string[];
 }
 
 export interface ViewOptions {
@@ -396,6 +411,9 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   const skip = new Set(opts.skip ?? []);
   const fields = c.fields.filter((i) => !skip.has(i.key)).flatMap((i) => fieldJsx(c, i, ui));
   const react: string[] = [];
+  const model = fields.some((l) => l.includes(`${c.n.when}`)) ? [c.n.when] : [];
+  /** react-hook-form 은 조건을 볼 지금 값을 따로 읽는다 */
+  const watchLine = rhf && model.length ? ['  // 입력칸 조건을 볼 지금 값', '  const values = form.watch();'] : [];
   const hasFile = c.fields.some((i) => i.isFile && !skip.has(i.key));
   if (hasFile) react.push('useRef', 'type ChangeEvent');
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
@@ -467,6 +485,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
       `${exp}function ${inner}(${props.sig}) {`,
       ...head,
       ...(rhf ? [`  const { register, formState: { errors } } = form;`] : []),
+      ...watchLine,
       '',
       `  return (`,
       `    <section className="flex flex-col gap-4">`,
@@ -485,7 +504,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
       `}`,
       ...(opts.result ? [] : ['', ...resultLines(c)]),
     );
-    return { body: out, react, shared: ui.used };
+    return { body: out, react, shared: ui.used, model };
   }
   const dirtyGate = c.level >= 4 && !c.bare;
   const dirty = dirtyGate ? ', isDirty' : '';
@@ -497,7 +516,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   if (confirm) {
     react.push('useState');
     out.push(...confirmView(c, ui, { inner, exp, sig: props.sig, label }));
-    return { body: out, react, shared: ui.used };
+    return { body: out, react, shared: ui.used, model };
   }
   const formJsx = [
     `<form onSubmit={submit} noValidate className="flex flex-col gap-3">`,
@@ -521,6 +540,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
     ...(L1 || direct ? [] : [`  const screen = ${n.screen}();`]),
     `  const ${formOut} = ${n.hook}(${hookArg});`,
     ...(rhf && !c.bare ? [`  const { ${fields.some((l) => l.includes('register(')) ? 'register, ' : ''}formState: { errors${hasFile ? ', isSubmitted' : ''} } } = form;`] : []),
+    ...watchLine,
     '',
     `  return (`,
     ...(L1 || direct
@@ -540,5 +560,5 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
     `}`,
   );
   if (hasFile) out.push('', ...fileInputDecl(ui));
-  return { body: out, react, shared: ui.used };
+  return { body: out, react, shared: ui.used, model };
 }

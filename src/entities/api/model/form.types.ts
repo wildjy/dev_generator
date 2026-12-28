@@ -1,6 +1,7 @@
 /** 상태 · 폼(2단계) 입력 모델 — 타입 선언만 둔다 (기본값은 defaults.ts) */
 import type { ApiInput, ParamType } from './types';
 import type { ValueRules } from './shape';
+import type { FieldMatch } from './screen.types';
 
 /** form = 입력 폼(변경 API → useMutation), search = 검색 조건 폼(조회 API → useQuery) */
 export type FormKind = 'form' | 'search';
@@ -42,6 +43,8 @@ export interface FormField {
    * start = 그날 0시, end = 그날 23:59:59 (세계 표준시 …Z), Local = 시간대 없이
    */
   sendAs?: 'start' | 'end' | 'startLocal' | 'endLocal';
+  /** 다른 칸의 값에 따라 보이기(show) · 꼭 넣게 하기(require). 없으면 늘 보이고 필수는 required 대로 */
+  when?: FieldMatch & { act: 'show' | 'require' };
 }
 
 /** 입력칸이 없는 본문 값 (객체 배열 · 깊은 중첩) — 예시 값 그대로 요청에 넣는다 */

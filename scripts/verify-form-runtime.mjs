@@ -163,6 +163,88 @@ async function load(out, entry, tag) {
 /** 화면 props 로 받는 경로 값의 예 */
 const idValue = (i) => (i.opts.length ? i.opts[0] : i.isNum ? 987 : 'id-987');
 
+/** 입력칸 조건: 숨으면 검사 · 전송하지 않고, 보이면 규칙대로, 필수면 빈 칸 오류 (다른 칸의 오류와 함께) */
+function checkWhen({ c, infos, defaults, parse, toArgs, toValues, toQuery, fromQuery, ids, ok, tag }) {
+  const by = new Map(infos.map((i) => [i.key, i]));
+  const listOf = (i) => i.f.when.values.split(',').map((x) => x.trim()).filter(Boolean);
+  const toInput = (d, x) => (d.f.type === 'boolean' ? x === 'true' : d.valueTs === 'string[]' ? [x] : x);
+  /** 조건이 맞게 · 안 맞게 하는 기준 칸 값들 */
+  const hits = (i) => { const d = by.get(i.f.when.field); return listOf(i).map((x) => toInput(d, x)); };
+  const misses = (i) => {
+    const d = by.get(i.f.when.field);
+    const used = listOf(i);
+    if (d.f.type === 'boolean') return [!hits(i)[0]];
+    const other = d.opts.map(String).find((x) => !used.includes(x)) ?? (d.f.control === 'date' ? '2026-01-01' : d.isNum ? '987' : '다른 값');
+    return [toInput(d, other), ...(d.f.required ? [] : [d.valueTs === 'string[]' ? [] : ''])];
+  };
+  /** 기대 — 규칙 정의에서 바로 */
+  const holds = (i, v) => {
+    const d = by.get(i.f.when.field);
+    if (d.f.when?.act === 'show' && !holds(d, v)) return false;
+    const x = getAt(v, d.path);
+    return listOf(i).some((y) => (d.f.type === 'boolean' ? String(x) === y : d.valueTs === 'string[]' ? x.includes(y) : d.isNum ? x !== '' && Number(x) === Number(y) : x.trim() === y));
+  };
+  const shows = (i, v) => i.f.when?.act !== 'show' || holds(i, v);
+  const musts = (i, v) => i.f.type !== 'boolean' && (i.f.when ? (i.f.when.act === 'require' ? holds(i, v) : i.f.required && holds(i, v)) : i.f.required);
+  const isBlank = (x) => x === '' || x === null || (Array.isArray(x) && !x.length);
+  const judge = (v, what) => {
+    const r = parse(clone(v));
+    const wrong = infos.filter((i) => shows(i, v) && musts(i, v) && isBlank(getAt(v, i.path))).map((i) => i.key);
+    const bad = infos.filter((i) => shows(i, v) && badOf.has(i.key) && getAt(v, i.path) === badOf.get(i.key)).map((i) => i.key);
+    const want = [...new Set([...wrong, ...bad])].sort().join();
+    const got = r.ok ? '' : Object.keys(r.errors).sort().join();
+    ok(got === want, `${tag}: ${what} — 오류 칸 [${got}] (기대 [${want}]) ${J(v)}`);
+    if (r.ok) {
+      for (const i of infos) {
+        const x = getAt(v, i.path);
+        const exp = !shows(i, v) ? (i.f.type === 'boolean' ? false : i.f.nullable ? null : undefined) : isBlank(x) ? (i.f.nullable ? null : undefined) : expectData(i, x);
+        ok(eq(getAt(r.data, i.path), exp), `${tag}: ${what} — ${i.key} 검증 뒤 값 ${J(getAt(r.data, i.path))} ≠ ${J(exp)}`);
+      }
+      const sent = leaves(ids ? toArgs(r.data, ids) : toArgs(r.data));
+      for (const i of infos) if (!shows(i, v) && i.f.type !== 'boolean' && !isBlank(getAt(v, i.path)) && !infos.some((o) => o !== i && shows(o, v) && leaves(expectData(o, getAt(v, o.path))).includes(J(expectData(i, getAt(v, i.path)))))) ok(!sent.includes(J(expectData(i, getAt(v, i.path)))), `${tag}: ${what} — 숨은 ${i.key} 를 보냄`);
+      if (c.input.kind === 'search' && c.level >= 3) {
+        const back = parse(toValues(r.data));
+        ok(back.ok && eq(back.data, r.data), `${tag}: ${what} — toValues 왕복이 다름`);
+        const qs = toQuery(r.data);
+        const q = qs ? parse(fromQuery(new URLSearchParams(qs))) : null;
+        if (q) ok(q.ok && eq(q.data, r.data), `${tag}: ${what} — URL 왕복이 다름 "${qs}"`);
+      }
+    }
+  };
+  // 어긴 값 — 숨은 동안은 오류가 아니어야 한다
+  const badOf = new Map();
+  for (const i of infos) { const b = badValues(i).find(([what, x]) => !/빈/.test(what) && typeof x === 'string'); if (b) badOf.set(i.key, b[1]); }
+  const good = clone(defaults);
+  for (const i of infos) setAt(good, i.path, goodValue(i));
+  judge(clone(defaults), '기본값');
+  judge(good, '모두 넣음');
+  const setTo = (v, i, x) => { const d = by.get(i.f.when.field); if (d.f.when?.act === 'show') setTo(v, d, hits(d)[0]); setAt(v, d.path, x); };
+  for (const i of infos.filter((x) => x.f.when)) {
+    for (const [how, xs] of [['맞음', hits(i)], ['안 맞음', misses(i)]])
+      for (const x of xs)
+        for (const [what, val] of [['바른 값', goodValue(i)], ['빈 값', i.f.type === 'boolean' ? false : emptyInput(i)], ...(badOf.has(i.key) ? [['어긴 값', badOf.get(i.key)]] : [])]) {
+          const v = clone(good);
+          setTo(v, i, x);
+          if (![...infos].some((o) => o.f.when?.field === i.key) || how === '맞음') setAt(v, i.path, val);
+          judge(v, `${i.key} 조건 ${how}(${J(x)}) · ${what}`);
+          // 다른 칸이 함께 틀려도 조건의 오류가 같이 나온다
+          const first = infos.find((o) => !o.f.when && badOf.has(o.key) && o.key !== i.f.when.field);
+          if (first) { const both = clone(v); setAt(both, first.path, badOf.get(first.key)); judge(both, `${i.key} ${how} · ${what} + ${first.key} 오류`); }
+        }
+    // 바로 앞 조건이 숨으면 뒤의 칸도 숨는다
+    const d = by.get(i.f.when.field);
+    if (d.f.when?.act === 'show') { const v = clone(good); setTo(v, i, hits(i)[0]); setTo(v, d, misses(d)[0]); judge(v, `${i.key} — 기준 칸 ${d.key} 이(가) 숨음`); }
+  }
+  // 화면 — 보이기 · 별표 · 기준 칸이 바뀔 때 오류 지우기
+  const view = readFileSync(join(c.dir, c.files.find((f) => /View\.tsx$/.test(f))), 'utf8');
+  const hook = readFileSync(join(c.dir, c.files.find((f) => /Form\.ts$/.test(f) && !/\.form\.ts$/.test(f))), 'utf8');
+  for (const i of infos.filter((x) => x.f.when)) {
+    const fn = `FormWhen${i.path.length > 1 ? `['${i.key}']` : `.${i.key}`}(values)`;
+    ok(view.includes(i.f.when.act === 'show' ? `${fn} && (` : `${fn} ? ' *' : ''`), `${tag}: 화면에 ${i.key} 조건이 없음`);
+    ok(c.flavor === 'rhf' ? view.includes('form.clearErrors([') : hook.includes('LINKED[name]'), `${tag}: 기준 칸이 바뀌어도 ${i.key} 오류가 남음`);
+  }
+}
+
 export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
   const failures = [];
   let checks = 0;
@@ -221,6 +303,12 @@ export async function runFormRuntime({ out, cases, fieldInfos, propInfos }) {
         : pick(/^parse\w+Form$/);
     ok(defaults && parse && toArgs, `${tag}: 기본값 · 검증 · 요청 값 변환을 내보내지 않음`);
     if (!defaults || !parse || !toArgs) continue;
+
+    // 0) 입력칸 조건 — 생성 코드와 따로 계산한 기대와 견준다
+    if (infos.some((i) => i.when)) {
+      checkWhen({ c, infos, defaults, parse, toArgs, toValues, toQuery, fromQuery, ids: props.length ? ids : undefined, ok, tag });
+      continue;
+    }
 
     // 1) 기본값 — 필수 입력칸은 비어 있어 오류
     const d0 = parse(clone(defaults));

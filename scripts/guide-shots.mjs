@@ -245,6 +245,10 @@ try {
   await ev(`window.__g.pickSample('상품 이미지 등록')`);
   await sleep(400);
   await shot('19b-state-props.webp', `window.__g.rect([window.__g.section('입력칸')], 0, 900)`);
+  // 입력칸 조건 — 할부 개월 칸 하나
+  await ev(`window.__g.pickSample('주문 결제')`);
+  await sleep(400);
+  await shot('19c-state-when.webp', `window.__g.rect([document.querySelector('[aria-label="installment 조건"]').closest('.border')], 4)`);
   // 검색 조건 — 입력을 멈추면 바로 검색
   await ev(`window.__g.pickSample('상품 검색')`);
   await sleep(400);
@@ -276,6 +280,10 @@ try {
   await sleep(400);
   await toggleOn('스크롤하면 자동으로 더 보기');
   await shot('22c-component-more.webp', `window.__g.rect([document.querySelector('[aria-label="목록 위에 탭"]').closest('.border')])`);
+  // 조건 — 상태별 안내 · 버튼 막기 · 오류 번호별 안내
+  await ev(`window.__g.pickSample('주문 상세 + 조건')`);
+  await sleep(400);
+  await shot('22d-component-rules.webp', `window.__g.rect(['상태별 안내 문구', '상태에 따라 삭제 버튼 막기', '오류 번호별 안내'].map((l) => document.querySelector('[aria-label="' + l + '"]').closest('label').parentElement.closest('label').parentElement), 8)`);
   // 1단계에서 가져온 목록처럼 "모두 보이기" 를 켜서 찍고, 출력 · 미리 보기는 예시 그대로
   await ev(`window.__g.pickSample('상품 목록')`);
   await sleep(400);

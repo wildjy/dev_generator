@@ -29,4 +29,9 @@ export {
   screenHookOf,
   takesInitial,
   formViewParts as viewParts,
+  isHideable,
+  linkedFields,
+  needsWhen,
+  whenCall,
+  whenDecl,
 } from '@/entities/api';

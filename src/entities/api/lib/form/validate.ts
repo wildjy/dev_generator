@@ -5,6 +5,7 @@ import { defaultApiSettings } from '../../model/defaults';
 import type { FormInput } from '../../model/form.types';
 import { isFileType } from '../params';
 import { fixedReason, formFromApi } from './fromApi';
+import { whenErrors } from './when';
 
 /** 입력칸이 하나도 없을 때의 이유와 할 일 — 1단계 API 정보로 본다 */
 function noFieldReason(api: ApiInput, spec: Spec): string {
@@ -43,6 +44,7 @@ export function validateForm(input: FormInput): string[] {
     if (k.split('.').length > 2) errs.push(`③ "${k}" — 중첩은 한 단계(부모.자식)까지입니다.`);
     if (!k.split('.').every((p) => /^[A-Za-z_$][\w$]*$/.test(p))) errs.push(`③ "${k}" — 이름은 영문 · 숫자 · _ 로 (점은 중첩).`);
   }
+  errs.push(...whenErrors(input));
   if (wholeBody) errs.push(`요청 본문이 배열인 API 는 폼으로 만들 수 없습니다. 화면에서 고른 값으로 1단계 훅(${spec.hookName})을 바로 쓰세요.`);
   return errs;
 }

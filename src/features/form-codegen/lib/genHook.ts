@@ -1,5 +1,5 @@
 /** 폼 훅 — 입력칸 값 · 오류 · 제출. 입력 폼은 1단계 변경 훅으로 보내고, 검색 폼은 검증한 조건을 onSearch 로 넘긴다 */
-import { tree } from './core';
+import { linkedFields, propKey, tree } from './core';
 import { type Ctx, takesInitial } from './core';
 
 const q = (s: string) => `'${s}'`;
@@ -22,7 +22,9 @@ function setFieldLines(c: Ctx): string[] {
     `  /** 입력칸 하나 바꾸기 — 그 칸의 오류는 지운다 */`,
     `  const setField = (name: ${c.n.field}, value: string | boolean | string[]${hasFile(c) ? ' | File | null | File[]' : ''}) => {`,
     ...body,
-    `    setErrors((prev) => ({ ...prev, [name]: undefined }));`,
+    ...(linkedFields(c.fields).size
+      ? [`    // 이 칸이 바뀌면 조건이 달라지는 칸의 오류도 지운다`, `    setErrors((prev) => ({ ...prev, [name]: undefined, ...Object.fromEntries((LINKED[name] ?? []).map((x) => [x, undefined])) }));`]
+      : [`    setErrors((prev) => ({ ...prev, [name]: undefined }));`]),
     ...(isAuto(c) ? [`    schedule();`] : []),
     `  };`,
   ];
@@ -381,9 +383,16 @@ function searchHook(c: Ctx): string[] {
   ];
 }
 
+/** 기준 칸 → 조건이 걸린 칸 (직접 useState) */
+const linkedLines = (c: Ctx): string[] => {
+  const map = [...linkedFields(c.fields)];
+  if (!map.length || c.flavor !== 'state') return [];
+  return ['/** 이 칸이 바뀌면 조건이 달라지는 칸 */', `const LINKED: Partial<Record<${c.n.field}, ${c.n.field}[]>> = {`, ...map.map(([k, xs]) => `  ${propKey(k)}: [${xs.map(q).join(', ')}],`), '};', ''];
+};
+
 /** 훅 본문 (import 제외) */
 export function hookBody(c: Ctx): string[] {
-  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...snapshotLines(c), ...(isAuto(c) ? [...debounceDecl(), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
+  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...snapshotLines(c), ...linkedLines(c), ...(isAuto(c) ? [...debounceDecl(), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
 }
 
 /** 훅이 쓰는 react · 라이브러리 import (같은 파일의 모델 · 1단계 import 는 generate 에서) */

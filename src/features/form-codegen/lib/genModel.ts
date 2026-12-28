@@ -1,6 +1,7 @@
 /** 폼 모델 파일 — 입력칸 값 · 기본값 · 검증(직접 / zod) · 요청 값 변환 · (L3) URL 쿼리 · (L4) 서버 오류 */
 import { at, type FieldInfo, fileRules, formatRe, litOf, patternRe, printObject, propKey, sendExpr, tree, unionOf } from './core';
 import { argShape, type Ctx, eun } from './core';
+import { isHideable, needsWhen, whenCall, whenDecl } from './core';
 import { periodOf } from '@/entities/api';
 
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -43,6 +44,36 @@ function periodPairs(c: Ctx): { from: FieldInfo; to: FieldInfo; msg: string }[] 
   });
 }
 
+/* ───────────── 입력칸 조건 ───────────── */
+
+const hides = (c: Ctx) => c.fields.some(isHideable);
+const blankLit = (i: FieldInfo) => (i.isFile ? (i.isArr ? '[]' : 'null') : i.f.type === 'boolean' ? 'false' : i.valueTs === 'string[]' ? '[]' : "''");
+
+/** 조건 함수 · 숨은 칸 비우기 */
+function whenLines(c: Ctx): string[] {
+  const list = whenDecl(c.n.when, c.fields);
+  if (!hides(c)) return list;
+  const hidden = tree(c.fields.filter(isHideable));
+  const one = (i: FieldInfo) => `${propKey(i.path[i.path.length - 1])}: ${whenCall(c.n.when, i, 'v')} ? ${at('v', i.path)} : ${blankLit(i)}`;
+  return [
+    ...list,
+    '',
+    '/** 숨은 칸은 비운다 — 숨기 전에 넣은 값을 검사하거나 보내지 않게 */',
+    `const dropHidden = (v: ${c.n.values}): ${c.n.values} => ({`,
+    '  ...v,',
+    ...hidden.flatMap((n) => (n.info ? [`  ${one(n.info)},`] : [`  ${propKey(n.key)}: {`, `    ...${at('v', [n.key])},`, ...n.children!.map((x) => `    ${one(x.info!)},`), '  },'])),
+    '});',
+  ];
+}
+
+/** 비었는지 (react-hook-form — 입력칸 값) */
+function blankExpr(i: FieldInfo, x: string): string {
+  if (i.isFile) return i.isArr ? `${x}.length === 0` : `${x} === null`;
+  if (i.valueTs === 'string[]') return `${x}.length === 0`;
+  if (i.isArr) return `${x}.replaceAll(',', '').trim() === ''`;
+  return i.f.control === 'password' ? `${x} === ''` : `${x}.trim() === ''`;
+}
+
 /* ───────────── 직접 useState: 값 · 검증 함수 ───────────── */
 
 function stateTypes(c: Ctx): string[] {
@@ -74,14 +105,17 @@ function stateField(c: Ctx, i: FieldInfo): { lines: string[]; expr: string } {
   const conds: [string, string][] = [];
   const lines: string[] = [];
   const cast = i.opts.length ? ` as ${i.dataTs}` : '';
+  /** 조건이 맞을 때만 필수 */
+  const need = needsWhen(i) ? whenCall(c.n.when, i, 'v') : '';
   const chain = (empty: string) => {
-    if (!i.optional) {
+    if (need && !conds.length) lines.push(`if (${empty} && ${need}) ${set(i.msg.required)}`);
+    else if (!i.optional) {
       lines.push(`if (${empty}) ${set(i.msg.required)}`);
       for (const [cond, m] of conds) lines.push(`else if (${cond}) ${set(m)}`);
     } else if (conds.length) {
       lines.push(`if (!(${empty})) {`);
       conds.forEach(([cond, m], k) => lines.push(`  ${k ? 'else ' : ''}if (${cond}) ${set(m)}`));
-      lines.push('}');
+      lines.push(need ? `} else if (${need}) ${set(i.msg.required)}` : '}');
     }
   };
   if (i.f.type === 'boolean') return { lines: [], expr: v };
@@ -92,13 +126,14 @@ function stateField(c: Ctx, i: FieldInfo): { lines: string[]; expr: string } {
     if (i.isArr && r.maxItems !== undefined) conds.push([`${x}.length > ${r.maxItems}`, i.msg.maxItems]);
     conds.push(...rules);
     lines.push(`const ${x} = ${v};`);
-    if (!i.optional) {
+    if (need && !conds.length) lines.push(`if (${i.isArr ? `${x}.length === 0` : `!${x}`} && ${need}) ${set(i.msg.required)}`);
+    else if (!i.optional) {
       lines.push(`if (${i.isArr ? `${x}.length === 0` : `!${x}`}) ${set(i.msg.required)}`);
       for (const [cond, m] of conds) lines.push(`else if (${cond}) ${set(m)}`);
     } else if (conds.length) {
       lines.push(`if (${i.isArr ? `${x}.length` : x}) {`);
       conds.forEach(([cond, m], k) => lines.push(`  ${k ? 'else ' : ''}if (${cond}) ${set(m)}`));
-      lines.push('}');
+      lines.push(need ? `} else if (${need}) ${set(i.msg.required)}` : '}');
     }
     if (i.isArr) return { lines, expr: i.optional ? `${x}.length ? ${x} : ${emptyVal(i)}` : x };
     return { lines, expr: i.optional ? `${x} ?? ${emptyVal(i)}` : `${x} as File` };
@@ -143,7 +178,8 @@ function stateParse(c: Ctx): string[] {
   const exprOf = new Map(parts.map((p) => [p.i.key, p.expr]));
   return [
     `/** 검증 — 통과하면 data(요청에 넣는 값), 아니면 입력칸별 오류 */`,
-    `export function ${c.n.parse}(v: ${c.n.values}): { ok: true; data: ${c.n.data} } | { ok: false; errors: ${c.n.errors} } {`,
+    `export function ${c.n.parse}(${hides(c) ? 'input' : 'v'}: ${c.n.values}): { ok: true; data: ${c.n.data} } | { ok: false; errors: ${c.n.errors} } {`,
+    ...(hides(c) ? ['  const v = dropHidden(input);'] : []),
     `  const errors: ${c.n.errors} = {};`,
     ...parts.flatMap((p) => p.lines.map((l) => `  ${l}`)),
     ...periodPairs(c).map(({ from: a, to: b, msg }) => `  if (!errors[${q(a.key)}] && !errors[${q(b.key)}] && ${a.local}Value && ${b.local}Value && ${a.local}Value > ${b.local}Value) errors[${q(b.key)}] = ${q(msg)};`),
@@ -233,17 +269,36 @@ function zodField(c: Ctx, i: FieldInfo): string {
   return optWrap(str);
 }
 
-function rhfSchema(c: Ctx): string[] {
+/** 조건까지 보는 스키마 — 숨은 칸을 비우고 규칙을 검사한 뒤, 조건이 맞는데 빈 칸을 알린다 (오류는 한 번에 모두) */
+function condSchema(c: Ctx, own: string): string[] {
+  const v = hides(c) ? 'shown' : 'v';
   return [
-    `/** 검증 규칙 — 입력칸 값(문자열)을 검사하고 요청에 넣는 타입으로 바꾼다 */`,
-    `export const ${c.n.schema} = z.object({`,
+    `/** 검증 — ${hides(c) ? '숨은 칸은 비우고 ' : ''}규칙을 검사한 뒤, 조건이 맞는데 비어 있는 칸을 알린다 */`,
+    `export const ${c.n.schema} = z.custom<${c.n.values}>().transform((v, ctx): ${c.n.data} => {`,
+    ...(hides(c) ? ['  const shown = dropHidden(v);'] : []),
+    `  const result = ${own}.safeParse(${v});`,
+    "  for (const { path, message } of result.error?.issues ?? []) ctx.addIssue({ code: 'custom', path, message });",
+    ...c.fields.filter(needsWhen).map((i) => `  if (${whenCall(c.n.when, i, v)} && ${blankExpr(i, at(v, i.path))}) ctx.addIssue({ code: 'custom', path: [${i.path.map(q).join(', ')}], message: ${q(i.msg.required)} });`),
+    '  return result.success ? result.data : z.NEVER;',
+    '});',
+  ];
+}
+
+function rhfSchema(c: Ctx): string[] {
+  // 조건이 있으면 칸마다의 규칙을 따로 두고, 숨은 칸을 비운 뒤 검사한다
+  const cond = c.fields.some((i) => i.when);
+  const own = cond ? `${c.n.camel}FormFieldRules` : c.n.schema;
+  return [
+    cond ? `/** 입력칸 하나하나의 규칙 — 조건이 걸린 칸은 비어도 통과한다 (필수인지는 아래 ${c.n.schema} 가 본다) */` : `/** 검증 규칙 — 입력칸 값(문자열)을 검사하고 요청에 넣는 타입으로 바꾼다 */`,
+    `${cond ? '' : 'export '}const ${own} = z.object({`,
     ...printObject(tree(c.fields), (i) => `${c.level >= 3 ? `/** ${i.label} */ ` : ''}${propKey(i.path[i.path.length - 1])}: ${zodField(c, i)}`).map((l) => l.replace(/^(\s*)(\w+|'[^']*'): \{$/, '$1$2: z.object({').replace(/^(\s*)\},$/, '$1}),')),
     `})${periodPairs(c).map(({ from: a, to: b, msg }) => { const [x, y] = [at('v', a.path), at('v', b.path)]; return `.refine((v) => !${x} || !${y} || ${x} <= ${y}, { path: [${b.path.map(q).join(', ')}], message: ${q(msg)} })`; }).join('')};`,
     '',
     `/** 입력칸 값 (스키마 입력) */`,
-    `export type ${c.n.values} = z.input<typeof ${c.n.schema}>;`,
+    `export type ${c.n.values} = z.input<typeof ${own}>;`,
     `/** 검증을 통과한 값 (스키마 출력) — 요청에 넣는 타입 */`,
-    `export type ${c.n.data} = z.output<typeof ${c.n.schema}>;`,
+    `export type ${c.n.data} = z.output<typeof ${own}>;`,
+    ...(cond ? ['', ...whenLines(c), '', ...condSchema(c, own), ''] : []),
     `/** 입력칸 이름 (중첩은 점으로) */`,
     `export type ${c.n.field} = ${fieldUnion(c)};`,
     `export type ${c.n.errors} = Partial<Record<${c.n.field}, string>>;`,
@@ -385,7 +440,7 @@ export function modelBody(c: Ctx): string[] {
   const out: string[] = [];
   const add = (lines: string[]) => out.push(...lines, '');
   if (c.level >= 3 && optionConsts(c).length) add(optionConsts(c).slice(0, -1));
-  if (!c.bare) add(c.flavor === 'rhf' ? rhfSchema(c) : [...stateTypes(c), '', ...stateParse(c)]);
+  if (!c.bare) add(c.flavor === 'rhf' ? rhfSchema(c) : [...stateTypes(c), '', ...(whenLines(c).length ? [...whenLines(c), ''] : []), ...stateParse(c)]);
   if (c.ids.length) add([`/** 화면이 props 로 받는 값 — 어느 항목인지 (사용자가 입력하지 않는다) */`, `export interface ${c.n.ids} {`, ...c.ids.flatMap((i) => [`  /** ${i.label} */`, `  ${i.key}: ${i.dataTs};`]), '}']);
   add(argsLines(c));
   if (c.level >= 3 && c.kind === 'search') add(toValuesLines(c));

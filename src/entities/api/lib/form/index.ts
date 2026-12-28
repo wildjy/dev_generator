@@ -39,3 +39,4 @@ export { isEditApi, linkedSource, type SourcePlan, sourcePlan } from './source';
 export { isPropField, propInfos, propSamples } from './fields';
 export { type ViewParts as FormViewParts, viewParts as formViewParts } from './view';
 export { validateForm } from './validate';
+export { canHaveWhen, isHideable, linkedFields, needsWhen, whenCall, whenDecl, whenFields } from './when';

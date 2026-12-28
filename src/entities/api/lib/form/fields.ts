@@ -2,6 +2,7 @@
 import { access, camelCase, isIdent, propKey } from '../naming';
 import { acceptTokens, isFileType } from '../params';
 import type { FormField, FormInput } from '../../model/form.types';
+import { matchValues } from '../matchValues';
 
 export interface FieldInfo {
   f: FormField;
@@ -27,6 +28,8 @@ export interface FieldInfo {
   /** 기본값 리터럴 */
   defaultLit: string;
   msg: Messages;
+  /** 입력칸 조건 — 모두 맞을 때 보인다(show) · 필수다(require). 기준 칸이 숨을 수 있으면 그 칸의 조건도 함께 든다 */
+  when?: { act: 'show' | 'require'; terms: { info: FieldInfo; values: string[] }[] };
 }
 
 export interface Messages {
@@ -144,7 +147,7 @@ export function propSamples(input: FormInput, saved: Record<string, string> = {}
 }
 
 function infosOf(fields: FormField[]): FieldInfo[] {
-  return fields
+  const list = fields
     .filter((f) => f.name.trim())
     .map((field) => {
       // 선택지가 없으면 선택형 입력칸을 쓸 수 없다 — 글자 입력(배열은 쉼표 목록)으로
@@ -184,8 +187,20 @@ function infosOf(fields: FormField[]): FieldInfo[] {
         dataTs,
         defaultLit,
         msg: messages(f, label),
-      };
+      } as FieldInfo;
     });
+  const terms = (i: FieldInfo, seen: string[] = []): NonNullable<FieldInfo['when']>['terms'] => {
+    const w = i.f.when;
+    const info = w && list.find((x) => x.key === w.field && x !== i);
+    const values = w ? matchValues(w) : [];
+    if (!info || !values.length || seen.includes(i.key)) return [];
+    return [...(info.f.when?.act === 'show' ? terms(info, [...seen, i.key]) : []), { info, values }];
+  };
+  return list.map((i) => {
+    const t = i.f.in === 'path' ? [] : terms(i);
+    // 조건이 걸린 칸은 비어 있을 수 있다 (체크박스는 false)
+    return t.length ? Object.assign(i, { when: { act: i.f.when!.act, terms: t }, optional: i.f.type !== 'boolean' }) : i;
+  });
 }
 
 /** 객체 접근식 (d.address.city, d['a-b']) */

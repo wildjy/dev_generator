@@ -23,6 +23,8 @@ export interface Names {
   /** CreateProductForm · ProductsSearchForm */
   form: string;
   values: string;
+  /** createOrderFormWhen — 입력칸 조건 함수 모음 */
+  when: string;
   data: string;
   errors: string;
   field: string;
@@ -89,6 +91,7 @@ export function makeNames(base0: string): Names {
     camel,
     form,
     values: `${form}Values`,
+    when: `${lowerFirst(form)}When`,
     data: `${form}Data`,
     errors: `${form}Errors`,
     field: `${form}Field`,

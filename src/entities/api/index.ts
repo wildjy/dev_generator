@@ -31,7 +31,7 @@ export * from './lib/respView';
 export * from './lib/viewKit';
 export * from './lib/conditions';
 export { ListControls } from './ui/ListControls';
-export { ButtonRuleEditor, ErrorEditor, NoticeEditor } from './ui/ConditionEditors';
+export { ButtonRuleEditor, ErrorEditor, MatchPicker, NoticeEditor } from './ui/ConditionEditors';
 export * from './lib/uiPlan';
 export { exampleFromShape } from './lib/example';
 export * from './lib/form';
