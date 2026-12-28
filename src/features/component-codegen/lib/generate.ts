@@ -25,6 +25,8 @@ import {
   jsxText,
   kebab,
   type Kit,
+  AUTO_MORE,
+  autoMoreDecl,
   FILE_VIEW,
   fileViewDecl,
   infiniteHook,
@@ -95,6 +97,8 @@ interface Ctx {
   bulk: Bulk | null;
   /** 더 보기 (1단계 무한 스크롤 훅) */
   more: boolean;
+  /** 목록 끝이 보이면 스스로 더 보기 */
+  autoMore: boolean;
   /** 페이지 번호 없이 첫 페이지만 */
   noPages: boolean;
   /** 전부 받은 목록을 화면에서 나눠 보인다 */
@@ -146,6 +150,7 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
     tabs: control(input.tabs, '탭'),
     sort: control(input.sort, '정렬'),
     more,
+    autoMore: more && !!input.autoMore,
     noPages,
     client: !!input.clientPages && a.kind === 'list' && !!a.whole && !more,
     hook: more ? infiniteHook(spec) : spec.hookName,
@@ -842,7 +847,7 @@ function listL2(c: Ctx): OutputFile[] {
   const total = c.a.totalKey ? `총 {${totalExpr(c, `${rowsVar}.length`)}}건` : `{${rowsVar}.length}건`;
   const multi = (L5 && c.shape === 'table') || c.more;
   const screen = [
-    `  const { data, isLoading, isError, error, refetch${c.more ? ', fetchNextPage, hasNextPage, isFetchingNextPage' : ''} } = ${c.hook}(${call.args.join(', ')});`,
+    `  const { data, isLoading, isError, error, refetch${c.more ? `, fetchNextPage, hasNextPage, isFetchingNextPage${c.autoMore ? ', isFetching' : ''}` : ''} } = ${c.hook}(${call.args.join(', ')});`,
     ...(colSort ? [`  const sorted = useMemo(() => sortRows(data ? ${rowsExpr(c, 'data')} : [], sort), [data, sort]);`] : []),
     '',
     `  if (isLoading) return ${k.loading()};`,
@@ -864,7 +869,7 @@ function listL2(c: Ctx): OutputFile[] {
     `      {${rowsVar}.length === 0 ? (`,
     `        ${k.message('데이터가 없습니다.')}`,
     '      ) : (',
-    ...(multi ? ['        <>', ...ind([...body, ...(c.more ? ['{isError && <p role="alert" className="text-center text-sm text-red-600">더 불러오지 못했습니다. ({error.message})</p>}', ...k.more()] : [])], 10), '        </>'] : ind(body, 8)),
+    ...(multi ? ['        <>', ...ind([...body, ...(c.more ? ['{isError && <p role="alert" className="text-center text-sm text-red-600">더 불러오지 못했습니다. ({error.message})</p>}', ...(c.autoMore ? [AUTO_MORE] : []), ...k.more()] : [])], 10), '        </>'] : ind(body, 8)),
     '      )}',
     ...ind(pageNav(c, call, k), 6),
     '    </section>',
@@ -877,8 +882,8 @@ function listL2(c: Ctx): OutputFile[] {
     if (u.format.size) fromModel.push(...[...u.format].sort());
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
-  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || c.client || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : [])];
-  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page || c.client ? ' · 페이지 번호' : ''}${c.more ? ' · 더 보기' : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
+  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || c.client || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : []), ...(c.autoMore ? ['useEffect', 'useRef'] : [])];
+  const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page || c.client ? ' · 페이지 번호' : ''}${c.more ? (c.autoMore ? ' · 자동 더 보기' : ' · 더 보기') : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
   const bulkLines = bulkDecl(c, k, Row);
   const sortBlock = colSort
@@ -925,6 +930,7 @@ function listL2(c: Ctx): OutputFile[] {
     '];',
     '',
     ...sortBlock,
+    ...(c.autoMore ? [...autoMoreDecl(), ''] : []),
     ...bulkLines,
     ...pr.decl,
     ...shell,

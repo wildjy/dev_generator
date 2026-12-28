@@ -72,7 +72,8 @@ export interface Uses {
 }
 export const newUses = (): Uses => ({ format: new Set(), rules: new Set(), toneClass: false });
 
-const IMG = 'className="h-10 w-10 rounded-md object-cover"';
+/** 화면 밖의 썸네일은 보일 때 받는다 */
+const IMG = 'loading="lazy" className="h-10 w-10 rounded-md object-cover"';
 const A = 'className="break-all text-blue-800 underline"';
 
 /**

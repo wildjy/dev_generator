@@ -130,6 +130,13 @@ export function ListControls({ value: v, api, stack, onChange }: { value: Compon
                   ? '받은 목록을 전부 한 번에 보입니다.'
                   : '첫 페이지만 보입니다 — 짧은 목록에만 쓰세요.'}
         </span>
+        {v.more && can.more && (
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <Toggle size="sm" checked={!!v.autoMore} onChange={(e) => change({ autoMore: e.target.checked })} aria-label="스크롤하면 자동으로 더 보기" />
+            스크롤하면 자동으로 더 보기
+            <span className="text-2xs text-gray-500">목록 끝이 보이면 다음을 불러옵니다. 버튼은 키보드 사용 · 오류 뒤 다시 시도를 위해 남습니다. 목록 아래에 푸터처럼 꼭 봐야 할 내용이 있으면 끄세요.</span>
+          </label>
+        )}
         {((a.whole && paged) || a.sizeParam) && (
           <Field label={a.sizeParam ? `한 페이지 개수 (요청의 ${a.sizeParam.name})` : '한 페이지 개수'}>
             <NumberInput value={v.pageSize} onChange={(pageSize) => change({ pageSize })} addClass="md:w-32" aria-label="한 페이지 개수" />

@@ -43,6 +43,8 @@ export interface ComponentInput {
   bulk?: ApiInput | null;
   /** 페이지 번호 대신 "더 보기" (1단계 무한 스크롤 훅, L2+) */
   more?: boolean;
+  /** 더 보기 — 목록 끝이 화면에 들어오면 스스로 다음을 부른다 (버튼은 그대로 둔다) */
+  autoMore?: boolean;
   /** 페이지 번호를 두지 않는다 — 첫 페이지만 보인다 (전체 페이지 수를 아는 목록에서만 뜻이 있다) */
   noPages?: boolean;
   /** 페이지를 나눠 주지 않는 API — 받은 목록을 화면에서 pageSize 개씩 나눠 페이지 번호를 둔다 (예전 저장값은 비어 있음 = 전부 보임) */

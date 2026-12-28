@@ -342,6 +342,29 @@ export function sharedUiImports(used: Set<string>, base: string): string[] {
 
 /* ───────────────────────── 파일 · 이미지 응답 ───────────────────────── */
 
+/**
+ * 자동 더 보기 부품 선언 — 목록 끝에 둔 빈 칸이 화면에 들어오면 다음을 부른다.
+ * enabled 가 꺼졌다 켜질 때마다 다시 본다 — 받은 뒤에도 끝이 보이면 이어서 부르고, 실패하면 멈춘다 (버튼으로 다시).
+ * 필요한 react import: useEffect · useRef
+ */
+export const autoMoreDecl = (): string[] => [
+  '/** 목록 끝 감지 — 화면에 들어오면 다음 페이지를 부른다 */',
+  'function AutoMore({ enabled, onReach }: { enabled: boolean; onReach: () => void }) {',
+  '  const ref = useRef<HTMLDivElement>(null);',
+  '  useEffect(() => {',
+  '    const el = ref.current;',
+  '    if (!el || !enabled) return;',
+  "    // 끝에 닿기 200px 전에 미리 부른다",
+  "    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onReach(), { rootMargin: '200px' });",
+  '    observer.observe(el);',
+  '    return () => observer.disconnect();',
+  '  }, [enabled, onReach]);',
+  '  return <div ref={ref} aria-hidden />;',
+  '}',
+];
+/** 자동 더 보기 놓기 — 다시 조회하는 중에는 부르지 않는다 (겹치면 앞 요청이 취소된다). 실패하면 멈추고 버튼으로 다시 */
+export const AUTO_MORE = '<AutoMore enabled={hasNextPage && !isFetching && !isError} onReach={fetchNextPage} />';
+
 /** 파일 · 이미지 보기 부품 이름 — 생성 화면(2단계 · 3단계 · 실사용 예)이 같은 부품을 쓴다 */
 export const FILE_VIEW = 'FileView';
 

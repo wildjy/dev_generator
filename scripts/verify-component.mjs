@@ -212,7 +212,7 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
   mk('pathTab', `/d/{group}/items${q('sort', 'page', 'size')}`, [P('group', { in: 'path', required: true }), P('sort'), ...paging], { tabs: { param: 'group', options: opts('A', 'B') }, sort: null });
   mk('requiredCondition', `/shops/{shopId}/items${q('state', 'sort', 'keyword', 'page', 'size')}`, [P('shopId', { in: 'path', required: true, type: 'number' }), P('state'), P('sort'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, sort: { param: 'sort', options: opts('x', 'y') } });
   mk('moreByPage', `/e${q('state', 'keyword', 'page', 'size')}`, [P('state'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, more: true }, { infinite: 'page', infiniteParam: 'page' });
-  mk('moreOnlyPage', `/f${q('page')}`, [P('page', { type: 'number' })], { more: true }, { infinite: 'page', infiniteParam: 'page' });
+  mk('moreOnlyPage', `/f${q('page')}`, [P('page', { type: 'number' })], { more: true, autoMore: true }, { infinite: 'page', infiniteParam: 'page' });
   // 페이지 번호를 끈 목록 — 첫 페이지 값(숫자 · 글자 · 필수)만 보낸다
   mk('noPagesNumber', `/i${q('state', 'page', 'size')}`, [P('state'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, noPages: true });
   mk('noPagesText', `/j${q('keyword', 'page', 'size')}`, [P('keyword'), P('page', { required: true }), P('size', { type: 'number', required: true })], { noPages: true });
@@ -448,6 +448,14 @@ for (const rule of STRUCTURES) {
         const all = [...api.files, ...form.files, ...res.files];
         for (const f of all) write(join(dir, f.path), localize(f, all));
         if (print) for (const f of res.files) console.log(`\n===== ${name} / ${f.path} =====\n${f.code}`);
+        {
+          // 자동 더 보기 — L1 은 무한 스크롤 훅이 없어 만들지 않는다. 버튼은 늘 함께 (키보드 · 오류 뒤 다시)
+          const code = res.files.map((f) => f.code).join('\n');
+          const auto = !!input.autoMore && !!input.more && level >= 2;
+          if (code.includes('<AutoMore ') !== auto || code.includes('IntersectionObserver') !== auto) fails.push(`${name}: 자동 더 보기가 ${auto ? '없음' : '켜지 않았는데 있음'}`);
+          if (auto && !(code.includes('!isFetching && !isError') && code.includes("'더 보기'"))) fails.push(`${name}: 자동 더 보기의 멈춤 조건 · 버튼이 없음`);
+          for (const m of code.match(/<img [^>]*className="h-10[^>]*>/g) ?? []) if (!m.includes('loading="lazy"')) fails.push(`${name}: 썸네일에 loading="lazy" 가 없음`);
+        }
         if (it.queryOptions) {
           const code = res.files.map((f) => f.code).join('\n');
           if (level === 1 && !code.includes('enabled: !!isOpen, staleTime: Infinity, gcTime: Infinity, refetchInterval: 1000 * 10, retry: false')) fails.push(`${name}: L1 useQuery 에 1단계 조회 옵션이 없음`);
