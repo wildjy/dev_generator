@@ -1,5 +1,7 @@
-/** 입력값 → 레벨별 함수 · 훅 인자 */
-import { argsFor, enabledArgs, positionalArgs, type Spec } from '@/entities/api';
+/** 입력값 → 레벨별 함수 · 훅 인자 — API 테스트 실행 · 5단계 테스트 코드가 같이 쓴다 */
+import type { Spec } from '../model/spec.types';
+import { argsFor, positionalArgs } from './args';
+import { enabledArgs } from './queryOptions';
 
 export function paramsObj(s: Spec, v: Record<string, unknown>) {
   if (!s.paramsArgType) return undefined;

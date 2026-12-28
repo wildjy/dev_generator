@@ -33,7 +33,7 @@ await build({
       "export { findRoute, routeRegExp } from './features/api-test/lib/mock';",
       "export { checkRequest } from './features/api-test/lib/check';",
       "export { readBody } from './features/api-test/lib/body';",
-      "export { defaultValue } from './features/api-test/lib/args';",
+      "export { defaultValue } from './entities/api/lib/callArgs';",
       "export { validateApi } from './features/api-codegen/lib/validate';",
       "export { traceOrigin, serverMessageOf } from './features/api-test/lib/origin';",
       "export { withTestValues } from './features/form-codegen/model/testValues';",

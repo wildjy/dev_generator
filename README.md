@@ -34,7 +34,7 @@
 
 ## 화면 구성
 
-- **메뉴(우상단)**: 페이지 하나를 만드는 순서대로 단계별 생성기를 고릅니다. 지금은 1단계 **API 연동** · 2단계 **상태 · 폼** · 3단계 **UI 컴포넌트** · 4단계 **페이지 조립**이 준비되어 있고, 5단계(목 데이터·테스트)는 "준비 중"으로 자리만 잡아 두었습니다. 메뉴 구성은 `src/shared/config/menu.ts` 에서 바꿉니다.
+- **메뉴(우상단)**: 페이지 하나를 만드는 순서대로 단계별 생성기를 고릅니다. 지금은 1단계 **API 연동** · 2단계 **상태 · 폼** · 3단계 **UI 컴포넌트** · 4단계 **페이지 조립** · 5단계 **목 데이터 · 테스트**가 준비되어 있습니다. 메뉴 구성은 `src/shared/config/menu.ts` 에서 바꿉니다.
 - **다크모드(우상단)**: 선택은 브라우저에 저장되고, 처음에는 OS 설정을 따릅니다. 색상은 `scripts/dark-mode.cjs`(PostCSS 플러그인)가 모든 색상 규칙의 `.dark` 버전을 자동으로 만들기 때문에 sharedUI 를 고치지 않아도 전체 화면에 적용됩니다. 아이콘은 `public/icons/dark` 의 밝은 버전으로 바뀝니다.
 
 ## API 쌓기
@@ -123,6 +123,16 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 
 레벨: L1 라우트 파일 하나 · L2 페이지 컴포넌트 분리 · L3 경로 상수 · 제목(metadata) · L4 주소 값 검사 · L5 error.tsx · 주소 값 점검. 전체 레이아웃과 `QueryClientProvider` 는 프로젝트에 있어야 합니다. 자세히 [docs/page-generator.md](docs/page-generator.md).
 
+## 목 데이터 · 테스트 (메뉴 › 5단계)
+
+1단계가 만든 API 함수 · 훅을 서버 없이 시험하는 코드를 만듭니다 — 맞는 주소 · 본문을 보내는지, 오류를 전하는지, 값이 없을 때 요청하지 않는지.
+
+1. ① 에서 시험할 API 를 고르고 "출력". 목 데이터는 1단계 응답 예시로 만듭니다.
+2. 목 방식(MSW · 패키지 없는 fetch 대역)과 테스트 도구(Vitest · Jest)를 고릅니다. **레벨은 1단계와 같게** 둡니다.
+3. 1단계 코드와 함께 프로젝트에 넣고, 설정 파일 첫머리의 패키지를 설치한 뒤 `npx vitest run` 또는 `npx jest`.
+
+레벨: L1 API 함수 테스트 · L2 훅 테스트 · L3 목 데이터 만들기 함수 · 훅 오류 · L4 필수 값 검사 · L5 지연 · 오류 스위치. 자세히 [docs/mock-test-generator.md](docs/mock-test-generator.md).
+
 ## 사용 순서
 
 1. API 주소를 붙여넣고 **URL 분석**을 누릅니다. Swagger 의 `GET /path?x={x}` 형태 그대로 붙여넣어도 됩니다. 메서드, path/query 파라미터, 함수명 · 도메인이 자동으로 채워지고, 무엇이 바뀌었는지 "URL 분석 결과" 박스에 나옵니다. 주소를 고친 뒤 다시 누르면 새 파라미터는 추가하고, 주소에 없는 파라미터는 "목록에서 정리"로 지울 수 있습니다.
@@ -189,6 +199,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
                           # 그 Swagger 문서의 API 를 전부 쌓아 L1~L5 로 생성 · 검사 (예시 문서 scripts/fixtures/openapi-sample.json 은 항상 포함)
 npm run verify:form       # 상태 · 폼만: 예시 × L1~5 × 폼 방식 × 화면 상태 조합 tsc + 실행 검사 (npm run verify 에 포함)
 npm run verify:matrix     # 여러 모양의 API 문서 54개 → 화면 · 코드 · 목 서버 요청 검사 (npm run verify 에 포함)
+npm run verify:mock       # 목 데이터 · 테스트만: 생성된 테스트를 Vitest · Jest 로 실제 실행 (npm run verify 에 포함)
 npm run verify:component  # UI 컴포넌트만: 화면 분석 기대값 + 465 조합 tsc + 뷰모델 실행 검사 (npm run verify 에 포함)
 ```
 

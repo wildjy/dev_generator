@@ -1,6 +1,6 @@
 # 남은 일 · 알려진 한계
 
-## 페이지 생성 단계 (메뉴의 "준비 중")
+## 페이지 생성 단계
 
 2단계 상태 · 폼은 완성 (→ [form-generator.md](form-generator.md)). 3단계 UI 컴포넌트는 3-A 목록 · 상세, 3-B 입력 화면 · 목록 위 검색 조건까지 (→ [component-generator.md](component-generator.md)). 4단계 페이지 조립은 목록 · 상세 · 등록 · 수정 · 삭제까지 (→ [page-generator.md](page-generator.md)).
 
@@ -8,12 +8,13 @@
 |---|---|---|
 | 3 UI 컴포넌트 | 목록 · 상세 · 입력 화면 (sharedUI 조합) | **3-A 목록 · 상세 · 3-B 입력 · 검색 · 3-C 미리 보기 · L5 경계값 점검 완료**. 남은 정리: 같은 도메인 표시 규칙 합치기 |
 | 4 페이지 조립 | 목록 · 상세 · 등록 · 수정 · 삭제를 주소에 놓고 잇기 · API 추천 · 블록 조립 · 레이어 팝업 | **완료**. 남은 것(4-C): 블록에 API 잇기, 내용 탭 · 바텀시트 · 그래프 블록, 경로 값이 두 개인 상세 · 수정, 같은 도메인 표시 규칙 합치기 |
-| 5 목 데이터 · 테스트 | 목 API 응답, 테스트 코드 | Swagger 예시 · `exampleFromShape` 재사용 가능 |
+| 5 목 데이터 · 테스트 | API 함수 · 훅을 서버 없이 시험하는 코드 (MSW · fetch 대역, Vitest · Jest) | **완료** (→ [mock-test-generator.md](mock-test-generator.md)). 남은 것: 화면(3 · 4단계) 테스트, 등록한 값이 목록에 보이는 상태 있는 목 |
 
 새 단계는 `add-generator` 스킬 절차로 만든다. 각 단계는 `features/<이름>` 슬라이스가 되고, FSD 규칙상 feature 끼리는 가져올 수 없으므로 1단계 결과는 `entities/api`(`ApiInput` · `Spec` · 타입 모델)를 함께 쓰거나 localStorage(`api-query:stack`)로 이어받는다. 단계 사이에서 공유할 모델이 생기면 `entities` 에 새 슬라이스를 둔다.
 
 ## 알려진 한계
 
+- 래퍼 키가 다른 API(`data` 와 `result`)를 함께 쌓으면 1단계 L4 이상에서 타입 오류 — 공통 래퍼 타입 `ApiResponse` 가 하나뿐이다. L1 ~ L3 은 괜찮다.
 - 순환 참조 스키마의 안쪽은 `unknown` (자기 참조 타입으로 출력하면 개선 가능).
 - 파라미터 `enum` 은 타입에 반영되지 않음 (`string` / `number`).
 - 헤더 · 쿠키 파라미터, 파일이 없는 폼 형식 본문(form-urlencoded 등), 업로드 본문의 객체 파트는 생성 코드에 넣지 않음 (안내만).

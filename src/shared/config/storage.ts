@@ -32,6 +32,9 @@ export const COMPONENT_ID = 'component';
 /** "페이지 조립" 생성기 id · 메뉴 id */
 export const PAGE_ID = 'page';
 
+/** "목 데이터 · 테스트" 생성기 id · 메뉴 id */
+export const MOCK_TEST_ID = 'mock-test';
+
 export const STORAGE_KEY = {
   theme: 'theme',
   /** 프레임 공통 설정 — 모든 단계가 같이 따른다 (shared/lib/project) */
@@ -67,6 +70,10 @@ export const STORAGE_KEY = {
   page: {
     /** 단계 이동이 넘긴 API 키 — 페이지 조립이 열리며 그 API 의 화면을 고른다 */
     pick: 'page:pick',
+  },
+  mockTest: {
+    /** 단계 이동이 넘긴 API 키 — 목 데이터 · 테스트가 열리며 그 API 의 도메인을 고른다 */
+    pick: 'mock-test:pick',
   },
   swagger: {
     profiles: 'swagger:profiles',

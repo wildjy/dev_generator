@@ -1,6 +1,5 @@
 /** 요청 값 입력칸 ↔ 실행 값 (초기값 · 타입 변환 · 검사) */
-import { type ApiInput, buildApiGuide, enabledSample, isFileType, type ParamRow, type Spec } from '@/entities/api';
-import { defaultValue, sampleFile } from '@/features/api-test';
+import { type ApiInput, buildApiGuide, defaultValue, enabledSample, isFileType, type ParamRow, sampleFile, type Spec } from '@/entities/api';
 import type { Texts } from '../model/types';
 import { pretty } from './format';
 

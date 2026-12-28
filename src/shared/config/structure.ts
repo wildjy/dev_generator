@@ -100,6 +100,8 @@ export interface StructureRule {
   pageSlice: string | null;
   /** 4단계 페이지 파일 경로 ({r} 주소 폴더 · {f} 페이지 이름 케밥 · {d} 도메인 · {name} 파일 이름) */
   page: Record<PageFileKind, string | null>;
+  /** 5단계 목 데이터 · 요청 처리 · 테스트 준비 폴더 — 계층(FSD) 밖. 테스트 파일은 1단계 코드 옆에 둔다 */
+  mocks: string;
 }
 
 export const STRUCTURES: StructureRule[] = [
@@ -149,6 +151,7 @@ export const STRUCTURES: StructureRule[] = [
       routes: 'src/shared/config/{name}',
       keep: 'pages/README.md',
     },
+    mocks: 'src/mocks',
   },
   {
     id: 'domain',
@@ -195,6 +198,7 @@ export const STRUCTURES: StructureRule[] = [
       routes: 'src/config/{name}',
       keep: null,
     },
+    mocks: 'src/mocks',
   },
   {
     id: 'layer',
@@ -241,6 +245,7 @@ export const STRUCTURES: StructureRule[] = [
       routes: 'src/constants/{name}',
       keep: null,
     },
+    mocks: 'src/mocks',
   },
   {
     id: 'flat',
@@ -288,6 +293,7 @@ export const STRUCTURES: StructureRule[] = [
       routes: 'config/{name}',
       keep: null,
     },
+    mocks: 'mocks',
   },
 ];
 
@@ -314,6 +320,12 @@ export function pagePathOf(rule: StructureRule, kind: PageFileKind, vars: { r?: 
   const t = rule.page[kind];
   if (!t) return null;
   return t.replace(/\{r\}/g, vars.r ?? '').replace(/\{f\}/g, vars.f ?? '').replace(/\{d\}/g, vars.d ?? '').replace(/\{name\}/g, vars.name ?? '');
+}
+
+/** 5단계 테스트 파일 경로 — 1단계 요청 함수 · 훅 파일과 같은 폴더 (product.api.test.ts · product.hooks.test.tsx) */
+export function testPathOf(rule: StructureRule, kind: 'api' | 'hooks', d: string): string {
+  const beside = pathOf(rule, kind === 'api' ? 'api' : 'queries', { d })!;
+  return `${beside.slice(0, beside.lastIndexOf('/'))}/${d}.${kind}.test.${kind === 'api' ? 'ts' : 'tsx'}`;
 }
 
 /** 템플릿 → 경로 (도메인 · 종류 · 이름 채우기). 그 구조에 없는 파일이면 null */

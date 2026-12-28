@@ -23,6 +23,7 @@ git status -s            # 아직 커밋 안 한 변경도 포함
 | `src/features/api-codegen/**`, `src/entities/api/**` (생성 규칙 · 입력 · 타입) | `docs/api-generator.md` |
 | `src/features/form-codegen/**`, `scripts/verify-form*.mjs` | `docs/form-generator.md` |
 | `src/features/page-codegen/**`, `scripts/verify-page.mjs` | `docs/page-generator.md` |
+| `src/features/mock-codegen/**`, `scripts/verify-mock.mjs` | `docs/mock-test-generator.md` |
 | `src/features/swagger-import/**`, `src/pages/swagger/**`, `scripts/gate.mjs` · `gate-core.mjs`, `vite.config.ts`(devGate), `src/shared/api/gate.ts` | `docs/swagger-gate.md` |
 | `scripts/verify*.mjs`, `scripts/fixtures/**`, `src/features/api-test/**`, `src/pages/api-test/**` | `docs/testing.md` |
 | `src/app/**`, `src/shared/**`, `src/widgets/**`, `src/pages/generator`, 새 슬라이스 · 계층 이동, `scripts/check-fsd.mjs`, 저장 키, 빌드 설정, 다크모드, `src/app/styles/**` | `docs/architecture.md` |

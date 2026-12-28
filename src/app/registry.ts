@@ -1,6 +1,7 @@
 import { apiQueryGenerator } from '@/features/api-codegen';
 import { componentGenerator } from '@/features/component-codegen';
 import { stateFormGenerator } from '@/features/form-codegen';
+import { mockGenerator } from '@/features/mock-codegen';
 import { pageGenerator } from '@/features/page-codegen';
 import { ComponentPreview, FormPreview, PagePreview, withScreenFiles } from '@/widgets/screen-preview';
 import { findSwaggerApi } from '@/widgets/swagger-api-picker';
@@ -28,4 +29,6 @@ export const GENERATORS: AnyGenerator[] = [
   { ...componentGenerator, Preview: ComponentPreview },
   // 페이지 조립 (4단계) — 1 · 2 · 3단계 코드를 함께 만들어 주소를 오가며 본다. 3단계 화면 코드도 함께 출력
   { ...pageGenerator, generate: withScreenFiles(pageGenerator.generate), Preview: PagePreview },
+  // 목 데이터 · 테스트 (5단계) — 1단계 요청 함수 · 훅을 서버 없이 시험하는 코드
+  mockGenerator,
 ];

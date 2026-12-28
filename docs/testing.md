@@ -10,7 +10,7 @@ npm run verify -- --print                                   # 생성 코드 출�
 npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 ```
 
-`npm run verify` = `scripts/verify-all.mjs` — FSD → `verify.mjs`(인자 그대로) → `verify-form.mjs` → `verify-component.mjs` → `verify-page.mjs`(셋 다 `--print` 만) → `verify-matrix.mjs` 차례로, 실패하면 멈춘다. 공개 문서로 해 보기: DummyJSON, FakeRESTApi, Petstore v2 (`pages/swagger/model/publicSwaggers.ts` 의 주소를 받아 `--openapi` 로).
+`npm run verify` = `scripts/verify-all.mjs` — FSD → `verify.mjs`(인자 그대로) → `verify-form.mjs` → `verify-component.mjs` → `verify-page.mjs` → `verify-mock.mjs`(넷 다 `--print` 만) → `verify-matrix.mjs` 차례로, 실패하면 멈춘다. 공개 문서로 해 보기: DummyJSON, FakeRESTApi, Petstore v2 (`pages/swagger/model/publicSwaggers.ts` 의 주소를 받아 `--openapi` 로).
 
 0. **FSD 의존 규칙** (`scripts/check-fsd.mjs`, `npm run check:fsd` 로 따로도 실행) — 위 계층 import · 같은 계층 다른 슬라이스 · 공개 API 우회 · 슬라이스 밖 상대경로를 잡는다. 실패하면 이후 단계를 돌리지 않는다. 규칙은 architecture.md 의 폴더 절.
 1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안), 메서드 ↔ 용도 규칙(선택지 · 저장값 바로잡기 · POST 제안 · Swagger 2.0/3.x) 등 104개 (`parseCases`).
@@ -43,7 +43,8 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 
 6. **UI 컴포넌트** (`scripts/verify-component.mjs`, `npm run verify:component` 로 따로도) — 화면 분석 기대값(주문 · 상품 목록, 상품 상세, 종속 조회, 변경 API = 입력 화면, 검색 조건 켬 · 끔), 입력 113개(3단계 예시 16 · 수정 화면 · 확인 창의 경우 14 · 일괄 처리의 경우 13 · 1단계 예시의 API · 2단계 예시의 입력 폼 · 검색 조건 · 예시 Swagger 문서의 상품 목록 · 상세) × L1~5 × UI 키트 2 × 목록 모양 2 (· 폼 방식 2 · 화면 상태 5 — FSD 전부, 나머지 구조는 레벨마다 하나) = **4,415 조합**을 1단계 코드 · 2단계 코드(같은 레벨 · 폼 방식 · 화면 상태)와 같은 폴더(`.verify-out/component/cases/kNNNN/`)에 써서 tsc(sharedUI · react-hook-form · zod · Redux Toolkit · zustand 실제 타입, `next/navigation` 은 stub, 메모리 때문에 4묶음으로 나눠 동시에) + FSD 계층(widgets) · 경로 겹침 · 경고 없음(응답에 없는 입력칸 경고는 정해 둔 입력에서만 — `MISSING_FIELDS`). 이어서 L4 뷰모델 실행 11개, 입력 · 검색 화면 글자 검사 6개. 자세한 내용 component-generator.md.
 7. **페이지 조립** (`scripts/verify-page.mjs`, `npm run verify:page` 로 따로도) — 묶음 51개 × 레벨 × 키트 × 구조 4 → 1,275개 조합 tsc, 계층 · 이어짐 · 추천 · 블록 · 수정 · 삭제 · 주소 판단 34,444개, L5 주소 값 점검 76개 실행. 자세히 [page-generator.md](page-generator.md) "검증".
-8. **API 문서 조합** (`scripts/verify-matrix.mjs`, `npm run verify:matrix` 로 따로도, 약 10초) — "어떤 API 가 들어와도" 를 보는 검사. 11개 축(Swagger 버전 · 감싸개 · 목록 자리 · 전체 개수 · 페이지 방식 · 정렬 방식 · 기간 표기 · ID · GET / POST 본문 · 필수 여부 · 응답 예시)에서 **모든 두 값의 짝**이 한 번은 나오게 문서 54개를 만들고, 레벨 5 = 270묶음을 tsc. 목 서버에 759번 요청해 페이지를 이어 붙인 결과 · 정렬 순서 · 기간이 맞는지 1,221개 검사. 세 값 이상이 겹칠 때만 나는 문제와 축에 없는 모양은 보지 못한다. `verify.mjs` 는 `.verify-out` 을 비우므로 다른 검사와 동시에 돌리지 않는다.
+8. **목 데이터 · 테스트** (`scripts/verify-mock.mjs`, `npm run verify:mock` 로 따로도, 약 1분) — 생성된 테스트를 Vitest · Jest 로 실제 실행하고, 망가뜨린 1단계 코드를 잡아내는지 본다. 자세히 [mock-test-generator.md](mock-test-generator.md) "검증".
+9. **API 문서 조합** (`scripts/verify-matrix.mjs`, `npm run verify:matrix` 로 따로도, 약 10초) — "어떤 API 가 들어와도" 를 보는 검사. 11개 축(Swagger 버전 · 감싸개 · 목록 자리 · 전체 개수 · 페이지 방식 · 정렬 방식 · 기간 표기 · ID · GET / POST 본문 · 필수 여부 · 응답 예시)에서 **모든 두 값의 짝**이 한 번은 나오게 문서 54개를 만들고, 레벨 5 = 270묶음을 tsc. 목 서버에 759번 요청해 페이지를 이어 붙인 결과 · 정렬 순서 · 기간이 맞는지 1,221개 검사. 세 값 이상이 겹칠 때만 나는 문제와 축에 없는 모양은 보지 못한다. `verify.mjs` 는 `.verify-out` 을 비우므로 다른 검사와 동시에 돌리지 않는다.
 
 **검사가 제대로 잡는지 확인하는 법**: 생성 규칙을 일부러 망가뜨려(경로 접미사, 무효화 도메인, 래퍼 해제 생략, queryKey 가 파라미터 무시 등) 실패가 나오는지 본 뒤 되돌린다. 새 검사를 추가하면 고치기 전 코드로 한 번 돌려 실패하는지 확인한다.
 
