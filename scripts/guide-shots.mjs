@@ -116,6 +116,12 @@ const installHelpers = () => ev(`window.__g = {
 const click = (text) => ev(`window.__g.click(${JSON.stringify(text)})`);
 const navigate = async (menu) => { await ev(`window.dispatchEvent(new CustomEvent('dev-generator:navigate', { detail: ${JSON.stringify(menu)} })); true`); await sleep(500); };
 
+/** 이름(aria-label)으로 스위치 켜기 — 이미 켜져 있으면 그대로 */
+const toggleOn = async (label) => {
+  await ev(`(() => { const t = document.querySelector('[aria-label=' + JSON.stringify(${JSON.stringify(label)}) + ']'); if (!t) throw new Error('스위치 없음: ' + ${JSON.stringify(label)}); if (!t.checked) t.click(); return true; })()`);
+  await sleep(300);
+};
+
 const shots = [];
 /** 요소 영역 찍기 — rectExpr: window.__g.rect([...]) 을 돌려주는 식 */
 const shot = async (name, rectExpr) => {
@@ -239,6 +245,11 @@ try {
   await ev(`window.__g.pickSample('상품 이미지 등록')`);
   await sleep(400);
   await shot('19b-state-props.webp', `window.__g.rect([window.__g.section('입력칸')], 0, 900)`);
+  // 검색 조건 — 입력을 멈추면 바로 검색
+  await ev(`window.__g.pickSample('상품 검색')`);
+  await sleep(400);
+  await toggleOn('입력을 멈추면 바로 검색');
+  await shot('18b-state-auto-search.webp', `window.__g.rect([window.__g.section('종류 · 이름')])`);
   await ev(`window.__g.pickSample('상품 등록')`);
   await sleep(300);
   await click('출력');
@@ -260,11 +271,20 @@ try {
   await ev(`window.__g.pickSample('관리자 주문 목록')`);
   await sleep(400);
   await shot('22b-component-list.webp', `window.__g.rect([window.__g.section('분석 결과 · 이름')], 0, 1300)`);
+  // 목록 아래 › 더 보기 — 자동으로 더 보기를 켠 상태
+  await ev(`window.__g.pickSample('상품 리뷰 목록')`);
+  await sleep(400);
+  await toggleOn('스크롤하면 자동으로 더 보기');
+  await shot('22c-component-more.webp', `window.__g.rect([document.querySelector('[aria-label="목록 위에 탭"]').closest('.border')])`);
+  // 1단계에서 가져온 목록처럼 "모두 보이기" 를 켜서 찍고, 출력 · 미리 보기는 예시 그대로
+  await ev(`window.__g.pickSample('상품 목록')`);
+  await sleep(400);
+  await toggleOn('2단계 결과 화면처럼 모두 보이기');
+  await shot('22-component-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('분석 결과 · 이름'), window.__g.section('화면 설계표')], 0, 1700)`);
   await ev(`window.__g.pickSample('상품 목록')`);
   await sleep(300);
   await click('출력');
   await sleep(600);
-  await shot('22-component-input.webp', `window.__g.rect([window.__g.section('API 가져오기'), window.__g.section('분석 결과 · 이름'), window.__g.section('화면 설계표')], 0, 1500)`);
   await shot('23-component-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1000)`);
   // 미리 보기용 — 열리지 않는 예시 썸네일(example.com)은 끄고, 페이지 번호까지 한 장에 들어오게 5개씩
   await ev(`document.querySelector('[aria-label="thumbnailUrl 보이기"]').click(); window.__g.setValue(document.querySelector('[aria-label="한 페이지 개수"]'), '5')`);
@@ -309,6 +329,8 @@ try {
   await shot('27-page-preview.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1200)`);
   await ev(`window.__g.pickSample('상품 목록 조립')`);
   await sleep(500);
+  await toggleOn('팝업을 처음 열 때 상세 코드 받기');
+  await shot('25c-page-popup.webp', `window.__g.rect([window.__g.section('연결')])`);
   await shot('26-page-blocks.webp', `window.__g.rect([window.__g.section('목록 기능'), window.__g.section('꾸밈 블록')])`);
 
   /* ── Swagger 연결 (게이트) — 주소 2개 */
