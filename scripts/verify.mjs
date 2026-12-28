@@ -20,6 +20,8 @@ await build({
     contents: [
       "export * from './features/api-codegen/lib/generate';",
       "export { API_SAMPLES, BASIC_SAMPLES } from './features/api-codegen/model/samples';",
+      "export { QUERY_PRESETS, queryPresetOf } from './features/api-codegen/model/constants';",
+      "export { durationText, msOf, queryOptionNotes } from './entities/api/lib/queryOptions';",
       "export { analyzeApiUrl, changeMethod, suggestDomain } from './features/api-codegen/model/analyze';",
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput, allowedPurposes, fixPurpose, suggestPurpose } from './entities/api';",
       "export { detectWrapper, isInputOf, readOpenApi, resolveUnwrapKey, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
@@ -47,7 +49,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { exampleFileOf, checkRequest, readBody, defaultValue, validateApi, isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey, queryParts } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { QUERY_PRESETS, queryPresetOf, durationText, msOf, queryOptionNotes, exampleFileOf, checkRequest, readBody, defaultValue, validateApi, isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey, queryParts } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -126,6 +128,19 @@ variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POS
   inf('문자열 페이지 · enabledBy', { params: list.params.map((p) => (p.name === 'page' ? { ...p, type: 'string' } : p)), enabledBy: 'userId', responseExample: pageOf({ items: [item], hasNext: false }) });
   inf('페이지 파라미터뿐', { url: 'GET /api/v1/notices?page=1', fnName: 'getNotices', params: [{ id: 'n', name: 'page', type: 'number', in: 'query', required: true, desc: '' }], responseExample: pageOf({ items: [item], hasNext: true }), keyStyle: 'static' });
   inf('커서 · 필수 → 선택', { url: 'GET /api/v1/feeds?after={after}', fnName: 'getFeeds', infinite: 'cursor', infiniteParam: 'after', params: [{ id: 'a', name: 'after', type: 'number', in: 'query', required: true, desc: '' }], responseExample: pageOf({ items: [item], nextCursor: 77 }), keyStyle: 'hierarchical' });
+}
+
+// 조회 옵션: 조회 성격(조합)마다 · 참/거짓 조건 · 이전 데이터 유지 켬/끔 · 이유 주석 · 직접 적은 식 — 상세(경로) · 무한 스크롤 목록 · 파라미터 없음 · POST 조회
+{
+  const detail = { ...GET(), url: 'GET /api/v1/reports/{reportId}', fnName: 'getReport', params: [{ id: 'r', name: 'reportId', type: 'number', in: 'path', required: true, desc: '' }], responseExample: '{"id":1,"title":"보고서"}', typeName: '', unwrapKey: '', infinite: '' };
+  const add = (name, input) => variants.push({ name: `조회 옵션: ${name}`, input });
+  for (const p of QUERY_PRESETS) {
+    add(`${p.label} · 상세`, { ...detail, ...p.set, queryNote: '응답할 때마다 열람 횟수가 1 늘어남' });
+    add(`${p.label} · 무한 스크롤 · 유지`, { ...GET(), ...p.set, infinite: 'page', keepPrevious: 'on', enabledBy: 'isOpen', enabledByType: 'boolean' });
+  }
+  add('파라미터 없음 · 유지 켬(쓸 곳 없음)', { ...detail, url: 'GET /api/v1/reports', fnName: 'getReports', params: [], keepPrevious: 'on', gcTime: '1_000 * 90', refetchInterval: '1500', retry: '5' });
+  add('유지 끔 · 참/거짓 조건', { ...detail, keepPrevious: 'off', enabledBy: 'isOpen', enabledByType: 'boolean', refetchOnWindowFocus: 'true' });
+  add('POST 조회 · 유지', { ...POST_Q(), ...QUERY_PRESETS[1].set, keepPrevious: 'on' });
 }
 
 // curl 입력: 같은 쿼리 키 반복(배열) · 선택 쿼리 · -d 본문. 파라미터는 화면의 "URL 분석"처럼 parseUrl 결과로 채운다
@@ -288,6 +303,18 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
       const doc = readOpenApi({ ...ver, info: { title: 't', version: '1' }, paths: { [path]: { [method]: { operationId, summary, responses: { 200: { description: 'ok' } } } } } });
       P(`Swagger ${Object.values(ver)[0]} ${method} ${path}`, toApiInput(doc, doc.ops[0]).input.purpose, exp);
     }
+}
+{
+  const Q = (name, got, exp) => parseCases.push([`조회 옵션: ${name}`, String(got), String(exp)]);
+  const v = (patch) => ({ ...defaultApiInput(), ...patch });
+  for (const p of QUERY_PRESETS) Q(`조합 다시 찾기 ${p.label}`, queryPresetOf(v(p.set))?.value, p.value);
+  Q('직접 고른 조합', queryPresetOf(v({ staleTime: '1' })), undefined);
+  const old = v({}); for (const k of ['gcTime', 'refetchInterval', 'retry', 'keepPrevious', 'queryNote', 'enabledByType']) delete old[k];
+  Q('예전 저장값(새 칸 없음)', queryPresetOf(old)?.value, 'plain');
+  Q('예전 저장값 명세', [2, 5].map((l) => { const s = buildSpec({ ...old, url: '/x', fnName: 'getX' }, settings, l); return [s.gcTime, s.refetchInterval, s.retry, s.enabledByType, s.queryNote.length].join(); }).join('|'), ',,,string,0|,,,string,0');
+  Q('ms 식', [msOf('1000 * 60'), msOf('Infinity'), msOf('1_000'), msOf('MINUTE * 5'), msOf('')].join(), '60000,Infinity,1000,,');
+  Q('시간 글자', [durationText(5000), durationText(300000), durationText(86400000), durationText(1500)].join(), '5초,5분,1일,1500ms');
+  Q('캐시가 먼저 지워짐 안내', [{ staleTime: 'Infinity' }, { staleTime: 'Infinity', gcTime: 'Infinity' }, { staleTime: '1000 * 60' }, { staleTime: '1000 * 60', gcTime: '0' }, { staleTime: 'X' }].map((x) => queryOptionNotes(v(x)).length).join(), '1,0,0,1,0');
 }
 const parseFails = parseCases.filter(([, got, exp]) => got !== exp);
 console.log(parseFails.length ? `   ✘ 주소 해석 ${parseCases.length}개 중 ${parseFails.length}개 실패` : `   ✔ 주소 해석 ${parseCases.length}개 모두 통과 (curl · 배열 쿼리 · URL 분석)`);

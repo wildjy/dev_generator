@@ -11,6 +11,7 @@ import { QueryClient } from '@tanstack/query-core';
 import ky from 'ky';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
+import { enabledSample } from '@/entities/api';
 import { checkType } from '../lib/checkType';
 import { classify } from '../lib/classify';
 import { defaultValue, entryName, mutationVars, queryHookArgs } from '../lib/args';
@@ -136,7 +137,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
           if (!t) continue;
           const tv: Record<string, unknown> = {};
           for (const r of [...t.spec.pathParams, ...t.spec.queryParams]) tv[r.name] = o.values[r.name] ?? defaultValue(r.type);
-          if (t.spec.enabledBy) tv[t.spec.enabledBy] = o.values[t.spec.enabledBy] ?? 'test';
+          if (t.spec.enabledBy) tv[t.spec.enabledBy] = o.values[t.spec.enabledBy] ?? enabledSample(t.spec);
           if (t.spec.bodyMode !== 'none') tv.body = (() => { try { return JSON.parse(t.input.bodyExample); } catch { return {}; } })();
           const hook = mods[entryName(t.spec, level)] as ((...a: unknown[]) => unknown) | undefined;
           if (!hook) continue;

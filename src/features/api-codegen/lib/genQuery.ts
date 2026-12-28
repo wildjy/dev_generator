@@ -38,8 +38,8 @@ export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Sp
     if (L >= 5) {
       rq.add('useSuspenseQuery');
       rqTypes.add('QueryClient');
-      if (body.includes('keepPreviousData')) rq.add('keepPreviousData');
     }
+    if (body.includes('keepPreviousData')) rq.add('keepPreviousData');
     if (body.includes('useInfiniteQuery(')) rq.add('useInfiniteQuery');
     if (body.includes('infiniteQueryOptions(')) rq.add('infiniteQueryOptions');
   } else {

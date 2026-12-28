@@ -1,9 +1,7 @@
 /** 조회 · 변경 훅 생성에 함께 쓰는 헬퍼 (queryKey · enabled · 옵션 줄) */
-import { type Arg, namesOf, pascalCase, positionalArgs, requiredPrimRows, type Spec } from '@/entities/api';
+import { type Arg, namesOf, pascalCase, positionalArgs, queryOptionList, requiredPrimRows, type Spec } from '@/entities/api';
 
 export const apiCall = (s: Spec, args: string) => (s.level <= 2 ? `${s.fnName}(${args})` : `${s.apiObj}.${s.fnName}(${args})`);
-
-export const enabledByArg = (s: Spec): Arg[] => (s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : []);
 
 /** queryKey 요소 (함수명 뒤에 붙는 부분) */
 export function keyElems(s: Spec): string[] {
@@ -59,30 +57,15 @@ export function enabledExpr(s: Spec, withEnabledBy: boolean, exclude?: string): 
   return parts.join(' && ');
 }
 
-export const STALE_COMMENTS: Record<string, string> = {
-  '0': '항상 stale → 매번 최신 데이터 요청',
-  '1000 * 60': '1분 동안 fresh',
-  '1000 * 60 * 5': '5분 동안 fresh',
-  '1000 * 60 * 10': '10분 동안 fresh',
-  '1000 * 60 * 60': '1시간 동안 fresh',
-  '1000 * 60 * 60 * 12': '12시간 동안 fresh',
-  '1000 * 60 * 60 * 24': '24시간 동안 fresh (잘 안 바뀌는 값)',
-  Infinity: '한 번 받으면 다시 요청하지 않음',
-};
+/** 고른 조회 옵션 줄 (staleTime · gcTime · refetchOnWindowFocus · refetchInterval · retry) — 이유(queryNote)가 있으면 맨 위 주석으로 */
+export const optionLines = (s: Spec, withComments: boolean): string[] => [
+  ...(withComments ? s.queryNote.map((x) => `// ${x}`) : []),
+  ...queryOptionList(s).map((o) => `${o.code},${withComments && o.note ? ` // ${o.note}` : ''}`),
+];
 
-/** staleTime / refetchOnWindowFocus 옵션 줄 */
-export function optionLines(s: Spec, withComments: boolean): string[] {
-  const out: string[] = [];
-  if (s.staleTime) {
-    const c = withComments && STALE_COMMENTS[s.staleTime] ? ` // ${STALE_COMMENTS[s.staleTime]}` : '';
-    out.push(`staleTime: ${s.staleTime},${c}`);
-  }
-  if (s.refetchOnWindowFocus !== 'default') {
-    const c = withComments ? ' // 다른 탭에서 돌아왔을 때 다시 요청할지 여부' : '';
-    out.push(`refetchOnWindowFocus: ${s.refetchOnWindowFocus},${c}`);
-  }
-  return out;
-}
+/** 파라미터가 바뀌는 동안 이전 데이터 유지 — L5 는 자동, L2~L4 와 무한 스크롤은 켰을 때만. hasArgs: 바뀔 파라미터가 있는지 */
+export const keepLines = (s: Spec, hasArgs: boolean, auto = s.level >= 5): string[] =>
+  hasArgs && (s.keepPrevious === 'on' || (auto && s.keepPrevious !== 'off')) ? ['placeholderData: keepPreviousData, // 파라미터가 바뀌는 동안 이전 데이터 유지 (깜빡임 방지)'] : [];
 
 export const componentName = (s: Spec) => `${pascalCase(s.hookName.replace(/^use/, '').replace(/Mutation$/, ''))}Example`;
 

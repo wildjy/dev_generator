@@ -58,6 +58,7 @@ export interface Spec {
   wrapper?: { key: string; fields: { key: string; shape: Shape }[]; concreteName: string };
   typesImport: string;
   enabledBy: string;
+  enabledByType: 'string' | 'boolean';
   invalidate: string[];
   keyStyle: ApiInput['keyStyle'];
   /** hierarchical 키의 범위 — 경로 파라미터가 있으면 detail(하나), 없으면 list(목록) */
@@ -72,6 +73,12 @@ export interface Spec {
   errorImport: string;
   staleTime: string;
   refetchOnWindowFocus: ApiInput['refetchOnWindowFocus'];
+  gcTime: string;
+  refetchInterval: string;
+  retry: string;
+  keepPrevious: '' | 'on' | 'off';
+  /** 옵션을 그렇게 정한 이유 (줄마다) */
+  queryNote: string[];
   warnings: string[];
 }
 

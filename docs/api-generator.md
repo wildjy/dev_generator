@@ -71,7 +71,9 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `fnName`, `hookName` | 훅 이름은 비우면 자동 (`useGetProducts`, `useUpdateProductMutation`) |
 | `params: ParamRow[]` | `name · type · in(path/query/body) · required · desc`. 타입: `string` `number` `boolean` `string[]` `number[]` |
 | `keyStyle` | `fnName` · `domainPrefix` · `paramsObject` · `static` |
-| `staleTime`, `refetchOnWindowFocus`, `enabledBy` | 조회 옵션. `enabledBy` = 추가 enabled 조건 인자 (예: userId) |
+| `staleTime`, `gcTime`, `refetchOnWindowFocus`, `refetchInterval`, `retry`, `keepPrevious` | 조회 옵션 → 아래 "조회 옵션" |
+| `enabledBy`, `enabledByType` | 추가 enabled 조건 인자. `string`(값이 있을 때, 예: userId) · `boolean`(참일 때, 예: 팝업이 열렸을 때 isOpen) |
+| `queryNote` | 옵션을 그렇게 정한 이유 — 생성 코드의 옵션 위 주석 |
 | `invalidateKeys` | 변경 성공 후 무효화할 조회 함수명 (쉼표) |
 | `typeName`, `responseKind`, `responseExample`, `unwrapKey` | 응답. `auto`/`json`/`text`/`blob`/`void`, 공통 래퍼 키(예: `data`) |
 | `bodyExample` | 요청 본문 예시 JSON |
@@ -107,6 +109,21 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 - **L4~L5 단일 객체** (`objectArgs`): `params: XxxParams`(path · query · body 를 한 객체로). body 예시만 있고 path/query 가 없으면 `params: XxxRequest`. 본문 필드(예시 필드 · body 행)가 **경로** 파라미터와 이름이 같으면(`PUT /categories/{categoryCode}` + 본문 `categoryCode`) 경로 쪽 이름을 바꾼다 — `current` + 이름 → 겹치면 `path` + 이름 → 번호 (`spec.pathRenamed`, `pathParams` · `rawPath` · `relPath` · `fullPath` 자리 표시까지, 경고로 알림). 경로 이름은 서버로 가지 않아 요청은 같다. 캐시 직접 갱신의 대상 키는 경로 값(바꾸기 전 데이터)을 먼저 쓴다. **쿼리** 파라미터와 같으면(쿼리 이름은 서버로 가는 키) 본문을 `body` 키로 따로 넘긴다 (`spec.bodyClash` · `bodyMode = 'exampleWhole'`).
 - **mutation 변수**: L4+ 는 params 객체. 그 외 인자 0개 → `void`, 1개 → 그 값, 여럿 → 객체.
 - **enabled**: 필수 원시 파라미터가 있으면 자동 (`number` → `!= null`, 배열 → `.length > 0`, 그 외 `!!x`) + `enabledBy`.
+
+## 조회 옵션 (`entities/api/lib/queryOptions.ts`)
+
+| 옵션 | 뜻 | 생성 |
+|---|---|---|
+| `staleTime` | 이 시간 안에는 탭 복귀 · 재연결 · 재마운트에도 다시 요청하지 않음 | 모든 레벨 |
+| `gcTime` | 화면을 떠난 뒤 캐시 보관 (React Query 기본 5분) | 모든 레벨 |
+| `refetchOnWindowFocus` · `refetchInterval` · `retry` | 탭 복귀 때 재조회 · 주기적 재조회 · 실패 재시도 | 모든 레벨 |
+| `keepPrevious` | `placeholderData: keepPreviousData`. 비우면 L5 만, `on` 은 L2+ (무한 스크롤 훅 포함), `off` 는 만들지 않음 | 파라미터가 있을 때 |
+
+- 고르지 않은 옵션은 코드에 적지 않는다 (프로젝트의 QueryClient 기본값을 따름).
+- **조회 성격**(`QUERY_PRESETS`): 기본값 · 한 번만 조회 · 거의 안 바뀌는 값 · 항상 최신 · 실시간 현황 · 무거운 조회 — 누르면 `staleTime` ~ `retry` 다섯 개를 채운다.
+- **안내**(`queryOptionNotes`): `staleTime` 이 `gcTime` 보다 길면 캐시가 먼저 지워져 다시 요청함 · `retry: false` 여도 ky 가 스스로 재시도함 · 무한 스크롤의 주기적 재조회.
+- 2 · 3단계의 L1 화면은 `useQuery` 를 직접 쓰므로 같은 옵션을 한 줄로 붙인다(`inlineQueryOptions`). 조건 인자는 `enabledArgs`, 시험 값은 `enabledSample` 한 곳에서.
+- 만들지 않는 것: `refetchOnMount` · `refetchOnReconnect`(`staleTime` 으로 정해짐), `select`(L4+ 훅의 `options.select`), 응답 값에 따라 멈추는 주기 조회(→ roadmap.md).
 
 ## 쿼리스트링
 

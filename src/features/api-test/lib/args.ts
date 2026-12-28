@@ -1,5 +1,5 @@
 /** 입력값 → 레벨별 함수 · 훅 인자 */
-import { argsFor, positionalArgs, type Spec } from '@/entities/api';
+import { argsFor, enabledArgs, positionalArgs, type Spec } from '@/entities/api';
 
 export function paramsObj(s: Spec, v: Record<string, unknown>) {
   if (!s.paramsArgType) return undefined;
@@ -17,11 +17,9 @@ export function paramsObj(s: Spec, v: Record<string, unknown>) {
   return o;
 }
 
-export const enabledExtra = (s: Spec) => (s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : []);
-
 export function queryHookArgs(s: Spec, level: number, v: Record<string, unknown>): unknown[] {
-  if (level === 1) return [Object.fromEntries(positionalArgs(s, enabledExtra(s)).map((a) => [a.name, v[a.name]]))];
-  const list = level >= 4 ? argsFor(s, enabledExtra(s)) : positionalArgs(s, enabledExtra(s));
+  if (level === 1) return [Object.fromEntries(positionalArgs(s, enabledArgs(s)).map((a) => [a.name, v[a.name]]))];
+  const list = level >= 4 ? argsFor(s, enabledArgs(s)) : positionalArgs(s, enabledArgs(s));
   return list.map((a) => (a.name === 'params' ? paramsObj(s, v) : v[a.name]));
 }
 

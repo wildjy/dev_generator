@@ -59,6 +59,18 @@ export interface ApiInput {
   refetchOnWindowFocus: 'default' | 'true' | 'false';
   /** 추가 enabled 조건 인자 (예: userId) */
   enabledBy: string;
+  /** 추가 enabled 조건의 타입 — string(값이 있을 때) · boolean(참일 때, 예: 팝업이 열렸을 때 isOpen). 없으면 string */
+  enabledByType?: 'string' | 'boolean';
+  /** 화면을 떠난 뒤 캐시를 지우기까지의 ms 식. '' = 기본값(5분) */
+  gcTime?: string;
+  /** 주기적 재조회 ms 식. '' = 안 함 */
+  refetchInterval?: string;
+  /** 실패했을 때 재시도 — 'false' · 횟수. '' = 기본값(3번) */
+  retry?: string;
+  /** 파라미터가 바뀌는 동안 이전 데이터 유지 (keepPreviousData, L2+). '' = 자동(L5 만) */
+  keepPrevious?: '' | 'on' | 'off';
+  /** 옵션을 그렇게 정한 이유 — 생성 코드의 옵션 위 주석 */
+  queryNote?: string;
   /** mutation 성공 시 무효화할 query 함수명들 (쉼표 구분) */
   invalidateKeys: string;
   /** 무한 스크롤 훅(useInfiniteQuery)도 만든다 — 조회 · GET 만 (L2+) */

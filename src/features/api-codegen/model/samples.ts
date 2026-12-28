@@ -89,6 +89,7 @@ const ESSENTIAL_SAMPLES: { name: string; input: () => ApiInput }[] = [
       description: '공통 코드 목록 (select 옵션 — 거의 바뀌지 않는 값)',
       params: [emptyParam({ name: 'group', in: 'query', desc: "코드 그룹 (예: 'ORDER_STATUS')" })],
       staleTime: 'Infinity',
+      gcTime: 'Infinity',
       refetchOnWindowFocus: 'false',
       typeName: 'CodeItem',
       responseExample: json([

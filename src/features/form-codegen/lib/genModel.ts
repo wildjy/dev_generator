@@ -278,7 +278,7 @@ export function argsLines(c: Ctx): string[] {
   const head = [`/** 1단계 ${c.level === 1 ? '함수' : '훅'}(${c.level === 1 ? c.spec.fnName : c.spec.hookName})가 받는 값 — 그 타입에서 꺼낸다 (레벨 · 인자 모양이 바뀌어도 맞음) */`, `export type ${c.n.args} = ${argsTypeExpr(c)};`, ''];
   // L2~3 조회 훅은 enabled 조건 인자도 위치 인자 — 화면이 props 로 받은 값을 함께 넘긴다
   const gate = sh.items.find((it) => it.from === 'gate');
-  const fn = `export function ${c.n.toArgs}(${[...(c.bare ? [] : [`d: ${c.n.data}`]), ...(gate ? [`${gate.name}: string`] : []), ...(ids.size ? [`ids: ${c.n.ids}`] : [])].join(', ')}): ${c.n.args} {`;
+  const fn = `export function ${c.n.toArgs}(${[...(c.bare ? [] : [`d: ${c.n.data}`]), ...(gate ? [`${gate.name}: ${c.spec.enabledByType}`] : []), ...(ids.size ? [`ids: ${c.n.ids}`] : [])].join(', ')}): ${c.n.args} {`;
   const src = c.bare ? '화면이 넘긴 값' : `검증한 값${ids.size ? ' + 화면이 넘긴 값' : ''}`;
   if (sh.mode === 'tuple') {
     const items = sh.items.flatMap((it) =>

@@ -6,7 +6,7 @@
  *   변경: 입력 폼 → 저장(처리 중) → 성공 · 실패
  * API 테스트 › 실사용 화면이 이 코드를 그대로 실행해 보여 주고, verify 가 tsc 로 검사한다.
  */
-import { type Arg, positionalArgs, type Spec } from '@/entities/api';
+import { type Arg, enabledArgs, positionalArgs, type Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { pathOf, structureOf, type StructureId } from '@/shared/config/structure';
 import { importSpec, resolveSpec } from '@/shared/lib/modulePath';
@@ -23,7 +23,6 @@ export interface UsageView {
   file: OutputFile;
 }
 
-const enabledExtra = (s: Spec): Arg[] => (s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : []);
 const baseName = (s: Spec) => s.hookName.replace(/^use/, '').replace(/Mutation$/, '');
 const BUILTIN = new Set(['Omit', 'Pick', 'Partial', 'Record', 'Array', 'Readonly', 'Required', 'Date']);
 
@@ -108,7 +107,7 @@ function queryBody(s: Spec, k: Kit): string[] {
 
 function queryView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom: string, settings: { sharedUiPath?: string }): string {
   const name = `${baseName(s)}View`;
-  const args = s.level >= 4 ? [...(s.paramsArgType ? [{ name: 'params', type: s.paramsArgType, optional: false }] : []), ...enabledExtra(s)] : positionalArgs(s, enabledExtra(s));
+  const args = s.level >= 4 ? [...(s.paramsArgType ? [{ name: 'params', type: s.paramsArgType, optional: false }] : []), ...enabledArgs(s)] : positionalArgs(s, enabledArgs(s));
   const body = queryBody(s, k);
   const fn = [
     ...doc(s, '화면 예시 (로딩 · 오류 · 조회 전 · 빈 화면 · 데이터)', usageOf(name, args)),
@@ -138,7 +137,7 @@ function infiniteView(s: Spec, k: Kit, typeSrc: Map<string, string>, queriesFrom
   const hook = `${s.hookName}Infinite`;
   const t = s.pathParams.length + s.queryParams.length > 1 ? `Omit<${s.paramsArgType}, '${page}'>` : '';
   const args: Arg[] =
-    s.level >= 4 ? [...(t ? [{ name: 'params', type: t, optional: false }] : []), ...enabledExtra(s)] : positionalArgs(s, enabledExtra(s)).filter((a) => a.name !== page);
+    s.level >= 4 ? [...(t ? [{ name: 'params', type: t, optional: false }] : []), ...enabledArgs(s)] : positionalArgs(s, enabledArgs(s)).filter((a) => a.name !== page);
   const root = s.respModel?.root;
   const list = listOf(root, true);
   const pageRows = list ? rowsOf('page', list.field) : '';

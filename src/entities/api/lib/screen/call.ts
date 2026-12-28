@@ -10,6 +10,7 @@ import type { ComponentInput } from '../../model/screen.types';
 import { buildSpec } from '../../model/spec';
 import { argsFor, positionalArgs } from '../args';
 import { infiniteHook } from '../infinite';
+import { enabledArgs } from '../queryOptions';
 import { analyzeScreen, sortDirOf, type FieldAccess, type ScreenAnalysis } from '../uiPlan';
 
 /** 계산에 필요한 것 — 3단계 생성 문맥(Ctx)이 이 모양을 만족한다 */
@@ -58,7 +59,7 @@ export function callOf(c: CallCtx): Call {
   const sizeName = a.sizeParam?.name;
   const taken = c.more ? s.infinite!.param.name : undefined;
   const callee = c.level === 1 ? s.fnName : c.hook;
-  const gateArg = s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : [];
+  const gateArg = enabledArgs(s);
   const out: Call = { props: [], args: [], page: !!pageName && !c.noPages, gate: '' };
   const sub = (name: string) => (name === pageName ? conv(a.pageParam, a.offset ? (c.noPages ? '0' : '(page - 1) * PAGE_SIZE') : c.noPages ? String(a.pageStart) : 'page') : name === sizeName ? conv(a.sizeParam, 'PAGE_SIZE') : undefined);
   /** 본문(JSON) 안의 페이지 · 크기는 화면이 채우고, 나머지 필드만 body 로 받는다 */
@@ -82,7 +83,7 @@ export function callOf(c: CallCtx): Call {
       }
     });
     if (s.enabledBy) {
-      out.props.push({ name: s.enabledBy, type: 'string', optional: false, doc: '조회 조건 (비어 있으면 요청하지 않는다)' });
+      out.props.push({ name: s.enabledBy, type: s.enabledByType, optional: false, doc: s.enabledByType === 'boolean' ? '조회 조건 (true 일 때만 요청한다)' : '조회 조건 (비어 있으면 요청하지 않는다)' });
       out.gate = s.enabledBy;
     }
     return out;

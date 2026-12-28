@@ -3,7 +3,7 @@
  * 폼 모델 · 폼 훅 없이 화면 상태(고른 행)와 1단계 조회 훅을 바로 부르는 목록 화면만 만든다.
  * 응답 구조(1단계 respModel)에서 배열을 찾아 행마다 키 · 라벨 필드를 고른다 — 못 찾으면 응답을 그대로 보여 준다.
  */
-import { type Field, ind, isIdent, objectBlock, type Shape } from '@/entities/api';
+import { type Field, ind, inlineQueryOptions, isIdent, objectBlock, type Shape } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { type Ctx, gateProps } from './core';
 import { storeFiles } from './genStore';
@@ -142,7 +142,7 @@ export function generateList(c: Ctx): OutputFile[] {
         ...head,
         `export function ${n.view}(${gp.sig}) {`,
         `  const [selectedKey, setSelectedKey] = useState<string | null>(null);`,
-        `  const query = useQuery({ queryKey: ['${c.spec.fnName}'], queryFn: () => ${c.spec.fnName}()${g ? `, enabled: !!${g}` : ''} });`,
+        `  const query = useQuery({ queryKey: ['${c.spec.fnName}'], queryFn: () => ${c.spec.fnName}()${g ? `, enabled: !!${g}` : ''}${inlineQueryOptions(c.spec)} });`,
         ...status,
         ...listJsx(c, info, 'selectedKey', 'setSelectedKey'),
         `}`,

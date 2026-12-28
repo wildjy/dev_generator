@@ -10,7 +10,7 @@ import ky from 'ky';
 import * as React from 'react';
 import type { ComponentType } from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
-import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
+import { type ApiInput, type ApiSettings, enabledSample, type Spec } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { defaultValue, entryName, mutationVars, paramsObj, queryHookArgs } from '../lib/args';
 import { makeLoader, moduleOf } from '../lib/loader';
@@ -67,7 +67,7 @@ const sameApi = (a: Spec, b: Spec) => a.fnName === b.fnName && a.domain === b.do
 function valuesFor(t: { input: ApiInput; spec: Spec }, v: Record<string, unknown>) {
   const tv: Record<string, unknown> = {};
   for (const r of [...t.spec.pathParams, ...t.spec.queryParams, ...t.spec.bodyRows]) tv[r.name] = v[r.name] ?? (r.required ? defaultValue(r.type) : undefined);
-  if (t.spec.enabledBy) tv[t.spec.enabledBy] = v[t.spec.enabledBy] ?? 'test';
+  if (t.spec.enabledBy) tv[t.spec.enabledBy] = v[t.spec.enabledBy] ?? enabledSample(t.spec);
   if (t.spec.bodyMode === 'exampleFields' || t.spec.bodyMode === 'exampleWhole')
     tv.body = (() => {
       try {
@@ -109,7 +109,7 @@ export function buildPreview(o: PreviewOptions): Preview {
   const alerts: string[] = [];
   const env = createEnv({ ...o, scenarioOnly: o.spec, pagedMock: true, onChange: o.onChange });
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 50, refetchOnWindowFocus: false }, mutations: { retry: false } },
   });
   const specOf = (s: Spec) => o.specs.find((x) => sameApi(x, s)) ?? s;
   const main = specOf(o.spec);

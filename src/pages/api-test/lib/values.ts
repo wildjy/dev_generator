@@ -1,5 +1,5 @@
 /** 요청 값 입력칸 ↔ 실행 값 (초기값 · 타입 변환 · 검사) */
-import { type ApiInput, buildApiGuide, isFileType, type ParamRow, type Spec } from '@/entities/api';
+import { type ApiInput, buildApiGuide, enabledSample, isFileType, type ParamRow, type Spec } from '@/entities/api';
 import { defaultValue, sampleFile } from '@/features/api-test';
 import type { Texts } from '../model/types';
 import { pretty } from './format';
@@ -26,7 +26,7 @@ export function initialTexts(input: ApiInput, s: Spec): Texts {
     const d = defaultValue(r.type);
     t[r.name] = r.required ? (fill[r.name] ?? (Array.isArray(d) ? d.join(', ') : String(d))) : '';
   }
-  if (s.enabledBy) t[s.enabledBy] = 'test';
+  if (s.enabledBy) t[s.enabledBy] = String(enabledSample(s));
   if (s.bodyMode === 'exampleFields' || s.bodyMode === 'exampleWhole') t.__body = pretty(input.bodyExample);
   return t;
 }
@@ -57,7 +57,7 @@ export function toValues(s: Spec, t: Texts): { values: Record<string, unknown>; 
     } else if (r.type === 'boolean') values[r.name] = raw === 'true';
     else values[r.name] = raw;
   }
-  if (s.enabledBy) values[s.enabledBy] = t[s.enabledBy] ?? '';
+  if (s.enabledBy) values[s.enabledBy] = s.enabledByType === 'boolean' ? t[s.enabledBy] === 'true' : (t[s.enabledBy] ?? '');
   if (s.bodyMode === 'exampleFields' || s.bodyMode === 'exampleWhole') {
     try {
       values.body = JSON.parse(t.__body || 'null');

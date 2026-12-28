@@ -5,6 +5,7 @@
 import type { FormInput } from '../../model/form.types';
 import { at, fieldInfos, type FieldInfo, isIdent } from './fields';
 import { acceptTokens } from '../params';
+import { inlineQueryOptions } from '../queryOptions';
 import { ind, jsxText, responseView } from '../respView';
 import { FILE_VIEW, fileViewDecl, type UsageFlavor } from '../viewKit';
 import { type Ctx, gateProps } from './ctx';
@@ -259,15 +260,15 @@ function resultLines(c: Ctx): string[] {
       ? [
           `  const args = ${n.toArgs}(data);`,
           g
-            ? `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args), enabled: !!${g} });`
-            : `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args) });`,
+            ? `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args), enabled: !!${g}${inlineQueryOptions(c.spec)} });`
+            : `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args)${inlineQueryOptions(c.spec)} });`,
         ]
       : c.level >= 4
         ? [`  const query = ${c.spec.hookName}(${n.toArgs}(data)${g ? `, ${g}` : ''});`]
         : [`  const query = ${c.spec.hookName}(...${n.toArgs}(data${g ? `, ${g}` : ''}));`];
   return [
     `/** 검색 결과 — 조건이 정해진 뒤에만 그린다 (조건 없이 조회 훅이 돌지 않게)${g ? ` · ${g} 값이 비면 요청하지 않는다` : ''} */`,
-    `function ${n.result}({ data${g ? `, ${g}` : ''} }: { data: ${n.data}${g ? `; ${g}: string` : ''} }) {`,
+    `function ${n.result}({ data${g ? `, ${g}` : ''} }: { data: ${n.data}${g ? `; ${g}: ${c.spec.enabledByType}` : ''} }) {`,
     ...call,
     `  if (query.isPending) return <p className="text-sm text-gray-500">불러오는 중…</p>;`,
     `  if (query.isError) return <p role="alert" className="text-sm text-red-600">{query.error.message}</p>;`,

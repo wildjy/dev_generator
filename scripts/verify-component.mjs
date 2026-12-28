@@ -97,6 +97,12 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
     if (kind === 'list' && !input.withSearch) continue;
     inputs.push({ name: `2단계 │ ${s.name}`, input, stack: [form.api] });
   }
+  // 1단계 조회 옵션 · 참/거짓 enabled 조건 — L1 화면은 useQuery 를 직접 쓰므로 옵션이 그대로 들어가야 한다 (아래 "조회 옵션" 검사)
+  for (const [kind, re] of [['상세', /주문 상세/], ['목록', /상품 목록/]]) {
+    const base = API_SAMPLES.find((s) => re.test(s.name) && s.input().method === 'GET').input();
+    const api = { ...base, staleTime: 'Infinity', gcTime: 'Infinity', retry: 'false', refetchInterval: '1000 * 10', keepPrevious: 'on', enabledBy: 'isOpen', enabledByType: 'boolean' };
+    inputs.push({ name: `조회 옵션 │ ${kind}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api], queryOptions: true });
+  }
   const doc = readOpenApi(JSON.parse(readFileSync(join(root, 'scripts/fixtures/openapi-sample.json'), 'utf8')));
   const conv = doc.ops.map((op) => toApiInput(doc, op, undefined, { unwrapKey: 'data' }));
   uniqueFnNames(conv.map((c) => c.input));
@@ -442,6 +448,11 @@ for (const rule of STRUCTURES) {
         const all = [...api.files, ...form.files, ...res.files];
         for (const f of all) write(join(dir, f.path), localize(f, all));
         if (print) for (const f of res.files) console.log(`\n===== ${name} / ${f.path} =====\n${f.code}`);
+        if (it.queryOptions) {
+          const code = res.files.map((f) => f.code).join('\n');
+          if (level === 1 && !code.includes('enabled: !!isOpen, staleTime: Infinity, gcTime: Infinity, refetchInterval: 1000 * 10, retry: false')) fails.push(`${name}: L1 useQuery 에 1단계 조회 옵션이 없음`);
+          if (!/isOpen: (boolean|Parameters<typeof \w+>\[\d+\])/.test(code) || /isOpen: string/.test(code)) fails.push(`${name}: 조건 isOpen 이 boolean 이 아님`);
+        }
         cases.push({ name, dir, level, kit: v.kit, structure: rule.id, input: it, files: res.files, kind, withSearch: !!it.input.withSearch });
       }
     }

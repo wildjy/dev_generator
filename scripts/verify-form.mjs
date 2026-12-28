@@ -78,6 +78,12 @@ const fsdFails = (files, name) => {
 
 // 예시 + Swagger 예시 문서의 API (값 제약 · 선택지가 Swagger 에서 오는 경우)
 const inputs = FORM_SAMPLES.map((s) => ({ name: s.name, input: s.input() }));
+// 1단계 조회 옵션 · 참/거짓 enabled 조건 — L1 화면의 useQuery 에도 들어가야 한다 (조건 폼 · 조건 없는 목록)
+const OPTION_LINE = 'enabled: !!isOpen, staleTime: Infinity, gcTime: Infinity, retry: false';
+for (const s of FORM_SAMPLES.filter((x) => x.input().api?.enabledBy)) {
+  const input = s.input();
+  inputs.push({ name: `조회 옵션 │ ${s.name}`, input: { ...input, api: { ...input.api, enabledBy: 'isOpen', enabledByType: 'boolean', staleTime: 'Infinity', gcTime: 'Infinity', retry: 'false' } }, queryOptions: true });
+}
 // 경로 값 → 화면 props 의 경우들: 경로만(삭제 버튼) · 경로 두 개 · 전에 저장한 입력(입력칸 그대로) · 화면 안 이름과 겹침 · 선택지
 {
   const base = FORM_SAMPLES.find((x) => x.name.includes('상품 수정')).input().api;
@@ -162,6 +168,11 @@ for (const rule of STRUCTURES) {
           const name = `${rule.id} │ ${it.name} / L${level} / ${flavor}${level > 1 ? ` / ${store}` : ''} / ${kit}`;
           const all = [...api.files, ...res.files];
           const paths = new Set(api.files.map((f) => f.path));
+          if (it.queryOptions) {
+            const code = res.files.map((f) => f.code).join('\n');
+            if (level === 1 && !code.includes(OPTION_LINE)) fails.push(`${name}: L1 useQuery 에 1단계 조회 옵션이 없음`);
+            if (!/isOpen: boolean/.test(code)) fails.push(`${name}: 조건 isOpen 이 boolean 이 아님`);
+          }
           for (const f of res.files) if (paths.has(f.path)) fails.push(`${name}: 1단계 파일과 경로가 겹침 — ${f.path}`);
           if (rule.id === 'fsd') fails.push(...fsdFails(res.files, name));
           for (const f of all) write(join(dir, f.path), localize(f, all));

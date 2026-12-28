@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ApiInput, buildSpec, type ParamRow, parseExample, parseUrl, prefixMissing, toRelativePath } from '@/entities/api';
 import { analyzeApiUrl, type AnalyzeReport } from './analyze';
-import { STALE_PRESETS } from './constants';
 import { hintOf } from './hints';
 import type { ApiFormProps } from './types';
 
@@ -58,7 +57,6 @@ export function useApiForm({ value: v, onChange: emit, settings, onSettingsChang
   };
 
   const h = hintOf(v);
-  const staleIsPreset = STALE_PRESETS.some((s) => s.value === v.staleTime && s.value !== '__custom');
   const unknownPathParams = parsed.pathParams.filter((n) => !v.params.some((p) => p.name === n));
 
   /** 설정한 prefix 가 이 주소에 없음 → 요청 주소가 prefix + 주소가 된다 */
@@ -72,7 +70,7 @@ export function useApiForm({ value: v, onChange: emit, settings, onSettingsChang
     return { next: s.infinite?.next ?? '', how: s.infinite?.how ?? '', warnings: s.warnings.filter((w) => w.startsWith('무한 스크롤')) };
   }, [v, settings]);
 
-  return { infiniteAuto, prefixNotInUrl, clearPrefix, v, settings, onChange, set, isMutation, parsed, rel, analysis, setAnalysis, analyzeUrl, setParam, moveParam, formatJson, h, staleIsPreset, unknownPathParams };
+  return { infiniteAuto, prefixNotInUrl, clearPrefix, v, settings, onChange, set, isMutation, parsed, rel, analysis, setAnalysis, analyzeUrl, setParam, moveParam, formatJson, h, unknownPathParams };
 }
 
 export type ApiFormModel = ReturnType<typeof useApiForm>;

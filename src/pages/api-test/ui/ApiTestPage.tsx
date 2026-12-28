@@ -169,8 +169,19 @@ export function ApiTestPage() {
                     </Field>
                   ))}
                   {cur.spec.enabledBy && (
-                    <Field label={`${cur.spec.enabledBy} (enabled 조건)`} hint="빈 값이면 화면에서는 요청하지 않는 조건">
-                      <Input mono value={texts[cur.spec.enabledBy] ?? ''} onChange={(e) => setText(cur.spec.enabledBy, e.target.value)} />
+                    <Field label={`${cur.spec.enabledBy} (enabled 조건)`} hint={cur.spec.enabledByType === 'boolean' ? 'false 면 화면에서는 요청하지 않는 조건' : '빈 값이면 화면에서는 요청하지 않는 조건'}>
+                      {cur.spec.enabledByType === 'boolean' ? (
+                        <SelectBox
+                          value={texts[cur.spec.enabledBy] === 'true' ? 'true' : 'false'}
+                          options={[
+                            { value: 'true', label: 'true' },
+                            { value: 'false', label: 'false' },
+                          ]}
+                          onChange={(v) => setText(cur.spec.enabledBy, v)}
+                        />
+                      ) : (
+                        <Input mono value={texts[cur.spec.enabledBy] ?? ''} onChange={(e) => setText(cur.spec.enabledBy, e.target.value)} />
+                      )}
                     </Field>
                   )}
                 </div>

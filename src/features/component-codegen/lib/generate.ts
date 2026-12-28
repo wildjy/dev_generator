@@ -38,6 +38,9 @@ import {
   sharedUiImports,
   type Spec,
   toneOf,
+  enabledArgs,
+  enabledSample,
+  inlineQueryOptions,
 } from '@/entities/api';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { pathOf, screenPathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
@@ -697,7 +700,7 @@ function listL1(c: Ctx): OutputFile[] {
     `${innerOf(c).exp}function ${innerOf(c).comp}(${pr.sig}) {`,
     ...pageState(c, call),
     ...bulkState(c),
-    `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`,
+    `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
     '',
     `  if (isLoading) return ${k.loading()};`,
     '  if (isError)',
@@ -1022,7 +1025,7 @@ function detailFiles(c: Ctx): OutputFile[] {
         ...pr.decl,
         ...doc,
         `export function ${c.n.comp}(${pr.sig}) {`,
-        `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`,
+        `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
         ...guards,
         '  return (',
         ...layout(
@@ -1146,7 +1149,7 @@ function fileFiles(c: Ctx): OutputFile[] {
   const qk = [quote(s.fnName), ...call.args].join(', ');
   const query =
     c.level === 1
-      ? `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''} });`
+      ? `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`
       : `  const { data, isLoading, isError, error, refetch } = ${s.hookName}(${call.args.join(', ')});`;
   return [
     fixSharedImports(c, k, c.files.view, [
@@ -1196,7 +1199,7 @@ function searchScreen(c: Ctx, structure?: StructureId): OutputFile {
   const call = callOf(c);
   const s = c.spec;
   const g = s.enabledBy;
-  const gateArg = g ? [{ name: g, type: 'string', optional: false }] : [];
+  const gateArg = enabledArgs(s);
   const props = new Set(screenProps(c, ownNames(c), call).map((p) => p.name));
   const own = ownNames(c);
   // 처음부터 조건 없이 조회한다 — 꼭 넣어야 하는 조건이 있으면 검색한 뒤에
@@ -1235,7 +1238,7 @@ function searchScreen(c: Ctx, structure?: StructureId): OutputFile {
         jsx: (applied) => `<${of} data={${applied}}${g ? ` ${g}={${g}}` : ''}${onSelect} />`,
         lines: [
           `/** 검색 조건 → 목록 화면 props — 2단계 ${toArgs} 가 1단계 ${c.level === 1 ? '함수' : '훅'} 인자 모양으로 바꾼다 (페이지 · 크기는 목록이 정한다) */`,
-          `function ${of}({ data${g ? `, ${g}` : ''}${c.select ? ', onSelect' : ''} }: { data: ${fc.n.data}${always ? ' | null' : ''}${g ? `; ${g}: string` : ''}${c.select ? `; onSelect?: ${c.n.props}['onSelect']` : ''} }) {`,
+          `function ${of}({ data${g ? `, ${g}` : ''}${c.select ? ', onSelect' : ''} }: { data: ${fc.n.data}${always ? ' | null' : ''}${g ? `; ${g}: ${s.enabledByType}` : ''}${c.select ? `; onSelect?: ${c.n.props}['onSelect']` : ''} }) {`,
           ...body,
           '}',
         ],
@@ -1320,7 +1323,7 @@ export function previewProps(input: ComponentInput, settings: ComponentSettings,
   if (a.kind === 'form' || a.kind === 'none') return {};
   const c = makeCtx(input, settings, level, variants, structure);
   const g = c.spec.enabledBy;
-  if (a.kind === 'list' && input.withSearch && input.form) return g ? { [g]: 'test' } : {};
+  if (a.kind === 'list' && input.withSearch && input.form) return g ? { [g]: enabledSample(c.spec) } : {};
   const rows = [...c.spec.pathParams, ...c.spec.queryParams, ...(c.spec.bodyMode === 'rows' ? c.spec.bodyRows : [])];
   const valueOf = (name: string, required: boolean): unknown => {
     const row = rows.find((r) => r.name === name);
@@ -1332,7 +1335,7 @@ export function previewProps(input: ComponentInput, settings: ComponentSettings,
   };
   const out: Record<string, unknown> = {};
   for (const p of screenProps(c, ownNames(c), callOf(c))) {
-    if (p.name === g) out[p.name] = 'test';
+    if (p.name === g) out[p.name] = enabledSample(c.spec);
     else if (p.name === 'body' && c.spec.bodyFields) out.body = bodySample(c);
     else if (p.name === 'params') {
       const own = new Set([c.a.pageParam?.name, c.a.sizeParam?.name, ...ownNames(c), c.more ? c.spec.infinite!.param.name : undefined]);

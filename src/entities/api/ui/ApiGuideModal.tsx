@@ -122,7 +122,7 @@ function steps(g: ApiGuide, context: ApiGuideContext, canFill: boolean): ReactNo
         {req.length ? <> ({req.join(', ')})</> : ''}을 채웁니다.{canFill && <> 아래 <b>예시 값으로 채우기</b>를 누르면 한 번에 들어갑니다.</>}
       </>,
       g.optional.length ? <>선택 값은 필요할 때만 넣습니다. 비워 두면 요청에서 빠집니다.</> : <>선택 값은 없습니다.</>,
-      ...(g.gate ? [<><span className="font-mono">{g.gate.name}</span> 에는 아무 값(예: test)을 넣습니다. 비우면 실제 화면에서는 요청하지 않습니다.</>] : []),
+      ...(g.gate ? [<><span className="font-mono">{g.gate.name}</span> {g.gate.type === 'boolean' ? ' 은(는) true 로 둡니다. false 면 실제 화면에서는 요청하지 않습니다.' : ' 에는 아무 값(예: test)을 넣습니다. 비우면 실제 화면에서는 요청하지 않습니다.'}</>] : []),
       ...(g.body?.mode === 'whole' ? [<><b>요청 본문 (JSON)</b> 칸의 예시를 고쳐서 보냅니다.</>] : g.body?.mode === 'fields' ? [<>본문 필드는 <b>요청 본문 (JSON)</b> 칸 안에서 고칩니다 (표의 &quot;요청 본문&quot; 값).</>] : []),
       <>
         ③ <b>서버</b>에서 목 서버(응답 예시로 대답)나 실제 서버 주소를 고릅니다.{g.isMutation && <> 변경 API 라 실제 서버로 보내면 데이터가 정말 바뀝니다.</>}

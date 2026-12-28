@@ -1,7 +1,7 @@
 /** useQuery 쪽 코드 (레벨별 조회 훅 · queryKeys · queryOptions) */
-import { argsFor, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
+import { argsFor, enabledArgs, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
 import { jsdoc } from '../codeUtil';
-import { apiCall, componentName, enabledByArg, enabledExpr, keyArray, lines, optionLines, propsSig, usesRoot } from './helpers';
+import { apiCall, componentName, enabledExpr, keepLines, keyArray, lines, optionLines, propsSig, usesRoot } from './helpers';
 import { infiniteHook23, infiniteHook45, infiniteKey3, infiniteKey45, infiniteOption45 } from './infinite';
 
 /**
@@ -25,6 +25,7 @@ export function query1(s: Spec): string {
     '  const { data, isLoading, isError } = useQuery({',
     `    queryKey: ${keyArray(s)},`,
     `    queryFn: () => ${apiCall(s, namesOf(args))},`,
+    ...lines('    ', optionLines(s, true)),
     '  });',
     '',
     '  if (isLoading) return <div>불러오는 중...</div>;',
@@ -35,7 +36,7 @@ export function query1(s: Spec): string {
 }
 
 export function query2(s: Spec): string {
-  const args = positionalArgs(s, enabledByArg(s));
+  const args = positionalArgs(s, enabledArgs(s));
   const en = enabledExpr(s, true);
   return [
     jsdoc([s.desc || null]).trimEnd(),
@@ -44,7 +45,7 @@ export function query2(s: Spec): string {
     `    queryKey: ${keyArray(s)},`,
     `    queryFn: () => ${apiCall(s, namesOf(positionalArgs(s)))},`,
     ...(en ? [`    enabled: ${en}, // 필수 값이 있을 때만 요청`] : []),
-    ...lines('    ', optionLines(s, true)),
+    ...lines('    ', [...optionLines(s, true), ...keepLines(s, positionalArgs(s).length > 0)]),
     '  });',
     '};',
     ...(s.infinite ? ['', infiniteHook23(s)] : []),
@@ -56,7 +57,7 @@ export function query2(s: Spec): string {
 /** L3 항목: queryKeys / queryOptions 객체의 한 줄(묶음) + 훅 */
 export function parts3(s: Spec) {
   const pArgs = positionalArgs(s);
-  const hookArgs = positionalArgs(s, enabledByArg(s));
+  const hookArgs = positionalArgs(s, enabledArgs(s));
   const en = enabledExpr(s, false);
   const enHook = s.enabledBy ? enabledExpr(s, true) : '';
   const names = namesOf(pArgs);
@@ -68,7 +69,7 @@ export function parts3(s: Spec) {
       `    queryKey: queryKeys.${s.fnName}(${names}),`,
       `    queryFn: () => ${apiCall(s, names)},`,
       ...(en ? [`    enabled: ${en}, // 필수 값이 있을 때만 실행`] : []),
-      ...lines('    ', optionLines(s, true)),
+      ...lines('    ', [...optionLines(s, true), ...keepLines(s, pArgs.length > 0)]),
       '  }),',
     ].join('\n'),
     hook: [
@@ -76,7 +77,7 @@ export function parts3(s: Spec) {
       `export const ${s.hookName} = (${sigOf(hookArgs)}) => {`,
       '  return useQuery({',
       `    ...queryOptions.${s.fnName}(${names}),`,
-      ...(enHook ? [`    enabled: ${enHook}, // ${s.enabledBy} 있을 때만 실행`] : []),
+      ...(enHook ? [`    enabled: ${enHook}, // ${s.enabledBy} ${s.enabledByType === 'boolean' ? '참일' : '있을'} 때만 실행`] : []),
       '  });',
       '};',
       ...(inf ? ['', infiniteHook23(s, inf.call)] : []),
@@ -112,8 +113,7 @@ export function keysAndOptions(specs: Spec[]): string {
   });
   const optEntries = specs.map((s) => {
     const names = namesOf(argsFor(s));
-    const opt = [...optionLines(s, true)];
-    if (s.level >= 5 && s.paramsArgType) opt.push('placeholderData: keepPreviousData, // 파라미터가 바뀌는 동안 이전 데이터 유지 (깜빡임 방지)');
+    const opt = [...optionLines(s, true), ...keepLines(s, !!s.paramsArgType)];
     return [
       `  ${s.fnName}: (${sigOf(argsFor(s))}) =>`,
       customError(s) ? `    queryOptions<${s.respExpr}, ${s.errorType}, ${s.respExpr}, ReturnType<typeof ${s.keysObj}.${s.fnName}>>({` : '    queryOptions({',
@@ -146,7 +146,7 @@ export function keysAndOptions(specs: Spec[]): string {
 }
 
 export function queryHook45(s: Spec): string {
-  const args = argsFor(s, enabledByArg(s));
+  const args = argsFor(s, enabledArgs(s));
   const qArgs = namesOf(argsFor(s));
   const en = enabledExpr(s, true);
   const keyType = `ReturnType<typeof ${s.keysObj}.${s.fnName}>`;

@@ -115,12 +115,14 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
   writeFileSync(shimPath, SHIM);
   writeFileSync(stubPath, CLIENT_STUB);
 
-  const { QueryClient } = await import(pathToFileURL(join(root, 'node_modules/@tanstack/query-core/build/modern/index.js')).href);
+  const { QueryClient, QueryObserver, focusManager } = await import(pathToFileURL(join(root, 'node_modules/@tanstack/query-core/build/modern/index.js')).href);
 
   const failures = [];
   let checks = 0;
+  const clients = [];
 
   for (const c of cases) {
+    clients.splice(0).forEach((x) => x.clear());
     // 케이스의 생성 파일을 한 번들로
     const entry = join(c.dir, 'rt-entry.ts');
     writeFileSync(entry, c.files.map((f, i) => `export * as m${i} from './${f.replace(/\.tsx?$/, '')}';`).join('\n'));
@@ -176,7 +178,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       for (const r of [...s.pathParams, ...s.queryParams]) v[r.name] = sampleValue(r.type, r.name, alt);
       if (s.bodyMode === 'rows') Object.assign(v, bodyValue(input, s));
       else if (s.bodyMode !== 'none') v.body = bodyValue(input, s);
-      if (s.enabledBy) v[s.enabledBy] = 'user-1';
+      if (s.enabledBy) v[s.enabledBy] = s.enabledByType === 'boolean' ? true : 'user-1';
       return v;
     };
     /** L4+ params 객체 */
@@ -228,7 +230,12 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       }
     };
 
-    const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    // 만든 클라이언트는 케이스가 끝나면 비운다 — 긴 gcTime(24시간 …) 타이머가 남으면 검사가 끝나지 않는다
+    const newClient = () => {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+      clients.push(qc);
+      return qc;
+    };
     /** 훅/컴포넌트를 호출해 넘긴 옵션을 가로챈다 */
     const capture = (fn, args) => {
       rt.captured = [];
@@ -243,7 +250,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
         const names = positionalArgs(s, s.enabledBy ? [{ name: s.enabledBy }] : []).map((a) => a.name);
         return [Object.fromEntries(names.map((n) => [n, v[n]]))];
       }
-      const extra = s.enabledBy ? [{ name: s.enabledBy, type: 'string', optional: false }] : [];
+      const extra = s.enabledBy ? [{ name: s.enabledBy, type: s.enabledByType, optional: false }] : [];
       const list = c.level >= 4 ? argsFor(s, extra) : positionalArgs(s, extra);
       return list.map((a) => (a.name === 'params' ? paramsObj(s, v) : v[a.name]));
     };
@@ -253,6 +260,45 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       if (!args.length) return undefined;
       if (args.length === 1) return v[args[0].name];
       return Object.fromEntries(args.map((a) => [a.name, v[a.name]]));
+    };
+
+    /** 고른 조회 옵션이 훅에 그대로 들어갔는지 (값으로 비교), 고르지 않은 것은 없는지 */
+    const checkOptions = (t, o, s, hasArgs, auto) => {
+      const val = (x) => (x ? Function(`return ${x}`)() : undefined);
+      const want = { staleTime: val(s.staleTime), gcTime: val(s.gcTime), refetchInterval: val(s.refetchInterval), retry: val(s.retry), refetchOnWindowFocus: s.refetchOnWindowFocus === 'default' ? undefined : s.refetchOnWindowFocus === 'true' };
+      for (const [k, w] of Object.entries(want)) check(t, o[k] === w, `옵션 ${k} = ${show(o[k])} (기대 ${show(w)})`);
+      const keep = c.level >= 2 && hasArgs && (s.keepPrevious === 'on' || (auto && s.keepPrevious !== 'off'));
+      check(t, (typeof o.placeholderData === 'function') === keep, `이전 데이터 유지 ${typeof o.placeholderData} (기대 ${keep})`);
+    };
+    /** 한 번만 조회(staleTime Infinity · retry false): 화면을 나갔다 와도 · 탭으로 돌아와도 요청 1번, 실패해도 1번 */
+    const checkOnce = async (t, options) => {
+      const visit = async (qc) => {
+        const ob = new QueryObserver(qc, options);
+        await new Promise((r) => {
+          const off = ob.subscribe((x) => !x.isFetching && r(off));
+          if (!ob.getCurrentResult().isFetching) r(off);
+        }).then((off) => off());
+      };
+      const qc = newClient();
+      qc.mount();
+      requests = [];
+      await visit(qc);
+      await visit(qc);
+      const off = new QueryObserver(qc, options).subscribe(() => {});
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((r) => setTimeout(r, 20));
+      off();
+      check(t, requests.length === 1, `한 번만 조회인데 요청 ${requests.length}번`);
+      requests = [];
+      failStatus = 500;
+      const qc2 = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
+      await visit(qc2);
+      failStatus = 0;
+      check(t, requests.length === 1, `실패했을 때 요청 ${requests.length}번 (기대 1번)`);
+      qc.unmount();
+      focusManager.setFocused(undefined);
+      qc2.clear();
     };
 
     /** 무한 스크롤 훅: 첫 페이지 · 다음 페이지 요청, 키 구분, L5 prefetch */
@@ -276,6 +322,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
       }
       const cap = capture(hook, args);
       if (!check(t, cap?.kind === 'infinite' && typeof cap.options.queryFn === 'function', 'useInfiniteQuery 옵션 없음')) return;
+      checkOptions(t, cap.options, s, c.level >= 4 ? s.pathParams.length + s.queryParams.length > 1 : args.length > (s.enabledBy ? 1 : 0), false);
       check(t, !isDeepStrictEqual(cap.options.queryKey, normalKey), `일반 훅과 키가 같음 ${show(normalKey)}`);
       check(t, cap.options.queryKey.includes('infinite'), `키에 infinite 가 없음 ${show(cap.options.queryKey)}`);
       const expRet = expectReturn(input, s);
@@ -333,6 +380,14 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
         const cap = capture(hook, queryHookArgs(s, v));
         if (!check(tag, cap && Array.isArray(cap.options.queryKey) && typeof cap.options.queryFn === 'function', 'useQuery 옵션(queryKey/queryFn) 없음')) continue;
         queryOpts.set(s.fnName, cap.options);
+        checkOptions(tag, cap.options, s, c.level >= 4 ? !!s.paramsArgType : positionalArgs(s).length > 0, c.level >= 5);
+        // 참/거짓 조건: true 면 요청, false 면 요청하지 않음 (L1 은 조건을 넣지 않는다)
+        if (s.enabledByType === 'boolean' && s.enabledBy && c.level >= 2) {
+          check(tag, cap.options.enabled === true, `조건이 true 인데 enabled = ${cap.options.enabled}`);
+          const closed = capture(hook, queryHookArgs(s, { ...v, [s.enabledBy]: false })).options.enabled;
+          check(tag, closed === false, `조건이 false 인데 enabled = ${closed}`);
+        }
+        if (s.staleTime === 'Infinity' && s.retry === 'false' && s.respKind === 'json') await checkOnce(tag, cap.options);
         // 같은 인자 → 같은 키, 다른 인자 → 다른 키 (static 제외)
         const again = capture(hook, queryHookArgs(s, v)).options.queryKey;
         check(tag, isDeepStrictEqual(again, cap.options.queryKey), 'queryKey 가 호출마다 달라짐');

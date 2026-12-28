@@ -1,12 +1,15 @@
 import { ChipGroup, ChoiceCard, Field, Input, Notice, Section, SelectBox } from '@/shared/ui';
-import type { ApiInput } from '@/entities/api';
-import { CACHE_MODES, INFINITE_MODES, KEY_STYLES, STALE_PRESETS } from '../../model/constants';
+import { type ApiInput, queryOptionNotes } from '@/entities/api';
+import { CACHE_MODES, GC_PRESETS, INFINITE_MODES, INTERVAL_PRESETS, KEY_STYLES, QUERY_PRESETS, queryPresetOf, RETRY_OPTIONS, STALE_PRESETS } from '../../model/constants';
 import type { ApiFormModel } from '../../model/useApiForm';
 import { keyPreview } from '../../lib/preview';
+import { DurationField } from '../parts/DurationField';
 
 /** ⑤ queryKey · useQuery 옵션 / useMutation 옵션 */
 export function OptionsSection({ f }: { f: ApiFormModel }) {
-  const { v, set, isMutation, h, staleIsPreset, infiniteAuto } = f;
+  const { v, set, onChange, isMutation, h, infiniteAuto } = f;
+  const preset = queryPresetOf(v);
+  const notes = queryOptionNotes(v);
   const queryNames = v.params.filter((p) => p.in === 'query' && p.name.trim()).map((p) => p.name.trim());
   const pageDefault = v.infinite === 'cursor' ? 'cursor' : 'page';
   return (
@@ -20,16 +23,20 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
               </ChoiceCard>
             ))}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <Field label="staleTime" hint={!staleIsPreset && v.staleTime ? 'ms 단위 식을 그대로 입력' : undefined}>
-              <SelectBox
-                value={staleIsPreset ? v.staleTime : '__custom'}
-                options={STALE_PRESETS.filter((s) => s.value !== '')}
-                placeholder={STALE_PRESETS[0].label}
-                onChange={(val) => set('staleTime', val === '__custom' ? '1000 * 30' : val)}
+          <div className="flex flex-col gap-1.5 pt-3 border-t border-gray-100">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-gray-800">조회 성격</span>
+              <ChipGroup
+                options={QUERY_PRESETS.map((p) => ({ value: p.value, label: p.label }))}
+                value={preset?.value ?? ''}
+                onChange={(id) => onChange({ ...v, ...QUERY_PRESETS.find((p) => p.value === id)!.set })}
               />
-              {!staleIsPreset && <Input mono value={v.staleTime} onChange={(e) => set('staleTime', e.target.value)} placeholder="1000 * 30" />}
-            </Field>
+            </div>
+            <p className="text-2xs text-gray-500">{preset?.hint ?? '아래에서 직접 고른 조합입니다. 칩을 누르면 staleTime ~ retry 다섯 개를 한 번에 채웁니다.'}</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <DurationField label="staleTime" value={v.staleTime} presets={STALE_PRESETS} customStart="1000 * 30" hint="이 시간 안에는 탭 복귀 · 재연결 · 재진입에도 다시 요청 안 함" onChange={(x) => set('staleTime', x)} />
+            <DurationField label="gcTime" value={v.gcTime ?? ''} presets={GC_PRESETS} customStart="1000 * 60 * 15" hint="화면을 떠난 뒤 캐시를 보관하는 시간" onChange={(x) => set('gcTime', x)} />
             <Field label="refetchOnWindowFocus">
               <SelectBox
                 value={v.refetchOnWindowFocus === 'default' ? '' : v.refetchOnWindowFocus}
@@ -41,10 +48,39 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
                 onChange={(val) => set('refetchOnWindowFocus', (val || 'default') as ApiInput['refetchOnWindowFocus'])}
               />
             </Field>
-            <Field label="추가 enabled 조건" hint="훅 인자로 추가되고 값이 있을 때만 요청">
-              <Input mono value={v.enabledBy} onChange={(e) => set('enabledBy', e.target.value)} placeholder="userId" />
+            <DurationField label="refetchInterval" value={v.refetchInterval ?? ''} presets={INTERVAL_PRESETS} customStart="1000 * 15" hint="화면이 열려 있는 동안 주기적으로 다시 조회" onChange={(x) => set('refetchInterval', x)} />
+            <Field label="retry" hint="실패했을 때 다시 요청하는 횟수">
+              <SelectBox value={v.retry ?? ''} placeholder="기본값 (3번)" options={RETRY_OPTIONS} onChange={(x) => set('retry', x)} />
+            </Field>
+            <Field label="이전 데이터 유지" hint="조건 · 페이지가 바뀌는 동안 이전 목록을 보여 줌 (L2 이상)">
+              <SelectBox
+                value={v.keepPrevious ?? ''}
+                placeholder="자동 (L5 만 유지)"
+                options={[
+                  { value: 'on', label: '유지 — 목록 · 검색' },
+                  { value: 'off', label: '유지 안 함 — 상세 화면' },
+                ]}
+                onChange={(x) => set('keepPrevious', x as ApiInput['keepPrevious'])}
+              />
+            </Field>
+            <Field label="추가 enabled 조건" hint={v.enabledByType === 'boolean' ? '훅 인자로 추가되고 true 일 때만 요청 — 팝업 열림 등 (L2 이상)' : '훅 인자로 추가되고 값이 있을 때만 요청 (L2 이상)'}>
+              <Input mono value={v.enabledBy} onChange={(e) => set('enabledBy', e.target.value)} placeholder={v.enabledByType === 'boolean' ? 'isOpen' : 'userId'} />
+            </Field>
+            <Field label="조건 타입" hint="필수 파라미터는 적지 않아도 값이 있을 때만 요청">
+              <SelectBox
+                value={v.enabledByType ?? 'string'}
+                options={[
+                  { value: 'string', label: 'string — 값이 있을 때' },
+                  { value: 'boolean', label: 'boolean — 참일 때' },
+                ]}
+                onChange={(x) => set('enabledByType', x)}
+              />
+            </Field>
+            <Field label="이렇게 정한 이유 (주석)" hint="생성 코드의 옵션 위에 주석으로 남깁니다">
+              <Input value={v.queryNote ?? ''} onChange={(e) => set('queryNote', e.target.value)} placeholder="응답할 때마다 열람 횟수가 1 늘어남" />
             </Field>
           </div>
+          {!!notes.length && <Notice tone="warn" items={notes} />}
           {v.method === 'GET' && (
             <div className="flex flex-col gap-3 pt-3 border-t border-gray-100">
               <div className="flex flex-wrap items-center gap-3">

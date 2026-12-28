@@ -4,9 +4,9 @@
  *   L3   : queryKeys 객체에 xxxInfinite 키 + 훅
  *   L4/5 : key factory · queryOptions 객체에 xxxInfinite 항목 (infiniteQueryOptions) + 훅, L5 는 prefetch 도
  */
-import { type Arg, infiniteHook, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
+import { type Arg, enabledArgs, infiniteHook, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
 import { jsdoc } from '../codeUtil';
-import { apiCall, enabledByArg, enabledExpr, keyArray, lines, optionLines } from './helpers';
+import { apiCall, enabledExpr, keepLines, keyArray, lines, optionLines } from './helpers';
 
 const NEXT_ARGS = ['lastPage', 'allPages', 'lastPageParam'];
 
@@ -41,7 +41,7 @@ const doc = (s: Spec, usage: string) =>
 /** L2 · L3 훅 (L3 은 queryKeys 객체의 키를 쓴다) */
 export function infiniteHook23(s: Spec, keyExpr?: string): string {
   const inf = s.infinite!;
-  const hookArgs = restPositional(s, enabledByArg(s));
+  const hookArgs = restPositional(s, enabledArgs(s));
   const rest = restPositional(s);
   const en = enabledExpr(s, true, pageName(s));
   return [
@@ -53,7 +53,7 @@ export function infiniteHook23(s: Spec, keyExpr?: string): string {
     `    initialPageParam: ${inf.initial},`,
     `    getNextPageParam: ${nextFn(inf.next)},`,
     ...(en ? [`    enabled: ${en}, // 필수 값이 있을 때만 요청`] : []),
-    ...lines('    ', optionLines(s, true)),
+    ...lines('    ', [...optionLines(s, true), ...keepLines(s, rest.length > 0, false)]),
     '  });',
     '};',
   ].join('\n');
@@ -86,7 +86,7 @@ export function infiniteOption45(s: Spec): string {
     `      queryFn: ({ pageParam, signal }) => ${s.apiObj}.${s.fnName}(${arg}, signal),`,
     `      initialPageParam: ${inf.initial},`,
     `      getNextPageParam: ${nextFn(inf.next)},`,
-    ...lines('      ', optionLines(s, true)),
+    ...lines('      ', [...optionLines(s, true), ...keepLines(s, !!t, false)]),
     '    }),',
   ].join('\n');
 }
@@ -94,7 +94,7 @@ export function infiniteOption45(s: Spec): string {
 /** L4/L5: 훅 (+ L5 prefetch) */
 export function infiniteHook45(s: Spec): string {
   const t = infiniteParamsType(s);
-  const extra = enabledByArg(s);
+  const extra = enabledArgs(s);
   const args = [...(t ? [{ name: 'params', type: t, optional: false }] : []), ...extra];
   const en = enabledExpr(s, true, pageName(s));
   const opts = `${s.queriesObj}.${infiniteName(s)}(${t ? 'params' : ''})`;

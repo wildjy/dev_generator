@@ -128,6 +128,6 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     reduxStore = RTK.configureStore({ reducer: { [slice.reducerPath]: slice.reducer } });
   }
 
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 50, refetchOnWindowFocus: false }, mutations: { retry: false } } });
   return { load: (p) => loader.load(p) as Record<string, unknown>, client, reduxStore, nav, exchanges: env.exchanges, apiSettings, filters };
 }

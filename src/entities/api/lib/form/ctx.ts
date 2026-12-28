@@ -4,6 +4,7 @@ import { defaultApiSettings } from '../../model/defaults';
 import type { Spec } from '../../model/spec.types';
 import { lowerFirst, pascalCase } from '../naming';
 import { positionalArgs } from '../args';
+import { enabledArgs } from '../queryOptions';
 import { formPathOf, pathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
 import { loadStructure } from '@/shared/lib/project';
@@ -208,7 +209,7 @@ export function argShape(c: Ctx): ArgShape {
     return { mode: 'object', items: [...s.posArgs, ...(s.bodyMode === 'rows' ? s.bodyRows : [])].map((r) => ({ name: r.name, from: 'param' as const })), flatBody: true };
   }
   // L2~3 조회 훅은 enabled 조건 인자를 위치 인자로 받는다 (1단계 positionalArgs 와 같은 자리)
-  const gate = c.level >= 2 && c.gate ? [{ name: c.gate, type: 'string', optional: false }] : [];
+  const gate = c.level >= 2 && c.gate ? enabledArgs(s) : [];
   const list = positionalArgs(s, gate).map((a) => ({
     name: a.name,
     from: (gate.some((g) => g.name === a.name) ? 'gate' : a.name === 'body' && s.bodyMode === 'exampleFields' ? 'body' : 'param') as 'param' | 'body' | 'gate',
@@ -229,8 +230,8 @@ export function gateProps(c: Ctx): { decl: string[]; sig: string; pass: string }
   return {
     decl: [
       `export interface ${type} {`,
-      `  /** 조회 조건 (1단계 enabled 조건) — 비어 있으면 요청하지 않는다. 로그인 상태 · 상위 화면 등에서 넘긴다 */`,
-      `  ${c.gate}: string;`,
+      `  /** 조회 조건 (1단계 enabled 조건) — ${c.spec.enabledByType === 'boolean' ? 'true 일 때만 요청한다' : '비어 있으면 요청하지 않는다'}. 로그인 상태 · 상위 화면 등에서 넘긴다 */`,
+      `  ${c.gate}: ${c.spec.enabledByType};`,
       `}`,
       '',
     ],

@@ -8,6 +8,7 @@ import type { Spec } from '../model/spec.types';
 import type { ApiInput, ParamRow } from '../model/types';
 import { infer, parseExample } from './inferType';
 import { acceptTokens, isFileType, schemaShape } from './params';
+import { enabledSample } from './queryOptions';
 import { isPagingParam } from './uiPlan';
 
 /** 값이 들어가는 곳 — path · query · body(본문 행 · 본문 필드) · gate(enabled 조건) */
@@ -445,14 +446,14 @@ export function buildApiGuide(input: ApiInput, spec: Spec, overrides?: Record<st
     ? {
         name: spec.enabledBy,
         where: 'gate',
-        type: 'string',
+        type: spec.enabledByType,
         required: true,
         desc: '요청을 보내도 되는지 정하는 값 (로그인 토큰 · 선택된 ID 등). 서버로 보내지는 않습니다.',
         rules: [],
         options: [],
-        example: 'test',
+        example: String(enabledSample(spec)),
         ifEmpty: IF_EMPTY.gate,
-        raw: { prim: 'string', array: false },
+        raw: { prim: spec.enabledByType, array: false },
       }
     : undefined;
 
@@ -485,7 +486,7 @@ export function buildApiGuide(input: ApiInput, spec: Spec, overrides?: Record<st
   ];
   if (guessed) summary.push('본문 필드의 필수 여부는 Swagger 스키마가 없어 알 수 없습니다 — 예시에 있는 값을 모두 꼭 넣을 값으로 보여 줍니다.');
   if (overrides) summary.push('필수 · 규칙 · 고를 수 있는 값은 ③ 입력칸 설정을 따릅니다 (고치면 여기도 바뀝니다).');
-  if (gate) summary.push(`${gate.name} 이(가) 비어 있으면 화면에서 요청하지 않습니다 (enabled 조건).`);
+  if (gate) summary.push(`${gate.name} 이(가) ${spec.enabledByType === 'boolean' ? 'false 면' : '비어 있으면'} 화면에서 요청하지 않습니다 (enabled 조건).`);
   if (body?.mode === 'whole') summary.push(`요청 본문은 JSON 통째로 (${body.typeName}) — 예시를 고쳐서 보냅니다.`);
   summary.push(
     response.kind === 'void'

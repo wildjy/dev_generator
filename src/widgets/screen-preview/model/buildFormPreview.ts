@@ -5,7 +5,7 @@
 import type * as RTK from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
-import { buildSpec, isDirectForm, isPropField, loadApiSettings, propSamples } from '@/entities/api';
+import { buildSpec, enabledSample, isDirectForm, isPropField, loadApiSettings, propSamples } from '@/entities/api';
 import type { FormInput, FormSettings } from '@/features/form-codegen';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import type { PreviewNavigation } from './navigation';
@@ -63,7 +63,8 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   if (!api) throw new Error('가져온 API 가 없습니다.');
   const serverField = o.input.fields.find((f) => f.name.trim() && !isPropField(o.input, f))?.name.trim();
   // enabled 조건은 임시 값('test')이라 검색 조건으로 거르지 않는다
-  const gate = o.input.kind === 'search' ? buildSpec(api, loadApiSettings(), o.level).enabledBy : undefined;
+  const spec = buildSpec(api, loadApiSettings(), o.level);
+  const gate = o.input.kind === 'search' ? spec.enabledBy : undefined;
   const rt = buildRuntime({
     apis: [api],
     autoValues: gate ? [gate] : [],
@@ -82,6 +83,6 @@ export function buildFormPreview(o: FormPreviewOptions): FormPreviewRuntime {
   const name = viewFile.path.split('/').pop()!.replace(/\.tsx$/, '');
   const View = rt.load(viewFile.path)[name] as ComponentType<Record<string, unknown>> | undefined;
   if (typeof View !== 'function') throw new Error(`${viewFile.path} 에 ${name} 이(가) 없습니다.`);
-  const props: Record<string, unknown> = { ...propSamples(o.input), ...(gate ? { [gate]: 'test' } : {}) };
+  const props: Record<string, unknown> = { ...propSamples(o.input), ...(gate ? { [gate]: enabledSample(spec) } : {}) };
   return { View, props, name, client: rt.client, store: rt.reduxStore, nav: rt.nav, exchanges: rt.exchanges, filters: rt.filters, serverField };
 }

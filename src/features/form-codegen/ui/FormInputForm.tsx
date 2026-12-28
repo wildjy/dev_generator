@@ -158,7 +158,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
             {v.api.description && <span className="text-2xs text-gray-500 break-words">{v.api.description}</span>}
             {v.api.purpose === 'query' && v.api.enabledBy.trim() && (
               <span className="text-2xs text-gray-500 break-words">
-                enabled 조건 <span className="font-mono">{v.api.enabledBy.trim()}</span> — 화면(…View)이 props 로 받아 조회 훅에 넘깁니다. 비어 있으면 요청하지 않습니다.
+                enabled 조건 <span className="font-mono">{v.api.enabledBy.trim()}</span> — 화면(…View)이 props 로 받아 조회 훅에 넘깁니다. {v.api.enabledByType === 'boolean' ? 'false 면' : '비어 있으면'} 요청하지 않습니다.
               </span>
             )}
           </div>
