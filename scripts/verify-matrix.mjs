@@ -180,7 +180,8 @@ for (const { name, x, main, a, page, hint } of items) {
   if (a.kind !== 'list') continue;
   const count = x.list !== 'array' && !['none', 'totalPages'].includes(x.total);
   const pages = x.list !== 'array' && x.total === 'totalPages';
-  const numbered = /^page/.test(x.paging) && (count || pages);
+  const numbered = /^page/.test(x.paging); // 전체 개수가 없으면 다음 여부로 한 쪽씩 (openEnd)
+  if (numbered) has(`${name}: 전체 개수를 모르는 페이지`, !!a.openEnd === !(count || pages), `${a.openEnd}`);
   const skip = /skip|offset/.test(x.paging) && count;
   has(`${name}: 페이지 번호`, (a.paging === 'pages') === (numbered || skip), `${a.paging} — ${a.why.join(' / ')}`);
   has(`${name}: 화면에서 나누기는 전부 주는 API 만`, !!a.whole === (x.paging === 'none' && !pages) && !!main.clientPages === !!a.whole, `${a.whole}`);
@@ -230,7 +231,7 @@ for (const { name, x, api, main, a, hint } of items) {
   };
   const whole = await readAll({});
   if (a.paging === 'pages' || a.whole) has(`${name}: 모든 페이지를 이으면 빠짐 · 겹침 없이 ${ROWS}개`, whole.length === ROWS && (!a.idKey || new Set(whole.map(key)).size === ROWS), `${whole.length} / ${new Set(whole.map(key)).size}`);
-  if (a.paging === 'pages') has(`${name}: 화면의 전체 페이지 수`, (a.totalPagesKey ? first.d[a.totalPagesKey] : Math.ceil(first.d[a.totalKey] / SIZE)) === Math.ceil(ROWS / SIZE), JSON.stringify({ ...first.d, [a.rowsKey]: undefined }));
+  if (a.paging === 'pages' && !a.openEnd) has(`${name}: 화면의 전체 페이지 수`, (a.totalPagesKey ? first.d[a.totalPagesKey] : Math.ceil(first.d[a.totalKey] / SIZE)) === Math.ceil(ROWS / SIZE), JSON.stringify({ ...first.d, [a.rowsKey]: undefined }));
   if (hint) for (const o of main.sort.options) {
     const got = await readAll({ [hint.param.name]: o.value, ...(hint.dir ? { [hint.dir.param.name]: o.dir } : {}) });
     const field = /price/i.test(o.value) ? 'price' : o.value;

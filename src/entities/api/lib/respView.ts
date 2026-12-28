@@ -14,19 +14,13 @@ export const SIZE_KEYS = ['pageSize', 'size', 'perPage', 'limit'];
 /** 페이지 정보를 따로 묶은 객체 이름 ({ items, pagination: { … } }) */
 export const META_KEYS = ['pagination', 'paging', 'pageInfo', 'page', 'pageable', 'meta'];
 
-const PAGE_MARK = /^(page|pageNo|pageNum|pageNumber|pageIndex|currentPage|pageSize|perPage)$/;
-const COUNT_NAME = /(Count|Cnt|Total)$/;
-/** 전체 개수가 아닌 개수 (안 읽은 수 · 이 페이지 행 수 …) */
-const PART_COUNT = /[pP]age|^(unread|new|remain|remaining|current|my|selected|view|like|read|row|error|fail|failed)(?=[A-Z_])/;
-/**
- * 전체 개수 이름 — 아는 이름이 없으면 업무 이름(orderCount · orderCnt)을 짐작한다.
- * 페이지 정보(page · pageSize)와 나란히 있고 후보가 하나일 때만. names = 숫자 필드 이름
- */
-export function totalName(names: string[]): string | undefined {
-  const known = TOTAL_KEYS.find((k) => names.includes(k));
-  if (known || !names.some((n) => PAGE_MARK.test(n))) return known;
-  const found = names.filter((n) => COUNT_NAME.test(n) && !PART_COUNT.test(n));
-  return found.length === 1 ? found[0] : undefined;
+/** 다음 페이지가 있는지 알려 주는 참 · 거짓 — last 는 뒤집힌 뜻 */
+const NEXT_KEYS = ['hasNext', 'hasNextPage', 'hasMore'];
+const LAST_KEYS = ['last', 'isLast'];
+export function nextFlagOf(root: Shape): { key: string; last: boolean } | undefined {
+  const next = numField(root, NEXT_KEYS, 'boolean');
+  const last = next ? undefined : numField(root, LAST_KEYS, 'boolean');
+  return next ? { key: next.key, last: false } : last && { key: last.key, last: true };
 }
 /** 변경 폼의 입력칸 최대 수 (조회 화면은 응답 값을 전부 보여 준다) */
 export const MAX_ITEMS = 10;
@@ -151,21 +145,17 @@ export function listOf(root: Shape | undefined, paged = false): { field?: Field;
   return field && field.shape.kind === 'array' ? { field, item: field.shape.item } : undefined;
 }
 
-/** 전체 개수 필드 (목록과 함께 오는 totalCount 등) */
-export function totalOf(root: Shape | undefined): Field | undefined {
-  if (root?.kind !== 'object') return undefined;
-  const guess = totalName(root.fields.filter((f) => f.shape.kind === 'prim' && f.shape.t === 'number').map((f) => f.key));
-  return numField(root, TOTAL_KEYS) ?? (guess ? numField(root, [guess]) : undefined);
-}
+/** 전체 개수 필드 (목록과 함께 오는 totalCount 등). orderCount 같은 업무 이름은 전체인지 이 페이지의 행 수인지 알 수 없어 쓰지 않는다 */
+export const totalOf = (root: Shape | undefined): Field | undefined => numField(root, TOTAL_KEYS);
 
 /** 페이지 정보가 든 곳 — 응답 바로 아래(key 없음) 또는 묶음 객체 (pagination · pageInfo …) */
 export function pageMetaOf(root: Shape): { key?: string; optional: boolean; shape: Shape } {
   const flat = { optional: false, shape: root };
-  if (root.kind !== 'object' || numField(root, [...TOTAL_KEYS, ...TOTAL_PAGES])) return flat;
+  if (root.kind !== 'object' || numField(root, [...TOTAL_KEYS, ...TOTAL_PAGES]) || nextFlagOf(root)) return flat;
   for (const key of META_KEYS) {
     const f = root.fields.find((x) => x.key === key);
     const u = f && unwrap(f.shape);
-    if (f && u?.shape.kind === 'object' && (totalOf(u.shape) || numField(u.shape, TOTAL_PAGES))) return { key, optional: f.optional || u.nullable, shape: u.shape };
+    if (f && u?.shape.kind === 'object' && (totalOf(u.shape) || numField(u.shape, [...TOTAL_PAGES, ...SIZE_KEYS]) || nextFlagOf(u.shape))) return { key, optional: f.optional || u.nullable, shape: u.shape };
   }
   return flat;
 }

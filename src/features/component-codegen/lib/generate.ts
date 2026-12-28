@@ -246,8 +246,19 @@ const apiName = (c: Ctx) => (c.level <= 2 ? c.spec.fnName : c.spec.apiObj);
 /** 화면 파일에서 API 객체 타입 가져오기 (L2~3 — L4+ 는 뷰모델 파일이 가져온다) */
 const apiTypeImport = (c: Ctx) => [`import type { ${apiName(c)} } from '${c.apiFrom(c.files.view)}';`];
 
-/** 전체 페이지 수 식 */
-function totalPagesExpr(c: Ctx): string {
+/** 다음 페이지가 있는지 — 응답이 알려 주면 그대로, 아니면 받은 행이 한 페이지를 채웠는지 */
+function nextExpr(c: Ctx, rows: string): string {
+  const f = c.a.nextFlag;
+  if (f) return f.last ? `${metaExpr(c, 'data', f.key)} === false` : metaExpr(c, 'data', f.key);
+  const own = c.a.sizeParam ? 'PAGE_SIZE' : String(c.input.pageSize || 20);
+  // 서버가 크기를 줄여 줄 수 있으므로 응답의 크기가 먼저
+  if (c.a.respSizeKey) return `${rows}.length >= (${metaExpr(c, 'data', c.a.respSizeKey)} || ${own})`;
+  return c.a.sizeParam ? `${rows}.length >= PAGE_SIZE` : `${rows}.length > 0`;
+}
+
+/** 전체 페이지 수 식 (rows = 받은 행 변수) */
+function totalPagesExpr(c: Ctx, rows: string): string {
+  if (c.a.openEnd) return `${shownPage(c)} + (${nextExpr(c, rows)} ? 1 : 0)`;
   if (c.a.totalPagesKey) return `Math.max(1, ${metaExpr(c, 'data', c.a.totalPagesKey)}${c.a.totalPagesOptional ? ' ?? 1' : ''})`;
   // 응답의 크기가 비었거나 0 이면 설정한 개수로 (0 으로 나누지 않게)
   if (c.a.respSizeKey) return `Math.max(1, Math.ceil(${totalExpr(c, '0')} / (${metaExpr(c, 'data', c.a.respSizeKey)} || ${c.input.pageSize || 20})))`;
@@ -540,7 +551,7 @@ const clientRows = (c: Ctx, rows: string) =>
     : [];
 /** 목록 아래 페이지 번호 — 화면에서 나누는 목록은 두 페이지부터 */
 const pageNav = (c: Ctx, call: Call, k: Kit) =>
-  c.client ? ['{totalPages > 1 && (', ...ind(k.pagination('current', 'totalPages', (to) => `setPage(${to})`), 2), ')}'] : call.page ? k.pagination(shownPage(c), 'totalPages', goPage(c)) : [];
+  c.client ? ['{totalPages > 1 && (', ...ind(k.pagination('current', 'totalPages', (to) => `setPage(${to})`), 2), ')}'] : call.page ? k.pagination(shownPage(c), 'totalPages', goPage(c), c.a.openEnd) : [];
 /** PAGE_SIZE 상수가 필요한지 */
 const needsSize = (c: Ctx, call: Call) => !!c.a.sizeParam || c.client || (!!c.a.manualSize && call.page);
 const pageSizeDoc = (c: Ctx) => (c.client ? '한 페이지에 보일 개수 — API 가 전부 돌려주는 목록을 화면에서 나눈다' : c.a.manualSize ? '서버가 한 페이지에 주는 개수 — 전체 페이지 수 계산에만 쓴다 (요청에는 보내지 않음)' : `한 페이지 개수 (요청의 ${c.a.sizeParam!.name})`);
@@ -740,7 +751,7 @@ function listL1(c: Ctx): OutputFile[] {
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다.')};`,
     '',
     `  const rows = ${rowsExpr(c, 'data')};`,
-    ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
+    ...(call.page ? [...(c.a.openEnd ? ['  // 전체 개수가 없는 응답 — 다음 페이지가 있을 때만 한 쪽 더 연다'] : []), `  const totalPages = ${totalPagesExpr(c, 'rows')};`] : []),
     ...clientRows(c, 'rows'),
     ...bulkPicked(c, call).map((l) => (c.client ? l.replace('const ids = rows.', 'const ids = pageRows.') : l)),
     '  return (',
@@ -885,7 +896,7 @@ function listL2(c: Ctx): OutputFile[] {
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
     '',
     ...(colSort ? [] : [`  const rows = ${rowsExpr(c, 'data')};`]),
-    ...(call.page ? [`  const totalPages = ${totalPagesExpr(c)};`] : []),
+    ...(call.page ? [...(c.a.openEnd ? ['  // 전체 개수가 없는 응답 — 다음 페이지가 있을 때만 한 쪽 더 연다'] : []), `  const totalPages = ${totalPagesExpr(c, rowsVar)};`] : []),
     ...clientRows(c, rowsVar),
     ...bulkPicked(c, call).map((l) => l.replace('const ids = rows.', `const ids = ${drawVar}.`)),
     '  return (',

@@ -13,7 +13,7 @@ import { buildSpec } from '../model/spec';
 import { parseExample } from './inferType';
 import { isEnglish, koLabel } from './koLabel';
 import { camelCase, singular } from './naming';
-import { idOf, isSimple, listOf, numField, pageMetaOf, primOf, SIZE_KEYS, TOTAL_PAGES, totalOf, unwrap, wrapperKeyOf } from './respView';
+import { idOf, isSimple, listOf, nextFlagOf, numField, pageMetaOf, primOf, SIZE_KEYS, TOTAL_PAGES, totalOf, unwrap, wrapperKeyOf } from './respView';
 
 /** 필드 역할 — 화면에서 어떻게 보일지 */
 export type FieldRole = 'id' | 'title' | 'status' | 'flag' | 'money' | 'number' | 'date' | 'image' | 'link' | 'email' | 'phone' | 'longText' | 'text' | 'object' | 'list';
@@ -121,6 +121,9 @@ export interface ScreenAnalysis {
   respSizeKey?: string;
   /** 요청 · 응답 어디에도 크기가 없음 — 사용자가 적은 개수로 페이지 수만 계산한다 (요청에는 보내지 않음) */
   manualSize?: boolean;
+  /** 전체 개수를 모르는 페이지 — 다음이 있을 때만 다음 번호를 연다 (nextFlag → 받은 행 수와 크기 비교 → 행이 있으면) */
+  openEnd?: boolean;
+  nextFlag?: { key: string; last: boolean };
   /** 페이지 번호를 보내는 쿼리 파라미터 · 크기 파라미터 · 첫 페이지 번호 */
   pageParam?: ParamRow;
   sizeParam?: ParamRow;
@@ -451,6 +454,8 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
     const start = skipParam ? 1 : Number(api.infiniteStart?.trim() || (/0\s*부터/.test(pageParam?.desc ?? '') || pastedZero(api, pageParam) ? 0 : 1)) || 0;
     let paging: ScreenAnalysis['paging'] = 'none';
     let respSize: ReturnType<typeof numField>;
+    let openEnd = false;
+    let nextFlag: ScreenAnalysis['nextFlag'];
     if (total) why.push(`전체 개수 ${total.key} → "총 n건"`);
     if (pageParam && (totalPages || (total && sizeParam))) {
       paging = 'pages';
@@ -460,7 +465,13 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       paging = 'pages';
       respSize = numField(meta.shape, SIZE_KEYS);
       why.push(respSize ? `페이지 파라미터 ${pageParam.name} + ${total.key} ÷ 응답의 ${respSize.key} → 페이지 번호` : `페이지 파라미터 ${pageParam.name} + ${total.key} → 페이지 번호. 한 페이지 개수가 요청 · 응답에 없으니 "한 페이지 개수" 를 서버와 같게 적어 주세요.`);
-    } else if (pageParam) why.push(`페이지 파라미터 ${pageParam.name} 는 있지만 전체 페이지 수(totalPages) · 전체 개수가 없어 첫 페이지만 보입니다.`);
+    } else if (pageParam) {
+      paging = 'pages';
+      openEnd = true;
+      nextFlag = nextFlagOf(meta.shape);
+      respSize = numField(meta.shape, SIZE_KEYS);
+      why.push(`페이지 파라미터 ${pageParam.name} 는 있지만 전체 개수(totalCount · totalPages)가 없음 → ${nextFlag ? `응답의 ${nextFlag.key} 로` : respSize || sizeParam ? `받은 행이 ${respSize ? `응답의 ${respSize.key}` : sizeParam!.name} 만큼 찼는지로` : '받은 행이 있는지로'} 다음 페이지를 판단해 한 쪽씩 넘김`);
+    }
     const whole = paging === 'none' && !spec.infinite && !totalPages && !api.params.some((p) => cuts(p.name.trim())) && ![...api.bodyExample.matchAll(/"([\w-]+)"\s*:/g)].some((m) => cuts(m[1]));
     if (whole) why.push('페이지 · 개수를 받지 않아 전부 돌려주는 목록 → 화면에서 나눠 페이지 번호를 둘 수 있음');
     const id = idOf(item);
@@ -489,7 +500,9 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       metaKey: meta.key,
       metaOptional: meta.optional || undefined,
       respSizeKey: respSize?.key,
-      manualSize: (paging === 'pages' && !totalPages && !sizeParam && !respSize) || undefined,
+      manualSize: (paging === 'pages' && !openEnd && !totalPages && !sizeParam && !respSize) || undefined,
+      openEnd: openEnd || undefined,
+      nextFlag,
       pageParam: paging === 'pages' ? pageParam : undefined,
       sizeParam: paging === 'pages' && (!totalPages || skipParam) ? sizeParam : undefined,
       offset: !!skipParam || undefined,

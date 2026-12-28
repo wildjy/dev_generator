@@ -69,7 +69,7 @@ export interface Kit {
   /** Tailwind 배지 색 클래스 맵 선언 (sharedUI 는 StatusBadge 가 색을 가져 빈 배열) */
   toneClassDecl(): string[];
   /** 페이지 번호 넘김 — current · total = 1부터 센 식, go(to) = 그 쪽(1부터)으로 옮기는 식 */
-  pagination(current: string, total: string, go: (to: string) => string): string[];
+  pagination(current: string, total: string, go: (to: string) => string, /** 전체 쪽수를 모름 — 지금 쪽만 적는다 */ open?: boolean): string[];
   /** 탭 줄 — list = { value, label }[] 상수 이름, value = 고른 값 식, set = 바꾸는 함수 이름 */
   tabs(list: string, value: string, set: string): string[];
   /** 정렬 선택 상자 — 인자는 tabs 와 같다. label 을 주면 그 이름의 선택 상자 (줄 안에 그대로 놓임) */
@@ -157,12 +157,12 @@ export function tailwindKit(): Kit {
       "  gray: 'bg-gray-100 text-gray-500',",
       '};',
     ],
-    pagination: (current, total, go) => [
+    pagination: (current, total, go, open) => [
       '<nav className="flex items-center justify-center gap-3 text-sm" aria-label="페이지">',
       `  <button type="button" className="h-9 rounded-lg border border-gray-300 px-3 disabled:opacity-50" disabled={${current} <= 1} onClick={() => ${go(`${current} - 1`)}}>`,
       '    이전',
       '  </button>',
-      `  <span className="text-gray-500">{${current}} / {${total}}</span>`,
+      `  <span className="text-gray-500">{${current}}${open ? '쪽' : ` / {${total}}`}</span>`,
       `  <button type="button" className="h-9 rounded-lg border border-gray-300 px-3 disabled:opacity-50" disabled={${current} >= ${total}} onClick={() => ${go(`${current} + 1`)}}>`,
       '    다음',
       '  </button>',

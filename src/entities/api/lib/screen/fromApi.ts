@@ -114,8 +114,8 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     sort,
     // 추천만 하고 사용자가 켠다 (ListControls)
     bulk: null,
-    // 전체 페이지 수를 몰라 페이지 번호를 못 만들거나 한 페이지 개수를 모르는 목록은 더 보기로
-    more: !!a.more && (a.paging === 'none' || !!a.manualSize),
+    // 전체 페이지 수를 몰라 페이지 번호를 못 만들거나 전체 개수 · 한 페이지 개수를 모르는 목록은 더 보기로
+    more: !!a.more && (a.paging === 'none' || !!a.manualSize || !!a.openEnd),
     clientPages: !!a.whole,
     summary: !!a.stats?.recommended,
   };

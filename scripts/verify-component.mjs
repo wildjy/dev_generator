@@ -206,16 +206,21 @@ const SIZELESS = (() => {
   const rows = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }];
   return [
     { name: 'sizeInResponse', body: { totalCount: 45, pageSize: 20, page: 1, items: rows }, pages: 'Math.ceil(data.totalCount / (data.pageSize || 20))' },
-    { name: 'domainTotal', body: { orderCount: 45, pageSize: 20, page: 1, myPage: 1, hiddenReason: null, rows }, pages: 'Math.ceil(data.orderCount / (data.pageSize || 20))' },
-    { name: 'domainTotalText', body: { orderCount: 45, pageSize: 20, page: 1, rows }, pageType: 'string', pages: 'Math.ceil(data.orderCount / (data.pageSize || 20))' },
+    { name: 'domainCount', body: { orderCount: 2, pageSize: 20, page: 1, myPage: 1, hiddenReason: null, rows }, open: 'rows.length >= (data.pageSize || 20)' },
+    { name: 'domainCountText', body: { orderCount: 2, pageSize: 20, page: 1, rows }, pageType: 'string', open: 'rows.length >= (data.pageSize || 20)' },
     { name: 'nestedPages', body: { items: rows, pagination: { page: 1, totalPages: 3, totalCount: 45 } }, pages: 'Math.max(1, data.pagination.totalPages)' },
     { name: 'nestedSize', body: { content: rows, page: { size: 20, number: 0, totalElements: 45 } }, pages: 'Math.ceil(data.page.totalElements / (data.page.size || 20))' },
     { name: 'pageCountName', body: { items: rows, totalPageCount: 3 }, pages: 'Math.max(1, data.totalPageCount)' },
     { name: 'manualSize', body: { totalCount: 45, items: rows }, plan: { pageSize: 15 }, manual: true, pages: 'Math.ceil(data.totalCount / PAGE_SIZE)' },
     { name: 'manualNoPages', body: { totalCount: 45, items: rows }, plan: { noPages: true }, manual: true },
-    { name: 'ambiguousTotal', body: { readyCount: 3, doneCount: 4, page: 1, pageSize: 20, rows }, none: true },
-    { name: 'partTotal', body: { unreadCount: 3, page: 1, pageSize: 20, rows }, none: true },
-    { name: 'onlyHasNext', body: { hasNext: true, items: rows }, none: true },
+    { name: 'onlyHasNext', body: { hasNext: true, items: rows }, open: 'data.hasNext' },
+    { name: 'onlyLast', body: { last: false, content: rows }, open: 'data.last === false' },
+    { name: 'nestedHasNext', body: { items: rows, pageInfo: { hasNext: true, page: 1 } }, open: 'data.pageInfo.hasNext' },
+    { name: 'nestedOnlySize', body: { items: rows, pageInfo: { pageSize: 20, page: 1 } }, open: 'rows.length >= (data.pageInfo.pageSize || 20)' },
+    { name: 'noHint', body: { items: rows }, open: 'rows.length > 0' },
+    { name: 'arrayOnly', body: rows, open: 'rows.length > 0' },
+    { name: 'sizeNoTotal', body: { items: rows }, query: ['size'], open: 'rows.length >= PAGE_SIZE' },
+    { name: 'openNoPages', body: { items: rows }, plan: { noPages: true }, open: null },
   ];
 })();
 /* 탭 · 정렬 · 더 보기의 경우의 수 — 파라미터 자리(경로 · 쿼리 · 본문) · 타입(숫자 · 배열 · 글자) · 필수 여부 · 선택지 없음 · 페이지 번호형 무한 스크롤 */
@@ -241,7 +246,7 @@ const SIZELESS = (() => {
   mk('moreByPage', `/e${q('state', 'keyword', 'page', 'size')}`, [P('state'), P('keyword'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, more: true }, { infinite: 'page', infiniteParam: 'page' });
   mk('moreOnlyPage', `/f${q('page')}`, [P('page', { type: 'number' })], { more: true, autoMore: true }, { infinite: 'page', infiniteParam: 'page' });
   // 요청에 크기가 없는 목록 — 응답의 크기 · 묶음 안의 페이지 정보 · 업무 이름의 전체 개수 · 직접 적은 개수 (예시: 행 2개)
-  for (const x of SIZELESS) mk(x.name, `/s/${x.name}${q('state', 'page')}`, [P('state'), P('page', { type: x.pageType ?? 'number' })], x.plan ?? {}, { responseExample: JSON.stringify(x.body), ...x.api });
+  for (const x of SIZELESS) mk(x.name, `/s/${x.name}${q('state', 'page', ...(x.query ?? []))}`, [P('state'), P('page', { type: x.pageType ?? 'number' }), ...(x.query ?? []).map((nm) => P(nm, { type: 'number' }))], x.plan ?? {}, { responseExample: JSON.stringify(x.body), ...x.api });
   // 행 안에 객체 · 하위 목록이 있는 목록 — 2단계 결과 화면처럼 안쪽 값까지 (값이 늘 null · 빈 객체 · 빈 목록 · 섞인 null 포함)
   mk('nestedRows', `/n${q('page')}`, [P('page', { type: 'number' })], {}, { responseExample: JSON.stringify(NESTED) });
   mk('nestedOptional', `/n2${q('page')}`, [P('page', { type: 'number' })], {}, { responseExample: JSON.stringify({ ...NESTED, items: [{ rank: 1, delivery: null, products: null }, NESTED.items[0]] }) });
@@ -390,8 +395,8 @@ for (const it of inputs) {
   for (const x of SIZELESS) {
     const api = inputs.find((i) => i.name.endsWith(`│ ${x.name}`)).input.api;
     const r = analyzeScreen(api, [api]);
-    expect(`크기 없는 요청 ${x.name}`, r.kind === 'list' && r.paging === (x.none ? 'none' : 'pages') && !!r.manualSize === !!x.manual, `${r.paging} / ${r.totalKey} / ${r.respSizeKey} / ${r.manualSize}`);
-    if (!x.none) expect(`크기 없는 요청 ${x.name}: 무한 스크롤을 켜면`, componentFromApi({ ...api, infinite: 'page', infiniteParam: 'page' }, [api]).more === !!x.manual, '더 보기 기본값');
+    expect(`크기 없는 요청 ${x.name}`, r.kind === 'list' && r.paging === 'pages' && !!r.openEnd === ('open' in x) && !!r.manualSize === !!x.manual, `${r.paging} / ${r.totalKey} / ${r.respSizeKey} / ${r.manualSize}`);
+    expect(`크기 없는 요청 ${x.name}: 무한 스크롤을 켜면`, componentFromApi({ ...api, infinite: 'page', infiniteParam: 'page' }, [api]).more === (!!x.manual || 'open' in x), '더 보기 기본값');
   }
   // 모두 보이기 — 행 바로 아래 값이 전부 켜지고, 단순 값 → 객체 · 하위 목록 순서
   const nest = inputs.find((i) => i.name.endsWith('│ nestedRows')).input;
@@ -519,8 +524,10 @@ for (const rule of STRUCTURES) {
         const sizeless = SIZELESS.find((x) => it.name.endsWith(`│ ${x.name}`));
         if (sizeless) {
           const code = res.files.map((f) => f.code).join('\n');
-          if (code.includes('totalPages') !== !!sizeless.pages || (sizeless.pages && !code.includes(sizeless.pages))) fails.push(`${name}: 전체 페이지 수 식이 다름 (${/const totalPages = .*/.exec(code)?.[0] ?? '없음'})`);
-          if (code.includes('PAGE_SIZE') !== !!(sizeless.manual && sizeless.pages)) fails.push(`${name}: PAGE_SIZE 상수가 잘못됨`);
+          // 열 정렬(L5)이 있으면 받은 행 변수가 sorted
+          const want = sizeless.pages ?? sizeless.open;
+          if (code.includes('totalPages') !== !!want || (want && !code.replace(/sorted\.length/g, 'rows.length').includes(want))) fails.push(`${name}: 전체 페이지 수 식이 다름 (${/const totalPages = .*/.exec(code)?.[0] ?? '없음'})`);
+          if (code.includes('PAGE_SIZE') !== (!!(sizeless.manual && sizeless.pages) || !!sizeless.query)) fails.push(`${name}: PAGE_SIZE 상수가 잘못됨`);
         }
         if (it.queryOptions) {
           const code = res.files.map((f) => f.code).join('\n');
@@ -821,7 +828,9 @@ let checks = 0;
     has('정렬 값을 모르면 응답 필드로 추천', a.sortParams[0].suggest.some((o) => o.value === 'price' && o.dir === 'desc') && a.sortParams[0].suggest[0].value === 'createdAt');
     has('방향 파라미터는 탭 후보가 아님', !a.tabParams.some((h) => /order|sort/i.test(h.param.name)));
   }
-  for (const c of of(/wholeOff|cutBy|cutNoTotal/)) has(`${c.name}: 화면에서 나누지 않음`, !/pageRows|setPage/.test(main(c)));
+  for (const c of of(/wholeOff|cutBy/)) has(`${c.name}: 화면에서 나누지 않음`, !/pageRows|setPage/.test(main(c)));
+  // 전체 개수가 없는 page + size — 화면에서 자르지 않고 서버에 다음 페이지를 요청한다
+  for (const c of of(/cutNoTotal/)) has(`${c.name}: 서버에 한 쪽씩 요청`, !/pageRows/.test(main(c)) && /setPage/.test(main(c)) && /\.length >= PAGE_SIZE \? 1 : 0/.test(main(c)));
   for (const c of of(/noPages/)) {
     has(`${c.name}: 페이지 번호 · 상태가 없음`, !/setPage|totalPages|Pagination/.test(main(c)), main(c).match(/.*(setPage|totalPages|Pagination).*/)?.[0]);
     has(`${c.name}: 첫 페이지를 요청`, c.level >= 4 ? /page: (1|String\(1\))/.test(main(c)) : c.level > 1 ? /\((?:.*, )?(1|String\(1\)), (?:String\()?PAGE_SIZE/.test(main(c)) : /queryFn: \(\) => \w+\(.*\b1\b/.test(main(c)));
@@ -851,6 +860,22 @@ let checks = 0;
   has('목 서버: 필드 · 방향 따로', prices(ask('sortBy=price&order=desc&page=1&size=1')) === '89000' && prices(ask('orderBy=price&sort=ASC&page=1&size=1')) === '15000' && prices(ask('sort_by=price&sort_order=desc&page=1&size=1')) === '89000');
   has('목 서버: skip 만큼 건너뜀', prices(ask('sortBy=price&order=asc&skip=0&limit=3')) === '15000,19000,25000' && prices(ask('sortBy=price&order=asc&offset=6&limit=3')) === '89000');
   has('목 서버: 전체 개수 유지', ask('page=2&size=3').totalCount === 7);
+  // 전체 개수를 모르는 목록 — 다음이 있을 때만 번호를 열며 끝까지 가면 45개를 빠짐없이 받고 멈추는지
+  for (const x of SIZELESS.filter((v) => v.open)) {
+    const input = inputs.find((i) => i.name.endsWith(`│ ${x.name}`)).input;
+    const { api } = input;
+    const sp2 = m.buildSpec(api, m.defaultApiSettings(), 2);
+    const a = analyzeScreen(api, [api]);
+    const env = m.createEnv({ settings: m.defaultApiSettings(), all: [{ input: api, spec: sp2 }], mode: 'mock', scenario: 'ok', baseUrl: '', headers: {}, searchMock: { ignore: [] }, listMock: { pageStart: a.pageStart, pageSize: 20, grow: { count: 45, idKey: a.idKey, columns: a.columns } } });
+    let [page, got, next] = [0, [], true];
+    while (next && page < 9) {
+      const data = await (await env.tracedFetch(`${sp2.rawPath.startsWith('/') ? '' : '/'}${sp2.rawPath}?page=${++page}${x.query ? '&size=20' : ''}`)).json();
+      const rows = a.rowsKey ? data[a.rowsKey] : data;
+      got = [...got, ...rows];
+      next = new Function('data', 'rows', 'PAGE_SIZE', `return ${x.open}`)(data, rows, 20);
+    }
+    has(`목 서버: 전체 개수 없는 목록 ${x.name} — ${page}쪽 · ${got.length}개`, got.length === 45 && new Set(got.map((r) => r.id)).size === 45 && page <= 4);
+  }
   // 크기 없는 요청 — 데이터 45개로 늘렸을 때 화면이 계산하는 페이지 수와 목 서버가 나누는 페이지 수가 같은지
   for (const x of SIZELESS.filter((v) => v.pages)) {
     const input = inputs.find((i) => i.name.endsWith(`│ ${x.name}`)).input;
