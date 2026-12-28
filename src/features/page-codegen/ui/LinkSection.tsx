@@ -1,10 +1,10 @@
-import type { ComponentInput } from '@/entities/api';
+import { ButtonRuleEditor, type ComponentInput } from '@/entities/api';
 import { ChipGroup, Field, Notice, Section, Toggle, ToolButton } from '@/shared/ui';
 import { afterEditOf, asPopup, linkState, linkTo } from '../lib/plan';
 import type { PageInput } from '../model/types';
 
 /** ③ 연결 — 행을 누르면 · 등록 · 수정 · 삭제한 뒤 갈 곳, 함께 출력할 것 */
-export function LinkSection({ value: v, onChange, onLink }: { value: PageInput; onChange: (next: PageInput) => void; /** 행을 고른 상세로 이은 첫 화면 */ onLink: (main: ComponentInput) => void }) {
+export function LinkSection({ value: v, onChange, onLink, onDetail }: { value: PageInput; onChange: (next: PageInput) => void; /** 행을 고른 상세로 이은 첫 화면 */ onLink: (main: ComponentInput) => void; /** 상세 화면을 고친다 (버튼 조건 — 3단계에도 저장) */ onDetail: (detail: ComponentInput) => void }) {
   const link = linkState(v);
   const target = v.detail?.api ?? v.edit?.source;
   const relinked = v.main?.api && target ? linkTo(v.main, target) : null;
@@ -80,6 +80,15 @@ export function LinkSection({ value: v, onChange, onLink }: { value: PageInput; 
         {v.remove && (v.detail || v.edit) && (
           <Field label="삭제한 뒤">
             <Notice items={[popup ? '팝업을 닫고 목록을 다시 불러옵니다. 삭제 버튼은 팝업 아래에 놓입니다.' : `${v.main ? '목록으로 갑니다' : '앞 화면으로 돌아갑니다'}. 삭제 버튼은 ${v.detail ? '상세' : '수정'} 페이지의 제목 줄에 놓이고 확인 창을 거칩니다.`]} />
+          </Field>
+        )}
+        {v.detail && (v.edit || v.remove) && (
+          <Field label="버튼 조건">
+            <div className="flex flex-col gap-3">
+              {v.edit && <ButtonRuleEditor on="edit" value={v.detail} onChange={onDetail} />}
+              {v.remove && <ButtonRuleEditor on="remove" value={v.detail} onChange={onDetail} />}
+              {((v.edit && v.detail.rules?.edit) || (v.remove && v.detail.rules?.remove)) && <Notice items={['수정 · 삭제 버튼이 제목 줄(팝업은 아래쪽) 대신 상세 내용 위에 놓입니다 — 상태는 상세를 불러온 뒤에 알 수 있어서입니다. 상세 화면의 3단계 코드도 다시 출력하세요.']} />}
+            </div>
           </Field>
         )}
         <label className="flex flex-wrap items-center gap-2 text-sm">

@@ -1,4 +1,4 @@
-import { analyzeScreen, bulkActions, isPagingParam, pascalCase, sortDirOf, validateForm } from '@/entities/api';
+import { analyzeScreen, bulkActions, conditionErrors, isPagingParam, pascalCase, sortDirOf, validateForm } from '@/entities/api';
 import type { ComponentInput, ControlPlan } from '../model/types';
 
 /** 입력 검증 — 비면 통과 */
@@ -14,6 +14,7 @@ export function validateComponent(input: ComponentInput): string[] {
     if (!input.form) errs.push('① 에서 다시 가져오세요 — 입력칸(2단계 폼 입력)이 없습니다.');
     else errs.push(...validateForm(input.form).map((e) => `2단계 입력칸: ${e.replace(/^[①②③] /, '')}`));
   }
+  errs.push(...conditionErrors(input));
   if (a.kind === 'form' || a.kind === 'file') return errs;
   if (a.kind === 'list') {
     const check = (what: string, plan: ControlPlan | null | undefined, hints = a.tabParams) => {

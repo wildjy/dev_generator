@@ -5,7 +5,18 @@
  * 화면 구조(목록 필드 · 개수 · 페이지 · key)는 생성할 때 응답에서 다시 분석하고(analyzeScreen), 열은 입력의 설계표를 따른다.
  */
 import {
+  type ActiveRule,
   analyzeScreen,
+  blockedDecl,
+  blockedName,
+  bulkRule,
+  errorDecl,
+  errorPlans,
+  type ErrorPlan,
+  hasBack,
+  itemRules,
+  noticeDecl,
+  noticePlan,
   bulkActions,
   cardsOnly,
   isNested,
@@ -109,6 +120,11 @@ interface Ctx {
   client: boolean;
   /** 1단계 조회 훅 이름 (더 보기면 무한 스크롤 훅) */
   hook: string;
+  /** 상태 값에 따른 규칙 — 상세의 수정 · 삭제, 목록의 체크박스, 안내 문구, 오류 번호별 안내 */
+  rules: ActiveRule[];
+  lock: ActiveRule | null;
+  notice: ReturnType<typeof noticePlan>;
+  errors: ErrorPlan[];
 }
 
 function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Level, variants: Variants, structure?: StructureId): Ctx {
@@ -161,6 +177,10 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
     noPages,
     client: !!input.clientPages && a.kind === 'list' && !!a.whole && !more,
     hook: more ? infiniteHook(spec) : spec.hookName,
+    rules: itemRules(input, a),
+    lock: action ? bulkRule(input, a) : null,
+    notice: noticePlan(input, a),
+    errors: errorPlans(input),
     input,
     settings,
     level,
@@ -267,6 +287,23 @@ function totalPagesExpr(c: Ctx, rows: string): string {
 
 const ALIGN_RIGHT = new Set(['money', 'number']);
 const colMeta = (col: Col) => `${ALIGN_RIGHT.has(col.role) && col.acc.shape.kind === 'prim' && col.acc.shape.t === 'number' ? ", align: 'right'" : ''}${col.role === 'title' ? ', strong: true' : ''}`;
+
+/* 조건 규칙 — L1 · L2 는 화면 파일 안에, L3+ 는 표시 규칙 · 뷰모델 파일에 둔다 */
+const conditionDecl = (c: Ctx, exp = '') => [...[...c.rules, ...(c.lock ? [c.lock] : [])].flatMap((r) => blockedDecl(r, exp)), ...(c.notice ? noticeDecl(c.notice, exp) : []), ...(c.errors.length ? errorDecl(c.errors, exp) : [])];
+/** 화면 파일이 쓰는 규칙 이름 (L3+ 는 가져온다) */
+const conditionNames = (c: Ctx) => [...[...c.rules, ...(c.lock ? [c.lock] : [])].map((r) => blockedName(r.key)), ...(c.notice ? ['statusNotice'] : []), ...(c.errors.length ? ['errorGuide'] : [])];
+/** 화면 파일 안에 둘 규칙 */
+const localConditions = (c: Ctx) => (c.level <= 2 || !c.files.model ? conditionDecl(c) : []);
+/** 막힌 이유 식 — 없으면 null */
+const blockedExpr = (r: ActiveRule, base: string) => `${blockedName(r.key)}(${accessExpr(base, r.acc)})`;
+
+/** 조회 오류 화면 */
+const errorGuard = (c: Ctx, k: Kit, cond = 'isError'): string[] =>
+  c.errors.length
+    ? [`  if (${cond}) {`, '    const guide = errorGuide(error);', '    return (', ...ind(k.queryError({ back: hasBack(c.input) }), 6), '    );', '  }']
+    : [`  if (${cond})`, '    return (', ...ind(k.queryError(), 6), '    );'];
+/** 오류 안내의 "목록으로" 가 부를 props */
+const backProp = (c: Ctx) => (hasBack(c.input) ? [{ name: 'onBack', type: '() => void', optional: true, doc: '오류 안내의 "목록으로" — 넘기지 않으면 버튼이 없다' }] : []);
 
 /** 화면 머리 주석 */
 const docLines = (c: Ctx, what: string, usage: string) => ['/**', ` * ${c.input.description ? `${c.input.description} — ` : ''}${what}`, ` * 사용: ${usage}`, ' */'];
@@ -380,6 +417,7 @@ function displayFile(c: Ctx, k: Kit, u: Uses): OutputFile {
     ...TONE_TYPE,
     ...(u.toneClass ? [...k.toneClassDecl(), ''] : []),
     ...ruleBlock(c, u, () => null),
+    ...conditionDecl(c, 'export '),
     ...own,
   ]);
 }
@@ -404,6 +442,7 @@ function viewModelFile(c: Ctx, k: Kit, u: Uses, fields: ViewField[]): OutputFile
     ...TONE_TYPE,
     ...(u.toneClass ? [...k.toneClassDecl(), ''] : []),
     ...ruleBlock(c, u, (col) => typePath(base, col.acc, true)),
+    ...conditionDecl(c, 'export '),
     `/** 화면 값 — 글자는 이미 표기를 마친 값 */`,
     `export interface ${c.n.view} {`,
     ...fields.map((f) => `  ${f.name}: ${f.type};`),
@@ -626,33 +665,39 @@ const idField = (c: Ctx) => c.a.fields.find((f) => f.key === c.a.idKey)!;
 const bulkDecl = (c: Ctx, k: Kit, Row: string) => (c.bulk ? bulkBar(c.bulk, k, typePath(Row, idField(c), true), c.input.columns) : []);
 const bulkState = (c: Ctx) => (c.bulk ? ['  const [selected, setSelected] = useState<Id[]>([]);'] : []);
 /** 화면에 있는 행만 고른 것으로 친다 — 다른 페이지 · 지난 조건에서 체크한 행이 보이지 않는 채로 처리되지 않게 */
-const bulkPicked = (c: Ctx, call: Call) => {
+const bulkPicked = (c: Ctx, call: Call, rows: string) => {
   if (!c.bulk) return [];
   const id = idOf(c);
+  const locked = c.lock && blockedExpr(c.lock, 'row');
   return [
-    `  const ids = rows.${idField(c).nullable ? `flatMap((row) => (${id} == null ? [] : [${id}]))` : `map((row) => ${id})`};`,
+    ...(locked ? ['  // 막힌 행은 고를 수 없다 (모두 선택에서도 빠진다)'] : []),
+    `  const ids = ${rows}.${idField(c).nullable ? `flatMap((row) => (${id} == null${locked ? ` || ${locked}` : ''} ? [] : [${id}]))` : `${locked ? `filter((row) => !${locked}).` : ''}map((row) => ${id})`};`,
+    ...(locked && !c.lock!.hide ? [`  const lockedReason = ${rows}.map((row) => ${locked}).find((x) => x !== null);`] : []),
     '  // 화면에 있는 행만 (다른 페이지에서 체크한 행이 보이지 않는 채로 처리되지 않게)',
     '  const picked = ids.filter((id) => selected.includes(id));',
     '  const toggle = (id: Id, on: boolean) => setSelected(on ? [...picked, id] : picked.filter((x) => x !== id));',
     ...(call.page ? ['  // 마지막 페이지를 모두 지웠으면 남은 마지막 페이지로', `  if (${shownPage(c)} > totalPages) ${goPage(c)('totalPages')};`] : []),
   ];
 };
-const checkAll = (c: Ctx, k: Kit, text?: string) => k.rowCheck({ aria: '"모두 선택"', checked: 'ids.length > 0 && picked.length === ids.length', onChange: '(e) => setSelected(e.target.checked ? ids : [])', text });
+const checkAll = (c: Ctx, k: Kit, text?: string) => k.rowCheck({ aria: '"모두 선택"', checked: 'ids.length > 0 && picked.length === ids.length', onChange: '(e) => setSelected(e.target.checked ? ids : [])', disabled: c.lock ? '!ids.length' : undefined, text });
 const checkRow = (c: Ctx, k: Kit) => {
   const id = idOf(c);
   const maybe = idField(c).nullable;
+  const locked = c.lock && !c.lock.hide ? blockedExpr(c.lock, 'row') : null;
   return k.rowCheck({
-    aria: `\`\${${id}} 선택\``,
+    aria: `${locked ? `${locked} ?? ` : ''}\`\${${id}} 선택\``,
     checked: `${maybe ? `${id} != null && ` : ''}picked.includes(${id})`,
     onChange: maybe ? `(e) => { if (${id} != null) toggle(${id}, e.target.checked); }` : `(e) => toggle(${id}, e.target.checked)`,
-    disabled: maybe ? `${id} == null` : undefined,
+    disabled: [...(maybe ? [`${id} == null`] : []), ...(locked ? [`${locked} !== null`] : [])].join(' || ') || undefined,
   });
 };
+/** 막힌 행의 체크박스를 숨긴다 */
+const hideLocked = (c: Ctx, lines: string[]) => (c.lock?.hide ? [`{!${blockedExpr(c.lock, 'row')} && (`, ...ind(lines, 2), ')}'] : lines);
 /** 체크 칸을 눌러도 행 누르기(상세)로 가지 않게 */
 const STOP = (c: Ctx) => (c.select ? ' onClick={(e) => e.stopPropagation()}' : '');
 const checkTh = (c: Ctx, k: Kit) => (c.bulk ? ['<th scope="col" className="w-10 px-3 py-2">', ...ind(checkAll(c, k), 2), '</th>'] : []);
-const checkTd = (c: Ctx, k: Kit) => (c.bulk ? [`<td className="w-10 px-3 py-2"${STOP(c)}>`, ...ind(checkRow(c, k), 2), '</td>'] : []);
-const checkCard = (c: Ctx, k: Kit) => (c.bulk ? [`<div className="mb-2 flex w-fit"${STOP(c)}>`, ...ind(checkRow(c, k), 2), '</div>'] : []);
+const checkTd = (c: Ctx, k: Kit) => (c.bulk ? [`<td className="w-10 px-3 py-2"${STOP(c)}>`, ...ind(hideLocked(c, checkRow(c, k)), 2), '</td>'] : []);
+const checkCard = (c: Ctx, k: Kit) => (c.bulk ? hideLocked(c, [`<div className="mb-2 flex w-fit"${STOP(c)}>`, ...ind(checkRow(c, k), 2), '</div>']) : []);
 /** 목록 위 한 줄 — cards: 표 머리가 없는 카드는 "모두 선택" 도 여기에 (always = 늘, mobile = 모바일만) */
 const bulkRow = (c: Ctx, k: Kit, cards: 'always' | 'mobile' | null) =>
   c.bulk
@@ -666,6 +711,7 @@ const bulkRow = (c: Ctx, k: Kit, cards: 'always' | 'mobile' | null) =>
         '      refetch();',
         '    }}',
         '  />',
+        ...(c.lock && !c.lock.hide ? ['  {lockedReason && <p className="w-full text-xs text-gray-500">{lockedReason}</p>}'] : []),
         '</div>',
       ]
     : [];
@@ -734,6 +780,7 @@ function listL1(c: Ctx): OutputFile[] {
     '',
     ...(sel || c.bulk ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
     ...(needsSize(c, call) ? [...(c.client || c.a.manualSize ? [`/** ${pageSizeDoc(c)} */`] : []), `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
+    ...localConditions(c),
     ...bulkLines,
     ...pr.decl,
     ...shell,
@@ -744,16 +791,13 @@ function listL1(c: Ctx): OutputFile[] {
     `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
     '',
     `  if (isLoading) return ${k.loading()};`,
-    '  if (isError)',
-    '    return (',
-    ...ind(k.queryError(), 6),
-    '    );',
+    ...errorGuard(c, k),
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다.')};`,
     '',
     `  const rows = ${rowsExpr(c, 'data')};`,
     ...(call.page ? [...(c.a.openEnd ? ['  // 전체 개수가 없는 응답 — 다음 페이지가 있을 때만 한 쪽 더 연다'] : []), `  const totalPages = ${totalPagesExpr(c, 'rows')};`] : []),
     ...clientRows(c, 'rows'),
-    ...bulkPicked(c, call).map((l) => (c.client ? l.replace('const ids = rows.', 'const ids = pageRows.') : l)),
+    ...bulkPicked(c, call, c.client ? 'pageRows' : 'rows'),
     '  return (',
     '    <section className="flex flex-col gap-3">',
     `      ${k.count(total)}`,
@@ -889,16 +933,13 @@ function listL2(c: Ctx): OutputFile[] {
     '',
     `  if (isLoading) return ${k.loading()};`,
     // 더 보기가 실패해도 이미 받은 목록은 남긴다
-    c.more ? '  if (isError && !data)' : '  if (isError)',
-    '    return (',
-    ...ind(k.queryError(), 6),
-    '    );',
+    ...errorGuard(c, k, c.more ? 'isError && !data' : 'isError'),
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
     '',
     ...(colSort ? [] : [`  const rows = ${rowsExpr(c, 'data')};`]),
     ...(call.page ? [...(c.a.openEnd ? ['  // 전체 개수가 없는 응답 — 다음 페이지가 있을 때만 한 쪽 더 연다'] : []), `  const totalPages = ${totalPagesExpr(c, rowsVar)};`] : []),
     ...clientRows(c, rowsVar),
-    ...bulkPicked(c, call).map((l) => l.replace('const ids = rows.', `const ids = ${drawVar}.`)),
+    ...bulkPicked(c, call, drawVar),
     '  return (',
     '    <section className="flex flex-col gap-3">',
     `      ${k.count(total)}`,
@@ -919,6 +960,7 @@ function listL2(c: Ctx): OutputFile[] {
     if (u.format.size) fromModel.push(...[...u.format].sort());
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
+  if (c.level >= 3) fromModel.push(...conditionNames(c));
   const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || c.client || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : []), ...(c.autoMore ? ['useEffect', 'useRef'] : [])];
   const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page || c.client ? ' · 페이지 번호' : ''}${c.more ? (c.autoMore ? ' · 자동 더 보기' : ' · 더 보기') : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
@@ -969,6 +1011,7 @@ function listL2(c: Ctx): OutputFile[] {
     '',
     ...sortBlock,
     ...(c.autoMore ? [...autoMoreDecl(), ''] : []),
+    ...localConditions(c),
     ...bulkLines,
     ...pr.decl,
     ...shell,
@@ -1024,17 +1067,28 @@ function detailFiles(c: Ctx): OutputFile[] {
   const s = c.spec;
   const L4 = c.level >= 4;
   const L5 = c.level >= 5;
-  const pr = propsOf(c, call, []);
+  const extra = [
+    ...(c.rules.length ? [{ name: 'renderActions', type: `(blocked: { ${c.rules.map((r) => `${r.key}: string | null`).join('; ')} }) => ReactNode`, optional: true, doc: `이 항목의 버튼 (${c.rules.map((r) => (r.key === 'edit' ? '수정' : '삭제')).join(' · ')}) — blocked 는 막힌 이유, 막히지 않았으면 null` }] : []),
+    ...backProp(c),
+  ];
+  const pr = propsOf(c, call, extra);
   const guards = [
     '',
     `  if (isLoading) return ${k.loading()};`,
-    '  if (isError)',
-    '    return (',
-    ...ind(k.queryError(), 6),
-    '    );',
+    ...errorGuard(c, k),
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
     '',
+    ...(c.notice ? [`  const notice = statusNotice(${accessExpr('data', c.notice.acc)});`] : []),
   ];
+  const conditions = [...localConditions(c), ...(c.notice ? k.noticeClassDecl() : [])];
+  /** 버튼 · 안내 상자를 상세 위에 */
+  const withTop = (body: string[]) => {
+    const top = [
+      ...(c.rules.length ? ['{renderActions && (', '  <div className="flex flex-wrap items-center justify-end gap-2">', `    {renderActions({ ${c.rules.map((r) => `${r.key}: ${blockedExpr(r, 'data')}`).join(', ')} })}`, '  </div>', ')}'] : []),
+      ...(c.notice ? k.statusNotice() : []),
+    ];
+    return top.length ? ['    <div className="flex flex-col gap-4">', ...ind(top, 6), ...ind(body, 2), '    </div>'] : body;
+  };
   const table = c.shape === 'table';
   // 요약 카드로 뺄 숫자 항목 — 나머지는 지금 모양(표 · 카드) 그대로 아래에
   const stat = (col: Col) => !!c.input.summary && isStat(col.role, col.acc);
@@ -1063,22 +1117,24 @@ function detailFiles(c: Ctx): OutputFile[] {
     const qk = [quote(s.fnName), ...call.args].join(', ');
     return [
       fixSharedImports(c, k, c.files.view, [
+        ...(c.rules.length ? ["import type { ReactNode } from 'react';"] : []),
         "import { useQuery } from '@tanstack/react-query';",
         `import { ${s.fnName} } from '${c.apiFrom(c.files.view)}';`,
         '@@SHARED@@',
         '',
+        ...conditions,
         ...pr.decl,
         ...doc,
         `export function ${c.n.comp}(${pr.sig}) {`,
         `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
         ...guards,
         '  return (',
-        ...layout(
+        ...withTop(layout(
           [`    <dl className="${statGrid(statCount)}">`, ...tiles, '    </dl>'],
           table
             ? [`    ${TABLE.wrap}`, `      ${TABLE.table}`, '        <tbody>', ...ind(items, 4), '        </tbody>', '      </table>', '    </div>']
             : [`    <div className="${CARD}">`, `      <dl className="${DETAIL_DL(false)}">`, ...ind(items, 2), '      </dl>', '    </div>'],
-        ),
+        )),
         '  );',
         '}',
       ]),
@@ -1107,6 +1163,7 @@ function detailFiles(c: Ctx): OutputFile[] {
     if (u.format.size) fromModel.push(...[...u.format].sort());
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
+  if (c.level >= 3) fromModel.push(...conditionNames(c));
   const code = [
     table || !hasRest ? "import type { ReactNode } from 'react';" : "import { Fragment, type ReactNode } from 'react';",
     `import { ${s.hookName} } from '${c.hookFrom(c.files.view)}';`,
@@ -1125,6 +1182,7 @@ function detailFiles(c: Ctx): OutputFile[] {
     '',
     ...(statCount ? ['/** 요약 카드 — 큰 숫자로 보이는 항목 */', 'const stats: Item[] = [', ...statDefs, '];', ''] : []),
     ...(hasRest ? ['const items: Item[] = [', ...defs, '];', ''] : []),
+    ...conditions,
     ...pr.decl,
     ...doc,
     `export function ${c.n.comp}(${pr.sig}) {`,
@@ -1132,7 +1190,7 @@ function detailFiles(c: Ctx): OutputFile[] {
     ...guards,
     ...(L4 ? [`  const view = ${c.n.toView}(data);`] : []),
     '  return (',
-    ...layout(
+    ...withTop(layout(
       [
         `    <dl className="${statGrid(statCount)}">`,
         '      {stats.map((it) => (',
@@ -1170,7 +1228,7 @@ function detailFiles(c: Ctx): OutputFile[] {
             '      </dl>',
             '    </div>',
           ],
-    ),
+    )),
     '  );',
     '}',
   ];
@@ -1188,7 +1246,7 @@ function fileFiles(c: Ctx): OutputFile[] {
   const k = kitOf(c.kitKind === 'tailwind' ? 'tailwind' : 'sharedui');
   const call = callOf(c);
   const s = c.spec;
-  const pr = propsOf(c, call, []);
+  const pr = propsOf(c, call, backProp(c));
   // 대체 글자는 설명의 첫 부분만 (요약 — 긴 설명 앞)
   const alt = (c.input.description.trim() || s.desc || '응답 이미지').split(' — ')[0];
   const qk = [quote(s.fnName), ...call.args].join(', ');
@@ -1204,16 +1262,15 @@ function fileFiles(c: Ctx): OutputFile[] {
         : [`import { ${s.hookName} } from '${c.hookFrom(c.files.view)}';`]),
       '@@SHARED@@',
       '',
+      // 표시 규칙 파일이 없는 화면이라 레벨과 상관없이 이 파일 안에
+      ...conditionDecl(c),
       ...pr.decl,
       ...docLines(c, '이미지 · 파일 화면 (이미지면 그림, 아니면 내려받기 · 로딩 · 오류)', usageOf(c, call.props)),
       `export function ${c.n.comp}(${pr.sig}) {`,
       query,
       '',
       `  if (isLoading) return ${k.loading()};`,
-      '  if (isError)',
-      '    return (',
-      ...ind(k.queryError(), 6),
-      '    );',
+      ...errorGuard(c, k),
       `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
       '',
       '  return (',

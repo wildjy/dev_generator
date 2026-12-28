@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { Stateful } from '@/shared/ui/storybook/story';
-import { ChipGroup } from '../ChipGroup';
+import { ChipChecks, ChipGroup } from '../ChipGroup';
 
 /** 단일 선택 칩 그룹 — 넓은 화면은 줄바꿈, 모바일은 좌우로 넘긴다 */
 const meta = {
@@ -51,6 +51,16 @@ export const Mobile: Story = {
   name: '모바일 (좌우 넘기기)',
   globals: { viewport: { value: 'mobile' } },
   args: { options: Array.from({ length: 10 }, (_, i) => ({ value: i ? `v${i}` : 'list', label: `선택지 ${i + 1}` })) },
+};
+
+/** 여러 개 고르기 (ChipChecks) */
+export const Checks: Story = {
+  name: '여러 개 고르기',
+  render: () => (
+    <Stateful init={['PAID']}>
+      {(values, set) => <ChipChecks label="주문 상태" values={values} onChange={set} options={[{ value: 'PENDING', label: '결제 대기' }, { value: 'PAID', label: '결제 완료' }, { value: 'SHIPPED', label: '배송 중' }]} />}
+    </Stateful>
+  ),
 };
 
 export default meta;

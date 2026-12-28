@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeScreen, type ApiInput, apiItemKey, type ColumnPlan, FIELD_ROLES, isStat, ListControls, loadApiStack, mergeColumns, refreshScreenLabels, mergeFormApi, savedForm, savedVariants, TONES, type Tone } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, ButtonRuleEditor, type ColumnPlan, ErrorEditor, FIELD_ROLES, isStat, NoticeEditor, ListControls, loadApiStack, mergeColumns, refreshScreenLabels, mergeFormApi, savedForm, savedVariants, TONES, type Tone } from '@/entities/api';
 import { COMPONENT_ID, STATE_FORM_ID, STORAGE_KEY, workspaceKeys } from '@/shared/config/storage';
 import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { readDraft, stashDraft } from '@/shared/lib/drafts';
@@ -224,6 +224,19 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
                   return hasSavedFor(v.api!);
                 }}
               />
+            )}
+            {kind !== 'none' && (
+              <div className={kind === 'form' && !v.source ? 'hidden' : 'flex flex-col gap-3 rounded-lg border border-grayBlue-100 p-3'}>
+                {kind === 'detail' && (
+                  <>
+                    <NoticeEditor value={v} onChange={onChange} />
+                    <ButtonRuleEditor on="edit" value={v} onChange={onChange} />
+                    <ButtonRuleEditor on="remove" value={v} onChange={onChange} />
+                    {(v.rules?.edit || v.rules?.remove) && <span className="text-2xs text-gray-500">버튼은 4단계 페이지가 그립니다 — 이 화면은 막혔는지 계산해 renderActions 로 넘깁니다.</span>}
+                  </>
+                )}
+                <ErrorEditor value={v} onChange={onChange} />
+              </div>
             )}
           </div>
         )}

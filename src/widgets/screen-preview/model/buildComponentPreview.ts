@@ -4,8 +4,8 @@
  */
 import type * as RTK from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
-import type { ComponentType } from 'react';
-import { analyzeScreen, type ApiInput, bulkActions, buildSpec, defaultFormSettings, isDirectForm, isPropField, propSamples, loadApiSettings, loadSavedTestValues, screenComponent } from '@/entities/api';
+import { type ComponentType, createElement } from 'react';
+import { analyzeScreen, type ApiInput, BUTTON_LABEL, bulkActions, buildSpec, errorPlans, readApi, defaultFormSettings, isDirectForm, isPropField, propSamples, loadApiSettings, loadSavedTestValues, screenComponent } from '@/entities/api';
 import { exampleRowCount } from '@/features/api-test';
 import { type ComponentInput, type ComponentSettings, previewProps } from '@/features/component-codegen';
 import { generateForm } from '@/features/form-codegen';
@@ -21,6 +21,27 @@ export const COMPONENT_SCENARIOS: { value: PreviewScenario; label: string; form?
   { value: '500', label: '500' },
   { value: 'network', label: '네트워크 오류' },
 ];
+
+/** 오류 번호별 안내를 적은 화면 — 적은 번호마다 시나리오 하나 */
+export const errorScenarios = (screens: ComponentInput[]): { value: PreviewScenario; label: string }[] =>
+  [...new Set(screens.flatMap((s) => errorPlans(s).map((e) => e.status)))].filter((s) => s >= 400 && s <= 599 && s !== 500).map((s) => ({ value: `status${s}`, label: String(s) }));
+
+/** 그 번호의 안내를 적은 화면의 조회만 그 번호로 답한다 */
+export function statusOverride(screens: ComponentInput[], scenario: PreviewScenario) {
+  const status = Number(scenario.replace('status', ''));
+  const targets = screens
+    .filter((s) => errorPlans(s).some((e) => e.status === status))
+    .map((s) => readApi(s)!)
+    .map((a) => {
+      // 앞의 공통 주소(/api/v1)는 설정에 따라 빠질 수 있어 뒤에서 맞춘다
+      const path = buildSpec(a, loadApiSettings(), 1).rawPath.split('?')[0].replace(/^\/?(api\/)?(v\d+\/)?/, '');
+      return { method: a.method, re: new RegExp(`(^|/)${path.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[^}]*\}/g, '[^/]+')}/?$`) };
+    });
+  return (req: Request) =>
+    targets.some((t) => t.method === req.method && t.re.test(new URL(req.url).pathname))
+      ? new Response(JSON.stringify({ code: status, message: `${status} — 서버가 보낸 메시지입니다. (목 서버)` }), { status, headers: { 'content-type': 'application/json' } })
+      : null;
+}
 
 export interface ComponentPreviewOptions {
   input: ComponentInput;
@@ -91,7 +112,7 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
     level: o.level,
     files: [...formFiles, ...o.files],
     scenario: o.scenario,
-    override: o.scenario === 'validation' && kind === 'form' ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && bulk ? bulkFailOverride(bulk.api.method) : undefined,
+    override: o.scenario === 'validation' && kind === 'form' ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && bulk ? bulkFailOverride(bulk.api.method) : o.scenario.startsWith('status') ? statusOverride([o.input], o.scenario) : undefined,
     store: needsForm && !isDirectForm(o.input.form) && !(kind === 'form' && o.input.openForm) ? o.input.store : undefined,
     list: kind === 'list' ? { pageStart: a.pageStart, pageSize: o.input.pageSize || undefined, more: !!o.input.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     sharedUiPath: o.settings.sharedUiPath,
@@ -105,5 +126,10 @@ export function buildComponentPreview(o: ComponentPreviewOptions): ComponentPrev
   if (typeof View !== 'function') throw new Error(`${file.path} 에 ${name} 이(가) 없습니다.`);
   // 행을 누르면 상세로 — 미리 보기에서는 넘긴 값을 알림으로
   if (/\bonSelect\b/.test(file.code)) props.onSelect = (v: unknown) => o.onAlert(`onSelect(${JSON.stringify(v)}) — 실제 화면에서는 상세로 이동`);
+  // 4단계 페이지가 넘기는 것 — 미리 보기에서는 막혔는지와 눌렀다는 알림만
+  if (/\bonBack\b/.test(file.code)) props.onBack = () => o.onAlert('onBack() — 실제 페이지에서는 목록으로 이동');
+  if (/\brenderActions\b/.test(file.code))
+    props.renderActions = (blocked: Record<string, string | null>) =>
+      createElement('span', { className: 'text-xs text-gray-500' }, Object.entries(blocked).map(([k, why]) => `${BUTTON_LABEL[k as 'edit' | 'remove']} 버튼: ${why ? `막힘 — ${why}` : '누를 수 있음'}`).join(' · '));
   return { View, props, name, client: rt.client, store: rt.reduxStore, exchanges: rt.exchanges, filters: rt.filters, formFiles: formFiles.length, serverField };
 }

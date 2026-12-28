@@ -34,7 +34,7 @@ export {
   screenHookOf,
   takesInitial,
 } from './ctx';
-export { confirmPopup, isDirectForm, isLoginApi, button as viewButton } from './view';
+export { confirmPopup, isDirectForm, isLoginApi, button as viewButton, submitLabel } from './view';
 export { isEditApi, linkedSource, type SourcePlan, sourcePlan } from './source';
 export { isPropField, propInfos, propSamples } from './fields';
 export { type ViewParts as FormViewParts, viewParts as formViewParts } from './view';

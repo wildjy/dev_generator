@@ -5,7 +5,7 @@
  */
 import type { Field } from '../model/shape';
 import { CONTROL_HEIGHT } from '@/shared/ui/sharedUI/common/controlSize';
-import { cardFields, jsxText } from './respView';
+import { cardFields, ind, jsxText } from './respView';
 
 export type UsageFlavor = 'tailwind' | 'sharedui';
 
@@ -47,8 +47,12 @@ export interface Kit {
   loading(): string;
   /** 안내 문구 (빈 화면 · 조회 전) */
   message(text: string): string;
-  /** 조회 오류 + 다시 시도 */
-  queryError(): string[];
+  /** 조회 오류 + 다시 시도. guide = 오류 번호별 안내(guide 변수)를 쓴다 · back = "목록으로"(onBack) 버튼도 */
+  queryError(o?: { back: boolean }): string[];
+  /** 상태별 안내 상자 — notice 변수의 tone · text */
+  statusNotice(): string[];
+  /** Tailwind 안내 상자 색 선언 (sharedUI 는 Notice 가 색을 가져 빈 배열) */
+  noticeClassDecl(): string[];
   /** 작은 글자 버튼 (새로 고침 등) */
   textButton(label: string, onClick: string, disabled: string): string[];
   /** 개수 표시 */
@@ -81,19 +85,38 @@ export interface Kit {
 /** 선택 상자 글자 → 선택지의 값 (숫자 값도 글자로 오므로 목록에서 찾는다) */
 const pickOption = (list: string, set: string) => `(e) => ${set}((${list}.find((o) => String(o.value) === e.target.value) ?? ${list}[0]).value)`;
 
+/** 오류 안내의 버튼 — 다시 시도, 목록으로(돌아갈 곳을 받았을 때만) */
+const guideButtons = (button: (label: string, onClick: string) => string[], back: boolean): string[] => [
+  "{guide.act === 'retry' && (",
+  ...ind(button('다시 시도', '() => refetch()'), 2),
+  ')}',
+  ...(back ? ["{guide.act === 'back' && onBack && (", ...ind(button('목록으로', 'onBack'), 2), ')}'] : []),
+];
+
 export function tailwindKit(): Kit {
   return {
     flavor: 'tailwind',
     used: new Set(),
     loading: () => '<p className="py-10 text-center text-sm text-gray-500">불러오는 중…</p>',
     message: (t) => `<p className="py-10 text-center text-sm text-gray-500">${jsxText(t)}</p>`,
-    queryError: () => [
-      '<div className="rounded-lg border border-red-200 bg-red-100 p-4 text-sm text-red-700">',
-      '  <p>불러오지 못했습니다. ({error.message})</p>',
-      '  <button type="button" className="mt-2 underline" onClick={() => refetch()}>',
-      '    다시 시도',
-      '  </button>',
-      '</div>',
+    queryError: (o) => {
+      const button = (label: string, onClick: string) => [`<button type="button" className="mt-2 underline" onClick={${onClick}}>`, `  ${label}`, '</button>'];
+      return [
+        '<div className="rounded-lg border border-red-200 bg-red-100 p-4 text-sm text-red-700">',
+        o ? '  <p>{guide.message}</p>' : '  <p>불러오지 못했습니다. ({error.message})</p>',
+        ...ind(o ? guideButtons(button, o.back) : button('다시 시도', '() => refetch()'), 2),
+        '</div>',
+      ];
+    },
+    statusNotice: () => ['{notice && <p className={`rounded-lg border px-3 py-2 text-sm ${NOTICE_CLASS[notice.tone]}`}>{notice.text}</p>}'],
+    noticeClassDecl: () => [
+      '/** 안내 상자 색 */',
+      'const NOTICE_CLASS = {',
+      "  info: 'border-blue-100 bg-blue-50 text-blue-800',",
+      "  warn: 'border-amber-200 bg-amber-50 text-amber-700',",
+      "  error: 'border-red-200 bg-red-50 text-red-700',",
+      '};',
+      '',
     ],
     textButton: (label, onClick, disabled) => [
       `<button type="button" className="text-xs text-gray-500 underline disabled:opacity-50" onClick={${onClick}} disabled={${disabled}}>`,
@@ -208,18 +231,19 @@ export function sharedUiKit(): Kit {
     used,
     loading: () => (use('Spinner'), '<div className="py-10"><Spinner addClass="w-8 h-8" /></div>'),
     message: (t) => (use('NoData'), `<NoData message="${t.replace(/"/g, '&quot;')}" addClass="py-10" />`),
-    queryError: () => (
-      use('NoData'),
-      use('Button'),
-      [
+    queryError: (o) => {
+      use('NoData');
+      use('Button');
+      const button = (label: string, onClick: string) => [`<Button size="sm" mode="tertiary" addClass="mt-3" onClick={${onClick}}>`, `  ${label}`, '</Button>'];
+      return [
         // eslint-disable-next-line no-template-curly-in-string
-        '<NoData icon="info" message={`불러오지 못했습니다. (${error.message})`} addClass="py-10">',
-        '  <Button size="sm" mode="tertiary" addClass="mt-3" onClick={() => refetch()}>',
-        '    다시 시도',
-        '  </Button>',
+        o ? '<NoData icon="info" message={guide.message} addClass="py-10">' : '<NoData icon="info" message={`불러오지 못했습니다. (${error.message})`} addClass="py-10">',
+        ...ind(o ? guideButtons(button, o.back) : button('다시 시도', '() => refetch()'), 2),
         '</NoData>',
-      ]
-    ),
+      ];
+    },
+    statusNotice: () => (use('Notice'), ['{notice && <Notice tone={notice.tone}>{notice.text}</Notice>}']),
+    noticeClassDecl: () => [],
     // sharedUI Button 은 disabled 를 모양에만 쓰므로 눌림 막기는 onClick 에서
     textButton: (label, onClick, disabled) => (
       use('Button'),

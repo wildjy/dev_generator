@@ -5,6 +5,7 @@ import { controlPlan, hasSearchFields } from '../lib/screen/fromApi';
 import { analyzeScreen, type ControlHint } from '../lib/uiPlan';
 import type { ComponentInput, ControlPlan } from '../model/screen.types';
 import type { ApiInput } from '../model/types';
+import { ButtonRuleEditor } from './ConditionEditors';
 
 /** 탭 · 정렬 하나 — 켜기 · 파라미터 · 선택지(값 · 라벨 · 순서) */
 function ControlEditor({ title, note, plan, hints, columns, onChange }: { title: string; note: string; plan: ControlPlan | null; hints: ControlHint[]; columns: ComponentInput['columns']; onChange: (p: ControlPlan | null) => void }) {
@@ -103,6 +104,7 @@ export function ListControls({ value: v, api, stack, onChange }: { value: Compon
             />
           </Field>
         )}
+        {v.bulk && <ButtonRuleEditor on="bulk" value={v} onChange={onChange} />}
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm">목록 아래</span>

@@ -113,7 +113,7 @@ export function PageInputForm({ value: v, onChange }: { value: PageInput; onChan
         </div>
       </Section>
 
-      {used.length > 0 && <LinkSection value={v} onChange={onChange} onLink={(main) => putFixed('main', main)} />}
+      {used.length > 0 && <LinkSection value={v} onChange={onChange} onLink={(main) => putFixed('main', main)} onDetail={(detail) => putFixed('detail', detail)} />}
 
       {v.main?.api && analyzeScreen(v.main.api).kind === 'list' && (
         <Section step={4} title="목록 기능" desc="첫 화면 목록에 기능을 넣고 뺍니다. 이 API 가 지원하지 않는 것은 켤 수 없습니다.">

@@ -3,7 +3,7 @@
  * 화면 구조는 2단계 화면 예시와 같다 (entities/api 의 formViewParts) — 부품만 바꾸고, 검색 결과 자리에 3단계 목록 화면을 넣는다.
  * 2단계 코드는 같은 레벨 · 폼 방식 · 화면 상태로 만들어 둔 것을 쓴다 (L1 은 2단계 한 파일에서 훅을 가져온다).
  */
-import { defaultFormSettings, type FormCtx, formViewParts, isDirectForm, kitOf, makeFormCtx, screenHookOf, sharedUiImports, type SourcePlan, sourcePlan } from '@/entities/api';
+import { defaultFormSettings, errorDecl, errorPlans, type ErrorPlan, type FormCtx, ind, formViewParts, isDirectForm, kitOf, makeFormCtx, screenHookOf, sharedUiImports, type SourcePlan, sourcePlan } from '@/entities/api';
 import type { Level, OutputFile } from '@/shared/lib/generator';
 import { pathOf, screenPathOf, type StructureId } from '@/shared/config/structure';
 import { importSpec } from '@/shared/lib/modulePath';
@@ -45,7 +45,15 @@ export interface FormScreenOptions {
 export const formCtxOf = (input: ComponentInput, level: Level, structure?: StructureId) => makeFormCtx(input.form!, defaultFormSettings(), level, { flavor: input.flavor, store: input.store }, structure);
 
 /** 지금 값을 아직 못 받았을 때 — 불러오는 중 · 오류. 받은 뒤의 재조회 실패로는 폼을 지우지 않는다 */
-const guardLines = (k: ReturnType<typeof kitOf>) => (idKey: string) => ['', `  if (data === undefined || opened !== ${idKey}) {`, '    if (isError)', '      return (', ...k.queryError().map((l) => `        ${l}`), '      );', `    return ${k.loading()};`, '  }'];
+const guardLines = (k: ReturnType<typeof kitOf>, errors: ErrorPlan[]) => (idKey: string) => [
+  '',
+  `  if (data === undefined || opened !== ${idKey}) {`,
+  ...(errors.length
+    ? ['    if (isError) {', '      const guide = errorGuide(error);', '      return (', ...ind(k.queryError({ back: false }), 8), '      );', '    }']
+    : ['    if (isError)', '      return (', ...ind(k.queryError(), 8), '      );']),
+  `    return ${k.loading()};`,
+  '  }',
+];
 
 /** 1단계 상세 조회 훅(L1 은 API 함수) import */
 function sourceImport({ spec }: SourcePlan, settings: ComponentSettings, fc: FormCtx, path: string): string {
@@ -67,7 +75,8 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
   const screen = L1 || source || open || isDirectForm(input.form) ? null : screenHookOf(fc);
   const result = o.result?.(fc);
   const k = kitOf(kit);
-  const view = formViewParts(fc, screen?.provider, { kit, open, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx, source: source ? { query: source.query, guards: guardLines(k), initial: source.initial } : undefined });
+  const errors = source ? errorPlans(input) : [];
+  const view = formViewParts(fc, screen?.provider, { kit, open, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx, source: source ? { query: source.query, guards: guardLines(k, errors), initial: source.initial } : undefined });
   for (const u of k.used) view.shared.add(u);
   const search = fc.kind === 'search';
   // 2단계 폼 모델 — 검색: 조건 타입 · 요청 인자 변환(결과) · L3+ 조건 → 입력칸 값
@@ -107,6 +116,7 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
     ...lines,
     '',
     `// 2단계 상태 · 폼의 ${search ? '검색 조건' : '입력'} 폼(${n.hook})${L1 ? ' · 같은 파일의 모델을' : screen ? ` · 화면 상태(${n.screen})을` : '을'} 그대로 쓴다 — 2단계도 같은 레벨 · 폼 방식${screen ? ' · 화면 상태로' : '으로'} 만든다`,
+    ...(errors.length ? errorDecl(errors) : []),
     ...view.body,
     ...(result?.lines.length ? ['', ...result.lines] : []),
   ];

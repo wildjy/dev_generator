@@ -5,7 +5,7 @@ import { type ApiInput, defaultApiInput, defaultFormInput, emptyParam, type Form
 import { componentFromApi, defaultComponentInput } from './defaults';
 import type { ComponentInput } from './types';
 
-const { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, productForm, productEditForm } = SCREEN_SAMPLES;
+const { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, orderConditions, productForm, productEditForm } = SCREEN_SAMPLES;
 
 export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; variants?: Record<string, string> }[] = [
   {
@@ -47,6 +47,10 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
     name: '목록 │ 주문 관리 (체크박스 → 선택한 주문 상태 변경 + 탭)',
     input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderManageList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3 }),
   },
+  {
+    name: '목록 │ 주문 관리 + 조건 (배송이 시작된 주문은 체크할 수 없음)',
+    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderShippingList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3, rules: { bulk: { field: 'status', values: 'SHIPPED, CANCELLED', reason: '배송이 시작됐거나 취소된 주문은 상태를 바꿀 수 없습니다.' } } }),
+  },
   { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(getProducts, [getProducts, getProduct]) },
   {
     name: '목록 │ 공지사항 목록 (제목 검색 + 페이지 번호, 상세로 이어짐)',
@@ -55,6 +59,10 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
   {
     name: '상세 │ 주문 상세 (상태 배지 · 배송 정보 묶음 · 주문 상품 목록)',
     input: () => withStatusLabels(from(getOrderDetail, [getOrderDetail])),
+  },
+  {
+    name: '상세 │ 주문 상세 + 조건 (상태별 안내 · 버튼 막기 · 오류 번호별 안내)',
+    input: () => ({ ...withStatusLabels(from(getOrderDetail, [getOrderDetail])), name: 'OrderStatusDetail', ...orderConditions }),
   },
   { name: '상세 │ 상품 상세 (경로 파라미터 → 항목 : 값 · 묶음 · 옵션 목록 · 긴 글)', input: () => from(getProduct, [getProducts, getProduct]) },
   { name: '상세 │ 대시보드 요약 (숫자 카드 + 나머지 항목)', input: () => from(getDashboardSummary, [getDashboardSummary]) },

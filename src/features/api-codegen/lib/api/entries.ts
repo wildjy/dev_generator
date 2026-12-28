@@ -35,7 +35,7 @@ export function level1(s: Spec): string {
     ...queryLines,
     ...(s.multipart ? formDataLines(s, '  ') : []),
     `  const res = await fetch(${url}${init});`,
-    "  if (!res.ok) throw new Error(`요청 실패: ${res.status}`);",
+    "  if (!res.ok) throw Object.assign(new Error(`요청 실패: ${res.status}`), { status: res.status });",
     ...ret,
     '}',
   ].join('\n');

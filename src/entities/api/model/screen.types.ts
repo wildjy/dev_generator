@@ -10,6 +10,34 @@ export interface ControlPlan {
   options: ControlOption[];
 }
 
+/** 조건 하나 — 응답의 필드 하나가 이 값들 중 하나일 때 (값은 쉼표로) */
+export interface FieldMatch {
+  field: string;
+  values: string;
+}
+/** 막을 수 있는 버튼 — 상세의 수정 · 삭제, 목록의 체크박스(일괄 처리) */
+export type ButtonKey = 'edit' | 'remove' | 'bulk';
+export interface ButtonRule extends FieldMatch {
+  /** 끄고 이유를 보이는 대신 아예 숨긴다 */
+  hide?: boolean;
+  /** 버튼 옆에 보일 이유 — 비우면 기본 문구 */
+  reason: string;
+}
+/** 상태 값마다 상세 위에 보일 안내 */
+export interface StatusNotice {
+  field: string;
+  items: { value: string; text: string; tone: 'info' | 'warn' | 'error' }[];
+}
+/** 조회 오류의 HTTP 번호별 안내 */
+export interface ErrorPlan {
+  status: number;
+  text: string;
+  /** 서버 메시지(error.message)를 보인다 — 비어 있으면 text */
+  server: boolean;
+  /** 함께 보일 버튼 — back: 목록으로 (onBack), retry: 다시 시도 */
+  act: 'back' | 'retry' | 'none';
+}
+
 export interface ComponentInput {
   /** 가져온 API (1단계 쌓인 목록의 값을 복사 — 레벨별 훅 이름 · 인자 모양 · 응답 구조를 여기서 계산) */
   api: ApiInput | null;
@@ -53,6 +81,12 @@ export interface ComponentInput {
   clientPages?: boolean;
   /** 상세 화면의 숫자 항목(금액 · 숫자)을 요약 카드로 — 나머지 항목은 아래에 표 · 카드 그대로 */
   summary?: boolean;
+  /** 상태 값에 따른 버튼 막기 (예전 저장값은 비어 있음 = 막지 않음) */
+  rules?: Partial<Record<ButtonKey, ButtonRule>>;
+  /** 상세 — 상태 값마다 안내 문구 */
+  notice?: StatusNotice;
+  /** 조회 오류의 번호별 안내 — 비면 모든 오류가 "다시 시도" */
+  errors?: ErrorPlan[];
   /** 2단계 출력 방식 — 같은 값으로 만든 2단계 폼 훅 · 화면 상태 훅을 가져온다 */
   flavor: FlavorKind;
   store: StoreKind;

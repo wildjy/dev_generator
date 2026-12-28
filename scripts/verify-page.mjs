@@ -124,6 +124,19 @@ add('수정 · 삭제: 상세 없이 목록 → 수정', without(crud, 'detail')
 add('수정 · 삭제: 첫 화면 없음', { ...without(crud, 'main', 'form'), base: '/products' });
 add('삭제만: 첫 화면 없음', { ...without(crud, 'main', 'form', 'edit'), base: '/products' });
 add('수정만', { ...without(crud, 'main', 'detail', 'form', 'remove'), base: '/products' });
+// 버튼 조건: 상세 페이지 · 팝업 · 끄기 · 숨기기 · 하나만 · 첫 화면 없음 · 버튼이 없는 묶음 · 오류의 "목록으로"
+const ruled = (v, rules, errors) => ({ ...v, detail: { ...v.detail, rules, errors } });
+const rule = (values, o = {}) => ({ field: 'stock', values, reason: '', ...o });
+const BACK = [{ status: 404, text: '없음', server: false, act: 'back' }];
+for (const detailAs of ['page', 'popup']) {
+  const v = { ...crud, detailAs };
+  add(`조건 둘 다 · ${detailAs}`, ruled(v, { edit: rule('0', { reason: '같은 이유' }), remove: rule('0, 1', { reason: '같은 이유' }) }, BACK));
+  add(`조건 숨기기 · ${detailAs}`, ruled(v, { edit: rule('0', { hide: true }), remove: rule('1', { hide: true }) }));
+  add(`조건 삭제만 · ${detailAs}`, ruled(v, { remove: rule('0') }));
+  add(`조건은 있지만 버튼이 없음 · ${detailAs}`, ruled(without(v, 'edit', 'remove'), { edit: rule('0'), remove: rule('0') }, BACK));
+}
+add('조건: 첫 화면 없음', ruled({ ...without(crud, 'main', 'form'), base: '/products' }, { edit: rule('0'), remove: rule('0', { hide: true }) }, BACK));
+add('조건: 수정만 있는 묶음', ruled(without(crud, 'remove'), { edit: rule('0'), remove: rule('0') }));
 add('수정한 뒤 목록으로 · 루트 주소', { ...crud, afterEdit: 'list', base: '/' });
 add('수정 페이지의 블록 · 툴팁', { ...crud, blocks: { edit: every(true) }, tips: { edit: tip } });
 const at = (a, name, type, tail = '') => ({ ...a, url: a.url.replace(/\/products\/\{productId\}$/, `/products/{${name}}${tail}`), params: [P(name, type)] });
@@ -406,6 +419,15 @@ for (const rule of m.STRUCTURES)
             else if (input.main) has(`${name}: 행 → 수정`, /onSelect=\{\(id\) => router\.push\((\w+\.edit|`[^`]*\/edit`)/.test(own('main')));
           }
           has(`${name}: 쓰지 않는 import 없음`, res.files.every((f) => [...f.code.matchAll(/^import (?:\{ ([^}]+) \}|(\w+)) from/gm)].every(([, a, b]) => (a ? a.split(',') : [b]).every((x) => { const n = x.trim().replace(/^type /, ''); return (f.code.match(new RegExp(`\\b${n}\\b`, 'g')) ?? []).length > 1; }))));
+        }
+        {
+          const r = input.detail?.rules ?? {};
+          const on = ['remove', 'edit'].filter((k) => r[k] && input[k]);
+          has(`${name}: 버튼 조건은 버튼이 있을 때만`, (code.match(/renderActions=/g) ?? []).length === (on.length ? 1 : 0));
+          for (const k of ['remove', 'edit']) has(`${name}: ${k} 조건`, new RegExp(`blocked\\.${k}`).test(code) === on.includes(k));
+          for (const k of on) has(`${name}: ${k} ${r[k].hide ? '숨기기' : '끄기'}`, r[k].hide ? code.includes(`{!blocked.${k} && (`) : code.includes(`{blocked.${k} ? (`) && /disabled[ >]/.test(code));
+          has(`${name}: 오류의 "목록으로" 는 갈 곳이 있을 때만`, /onBack=/.test(code) === (!!input.detail?.errors && !!input.main));
+          if (on.length && popup) has(`${name}: 팝업 아래 버튼 줄이 없음`, !/LayerPopup\.Footer/.test(code));
         }
         for (const f of res.files) if (/use(Router|Params)\(/.test(f.code)) has(`${name} · ${f.path}: 'use client'`, f.code.startsWith("'use client';"));
         for (const f of res.files) if (/export const metadata/.test(f.code)) has(`${name} · ${f.path}: metadata 는 서버 파일에만`, !/use client/.test(f.code));

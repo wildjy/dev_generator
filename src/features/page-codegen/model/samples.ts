@@ -63,11 +63,20 @@ const board = (): PageInput => {
   };
 };
 
+/** 주문 관리 — 상태에 따라 수정 · 삭제 버튼을 막고, 상태 · 오류마다 다른 안내 */
+const updateOrder: ApiInput = { ...S.updateProduct, url: 'PUT https://api.example.com/api/v1/orders/{orderId}', domain: 'order', fnName: 'updateOrder', description: '주문 수정', typeName: 'OrderUpdated', params: [{ ...S.updateProduct.params[0], id: 'p-order', name: 'orderId', type: 'string', desc: '주문번호' }], bodyExample: S.json({ ordererName: '홍길동', ordererPhone: '010-0000-0000' }), responseExample: S.json({ orderId: 'O-20261220-0001' }), invalidateKeys: 'getOrders, getOrderDetail' };
+const deleteOrder: ApiInput = { ...updateOrder, url: 'DELETE https://api.example.com/api/v1/orders/{orderId}', method: 'DELETE', fnName: 'deleteOrder', description: '주문 삭제', typeName: 'OrderDeleted', bodyExample: '', invalidateKeys: 'getOrders' };
+const guarded = (): PageInput => {
+  const v = page([S.getOrders, S.getOrderDetail, updateOrder, deleteOrder])();
+  return { ...v, detail: { ...S.withStatusLabels(v.detail!), ...S.orderConditions } };
+};
+
 export const PAGE_SAMPLES: { name: string; input: () => PageInput }[] = [
   { name: '묶음 │ 상품 목록 + 상세 + 등록 (행 → 상세, 등록한 뒤 목록으로)', input: page([getProducts, S.getProduct, createProduct]) },
   { name: '묶음 │ 상품 관리 (목록 · 상세 · 등록 · 수정 · 삭제)', input: page([getProducts, S.getProduct, createProduct, updateProduct, deleteProduct]) },
   { name: '블록 │ 상품 목록 조립 (슬라이더 · 탭 · 검색 · 팝업 상세 · 자주 묻는 질문)', input: board },
   { name: '묶음 │ 주문 목록 + 상세 (주문번호가 글자인 주소)', input: page([S.getOrders, S.getOrderDetail]) },
+  { name: '묶음 │ 주문 관리 + 조건 (배송이 시작되면 수정 · 삭제 막기 · 오류 번호별 안내)', input: guarded },
   { name: '묶음 │ 공지사항 목록 + 상세 (제목 검색)', input: page([S.getNotices, S.getNotice]) },
   { name: '한 장 │ 대시보드 요약 (숫자 카드)', input: page([S.getDashboardSummary]) },
 ];

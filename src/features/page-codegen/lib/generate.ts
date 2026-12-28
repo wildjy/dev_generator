@@ -4,7 +4,7 @@
  *   L4 주소 값 해석(잘못된 값이면 안내) · L5 error.tsx · 주소 값 점검
  * Next.js App Router. 주소 값은 useParams 로 읽는다 (서버 쪽 params 는 버전마다 모양이 다름).
  */
-import { type ComponentInput, ind, jsxText, kebab, pascalCase, propKey, screenCall, screenComponent, sharedUiImports, viewButton } from '@/entities/api';
+import { type ActiveRule, type ComponentInput, defaultFormSettings, hasBack, ind, itemRules, jsxText, kebab, pascalCase, makeFormCtx, propKey, screenCall, screenComponent, sharedUiImports, submitLabel, viewButton } from '@/entities/api';
 import { pagePathOf, screenPathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
@@ -147,6 +147,42 @@ const removeJsx = (c: Ctx, value: (num: boolean) => string, done: string[]): str
   return done.length === 1 ? [`${head} ${done[0]}} />`] : [`${head} {`, ...ind(done.map((x) => (x.startsWith('//') ? x : `${x};`)), 2), '}} />'];
 };
 
+/** 상세의 버튼 조건 중 이 묶음에 버튼이 있는 것 */
+const pageRules = (c: Ctx): ActiveRule[] => (c.v.detail?.api ? itemRules(c.v.detail).filter((r) => (r.key === 'edit' ? c.has('edit') : !!c.v.remove?.api)) : []);
+/** 삭제 버튼 글자 — 막혔을 때 같은 글자의 꺼진 버튼을 놓는다 */
+const removeLabel = (c: Ctx) => submitLabel(makeFormCtx(c.v.remove!.form!, defaultFormSettings(), c.level));
+
+/**
+ * 상세에 놓는 화면 — 조건이 있으면 수정 · 삭제 버튼을 상세 안(renderActions)에 그린다: 막힘은 상세를 불러온 뒤에 알 수 있다.
+ * remove · edit = 그 버튼의 줄 (없으면 빈 배열)
+ */
+function detailJsx(c: Ctx, attrs: string[], rules: ActiveRule[], buttons: { remove: string[]; edit: string[] }, ui: Parameters<typeof viewButton>[0]): string[] {
+  const comp = screenComponent(c.v.detail!);
+  if (!rules.length) return [`<${comp}${attrs.map((x) => ` ${x}`).join('')} />`];
+  const one = (key: 'remove' | 'edit', label: string) => {
+    const lines = buttons[key];
+    const r = rules.find((x) => x.key === key);
+    if (!r || !lines.length) return lines;
+    const off = viewButton(ui, label, { disabled: 'true' }).map((x) => x.replace('disabled={true}', 'disabled'));
+    return r.hide ? [`{!blocked.${key} && (`, ...ind(lines, 2), ')}'] : [`{blocked.${key} ? (`, ...ind(off, 2), ') : (', ...ind(lines, 2), ')}'];
+  };
+  const why = rules.filter((r) => !r.hide);
+  // 두 버튼의 이유가 같으면 한 번만
+  const same = why.length === 2 && why[0].reason === why[1].reason;
+  const reason = (expr: string) => `{${expr} && <p className="w-full text-right text-xs text-gray-500">{${expr}}</p>}`;
+  const reasons = same ? [`{(blocked.remove ?? blocked.edit) && <p className="w-full text-right text-xs text-gray-500">{blocked.remove ?? blocked.edit}</p>}`] : why.map((r) => reason(`blocked.${r.key}`));
+  return [
+    `<${comp}`,
+    ...ind(attrs, 2),
+    '  renderActions={(blocked) => (',
+    '    <>',
+    ...ind([...one('remove', buttons.remove.length ? removeLabel(c) : ''), ...one('edit', '수정'), ...reasons], 6),
+    '    </>',
+    '  )}',
+    '/>',
+  ];
+}
+
 /** 상세 화면 → 목록 위 레이어 팝업. 고른 행의 값(selected)이 있을 때만 그린다 */
 function popupJsx(c: Ctx, u: BlockUses, id: string, ui: Parameters<typeof viewButton>[0]): string[] {
   const { screen, title, name } = c.popup!;
@@ -157,7 +193,8 @@ function popupJsx(c: Ctx, u: BlockUses, id: string, ui: Parameters<typeof viewBu
   const blocks = blocksOf(c.v, 'detail');
   const at = (where: 'top' | 'bottom') => blocks.filter((b) => b.at === where).flatMap((b) => blockJsx(b, u, `${id}-detail-${b.id}`));
   const tip = c.v.tips?.detail;
-  const actions = [
+  const rules = pageRules(c);
+  const remove = [
     ...(c.v.remove?.api
       ? removeJsx(c, (num) => (num === c.popup!.num ? 'selected' : `${num ? 'Number' : 'String'}(selected)`), [
           'setSelected(null)',
@@ -165,8 +202,10 @@ function popupJsx(c: Ctx, u: BlockUses, id: string, ui: Parameters<typeof viewBu
           ...(c.level <= 2 ? [`queryClient.invalidateQueries({ queryKey: [${quote(c.v.main!.api!.fnName)}] })`] : []),
         ])
       : []),
-    ...(c.has('edit') ? viewButton(ui, '수정', { onClick: `() => router.push(${hrefItem(c, 'edit', 'selected')})` }) : []),
   ];
+  const edit = c.has('edit') ? viewButton(ui, '수정', { onClick: `() => router.push(${hrefItem(c, 'edit', 'selected')})` }) : [];
+  const actions = rules.length ? [] : [...remove, ...edit];
+  const detail = detailJsx(c, [attr, ...(hasBack(screen) ? ['onBack={() => setSelected(null)}'] : [])], rules, { remove, edit }, ui);
   const heading = `<h2 className="min-w-0 text-lg font-semibold">${jsxText(title)}</h2>`;
   return [
     '{selected !== null && (',
@@ -178,8 +217,8 @@ function popupJsx(c: Ctx, u: BlockUses, id: string, ui: Parameters<typeof viewBu
     '    </LayerPopup.Header>',
     '    <LayerPopup.Body addClass="min-h-0 overscroll-contain">',
     ...(blocks.length
-      ? ['      <div className="flex flex-col gap-4">', ...ind([...at('top'), `<${screenComponent(screen)} ${attr} />`, ...at('bottom')], 8), '      </div>']
-      : [`      <${screenComponent(screen)} ${attr} />`]),
+      ? ['      <div className="flex flex-col gap-4">', ...ind([...at('top'), ...detail, ...at('bottom')], 8), '      </div>']
+      : ind(detail, 6)),
     '    </LayerPopup.Body>',
     ...(actions.length ? ['    <LayerPopup.Footer addClass="mt-4 flex shrink-0 justify-end gap-2">', ...ind(actions, 6), '    </LayerPopup.Footer>'] : []),
     '  </LayerPopup>',
@@ -234,7 +273,18 @@ function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: stri
     actions.push(...removeJsx(c, (num) => itemValue(c, num), [c.has('main') ? `router.replace(${hrefMain(c)})` : 'router.back()']));
     push = true;
   }
-  if (p.slot === 'detail' && c.has('edit')) actions.push(...viewButton(ui, '수정', { onClick: `() => router.push(${toItem('edit')})` }));
+  const removeLines = [...actions];
+  const editLines = p.slot === 'detail' && c.has('edit') ? viewButton(ui, '수정', { onClick: `() => router.push(${toItem('edit')})` }) : [];
+  const rules = p.slot === 'detail' ? pageRules(c) : [];
+  // 조건이 있으면 버튼은 상세 안에 (detailJsx)
+  if (rules.length) {
+    actions.length = 0;
+    push = true;
+  } else actions.push(...editLines);
+  if (p.slot === 'detail' && c.has('main') && hasBack(p.screen)) {
+    push = true;
+    attrs.push(`onBack={() => router.push(${hrefMain(c)})}`);
+  }
   const button: string[] = [];
   if (p.slot === 'main' && c.has('form')) button.push(...viewButton(ui, '등록', { onClick: `() => router.push(${hrefNew(c)})` }));
   if (p.slot === 'edit' && c.has('detail')) {
@@ -255,7 +305,7 @@ function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: stri
       guard = [`      {${local} === null ? (`, `        <p role="alert" className="text-sm text-red-600">주소가 올바르지 않습니다. 목록에서 다시 골라 주세요.</p>`, `      ) : (`];
     } else lines.push(`  // 주소의 값은 늘 글자다${num ? ' — 숫자로 바꿔 넘긴다' : ' — 한글 · 기호는 풀어서 넘긴다'}`, take(local));
   }
-  const jsx = `<${comp}${attrs.map((x) => ` ${x}`).join('')} />`;
+  const jsx = p.slot === 'detail' ? detailJsx(c, attrs, rules, { remove: removeLines, edit: editLines }, ui) : [`<${comp}${attrs.map((x) => ` ${x}`).join('')} />`];
   const id = kebab(p.page.replace(/Page$/, ''));
   const blocks = blocksOf(c.v, p.slot);
   const at = (where: 'top' | 'bottom') => blocks.filter((b) => b.at === where).flatMap((b) => blockJsx(b, u, `${id}-${b.id}`));
@@ -274,7 +324,7 @@ function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: stri
   // 버튼은 고른 키트로, 블록 · 팝업은 늘 sharedUI
   const shared = new Set([...ui.used, ...u.shared]);
   const nav = [...(onItem ? ['useParams'] : []), ...(push ? ['useRouter'] : [])];
-  const fromRoutes = c.level < 3 ? [] : [...([...attrs, ...buttons, ...layer].some((x) => x.includes(`${c.routes}.`)) ? [c.routes] : []), ...(onItem && c.level >= 4 ? [c.id!.parse] : [])];
+  const fromRoutes = c.level < 3 ? [] : [...([...jsx, ...buttons, ...layer].some((x) => x.includes(`${c.routes}.`)) ? [c.routes] : []), ...(onItem && c.level >= 4 ? [c.id!.parse] : [])];
   return [
     `'use client';`,
     '',
@@ -287,7 +337,7 @@ function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: stri
     ...(shared.size ? sharedUiImports(shared, c.sharedUi) : []),
     screenImport(c, p.screen, path),
     ...(popup && !lazy ? [screenImport(c, popup.screen, path)] : []),
-    ...([...actions, ...layer].some((x) => c.v.remove?.api && x.includes(`<${screenComponent(c.v.remove)} `)) ? [screenImport(c, c.v.remove!, path)] : []),
+    ...([...actions, ...jsx, ...layer].some((x) => c.v.remove?.api && x.includes(`<${screenComponent(c.v.remove)} `)) ? [screenImport(c, c.v.remove!, path)] : []),
     ...(fromRoutes.length ? [`import { ${fromRoutes.join(', ')} } from '${directSpec(path, c.routesFile)}';`] : []),
     ...(content && u.consts.size ? [`import { ${[...u.consts.keys()].join(', ')} } from '${directSpec(path, content)}';`] : []),
     '',
@@ -302,7 +352,7 @@ function pageBody(c: Ctx, p: PageInfo, path: string, u: BlockUses, content: stri
     '    <section className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">',
     ...(buttons.length ? [`      <div className="flex ${actions.length ? 'flex-wrap ' : ''}items-center justify-between gap-3">`, ...ind(heading, 8), `        <div className="${actions.length ? 'flex ' : ''}shrink-0${actions.length ? ' items-center gap-2' : ''}">`, ...ind(buttons, 10), '        </div>', '      </div>'] : ind(heading, 6)),
     ...ind(top, 6),
-    ...(guard.length ? [...guard, `        ${jsx}`, '      )}'] : [`      ${jsx}`]),
+    ...(guard.length ? [...guard, ...ind(jsx, 8), '      )}'] : ind(jsx, 6)),
     ...ind([...bottom, ...layer], 6),
     '    </section>',
     '  );',

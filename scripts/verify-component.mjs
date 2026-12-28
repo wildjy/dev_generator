@@ -7,7 +7,7 @@
 //   node scripts/verify-component.mjs [--print]   (npm run verify 가 함께 실행)
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -24,7 +24,7 @@ await build({
       "export { validateComponent } from './features/component-codegen/lib/validate';",
       "export { COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS } from './features/component-codegen/model/samples';",
       "export { cardsOnly, componentFromApi, rowPlan, hasSearchFields, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
-      "export { analyzeScreen, bulkActions, linkedSource, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
+      "export { analyzeScreen, bulkActions, conditionErrors, linkedSource, matchFields, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
       "export { generateForm } from './features/form-codegen/lib/generate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
       "export { API_SAMPLES } from './features/api-codegen/model/samples';",
@@ -370,10 +370,47 @@ const bulkCases = [];
   inputs.push({ name: '수정 │ 파일이 있는 수정 화면', input: { ...defaultComponentInput(), ...componentFromApi(put, [get, put]) }, stack: [get, put] });
 }
 
+/* 조건 규칙의 경우의 수 — 비어 있을 수 있는 필드 · 중첩 · 참거짓 · 숫자, 끄기 · 숨기기, 화면 종류마다 오류 번호별 안내 */
+const ERRORS = [
+  { status: 404, text: "없는 '항목'", server: false, act: 'back' },
+  { status: 403, text: '권한 없음', server: false, act: 'none' },
+  { status: 422, text: '지금은 볼 수 없음', server: true, act: 'none' },
+  { status: 409, text: '잠시 뒤에', server: false, act: 'retry' },
+];
+{
+  const A = COMPONENT_SAMPLE_APIS;
+  const prim = (t, o = {}) => ({ kind: 'prim', t, ...o });
+  const F = (key, shape, optional = false) => ({ key, shape, optional });
+  const orNull = (sh) => ({ kind: 'union', options: [sh, { kind: 'null' }] });
+  const example = { id: 1, status: 'ON', level: 2, locked: true, delivery: { state: 'READY' } };
+  const obj = { kind: 'object', fields: [F('id', prim('number')), F('status', orNull(prim('string', { enum: ['ON', 'OFF'] })), true), F('level', prim('number')), F('locked', prim('boolean'), true), F('delivery', orNull({ kind: 'object', fields: [F('state', prim('string'))] }), true)] };
+  const one = { ...A.getProduct, fnName: 'getThing', typeName: 'Thing', responseExample: JSON.stringify(example), schema: { response: { example: JSON.stringify(example), shape: obj } } };
+  const many = (o) => ({ ...A.getProducts, fnName: 'getThings', typeName: 'ThingPage', url: 'GET https://api.example.com/api/v1/products', params: [], unwrapKey: '', responseExample: JSON.stringify([example]), schema: { response: { example: JSON.stringify([example]), shape: { kind: 'array', item: o } } } });
+  const idMaybe = { ...obj, fields: obj.fields.map((f) => (f.key === 'id' ? { ...f, optional: true } : f)) };
+  const add = (name, api, patch) => inputs.push({ name: `조건 │ ${name}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]), withSearch: false, ...patch }, stack: [api, ...(patch.bulk ? [patch.bulk] : [])] });
+  const rule = (field, values, o = {}) => ({ field, values, reason: '', ...o });
+  add('상세: 비어 있을 수 있는 상태 · 중첩', one, { rules: { edit: rule('status', 'OFF'), remove: rule('delivery.state', 'SENT, DONE', { reason: "배송 '중'" }) }, notice: { field: 'delivery.state', items: [{ value: 'READY', text: "준비 '중' \\ 끝", tone: 'info' }, { value: '', text: '', tone: 'info' }] }, errors: ERRORS });
+  add('상세: 참거짓 · 숫자 · 숨기기', one, { rules: { edit: rule('locked', 'true', { hide: true }), remove: rule('level', '2, 3') }, notice: { field: 'level', items: [{ value: '2', text: '둘', tone: 'warn' }, { value: '-1', text: '음수', tone: 'error' }] } });
+  add('상세: 삭제만', one, { rules: { remove: rule('status', 'OFF') } });
+  add('상세: 오류만 · 요약 카드', one, { summary: true, errors: ERRORS });
+  add('목록: 끄기 (참거짓)', many(obj), { bulk: A.deleteProduct, rules: { bulk: rule('locked', 'true') } });
+  add('목록: 숨기기 (중첩) · 오류', many(obj), { bulk: A.deleteProduct, rules: { bulk: rule('delivery.state', 'SENT', { hide: true }) }, errors: ERRORS });
+  add('목록: 비어 있을 수 있는 ID', many(idMaybe), { bulk: A.deleteProduct, rules: { bulk: rule('status', 'OFF') } });
+  add('목록: 일괄 처리를 끄면 조건도 없음', many(obj), { rules: { bulk: rule('status', 'OFF') } });
+  add('목록: 전부 받아 화면에서 나누기', many(obj), { bulk: A.deleteProduct, clientPages: true, rules: { bulk: rule('status', 'OFF') } });
+  const file = inputs.find((i) => /이미지 · 파일/.test(i.name));
+  inputs.push({ ...file, name: '조건 │ 파일: 오류', input: { ...file.input, errors: ERRORS } });
+  const edit = inputs.find((i) => /^수정 │ 모든 값 모양$/.test(i.name));
+  inputs.push({ ...edit, name: '조건 │ 수정 화면: 오류', input: { ...edit.input, errors: ERRORS } });
+  const more = inputs.find((i) => i.input.more && analyzeScreen(i.input.api).kind === 'list');
+  inputs.push({ ...more, name: '조건 │ 더 보기: 오류', input: { ...more.input, errors: ERRORS } });
+}
+
 /** 상세 조회 응답에 없는 입력칸이 있는 입력 → 경고에 적힐 이름 */
 const MISSING_FIELDS = [
   [/PUT · 변경 │ 상품 전체 수정/, 'categoryId'],
   [/필수 · 상태 변경 \(enum body/, '변경 사유'],
+  [/^(조건 │ 수정 화면: 오류|수정 │ 모든 값 모양)$/, 'password, memo'],
   [/^수정 │ (모든 값 모양|비어 있을 수 있는 응답)$/, 'password, memo'],
 ];
 for (const it of inputs) {
@@ -541,7 +578,9 @@ for (const rule of STRUCTURES) {
 }
 writeFileSync(join(out, 'index.txt'), cases.map((c) => `${c.dir}  ←  ${c.name}`).join('\n'));
 // 조합이 많아 한 번에 검사하면 메모리가 모자란다 — 케이스 폴더를 나눠 동시에 (빠지는 폴더가 없게 목록으로 넣는다)
-const PARTS = 4;
+const PARTS = 8;
+/** 동시에 돌리는 수 — 묶음을 잘게, 몇 개씩만 (다른 프로그램과 함께 써도 메모리가 남게) */
+const AT_ONCE = 3;
 const parts = Array.from({ length: PARTS }, (_, k) => cases.filter((_, i) => i % PARTS === k).map((c) => `${relative(out, c.dir).replace(/\\/g, '/')}/**/*`));
 parts.forEach((include, k) => write(
   join(out, `tsconfig.${k}.json`),
@@ -571,9 +610,15 @@ parts.forEach((include, k) => write(
   ),
 ));
 console.log(`   · UI 컴포넌트: 입력 ${inputs.length}개(입력 화면 ${inputs.filter((i) => analyzeScreen(i.input.api).kind === 'form').length} · 검색 조건 ${inputs.filter((i) => i.input.withSearch).length}) × 레벨 · UI 키트 · 목록 모양(· 폼 방식 · 화면 상태) × 폴더 구조 ${STRUCTURES.length}가지 → ${cases.length}개 조합`);
-const codes = await Promise.all(
-  parts.map((_, k) => new Promise((done) => spawn(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(out, `tsconfig.${k}.json`)], { stdio: 'inherit' }).on('close', (code) => done(code ?? 1)).on('error', () => done(1)))),
+const codes = [];
+const queue = parts.map((_, k) => k);
+await Promise.all(
+  Array.from({ length: AT_ONCE }, async () => {
+    for (let k = queue.shift(); k !== undefined; k = queue.shift())
+      codes[k] = await new Promise((done) => spawn(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(out, `tsconfig.${k}.json`)], { stdio: 'inherit' }).on('close', (code) => done(code ?? 1)).on('error', () => done(1)));
+  }),
 );
+if (codes.length !== PARTS) throw new Error('돌리지 않은 타입 검사 묶음이 있습니다.');
 if (codes.some((c) => c !== 0)) {
   console.error(`   ✘ UI 컴포넌트 생성 코드에 타입 오류가 있습니다. 케이스 목록: ${join(out, 'index.txt')}`);
   process.exit(1);
@@ -764,6 +809,92 @@ let checks = 0;
   }
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
   has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
+}
+
+/* ───────── 3-1) 조건 규칙 — 버튼 막기 · 상태별 안내 · 오류 번호별 안내 ───────── */
+{
+  const has = (name, ok) => {
+    checks++;
+    if (!ok) fails.push(`조건 │ ${name}`);
+  };
+  const codeOf = (c) => c.files.map((f) => f.code).join('\n');
+  const view = (c) => c.files.find((f) => f.path.endsWith('.tsx') && !/WithSearch/.test(f.path)).code;
+  let ran = 0;
+  for (const c of cases) {
+    const v = c.input.input;
+    const code = codeOf(c);
+    const main = view(c);
+    const errors = !!v.errors;
+    has(`${c.name}: 오류 안내 함수는 적었을 때만 하나`, (code.match(/function errorGuide\(/g) ?? []).length === (errors ? 1 : 0) && (!errors || /불러오지 못했습니다/.test(code)));
+    has(`${c.name}: 목록으로 버튼은 상세 · 파일에만`, /onBack\?: \(\) => void/.test(main) === (errors && ['detail', 'file'].includes(c.kind)));
+    has(`${c.name}: 버튼 조건은 상세에만`, /renderActions\?:/.test(main) === (c.kind === 'detail' && !!(v.rules?.edit || v.rules?.remove)));
+    has(`${c.name}: 체크박스 조건은 일괄 처리가 있을 때만`, /bulkBlocked/.test(code) === (c.kind === 'list' && !!v.bulk && !!v.rules?.bulk));
+    has(`${c.name}: 안내 문구`, /statusNotice/.test(code) === (c.kind === 'detail' && !!v.notice));
+    if (v.bulk && v.rules?.bulk && c.kind === 'list') {
+      has(`${c.name}: 모두 선택에서도 막힌 행이 빠짐`, /const ids = \w+\.(filter|flatMap)\(\(row\) => .*bulkBlocked\(/.test(main));
+      has(`${c.name}: ${v.rules.bulk.hide ? '숨기면 이유 없음' : '이유를 보임'}`, /lockedReason/.test(main) === !v.rules.bulk.hide && /\{!bulkBlocked\(/.test(main) === !!v.rules.bulk.hide);
+    }
+    // L3+ 표시 규칙 · 뷰모델 파일을 실제로 불러 값마다 결과를 본다
+    const f = c.files.find((x) => /\.(display|view)\.ts$/.test(x.path));
+    if (c.structure !== 'fsd' || c.level < 3 || !f || !(errors || v.rules || v.notice) || ran >= 60) continue;
+    ran++;
+    const outfile = join(out, 'run', `cond-${c.dir.split(/[\\/]/).pop()}.mjs`);
+    await build({ entryPoints: [join(c.dir, f.path)], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error' });
+    const run = await import(pathToFileURL(outfile).href);
+    for (const k of ['edit', 'remove', 'bulk']) {
+      const fn = run[`${k}Blocked`];
+      if (!fn) continue;
+      const r = v.rules[k];
+      const first = r.values.split(',')[0].trim();
+      const real = first === 'true' ? true : /^\d+$/.test(first) ? Number(first) : first;
+      has(`${c.name}: ${k} — 고른 값이면 이유`, fn(real) === (r.reason || fn(real)) && typeof fn(real) === 'string' && fn(real).length > 0);
+      has(`${c.name}: ${k} — 빈 값 · 모르는 값은 막지 않음`, [null, undefined, '', 'NEW_CODE', false, 0].every((x) => fn(x) === null));
+    }
+    if (run.statusNotice) {
+      const it = v.notice.items.find((x) => x.text);
+      has(`${c.name}: 안내 — 적은 값만`, run.statusNotice(it.value)?.text === it.text && run.statusNotice(it.value)?.tone === it.tone && !run.statusNotice(null) && !run.statusNotice('NEW_CODE'));
+    }
+    if (run.errorGuide) {
+      const http = (status, message = '서버 글') => Object.assign(new Error(message), { response: new Response('', { status }) });
+      for (const e of v.errors) {
+        const act = e.act === 'back' && c.kind !== 'detail' ? 'none' : e.act;
+        const g = run.errorGuide(http(e.status));
+        has(`${c.name}: ${e.status}`, g.message === (e.server ? '서버 글' : e.text) && g.act === act);
+        if (e.server) has(`${c.name}: ${e.status} 서버 메시지가 비면 적은 글`, run.errorGuide(http(e.status, '')).message === e.text);
+      }
+      has(`${c.name}: 직접 만든 오류의 status`, run.errorGuide(Object.assign(new Error('x'), { status: v.errors[0].status })).act !== 'retry');
+      for (const e of [http(500), http(400), new TypeError('Failed to fetch')]) has(`${c.name}: 적지 않은 번호 · 번호 없음은 다시 시도`, run.errorGuide(e).act === 'retry' && run.errorGuide(e).message.includes(e.message));
+    }
+  }
+  has('실제로 불러 본 조합이 충분함', ran >= 30);
+  // L1 은 fetch 를 직접 쓴다 — 1단계 함수가 던진 오류에서 번호를 읽을 수 있어야 안내가 나온다
+  {
+    const c = cases.find((x) => x.level === 1 && x.structure === 'fsd' && x.kind === 'detail' && x.input.input.errors);
+    const files = readdirSync(c.dir, { recursive: true }).map((x) => join(c.dir, String(x))).filter((x) => /\.ts$/.test(x) && /요청 실패/.test(readFileSync(x, 'utf8')));
+    has('L1 요청 함수를 찾음', files.length > 0);
+    const outfile = join(out, 'run', 'cond-l1.mjs');
+    await build({ entryPoints: [files[0]], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error' });
+    const fn = (await import(pathToFileURL(outfile).href))[c.input.input.api.fnName];
+    const keep = globalThis.fetch;
+    globalThis.fetch = async () => new Response('{}', { status: 422 });
+    const err = await fn(1).then(() => null, (e) => e);
+    globalThis.fetch = keep;
+    has('L1 오류에 상태 번호가 있음', err?.status === 422 && err.message === '요청 실패: 422');
+  }
+  // 입력 검증 · 고를 수 있는 필드
+  const base = inputs.find((i) => i.name.startsWith('조건 │ 상세: 비어')).input;
+  const errs = (p) => validateComponent({ ...base, ...p }).join(' / ');
+  has('검증: 그대로면 통과', errs({}) === '');
+  has('검증: 값이 없음', /삭제 버튼 조건의 값을/.test(errs({ rules: { remove: { field: 'status', values: ' , ', reason: '' } } })));
+  has('검증: 사라진 필드', /"gone" 이\(가\) 지금 응답에 없습니다/.test(errs({ rules: { edit: { field: 'gone', values: 'A', reason: '' } } })) && /"gone"/.test(errs({ notice: { field: 'gone', items: [{ value: 'A', text: 'x', tone: 'info' }] } })));
+  has('검증: 묶음은 조건으로 쓸 수 없음', /"delivery"/.test(errs({ rules: { edit: { field: 'delivery', values: 'A', reason: '' } } })));
+  has('검증: 숫자 필드에 글자', /숫자입니다/.test(errs({ rules: { edit: { field: 'level', values: '2, 높음', reason: '' } } })));
+  has('검증: 안내 — 모두 빔 · 값이 겹침', /하나 이상/.test(errs({ notice: { field: 'status', items: [{ value: 'ON', text: '', tone: 'info' }] } })) && /두 번/.test(errs({ notice: { field: 'status', items: [{ value: 'ON', text: 'a', tone: 'info' }, { value: 'ON', text: 'b', tone: 'info' }] } })));
+  const e1 = { status: 404, text: 'x', server: false, act: 'none' };
+  has('검증: 오류 번호 범위 · 겹침 · 빈 글', /400 ~ 599/.test(errs({ errors: [{ ...e1, status: 200 }] })) && /두 번/.test(errs({ errors: [e1, e1] })) && /문구를/.test(errs({ errors: [{ ...e1, text: ' ' }] })));
+  has('다른 API 를 가져오면 규칙이 비워짐', (() => { const n = { ...base, ...componentFromApi(COMPONENT_SAMPLE_APIS.getProduct, []) }; return !n.rules && !n.notice && !n.errors; })());
+  const fields = m.matchFields(analyzeScreen(base.api), base.columns);
+  has('조건 필드: 단순 값만 · 선택지 먼저 · 참거짓 선택지', fields[0].key === 'status' && !fields.some((f) => f.key === 'delivery') && fields.some((f) => f.key === 'delivery.state') && fields.find((f) => f.key === 'locked').options.map((o) => o.value).join() === 'true,false');
 }
 
 /* ───────── 4) 탭 · 정렬 · 더 보기 · 페이지 초기화 · 행 누르기 · 목 서버의 목록 흉내 ───────── */

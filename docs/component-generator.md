@@ -66,6 +66,17 @@
 - 역할이 금액 · 숫자이고 값이 number 인 항목(`isStat`)을 큰 숫자 카드 격자로, 나머지는 고른 모양 그대로 아래에. 숫자뿐이면 카드만.
 - 추천(처음부터 켬): 경로 파라미터 없음 + 보이는 숫자 3개 이상(`STAT_MIN`) · 과반. 이미 저장된 입력은 바뀌지 않는다.
 
+## 조건 규칙 (`entities/api/lib/conditions.ts` · `ui/ConditionEditors.tsx`)
+
+`ComponentInput.rules` · `notice` · `errors`. 다른 API 를 가져오면 비운다. 필드는 보이는 단순 값(중첩 포함)만, 선택지를 알면 칩으로 모르면 쉼표로 적는다.
+
+- **버튼 조건**(`rules.edit` · `remove` · `bulk`): `xxxBlocked(value)` 가 막힌 이유 또는 null. 고르지 않은 값 · 빈 값 · 새 값은 막지 않는다. 상세는 `renderActions(blocked)` 로 넘기고, 목록은 "모두 선택" 에서도 뺀다. 화면의 버튼만 막으므로 서버도 거절해야 한다.
+- **상태별 안내**(`notice`): `statusNotice(value)` → `{ tone, text }`. 비운 값은 안내 없음.
+- **오류 번호별 안내**(`errors`): `errorGuide(error)` → `{ message, act: 'retry' | 'back' | 'none' }`. 목록 · 상세 · 파일 · 수정 화면의 지금 값 조회가 같이 쓴다. "목록으로" 는 상세 · 파일에만 있고 `onBack` 을 받아야 보인다.
+- **번호를 읽는 순서**: `error.response.status`(ky) → `error.status`(L1 함수 · 직접 만든 오류). HTTP 200 에 본문 `code` 만 422 인 서버는 apiClient 가 오류로 바꿔 던져야 한다. 서버 메시지는 apiClient 가 `error.message` 에 넣어 줘야 보인다(L1 은 "요청 실패: 422").
+- React Query 기본 재시도(3번) 뒤에 보인다 — 바로 보이려면 1단계 조회 옵션의 재시도를 끈다.
+- 코드 자리: L1 · L2 는 화면 파일, L3+ 는 `.display.ts` · `.view.ts`. 파일 · 수정 화면은 늘 화면 파일.
+
 ## 레벨
 
 | 레벨 | 만들어지는 파일 · 코드 |

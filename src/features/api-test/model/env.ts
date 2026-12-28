@@ -2,7 +2,7 @@
  * 생성 코드를 돌릴 요청 환경 — 요청을 기록하는 fetch · ky 인스턴스 · apiClient 모듈.
  * 실행 테스트(runTest)와 실사용 화면 미리보기(usagePreview)가 함께 쓴다.
  */
-import ky from 'ky';
+import ky, { type HTTPError } from 'ky';
 import { byteSize, isFileMedia, isTextualMedia } from '@/shared/lib/media';
 import type { ApiInput, ApiSettings, Spec } from '@/entities/api';
 import { gateFetch, hasGate } from '@/shared/api/gate';
@@ -42,6 +42,8 @@ export interface EnvOptions {
   onChange?: () => void;
   /** 목 서버 응답을 바꿔치기 (null 이면 평소 응답) — 예: 상태 · 폼 미리 보기의 서버 검증 오류 */
   override?: (req: Request) => Response | null;
+  /** 서버 메시지(본문 message)를 error.message 에 넣는 apiClient 로 — 3 · 4단계 미리 보기의 오류 번호별 안내 */
+  serverMessage?: boolean;
   steps?: string[];
 }
 
@@ -128,7 +130,17 @@ export function createEnv(o: EnvOptions) {
     }
   };
 
-  const kyInstance = ky.create({ prefixUrl: `${origin}${o.settings.stripPrefix}`, fetch: tracedFetch, timeout: timeoutsFor(o.mode).ky + (o.delayMs ?? 0), retry: 0 });
+  // 서버 메시지를 error.message 에 넣는 apiClient 흉내
+  const beforeError = o.serverMessage
+    ? [
+        async (error: HTTPError) => {
+          const body = await error.response.clone().json().catch(() => null) as { message?: unknown } | null;
+          if (typeof body?.message === 'string') error.message = body.message;
+          return error;
+        },
+      ]
+    : [];
+  const kyInstance = ky.create({ hooks: { beforeError }, prefixUrl: `${origin}${o.settings.stripPrefix}`, fetch: tracedFetch, timeout: timeoutsFor(o.mode).ky + (o.delayMs ?? 0), retry: 0 });
   const clientFn = Object.assign(
     (...a: unknown[]) => (a.length && (typeof a[0] === 'string' || a[0] instanceof URL || a[0] instanceof Request) ? (kyInstance as (...x: unknown[]) => unknown)(...a) : kyInstance),
     kyInstance,

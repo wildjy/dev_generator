@@ -124,6 +124,10 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     more: !!a.more && (a.paging === 'none' || !!a.manualSize || !!a.openEnd),
     clientPages: !!a.whole,
     summary: !!a.stats?.recommended,
+    // 다른 API 의 규칙이 남지 않게 비운다 — 조건은 사용자가 고른다
+    rules: undefined,
+    notice: undefined,
+    errors: undefined,
   };
 }
 

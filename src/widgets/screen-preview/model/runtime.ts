@@ -22,7 +22,7 @@ import { dynamicModule } from './nextDynamic';
 import { createNavigation, type NavigationOptions, type PreviewNavigation } from './navigation';
 
 /** 목 서버 시나리오 — 미리 보기 공통 (서버 검증 오류는 상태 · 폼 입력 폼만) */
-export type PreviewScenario = 'ok' | 'slow' | 'validation' | 'bulkFail' | '500' | 'network';
+export type PreviewScenario = 'ok' | 'slow' | 'validation' | 'bulkFail' | '500' | 'network' | `status${number}`;
 
 export interface RuntimeOptions {
   /** 1단계 API (목 서버 경로 · 1단계 코드) — 첫째가 화면의 API */
@@ -78,11 +78,12 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     settings: apiSettings,
     all: o.apis.map((input) => ({ input, spec: buildSpec(input, apiSettings, o.level) })),
     mode: 'mock',
-    scenario: o.scenario === 'validation' || o.scenario === 'bulkFail' ? 'ok' : o.scenario,
+    scenario: o.scenario === 'validation' || o.scenario === 'bulkFail' || o.scenario.startsWith('status') ? 'ok' : (o.scenario as 'slow' | '500' | 'network'),
     baseUrl: '',
     headers: {},
     onChange: o.onChange,
     override: o.override,
+    serverMessage: o.scenario.startsWith('status'),
     errorKeys: o.errorKeys,
     // 목록 흉내는 화면의 API(첫째)에만 — 함께 부르는 상세의 하위 목록을 늘리거나 자르지 않게
     listMock: o.list && { ...o.list, only: o.apis[0] },

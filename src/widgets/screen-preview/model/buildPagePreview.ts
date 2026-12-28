@@ -11,7 +11,7 @@ import { type PageInput, type PageSettings, pageRoutes, screensOf } from '@/feat
 import { COMPONENT_ID, workspaceKeys } from '@/shared/config/storage';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { loadRaw } from '@/shared/lib/io';
-import { bulkFailOverride, bulkPlan } from './buildComponentPreview';
+import { bulkFailOverride, bulkPlan, statusOverride } from './buildComponentPreview';
 import { validationOverride } from './buildFormPreview';
 import { matchRoute, type PreviewNavigation } from './navigation';
 import { buildRuntime, type PreviewScenario, type Runtime } from './runtime';
@@ -73,7 +73,7 @@ export function buildPagePreview(o: PagePreviewOptions): PagePreviewRuntime {
     // 함께 출력한 화면 코드(⚙ 의 import 경로로 만든 것)는 위에서 만든 것으로 대신한다
     files: [...made.values(), ...o.files.filter((f) => !made.has(f.path))],
     scenario: o.scenario,
-    override: o.scenario === 'validation' && form ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && plan ? bulkFailOverride(plan.bulk.api.method) : undefined,
+    override: o.scenario === 'validation' && form ? validationOverride(defaultFormSettings(), serverField) : o.scenario === 'bulkFail' && plan ? bulkFailOverride(plan.bulk.api.method) : o.scenario.startsWith('status') ? statusOverride(screens, o.scenario) : undefined,
     store: main?.form && screenCall(main, o.level).search && !isDirectForm(main.form) ? main.store : undefined,
     list: a?.kind === 'list' ? { pageStart: a.pageStart, pageSize: main!.pageSize || undefined, more: !!main!.more && !!a.more && o.level >= 2, grow: o.rows == null ? undefined : { count: o.rows, idKey: a.idKey, columns: a.columns } } : undefined,
     rowEdits: [...(plan ? [plan.edits] : []), ...gone],

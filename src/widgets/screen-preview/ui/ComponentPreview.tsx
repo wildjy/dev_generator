@@ -5,7 +5,7 @@ import { analyzeScreen, loadSavedTestValues } from '@/entities/api';
 import type { ComponentInput, ComponentSettings } from '@/features/component-codegen';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
-import { buildComponentPreview, canGrow, COMPONENT_SCENARIOS } from '../model/buildComponentPreview';
+import { buildComponentPreview, canGrow, COMPONENT_SCENARIOS, errorScenarios } from '../model/buildComponentPreview';
 import { fillScreen } from '../model/fillScreen';
 import type { PreviewScenario } from '../model/runtime';
 import { clearDrafts, useSavedFill } from '../model/useSavedFill';
@@ -23,7 +23,7 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
   const tickRef = useRef(tick);
   tickRef.current = tick;
   const kind = input.api ? analyzeScreen(input.api).kind : 'none';
-  const scenarios = COMPONENT_SCENARIOS.filter((s) => (!s.form || kind === 'form') && (!s.bulk || (kind === 'list' && !!input.bulk)));
+  const scenarios = COMPONENT_SCENARIOS.filter((s) => (!s.form || kind === 'form') && (!s.bulk || (kind === 'list' && !!input.bulk))).concat(errorScenarios([input]));
   const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
 
   const growable = useMemo(() => canGrow(input.api), [input.api]);
@@ -72,7 +72,7 @@ export function ComponentPreview({ input, settings, level, variants, result }: P
   ) : (
     <View {...rt.props} />
   );
-  const shownProps = Object.entries(rt.props).filter(([k]) => k !== 'onSelect');
+  const shownProps = Object.entries(rt.props).filter(([, x]) => typeof x !== 'function');
 
   return (
     <div className="flex flex-col gap-3">

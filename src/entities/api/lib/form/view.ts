@@ -24,7 +24,7 @@ const needsConfirm = (c: Ctx) => c.bare && (c.spec.method === 'DELETE' || /^(del
 /** 설명의 첫 부분 (주문 취소 — 배송 전만 가능 → 주문 취소) */
 const shortDesc = (c: Ctx) => c.input.description.split(/ — |\n|\(/)[0].trim();
 /** 제출 버튼 글자 — 입력칸 없는 버튼은 "등록" 이 맞지 않으므로 설명으로 (주문 취소) */
-function submitLabel(c: Ctx): string {
+export function submitLabel(c: Ctx): string {
   if (isLogin(c)) return '로그인';
   const d = shortDesc(c);
   if (c.bare && c.spec.method !== 'DELETE') return d && d.length <= 12 && !/['"\\{}<>]/.test(d) ? d : '실행';
@@ -52,7 +52,7 @@ export function button(ui: Ui, label: string, o: { submit?: boolean; onClick?: s
       .join(' ');
     return [`<Button ${props}>`, `  ${label}`, `</Button>`];
   }
-  const cls = o.primary ? `h-9 rounded bg-blue-700 px-4 text-white${o.disabled ? ' disabled:opacity-50' : ''}` : 'h-9 rounded border px-4';
+  const cls = o.primary ? `h-9 rounded bg-blue-700 px-4 text-white${o.disabled ? ' disabled:opacity-50' : ''}` : `h-9 rounded border px-4${o.disabled ? ' disabled:opacity-50' : ''}`;
   const props = [`type="${o.submit ? 'submit' : 'button'}"`, o.onClick ? `onClick={${o.onClick}}` : '', o.disabled ? `disabled={${o.disabled}}` : '', `className="${cls}"`].filter(Boolean).join(' ');
   // 짧은 글자는 한 줄로 (2단계 화면 예시와 같은 모양)
   return label.startsWith('{') ? [`<button ${props}>`, `  ${label}`, `</button>`] : [`<button ${props}>${label}</button>`];

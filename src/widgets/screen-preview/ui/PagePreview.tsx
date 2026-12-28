@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { Provider as ReduxProvider } from 'react-redux';
-import type { PageInput, PageSettings } from '@/features/page-codegen';
+import { type PageInput, type PageSettings, screensOf } from '@/features/page-codegen';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
-import { canGrow, COMPONENT_SCENARIOS } from '../model/buildComponentPreview';
+import { canGrow, COMPONENT_SCENARIOS, errorScenarios } from '../model/buildComponentPreview';
 import { buildPagePreview, type PagePreviewRuntime } from '../model/buildPagePreview';
 import { fillPage } from '../model/fillPage';
 import type { PreviewScenario } from '../model/runtime';
@@ -29,7 +29,7 @@ export function PagePreview({ input, settings, level, variants, result }: Previe
   const [, tick] = useReducer((x: number) => x + 1, 0);
   const tickRef = useRef(tick);
   tickRef.current = tick;
-  const scenarios = COMPONENT_SCENARIOS.filter((s) => (!s.form || !!input.form || !!input.edit) && (!s.bulk || !!input.main?.bulk));
+  const scenarios = COMPONENT_SCENARIOS.filter((s) => (!s.form || !!input.form || !!input.edit) && (!s.bulk || !!input.main?.bulk)).concat(errorScenarios(screensOf(input)));
   const sc = scenarios.some((s) => s.value === scenario) ? scenario : 'ok';
   const growable = useMemo(() => canGrow(input.main?.api ?? null), [input.main]);
   const rowCount = useRowCount(growable);
