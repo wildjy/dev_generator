@@ -10,7 +10,8 @@ import type { ApiInput } from '../../model/types';
 import { formFromApi } from '../form';
 import { infer } from '../../lib/inferType';
 import type { Shape } from '../../model/shape';
-import { componentFromApi, defaultComponentInput } from './fromApi';
+import { analyzeScreen } from '../uiPlan';
+import { componentFromApi, defaultComponentInput, rowPlan } from './fromApi';
 
 const api = (p: Partial<ApiInput>): ApiInput => ({ ...defaultApiInput(), ...p });
 const json = (v: unknown) => JSON.stringify(v, null, 2);
@@ -166,7 +167,7 @@ const tuned = (a: ApiInput, patch: Record<string, Partial<FormField>>): FormInpu
   return { ...f, fields: f.fields.map((x) => (patch[x.name] ? { ...x, ...patch[x.name], rules: { ...x.rules, ...(patch[x.name].rules ?? {}) } } : x)) };
 };
 
-const from = (a: ApiInput, stack: ApiInput[], form?: FormInput): ComponentInput => ({ ...defaultComponentInput(), ...componentFromApi(a, stack, form) });
+const from = (a: ApiInput, stack: ApiInput[], form?: FormInput): ComponentInput => ({ ...defaultComponentInput(), ...componentFromApi(a, stack, form), ...rowPlan(analyzeScreen(a, stack), false) });
 
 /* ───────── 실무에서 자주 쓰는 목록 — 탭 · 정렬 · 더 보기 ───────── */
 

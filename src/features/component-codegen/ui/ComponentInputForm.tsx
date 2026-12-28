@@ -5,7 +5,7 @@ import { loadRaw, onSaved, remove } from '@/shared/lib/io';
 import { readDraft, stashDraft } from '@/shared/lib/drafts';
 import { stripOrigin } from '@/shared/lib/url';
 import { ApiSelect, cn, Field, Input, MethodPill, Notice, RowActions, Section, SelectBox, Toggle, ToolButton } from '@/shared/ui';
-import { componentFromApi, formFor, hasSearchFields, screenName } from '../model/defaults';
+import { componentFromApi, formFor, hasSearchFields, rowPlan, screenName } from '../model/defaults';
 import { FormSource } from './FormSource';
 import type { ComponentInput, ComponentSettings } from '../model/types';
 
@@ -135,7 +135,14 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
     return () => offs.forEach((off) => off());
   }, []);
 
-  const shown = v.columns.filter((c) => c.show).length;
+  /** 설계표에 놓을 열 — 켜진 객체 안에서 이미 그려지는 조각(delivery.status)은 뺀다 */
+  const listed = v.fullRows ? v.columns.filter((c) => c.show || !v.columns.some((p) => p.show && c.key.startsWith(`${p.key}.`))) : v.columns;
+  const shown = listed.filter((c) => c.show).length;
+  /** 모두 보이기 ↔ 줄인 열 — 켜짐 · 순서만 바꾸고 고친 라벨 · 역할 · 선택지는 지킨다 */
+  const setFull = (full: boolean) => {
+    const plan = rowPlan(analysis!, full);
+    onChange({ ...v, ...plan, columns: plan.columns.map((p) => ({ ...(v.columns.find((c) => c.key === p.key) ?? p), show: p.show })) });
+  };
   const kind = analysis?.kind ?? 'none';
   /** 요약 카드로 보일 항목이 있는지 (역할은 ③ 에서 고친 값으로) */
   const statShown = v.columns.some((c) => c.show && analysis?.fields.some((f) => f.key === c.key && isStat(c.role, f)));
@@ -226,10 +233,10 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
         step={3}
         tone="violet"
         title="화면 설계표"
-        sub={v.columns.length ? `${shown} / ${v.columns.length}개 보임` : undefined}
+        sub={v.columns.length ? `${shown} / ${listed.length}개 보임` : undefined}
         aside={
           v.api && kind !== 'none' && kind !== 'form' && kind !== 'file' ? (
-            <ToolButton mode="tertiary" onClick={() => set('columns', analyzeScreen(v.api!, stack).columns)}>
+            <ToolButton mode="tertiary" onClick={() => onChange({ ...v, ...rowPlan(analyzeScreen(v.api!, stack), !!v.fullRows) })}>
               분석대로 되돌리기
             </ToolButton>
           ) : undefined
@@ -243,13 +250,20 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
           <Notice items={['① 에서 API 를 가져오면 응답 필드가 열로 채워집니다.']} />
         ) : (
           <div className="flex flex-col gap-2">
-            {v.columns.map((c, i) => (
+            {analysis?.fullColumns && (
+              <label className="flex flex-wrap items-center gap-2 text-sm">
+                <Toggle size="sm" checked={!!v.fullRows} onChange={(e) => setFull(e.target.checked)} aria-label="2단계 결과 화면처럼 모두 보이기" />
+                2단계 결과 화면처럼 모두 보이기
+                <span className="text-2xs text-gray-500">객체 · 하위 목록은 안쪽 값까지 카드로 그립니다. 끄면 표에 맞는 열만 남깁니다.</span>
+              </label>
+            )}
+            {listed.map((c, i) => (
               <div key={c.key} className={cn('flex flex-col gap-2 rounded-lg border border-grayBlue-100 p-2.5', c.show ? 'bg-grayBlue-50/40' : 'opacity-60')}>
                 {/* 모바일: [켜기 · 필드 · ↑↓] / [라벨 · 역할] 두 줄, md 이상: 한 줄 */}
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-[auto_minmax(7rem,0.9fr)_1fr_9rem_auto]">
                   <Toggle size="sm" checked={c.show} onChange={(e) => setCol(c.key, { show: e.target.checked })} aria-label={`${c.key} 보이기`} />
                   <span className="break-all font-mono text-xs text-gray-700">{c.key}</span>
-                  <RowActions first={i === 0} last={i === v.columns.length - 1} onMove={(d) => move(c.key, d)} name={c.key} addClass="md:order-last" />
+                  <RowActions first={i === 0} last={i === listed.length - 1} onMove={(d) => move(c.key, d)} name={c.key} addClass="md:order-last" />
                   <div className="col-span-3 grid grid-cols-2 gap-2 md:col-span-1 md:contents">
                     <Input value={c.label} onChange={(e) => setCol(c.key, { label: e.target.value })} placeholder={c.key} aria-label={`${c.key} 라벨`} />
                     <SelectBox name={`role-${c.key}`} value={c.role} options={ROLE_OPTIONS} onChange={(r) => setCol(c.key, { role: r })} />

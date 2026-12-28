@@ -7,6 +7,8 @@
 import {
   analyzeScreen,
   bulkActions,
+  cardsOnly,
+  isNested,
   isPagingParam,
   isStat,
   argsFor,
@@ -52,7 +54,7 @@ import type { ComponentInput, ComponentSettings, ControlPlan } from '../model/ty
 import type { KitKind, ShapeKind } from '../model/constants';
 import { formScreen } from './formScreen';
 import { type Bulk, bulkBar, bulkImport, makeBulk } from './bulkBar';
-import { accessExpr, newUses, optionKey, plainExpr, quote, richExpr, ruleNames, typePath, type Uses, viewField, type ViewField } from './cells';
+import { accessExpr, blockExpr, newUses, optionKey, plainExpr, quote, richExpr, ruleNames, typePath, type Uses, viewField, type ViewField } from './cells';
 
 const file = (path: string, code: string[]): OutputFile => ({ label: path.split('/').pop()!, path, code: code.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n' });
 
@@ -78,6 +80,8 @@ interface Ctx {
   level: Level;
   kitKind: KitKind;
   shape: ShapeKind;
+  /** 객체 · 하위 목록을 안쪽 값까지 그리는 목록 (늘 카드) */
+  full: boolean;
   spec: Spec;
   a: ScreenAnalysis;
   rule: StructureRule;
@@ -118,6 +122,7 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
   const d = spec.domain;
   const warnings: string[] = [];
   const cols: Col[] = [];
+  const full = cardsOnly(input, a);
   for (const c of input.columns) {
     if (!c.show) continue;
     const acc = a.fields.find((x) => x.key === c.key);
@@ -125,7 +130,9 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
       warnings.push(`설계표의 ${c.key} 가 지금 응답 구조에 없어 뺐습니다 — ① 에서 다시 가져오면 설계표가 맞춰집니다.`);
       continue;
     }
-    cols.push({ key: c.key, label: c.label.trim() || c.key, role: c.role, plan: c, acc });
+    // 안쪽 값(nestedBlock)이 Y / N 이라 한 카드 안에서 표기가 섞이지 않게 바깥 참 · 거짓도 같은 표기로
+    const plan = full && c.role === 'flag' ? { ...c, role: 'text' as const } : c;
+    cols.push({ key: c.key, label: c.label.trim() || c.key, role: plan.role, plan, acc });
   }
   const flat = rule.id === 'flat';
   const hookFile = pathOf(rule, 'queries', { d })!;
@@ -158,7 +165,8 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
     settings,
     level,
     kitKind: variants.kit === 'tailwind' ? 'tailwind' : 'sharedui',
-    shape: variants.shape === 'cards' ? 'cards' : 'table',
+    shape: variants.shape === 'cards' || full ? 'cards' : 'table',
+    full,
     spec,
     a,
     rule,
@@ -256,10 +264,16 @@ const usageOf = (c: Ctx, props: { name: string }[]) => `<${c.n.comp}${props.map(
 /** 값 식 (화면) — L1~2 그대로, L3 역할별 */
 function cellLines(c: Ctx, col: Col, base: string, k: Kit, u: Uses): string[] {
   const v = accessExpr(base, col.acc);
+  if (isWide(c, col)) return blockExpr(v, col.acc);
   if (c.level <= 2) return [plainExpr(v, col.acc)];
   return richExpr(v, col.acc, col.plan, k, u, c.a.kind === 'detail');
 }
 
+/** 안쪽 값까지 그리는 칸 — 이름 아래에 카드 폭 전부를 쓴다 */
+const isWide = (c: Ctx, col: Col) => c.full && isNested(col.acc);
+
+/** 괄호로만 감싼 요소는 { } 없이 그대로 */
+const bare = (lines: string[]) => (lines[0] === '(' ? lines.slice(1, -1).map((l) => l.slice(2)) : jsxChild(lines));
 /** 식 줄 → JSX 자식 */
 const jsxChild = (lines: string[]) => (lines.length === 1 ? [`{${lines[0]}}`] : ['{', ...ind(lines, 2), '}']);
 /** 식 줄 → 화살표 함수 본문 */
@@ -691,7 +705,7 @@ function listL1(c: Ctx): OutputFile[] {
           `    <li key={${key}} className="${CARD}${sel ? ` ${TABLE.click}` : ''}"${click}>`,
           ...ind(checkCard(c, k), 6),
           `      <dl className="${DL}">`,
-          ...c.cols.flatMap((col) => [`        <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `        <dd className="min-w-0 break-words text-gray-900">{${cellLines(c, col, 'row', k, u)[0]}}</dd>`]),
+          ...c.cols.flatMap((col) => isWide(c, col) ? [`        <dt className="col-span-2 text-gray-500">${jsxText(col.label)}</dt>`, '        <dd className="col-span-2 min-w-0 break-words text-gray-900">', ...ind(bare(cellLines(c, col, 'row', k, u)), 10), '        </dd>'] : [`        <dt className="text-gray-500">${jsxText(col.label)}</dt>`, `        <dd className="min-w-0 break-words text-gray-900">{${cellLines(c, col, 'row', k, u)[0]}}</dd>`]),
           '      </dl>',
           '    </li>',
           '  ))}',
@@ -769,13 +783,13 @@ function listL2(c: Ctx): OutputFile[] {
   const pr = propsOf(c, call, extra);
 
   // 열 정의 — 화면 값 식은 레벨별 (L4 는 뷰모델 값에서)
-  const vfields: ViewField[] = L4 ? c.cols.map((col) => viewField(col.acc, col.plan, Row, u, false)) : [];
+  const vfields: ViewField[] = L4 ? c.cols.map((col) => viewField(col.acc, isWide(c, col) ? { ...col.plan, role: 'object' } : col.plan, Row, u, isWide(c, col))) : [];
   const colDefs = c.cols.flatMap((col, i) => {
     const lines = L4 ? vfields[i].render(`view.${vfields[i].name}`, k, u, false) : cellLines(c, col, 'row', k, u);
     const sortable = colSort && col.acc.shape.kind === 'prim' && col.acc.shape.t !== 'boolean' && ['title', 'text', 'money', 'number', 'date', 'id', 'status'].includes(col.role);
     const render = arrow(arg, lines);
     const doc = c.level >= 3 ? [`  // ${col.key} — ${roleDoc(col)}`] : [];
-    const head = `  { key: ${quote(col.key)}, label: ${quote(col.label)}${colMeta(col)}${sortable ? `, sortValue: (row) => ${accessExpr('row', col.acc)}` : ''}, render: `;
+    const head = `  { key: ${quote(col.key)}, label: ${quote(col.label)}${colMeta(col)}${isWide(c, col) ? ', wide: true' : ''}${sortable ? `, sortValue: (row) => ${accessExpr('row', col.acc)}` : ''}, render: `;
     return render.length === 1 ? [...doc, `${head}${render[0]} },`] : [...doc, `${head}${render[0]}`, ...ind(render.slice(1), 2), '  },'];
   });
 
@@ -840,8 +854,9 @@ function listL2(c: Ctx): OutputFile[] {
           `  <dl className="${DL}">`,
           '    {columns.map((c) => (',
           '      <Fragment key={c.key}>',
-          '        <dt className="text-gray-500">{c.label}</dt>',
-          `        <dd className="min-w-0 break-words text-gray-900">{c.render(${arg})}</dd>`,
+          ...(c.full
+            ? ["        <dt className={`text-gray-500 ${c.wide ? 'col-span-2' : ''}`}>{c.label}</dt>", `        <dd className={\`min-w-0 break-words text-gray-900 \${c.wide ? 'col-span-2' : ''}\`}>{c.render(${arg})}</dd>`]
+            : ['        <dt className="text-gray-500">{c.label}</dt>', `        <dd className="min-w-0 break-words text-gray-900">{c.render(${arg})}</dd>`]),
           '      </Fragment>',
           '    ))}',
           '  </dl>',
@@ -932,6 +947,7 @@ function listL2(c: Ctx): OutputFile[] {
     '  label: string;',
     "  align?: 'right';",
     '  strong?: boolean;',
+    ...(c.full ? ['  /** 객체 · 하위 목록 — 이름 아래에 카드 폭 전부로 */', '  wide?: boolean;'] : []),
     ...(colSort ? [`  /** 정렬에 쓸 값 (없으면 정렬하지 않는 열) */`, `  sortValue?: (row: ${Row}) => string | number | null | undefined;`] : []),
     `  render: (${arg}: ${argType}) => ReactNode;`,
     '}',
@@ -965,7 +981,8 @@ function listL2(c: Ctx): OutputFile[] {
 function roleDoc(col: Col): string {
   const desc = col.acc.desc?.replace(/\s+/g, ' ').trim();
   const role: Record<string, string> = { money: '금액 (천 단위 쉼표)', number: '숫자 (천 단위 쉼표)', date: '날짜', status: col.plan.options.length ? `상태 배지 (선택지 ${col.plan.options.length}개)` : '상태 배지 (값 그대로)', image: '이미지', link: '링크', email: '메일', phone: '전화', flag: '예 / 아니오', title: '제목', id: '식별자', longText: '긴 글', text: '글자', object: '묶음', list: '하위 목록' };
-  return `${role[col.role] ?? col.role}${desc ? ` · ${desc}` : ''}`;
+  const yn = col.role === 'text' && col.acc.shape.kind === 'prim' && col.acc.shape.t === 'boolean';
+  return `${yn ? 'Y / N' : (role[col.role] ?? col.role)}${desc ? ` · ${desc}` : ''}`;
 }
 
 /* ───────────────────────── 상세 ───────────────────────── */

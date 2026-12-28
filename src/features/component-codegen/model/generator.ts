@@ -6,7 +6,7 @@ import { validateComponent } from '../lib/validate';
 import { ComponentInputForm } from '../ui/ComponentInputForm';
 import { ComponentSettingsForm } from '../ui/ComponentSettingsForm';
 import { COMPONENT_LEVELS, COMPONENT_VARIANTS } from './constants';
-import { defaultComponentInput, defaultComponentSettings } from './defaults';
+import { cardsOnly, defaultComponentInput, defaultComponentSettings } from './defaults';
 import { COMPONENT_SAMPLES } from './samples';
 import type { ComponentInput, ComponentSettings } from './types';
 
@@ -33,7 +33,8 @@ export const componentGenerator: Generator<ComponentInput, ComponentSettings> = 
   variantsFor: (input) => {
     const kind = input.api ? analyzeScreen(input.api).kind : null;
     const where = kind === 'form' ? '입력 화면' : kind === 'file' ? '이미지 · 파일 화면' : null;
-    return where ? COMPONENT_VARIANTS.map((g) => (g.key === 'shape' ? { ...g, unusedNote: `${where}에는 쓰이지 않습니다 (목록 · 상세 화면의 표 · 카드)` } : g)) : COMPONENT_VARIANTS;
+    const note = where ? `${where}에는 쓰이지 않습니다 (목록 · 상세 화면의 표 · 카드)` : cardsOnly(input) ? '객체 · 하위 목록의 안쪽 값까지 보이는 목록은 카드로 그립니다 — 표로 보려면 ③ 의 "2단계 결과 화면처럼 모두 보이기" 를 끄세요' : null;
+    return note ? COMPONENT_VARIANTS.map((g) => (g.key === 'shape' ? { ...g, unusedNote: note } : g)) : COMPONENT_VARIANTS;
   },
   FilesAside: StructurePickerCompact,
   emptyGuide: [

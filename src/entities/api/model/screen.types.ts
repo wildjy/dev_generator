@@ -18,6 +18,8 @@ export interface ComponentInput {
   description: string;
   /** 화면 설계표 — 분석 결과에서 시작해 사용자가 고친 열 (보임 · 라벨 · 역할 · 순서 · 선택지 라벨 / 색) */
   columns: ColumnPlan[];
+  /** 목록에 행의 값을 빠짐없이 — 2단계 결과 화면과 같은 모양. 객체 · 하위 목록이 켜져 있으면 카드로 그린다 (예전 저장값은 비어 있음 = 고른 열만) */
+  fullRows?: boolean;
   /** 가져올 때 함께 쌓여 있던 상세 API — 목록 행을 누르면 그 값을 넘긴다 (onSelect) */
   detail: ScreenAnalysis['detail'] | null;
   /** 행을 누르면 상세로 (detail 이 있을 때만) */

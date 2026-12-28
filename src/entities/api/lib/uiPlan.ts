@@ -13,7 +13,7 @@ import { buildSpec } from '../model/spec';
 import { parseExample } from './inferType';
 import { isEnglish, koLabel } from './koLabel';
 import { camelCase, singular } from './naming';
-import { idOf, listOf, numField, pageMetaOf, primOf, SIZE_KEYS, TOTAL_PAGES, totalOf, unwrap, wrapperKeyOf } from './respView';
+import { idOf, isSimple, listOf, numField, pageMetaOf, primOf, SIZE_KEYS, TOTAL_PAGES, totalOf, unwrap, wrapperKeyOf } from './respView';
 
 /** 필드 역할 — 화면에서 어떻게 보일지 */
 export type FieldRole = 'id' | 'title' | 'status' | 'flag' | 'money' | 'number' | 'date' | 'image' | 'link' | 'email' | 'phone' | 'longText' | 'text' | 'object' | 'list';
@@ -139,6 +139,8 @@ export interface ScreenAnalysis {
   fields: FieldAccess[];
   /** 기본 설계표 */
   columns: ColumnPlan[];
+  /** 목록에서 행의 값을 빠짐없이 — 2단계 결과 화면(objectBlock)과 같은 값 · 순서 (columns 는 표에 맞춰 줄인 것) */
+  fullColumns?: ColumnPlan[];
   /** 기본 목록 모양 */
   shape: 'table' | 'cards';
   /** 함께 쌓인 상세 API — 행을 누르면 그 화면으로 (id 를 넘김) */
@@ -309,6 +311,15 @@ function defaultColumns(kind: 'list' | 'detail', fields: FieldAccess[]): ColumnP
   let shown = 0;
   for (const c of sorted) if (c.show && ++shown > MAX_COLUMNS) c.show = false;
   return sorted;
+}
+
+/** 안쪽 값까지 그려야 하는 열 — 객체 · 키가 자유로운 객체 · 객체 배열 */
+export const isNested = (f: FieldAccess) => f.shape.kind === 'object' || f.shape.kind === 'record' || (f.shape.kind === 'array' && unwrap(f.shape.item).shape.kind === 'object');
+
+/** 행의 값을 빠짐없이 — 단순 값(응답 순서) → 객체 · 하위 목록. 펼친 조각은 묶음 안에 이미 나오므로 끈 채로 뒤에 */
+function fullColumns(columns: ColumnPlan[], fields: FieldAccess[]): ColumnPlan[] {
+  const at = (f: FieldAccess) => (f.path.length > 1 ? 2 : isSimple(f.shape) ? 0 : 1);
+  return [...fields].sort((a, b) => at(a) - at(b)).map((f) => ({ ...columns.find((c) => c.key === f.key)!, show: f.path.length === 1 }));
 }
 
 /* ───────────────────────── 화면 ───────────────────────── */
@@ -489,6 +500,7 @@ export function analyzeScreen(api: ApiInput, stack: ApiInput[] = []): ScreenAnal
       idOptional: id?.optional || undefined,
       fields,
       columns,
+      fullColumns: fullColumns(columns, fields),
       shape: shown <= MAX_COLUMNS ? 'table' : 'cards',
       detail,
       search: searchHints(api.params, skip),

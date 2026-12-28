@@ -4,7 +4,7 @@ import type { ApiInput } from '../../model/types';
 import { formBaseName, formFromApi, linkedSource, mergeFormApi, refreshFormLabels } from '../form';
 import { apiItemKey } from '../item';
 import { pascalCase, singular } from '../naming';
-import { analyzeScreen, type ControlHint, isPagingParam, refreshColumnLabels, sortDirOf } from '../uiPlan';
+import { analyzeScreen, type ControlHint, isNested, isPagingParam, refreshColumnLabels, type ScreenAnalysis, sortDirOf } from '../uiPlan';
 import type { ComponentInput, ComponentSettings, ControlPlan } from '../../model/screen.types';
 
 export const defaultComponentInput = (): ComponentInput => ({
@@ -82,6 +82,17 @@ export function hasSearchFields(api: ApiInput, form: FormInput | null, picked: (
   return form.fields.some((f) => f.name.trim() && !own.has(f.name.trim()) && !isPagingParam(f.name.trim()));
 }
 
+/** 목록 설계표 — full: 2단계 결과 화면처럼 전부, 아니면 표에 맞춰 줄인 열 */
+export const rowPlan = (a: ScreenAnalysis, full: boolean): Pick<ComponentInput, 'columns' | 'fullRows'> => {
+  const fullRows = full && !!a.fullColumns;
+  return { columns: fullRows ? a.fullColumns! : a.columns, fullRows };
+};
+
+/** 표 탭을 골라도 카드로 그리는 목록 — 객체 · 하위 목록의 안쪽 값은 표 한 칸에 들어가지 않는다 */
+export function cardsOnly(v: ComponentInput, a: ScreenAnalysis | null = v.api && analyzeScreen(v.api)): boolean {
+  return !!v.fullRows && a?.kind === 'list' && v.columns.some((c) => c.show && a.fields.some((f) => f.key === c.key && isNested(f)));
+}
+
 /** API → 입력 (분석 결과로 이름 · 설계표 · 이어지는 상세 · 입력칸을 채운다). stack = 함께 쌓인 API, saved = 2단계에 저장된 입력 */
 export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormInput | null): Omit<ComponentInput, 'pageSize' | 'linkDetail' | 'flavor' | 'store'> {
   const a = analyzeScreen(api, stack);
@@ -93,7 +104,7 @@ export function componentFromApi(api: ApiInput, stack: ApiInput[], saved?: FormI
     api,
     name: a.kind === 'none' ? screenName(api, 'list') : a.stats?.recommended ? summaryName(api) : screenName(api, a.kind),
     description: api.description,
-    columns: a.columns,
+    ...rowPlan(a, true),
     detail: a.detail ?? null,
     form,
     source: a.kind === 'form' ? linkedSource(api, stack) : null,

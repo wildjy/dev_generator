@@ -23,7 +23,7 @@ await build({
       "export { generateComponent } from './features/component-codegen/lib/generate';",
       "export { validateComponent } from './features/component-codegen/lib/validate';",
       "export { COMPONENT_SAMPLES, COMPONENT_SAMPLE_APIS } from './features/component-codegen/model/samples';",
-      "export { componentFromApi, hasSearchFields, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
+      "export { cardsOnly, componentFromApi, rowPlan, hasSearchFields, defaultComponentInput, defaultComponentSettings } from './features/component-codegen/model/defaults';",
       "export { analyzeScreen, bulkActions, linkedSource, validateForm, defaultFormSettings, FLAVORS, STORES } from './entities/api';",
       "export { generateForm } from './features/form-codegen/lib/generate';",
       "export { FORM_SAMPLES } from './features/form-codegen/model/samples';",
@@ -197,6 +197,10 @@ const inputs = COMPONENT_SAMPLES.map((s) => ({ name: s.name, input: s.input(), s
     inputs.push({ name: `Swagger │ 이미지 · 파일 ${api.fnName}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]) }, stack: [api] });
   }
 }
+const NESTED = (() => {
+  const delivery = { firstStatus: '준비', finalStatus: null, isDelayed: false, codes: ['A', 'B'], place: { city: '서울', floor: 3 } };
+  return { totalCount: 45, pageSize: 20, page: 1, items: [{ rank: 1, isMine: true, score: null, delivery, products: [{ sequence: 1, productName: '키보드', delivery }], extra: {}, tags: ['x'], logs: [] }] };
+})();
 /** 요청에 크기 파라미터가 없는 목록의 응답 모양 → 기대하는 전체 페이지 수 식 (pages 없음 = 페이지 번호를 만들 수 없음) */
 const SIZELESS = (() => {
   const rows = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }];
@@ -238,6 +242,9 @@ const SIZELESS = (() => {
   mk('moreOnlyPage', `/f${q('page')}`, [P('page', { type: 'number' })], { more: true, autoMore: true }, { infinite: 'page', infiniteParam: 'page' });
   // 요청에 크기가 없는 목록 — 응답의 크기 · 묶음 안의 페이지 정보 · 업무 이름의 전체 개수 · 직접 적은 개수 (예시: 행 2개)
   for (const x of SIZELESS) mk(x.name, `/s/${x.name}${q('state', 'page')}`, [P('state'), P('page', { type: x.pageType ?? 'number' })], x.plan ?? {}, { responseExample: JSON.stringify(x.body), ...x.api });
+  // 행 안에 객체 · 하위 목록이 있는 목록 — 2단계 결과 화면처럼 안쪽 값까지 (값이 늘 null · 빈 객체 · 빈 목록 · 섞인 null 포함)
+  mk('nestedRows', `/n${q('page')}`, [P('page', { type: 'number' })], {}, { responseExample: JSON.stringify(NESTED) });
+  mk('nestedOptional', `/n2${q('page')}`, [P('page', { type: 'number' })], {}, { responseExample: JSON.stringify({ ...NESTED, items: [{ rank: 1, delivery: null, products: null }, NESTED.items[0]] }) });
   // 페이지 번호를 끈 목록 — 첫 페이지 값(숫자 · 글자 · 필수)만 보낸다
   mk('noPagesNumber', `/i${q('state', 'page', 'size')}`, [P('state'), ...paging], { tabs: { param: 'state', options: opts('A', 'B') }, noPages: true });
   mk('noPagesText', `/j${q('keyword', 'page', 'size')}`, [P('keyword'), P('page', { required: true }), P('size', { type: 'number', required: true })], { noPages: true });
@@ -386,6 +393,22 @@ for (const it of inputs) {
     expect(`크기 없는 요청 ${x.name}`, r.kind === 'list' && r.paging === (x.none ? 'none' : 'pages') && !!r.manualSize === !!x.manual, `${r.paging} / ${r.totalKey} / ${r.respSizeKey} / ${r.manualSize}`);
     if (!x.none) expect(`크기 없는 요청 ${x.name}: 무한 스크롤을 켜면`, componentFromApi({ ...api, infinite: 'page', infiniteParam: 'page' }, [api]).more === !!x.manual, '더 보기 기본값');
   }
+  // 모두 보이기 — 행 바로 아래 값이 전부 켜지고, 단순 값 → 객체 · 하위 목록 순서
+  const nest = inputs.find((i) => i.name.endsWith('│ nestedRows')).input;
+  expect('모두 보이기: 켜진 열 · 순서', nest.fullRows && nest.columns.filter((c) => c.show).map((c) => c.key).join() === 'rank,isMine,score,tags,logs,delivery,products,extra', nest.columns.map((c) => `${c.show ? '' : '-'}${c.key}`).join());
+  expect('모두 보이기: 카드로만', m.cardsOnly(nest) && !m.cardsOnly({ ...nest, fullRows: undefined }) && !m.cardsOnly({ ...nest, columns: nest.columns.map((c) => ({ ...c, show: c.key === 'rank' })) }), '표 · 카드 판단');
+  expect('예시는 줄인 열', COMPONENT_SAMPLES.every((s) => !s.input().fullRows), '예시가 모두 보이기');
+  expect('단순한 목록은 표 그대로 · 숫자 id 도 보임', (() => { const v = inputs.find((i) => i.name.endsWith('│ sizeInResponse')).input; return v.fullRows && !m.cardsOnly(v) && v.columns.every((c) => c.show); })(), 'sizeInResponse');
+  for (const level of [1, 2, 3, 4, 5]) {
+    const code = (v, shape) => generateComponent(v, settings, level, { kit: 'tailwind', shape }, 'fsd').files.map((f) => f.code).join('\n');
+    const full = code(nest, 'table');
+    expect(`모두 보이기 L${level}: 표 탭도 같은 카드`, full === code(nest, 'cards') && !full.includes('<table'), '표가 있음');
+    expect(`모두 보이기 L${level}: 참 · 거짓 표기가 하나`, !full.includes("'아니오'"), '예 / 아니오가 섞임');
+    const missing = ['firstStatus', 'finalStatus', 'isDelayed', 'codes', 'city', 'floor', 'sequence', 'productName'].filter((k) => !full.includes(`>${k}</dt>`));
+    expect(`모두 보이기 L${level}: 안쪽 값이 모두 있음`, !missing.length, missing.join());
+    const old = { ...nest, ...m.rowPlan(analyzeScreen(nest.api), false) };
+    expect(`줄인 열 L${level}: 표 그대로`, code(old, 'table').includes('<table') && !code(old, 'table').includes('wide'), '표가 없음');
+  }
   // required 를 안 적은 문서 — 묶음 · 개수 · 크기가 모두 선택
   const optDoc = readOpenApi({ openapi: '3.0.1', info: { title: 'o', version: '1' }, paths: { '/o': { get: { operationId: 'getO', parameters: [{ name: 'page', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' } } } }, pageInfo: { type: 'object', properties: { totalCount: { type: 'integer' }, pageSize: { type: 'integer' } } } } } } } } } } } } });
   const opt = analyzeScreen(toApiInput(optDoc, optDoc.ops[0]).input);
@@ -462,7 +485,9 @@ for (const rule of STRUCTURES) {
       const combos = !needsForm ? base : base.flatMap((v, i) => (rule.id === 'fsd' ? FLAVORS : [FLAVORS[level % 2]]).map((fl, j) => ({ ...v, flavor: fl.value, store: STORES[(level + i * 2 + j) % STORES.length].value })));
       for (const v of combos) {
         const dir = join(out, 'cases', `k${String(n++).padStart(4, '0')}`);
-        const input = needsForm ? { ...it.input, flavor: v.flavor, store: v.store } : it.input;
+        // 안쪽 값까지 보이는 목록은 표 · 카드가 같은 코드 — 표 자리에서는 줄인 열을 본다
+        const base0 = v.shape === 'table' && m.cardsOnly(it.input) ? { ...it.input, ...m.rowPlan(analyzeScreen(it.input.api), false) } : it.input;
+        const input = needsForm ? { ...base0, flavor: v.flavor, store: v.store } : base0;
         const res = generateComponent(input, settings, level, v, rule.id);
         const form = needsForm ? generateForm(input.form, defaultFormSettings(), level, { flavor: v.flavor, store: v.store }, rule.id) : { files: [] };
         const name = `${rule.id} │ ${it.name} / L${level} / ${v.kit}${one ? '' : ` / ${v.shape}`}${needsForm ? ` / ${v.flavor}${level > 1 ? ` · ${v.store}` : ''}` : ''}`;
