@@ -14,7 +14,7 @@ import { FileTree } from './FileTree';
 /** 생성 결과 패널 — 레벨 탭 · 파일 탭 · 코드 · 복사 / 내려받기 · 쌓인 목록 */
 const API_GUIDE = ['① API 주소를 붙여넣고 "URL 분석"', '② 메서드 · 용도(조회/변경) 선택', '③ 파라미터 확인, queryKey 방식 선택', '④ 응답 Example Value 붙여넣기', '⑤ 출력 후 L1~L5 를 바꿔 보며 복사'];
 
-export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack, focusResult, filesAside, preview }: OutputPanelProps) {
+export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack, focusResult, pickResult, filesAside, preview }: OutputPanelProps) {
   const [view, setView] = useState<'code' | 'preview'>('code');
   const showPreview = !!preview && view === 'preview';
   /** 고른 파일 경로 (null = 전체 합본) */
@@ -24,15 +24,18 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
   const [toast, setToast] = useState('');
   const [toastOn, setToastOn] = useState(false);
 
-  const focusKey = stack?.focusKey ?? null;
+  /** 골라서 합치기 — 켜져 있으면 하나만 보기(focus)보다 앞선다 */
+  const picking = !!stack?.pick.on;
+  const focusKey = picking ? null : (stack?.focusKey ?? null);
   const focusLabel = focusKey ? stack?.items.find((it) => it.key === focusKey)?.label : undefined;
   const single = !!focusKey && apiView === 'single' && !!focusResult;
   const files = useMemo(() => {
+    if (picking) return pickResult?.files ?? [];
     const all = result?.files ?? [];
     if (!focusKey) return all;
     if (single) return focusResult!.files;
     return all.filter((f) => !f.items || f.items.includes(focusKey));
-  }, [result, focusKey, single, focusResult]);
+  }, [result, focusKey, single, focusResult, picking, pickResult]);
   /** 두 보기 비교용 숫자 — 이 API 만 생성한 파일 / 이 API 가 들어 있는 합친 파일과 그 안의 다른 API 수 */
   const compare = useMemo(() => {
     if (!focusKey) return null;
@@ -40,7 +43,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
     const others = new Set(merged.flatMap((f) => f.items ?? []).filter((k) => k !== focusKey));
     return { singleFiles: focusResult?.files.length ?? 0, mergedFiles: merged.length, others: others.size };
   }, [result, focusKey, focusResult]);
-  const warnings = single ? focusResult!.warnings : (result?.warnings ?? []);
+  const warnings = picking ? (pickResult?.warnings ?? []) : single ? focusResult!.warnings : (result?.warnings ?? []);
   const itemLabels = useMemo(() => (stack && !single ? Object.fromEntries(stack.items.map((it) => [it.key, it.label])) : undefined), [stack, single]);
   const current = picked ? files.find((f) => f.path === picked) : undefined;
   const combined = files.map((f) => `// ════════ ${f.path} ════════\n${f.code}`).join('\n');
@@ -52,7 +55,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
     setToastOn(true);
   };
   const copy = async () =>
-    notify((await copyText(code)) ? `${current ? current.label : '전체 합본'} 을(를) 클립보드에 복사했습니다.` : '복사 실패 — 코드를 직접 선택해서 복사하세요.');
+    notify((await copyText(code)) ? `${current ? current.label : picking ? `고른 API ${stack!.pick.keys.length}개 합본` : '전체 합본'} 을(를) 클립보드에 복사했습니다.` : '복사 실패 — 코드를 직접 선택해서 복사하세요.');
   const save = () => {
     if (current) downloadText(current.path.split('/').pop()!, current.code);
     else files.forEach((f) => downloadText(f.path.replace(/\//g, '__'), f.code));
@@ -134,6 +137,8 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
 
           {showPreview ? (
             preview
+          ) : picking && !pickResult ? (
+            <Notice>위 목록에서 합칠 API 를 고르세요 — 고른 API 만 들어간 파일이 바로 만들어집니다.</Notice>
           ) : (
           <>
           {/* API 를 골랐을 때 — 이 API 코드만 / 합친 파일 */}
@@ -199,7 +204,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
                   </button>
                 </>
               ) : (
-                <>파일 {files.length}개 합본</>
+                <>{picking && `고른 API ${stack!.pick.keys.length}개 · `}파일 {files.length}개 합본</>
               )}
             </span>
             <span className="flex items-center gap-1">

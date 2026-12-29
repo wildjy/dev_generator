@@ -27,6 +27,6 @@ export function stackNeeds(inputs: ApiInput[]): StackNeed[] {
     ...n,
     why: n.required
       ? `${n.by.join(' · ')} 의 캐시 직접 갱신 대상 — 쌓아야 그 코드가 만들어집니다 (L4 이상)`
-      : `${n.by.join(' · ')} 의 무효화 대상 — 쌓으면 이 API 의 queryKey 에 정확히 맞춥니다 (지금은 함수명으로 짐작)`,
+      : `${n.by.join(' · ')} 의 무효화 대상 — 쌓으면 이 API 의 queryKey 에 정확히 맞춥니다 (지금은 정확한 키를 알 수 없음)`,
   }));
 }

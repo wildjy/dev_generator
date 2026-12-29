@@ -12,7 +12,7 @@ import { SamplePicker } from './SamplePicker';
  * 어떤 생성기(Generator 플러그인)든 같은 화면으로 돌린다.
  */
 export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
-  const { stepApiKey, outputDone, loadSeq, outputSeq, focusResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
+  const { stepApiKey, outputDone, loadSeq, outputSeq, focusResult, pickResult, generatedInput, stackCount, resetAll, input, setInput, settings, setSettings, level, setLevel, variants, setVariant, setSnapshot, errors, setErrors, presets, setPresets, dialog, setDialog, presetName, setPresetName, toast, toastOn, setToastOn, canStack, notify, result, currentIndex, stale, generate, stackProps, openSavePreset, savePreset, loadPreset, exportAll, importAll, Form, SettingsForm } = useGeneratorWorkspace(gen);
   const menuId = MENU_ITEMS.find((m) => m.generatorId === gen.id)?.id ?? gen.id;
   const stacked = useMediaQuery(STACKED_QUERY);
   const prevStep = <PrevStepLink current={menuId} apiKey={stepApiKey} />;
@@ -70,7 +70,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
           </div>
         }
         right={
-          <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} variantGroups={(generatedInput && gen.variantsFor?.(generatedInput)) || gen.variants} variants={variants} onVariant={setVariant} emptyGuide={gen.emptyGuide} stale={stale} onGenerate={generate} stack={stackProps} focusResult={focusResult}
+          <OutputPanel result={result} level={level} onLevel={setLevel} levels={gen.levels} variantGroups={(generatedInput && gen.variantsFor?.(generatedInput)) || gen.variants} variants={variants} onVariant={setVariant} emptyGuide={gen.emptyGuide} stale={stale} onGenerate={generate} stack={stackProps} focusResult={focusResult} pickResult={pickResult}
             filesAside={gen.FilesAside ? <gen.FilesAside settings={settings} onSettingsChange={setSettings} /> : undefined}
             preview={gen.Preview && result && generatedInput ? <gen.Preview input={generatedInput} settings={settings} level={level} variants={variants} result={result} /> : undefined}
           />
