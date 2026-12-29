@@ -48,7 +48,9 @@ import {
   type ParamRow,
   pascalCase,
   positionalArgs,
+  pageTotalExpr,
   prop,
+  totalCountExpr,
   listRowsExpr,
   listRowType,
   type ScreenAnalysis,
@@ -253,18 +255,8 @@ const goPage = (c: Ctx) => (to: string) => `setPage(${PAGE_START(c) === 1 ? to :
 const rowsExpr = (c: Ctx, data: string): string => (c.more ? `${data}.pages.flatMap((p) => ${pageRows(c, 'p')})` : pageRows(c, data));
 const pageRows = (c: Ctx, data: string) => listRowsExpr(c.a, data);
 const rowsType = (c: Ctx, data: string) => listRowType(c.a, data);
-/** 전체 개수 · 전체 페이지 수 식 — 선택 필드면 대신 쓸 값 */
-/** 페이지 정보 필드 식 — 묶음 객체(pagination 등) 안이면 그 안에서 */
-const metaExpr = (c: Ctx, data: string, key: string) => {
-  if (!c.a.metaKey) return prop(data, key);
-  const box = prop(data, c.a.metaKey);
-  const tail = prop('', key);
-  return !c.a.metaOptional ? box + tail : tail.startsWith('.') ? `${box}?${tail}` : `${box}?.${tail}`;
-};
-const totalExpr = (c: Ctx, fallback: string) => {
-  const v = metaExpr(c, c.more ? 'data.pages[0]' : 'data', c.a.totalKey!);
-  return c.a.totalOptional ? `(${v} ?? ${fallback})` : v;
-};
+/** 전체 개수 식 — 선택 필드면 대신 쓸 값 */
+const totalExpr = (c: Ctx, fallback: string) => totalCountExpr(c.a, c.more ? 'data.pages[0]' : 'data', fallback);
 
 /** 응답 데이터 타입 — 1단계 API 함수의 반환 (훅은 L4+ 에서 select 용 제네릭이라 ReturnType 으로는 unknown) */
 const dataType = (c: Ctx) => `Awaited<ReturnType<typeof ${c.level <= 2 ? c.spec.fnName : `${c.spec.apiObj}.${c.spec.fnName}`}>>`;
@@ -273,24 +265,8 @@ const apiName = (c: Ctx) => (c.level <= 2 ? c.spec.fnName : c.spec.apiObj);
 /** 화면 파일에서 API 객체 타입 가져오기 (L2~3 — L4+ 는 뷰모델 파일이 가져온다) */
 const apiTypeImport = (c: Ctx) => [`import type { ${apiName(c)} } from '${c.apiFrom(c.files.view)}';`];
 
-/** 다음 페이지가 있는지 — 응답이 알려 주면 그대로, 아니면 받은 행이 한 페이지를 채웠는지 */
-function nextExpr(c: Ctx, rows: string): string {
-  const f = c.a.nextFlag;
-  if (f) return f.last ? `${metaExpr(c, 'data', f.key)} === false` : metaExpr(c, 'data', f.key);
-  const own = c.a.sizeParam ? 'PAGE_SIZE' : String(c.input.pageSize || 20);
-  // 서버가 크기를 줄여 줄 수 있으므로 응답의 크기가 먼저
-  if (c.a.respSizeKey) return `${rows}.length >= (${metaExpr(c, 'data', c.a.respSizeKey)} || ${own})`;
-  return c.a.sizeParam ? `${rows}.length >= PAGE_SIZE` : `${rows}.length > 0`;
-}
-
 /** 전체 페이지 수 식 (rows = 받은 행 변수) */
-function totalPagesExpr(c: Ctx, rows: string): string {
-  if (c.a.openEnd) return `${shownPage(c)} + (${nextExpr(c, rows)} ? 1 : 0)`;
-  if (c.a.totalPagesKey) return `Math.max(1, ${metaExpr(c, 'data', c.a.totalPagesKey)}${c.a.totalPagesOptional ? ' ?? 1' : ''})`;
-  // 응답의 크기가 비었거나 0 이면 설정한 개수로 (0 으로 나누지 않게)
-  if (c.a.respSizeKey) return `Math.max(1, Math.ceil(${totalExpr(c, '0')} / (${metaExpr(c, 'data', c.a.respSizeKey)} || ${c.input.pageSize || 20})))`;
-  return `Math.max(1, Math.ceil(${totalExpr(c, '0')} / PAGE_SIZE))`;
-}
+const totalPagesExpr = (c: Ctx, rows: string) => pageTotalExpr(c.a, { rows, shown: shownPage(c), size: c.input.pageSize || 20, data: c.more ? 'data.pages[0]' : 'data' });
 
 const ALIGN_RIGHT = new Set(['money', 'number']);
 const colMeta = (col: Col) => `${ALIGN_RIGHT.has(col.role) && col.acc.shape.kind === 'prim' && col.acc.shape.t === 'number' ? ", align: 'right'" : ''}${col.role === 'title' ? ', strong: true' : ''}`;

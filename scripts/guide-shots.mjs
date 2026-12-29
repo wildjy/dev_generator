@@ -359,7 +359,7 @@ try {
   await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => b.textContent.trim() === '상품' && window.__g.visible(b)).click(); true`);
   await sleep(300);
   await shot('30-module-pages.webp', `window.__g.rect([window.__g.section('페이지')])`);
-  await shot('32-module-frame.webp', `window.__g.rect([window.__g.section('메뉴 · 공통 틀')], 0, 900)`);
+  await shot('32-module-frame.webp', `window.__g.rect([window.__g.section('공통 틀')], 0, 900)`);
   await click('다음 단계');
   await sleep(600);
   await ev(`(() => { const m = [...document.querySelectorAll('[data-item]')].find((e) => e.ariaLabel.startsWith('목록 세트')); m.focus(); m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);

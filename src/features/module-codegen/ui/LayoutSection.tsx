@@ -1,15 +1,22 @@
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { ChipGroup, Field, Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
-import { type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag } from '../lib/canvas';
-import { byMobile, gridFrom } from '../lib/grid';
+import { type ApiInput } from '@/entities/api';
+import { STORAGE_KEY } from '@/shared/config/storage';
+import { loadRaw, save } from '@/shared/lib/io';
+import { ChipChecks, ChipGroup, Field, Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
+import { type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag, setRect, shownRows } from '../lib/canvas';
+import { apiChoices } from '../lib/choices';
+import { boundsOf, byMobile, gridFrom, PAGE_BOUNDS } from '../lib/grid';
+import { withBest } from '../lib/recommend';
 import { itemErrors } from '../lib/validate';
 import { LAYOUTS } from '../model/defaults';
-import { cloneItem, moved, patchPage } from '../model/edit';
-import { moduleInfo, PALETTE, type PaletteEntry } from '../model/modules';
-import { type Area, COLS, type ModuleInput, type ModuleItem, ROWS, type SitePage } from '../model/types';
-import { Canvas, ROW_PX } from './Canvas';
+import { cloneItem, moved, patchPage, toggleLayout } from '../model/edit';
+import { minePalette, removeMine } from '../model/mine';
+import { isFloating, moduleInfo, PALETTE, type PaletteEntry } from '../model/modules';
+import { type Area, COLS, type ModuleInput, type ModuleItem, type Rect, ROWS, type SitePage } from '../model/types';
+import { Canvas } from './Canvas';
 import { itemLabel } from './itemLabel';
 import { ItemSettings } from './ItemSettings';
+import { RectFields, RowsField } from './RectFields';
 import { StyleFields } from './StyleFields';
 import { Check } from './PageSection';
 
@@ -62,9 +69,24 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
   /** 끄는 동안 마우스를 따라다니는 이름 (목록에서 끌어올 때) */
   const [carry, setCarry] = useState<{ label: string; x: number; y: number } | null>(null);
   const { areas } = page;
-  const latest = useRef({ areas, commit: (_: Area[]) => {} });
-  const commit = (next: Area[]) => onChange(patchPage(v, page.id, { areas: next }), true);
-  latest.current = { areas, commit };
+  const latest = useRef({ areas, drop: (_: Area[], _id: string, _new?: PaletteEntry) => {} });
+  const unit = page.snap ?? 1;
+  const rows = shownRows(page);
+  const [zoom, setZoom] = useState(() => loadRaw<number>(STORAGE_KEY.module.zoom, 100));
+  const commit = (next: Area[], apis: Record<string, ApiInput> = {}) => onChange({ ...patchPage(v, page.id, { areas: next }), apis: { ...v.apis, ...apis } }, true);
+  /** 놓기 — 새 모듈이면 알맞은 API 까지 채운다 */
+  const drop = (next: Area[], id: string, entry?: PaletteEntry) => {
+    const made = entry && next.flatMap((a) => a.items).find((i) => i.id === id);
+    if (!made) commit(next);
+    else {
+      const { item: best, apis } = withBest(v, page, made, apiChoices(v.apis));
+      commit(next.map((a) => ({ ...a, items: a.items.map((i) => (i.id === id ? best : i)) })), { ...entry.apis, ...apis });
+    }
+    setPicked(id);
+  };
+  latest.current = { areas, drop };
+  const [mine, setMine] = useState(minePalette);
+  const palette = [...PALETTE, ...mine];
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
@@ -73,7 +95,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
     const inside = e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
     if (!inside && !clampIn) return null;
     const lim = (n: number, max: number) => Math.min(Math.max(n, 1), max);
-    return { x: lim(Math.floor(((e.clientX - r.left) / r.width) * COLS) + 1, COLS), y: lim(Math.floor((e.clientY - r.top) / ROW_PX) + 1, ROWS) };
+    return { x: lim(Math.floor(((e.clientX - r.left) / r.width) * COLS) + 1, COLS), y: lim(Math.floor((e.clientY - r.top) / (r.height / rows)) + 1, rows) };
   };
 
   /** 끌기 시작 — 손을 떼면 놓고, Esc 로 취소 */
@@ -93,7 +115,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
       const view = scroller.current!.getBoundingClientRect();
       if (ev.clientX > view.left && ev.clientX < view.right) scroller.current!.scrollTop += ev.clientY > view.bottom - 24 ? 18 : ev.clientY < view.top + 24 ? -18 : 0;
       const cell = cellOf(ev, d.kind !== 'new');
-      now = cell && planDrag(latest.current.areas, d, cell);
+      now = cell && planDrag(latest.current.areas, d, cell, unit);
       setPlan(now);
       if (entry) setCarry({ label: entry.label, x: ev.clientX, y: ev.clientY });
     };
@@ -113,10 +135,8 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         if (entry) put(entry);
         return;
       }
-      if (now?.areas) {
-        latest.current.commit(now.areas);
-        setPicked(now.id);
-      } else if (now) setMessage('다른 것과 겹쳐 놓을 수 없습니다. 빈 자리에 놓거나 크기를 줄여 주세요.');
+      if (now?.areas) latest.current.drop(now.areas, now.id, entry);
+      else if (now) setMessage('다른 것과 겹쳐 놓을 수 없습니다. 빈 자리에 놓거나 크기를 줄여 주세요.');
       else if (entry) setMessage('모듈은 영역 안에 놓습니다. 먼저 영역을 그려 주세요.');
     };
     const esc = (ev: globalThis.KeyboardEvent) => ev.key === 'Escape' && end();
@@ -134,8 +154,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
     const next = placeItem(areas, item, entry.size, moduleInfo(item.def).minW, at);
     if (!next) return setMessage(areas.length ? '넣을 자리가 없습니다. 영역을 넓히거나 다른 모듈의 크기를 줄여 주세요.' : '먼저 영역을 그려 주세요.');
     setMessage('');
-    commit(next);
-    setPicked(item.id);
+    drop(next, item.id, entry);
   };
   const remove = (id: string) => {
     commit(areas.filter((a) => a.id !== id).map((a) => ({ ...a, items: a.items.filter((i) => i.id !== id) })));
@@ -146,7 +165,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
     if (e.key === 'Enter' || e.key === ' ') setPicked(id);
     else if (e.key === 'Delete' || e.key === 'Backspace') remove(id);
     else if (ARROW[e.key]) {
-      const next = nudge(areas, id, ...ARROW[e.key], e.shiftKey, minW);
+      const next = nudge(areas, id, ARROW[e.key][0] * unit, ARROW[e.key][1], e.shiftKey, minW);
       if (next) commit(next);
     } else return;
     e.preventDefault();
@@ -157,6 +176,13 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
   const item = owner?.items.find((i) => i.id === picked);
   const setArea = (n: Area) => onChange(patchPage(v, page.id, { areas: areas.map((a) => (a.id === n.id ? n : a)) }));
   const errors = useMemo(() => new Set(areas.flatMap((a) => a.items).filter((m) => itemErrors(m, v, page).length).map((m) => m.id)), [areas, v, page]);
+  const layouts = LAYOUTS.filter((l) => areas.some((a) => a.layout === l.id)).map((l) => l.id);
+  /** 숫자로 적은 자리 — 놓을 수 없으면 이유 */
+  const applyRect = (id: string, at: Rect, why: string) => {
+    const next = setRect(areas, id, at);
+    if (next) commit(next);
+    return next ? null : why;
+  };
   const auto = gridFrom({ ...page, gridFrom: undefined });
 
   return (
@@ -165,12 +191,24 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         <div className="w-full md:w-56">
           <SelectBox name="고칠 페이지" value={page.id} options={v.pages.map((p) => ({ value: p.id, label: `${p.title.trim() || '제목 없음'} (${p.url})` }))} onChange={onPage} />
         </div>
-        <span className="text-2xs text-gray-500">시작 틀</span>
-        {LAYOUTS.map((l) => (
-          <ToolButton key={l.id} mode="tertiary" disabled={areas.some((a) => a.items.length > 0)} title={areas.some((a) => a.items.length > 0) ? '모듈을 놓은 뒤에는 바꿀 수 없습니다' : undefined} onClick={() => commit(l.areas())}>
-            {l.label}
-          </ToolButton>
-        ))}
+        <div className="flex min-w-0 max-w-full items-center gap-2">
+          <span className="shrink-0 text-2xs text-gray-500">시작 틀 (여러 개)</span>
+          <div className="min-w-0">
+            <ChipChecks
+              label="시작 틀"
+              options={LAYOUTS.map((l) => ({ value: l.id, label: l.label }))}
+              values={layouts}
+              onChange={(next) => {
+                const id = LAYOUTS.find((l) => next.includes(l.id) !== layouts.includes(l.id))!.id;
+                const done = toggleLayout(areas, id);
+                if ('why' in done) return setMessage(done.why);
+                setMessage('');
+                setPicked('');
+                commit(done.areas);
+              }}
+            />
+          </div>
+        </div>
         <ToolButton
           mode="tertiary"
           onClick={() => {
@@ -183,12 +221,49 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         >
           영역 추가
         </ToolButton>
+        <ToolButton
+          mode="tertiary"
+          disabled={!areas.length}
+          onClick={() => {
+            commit([]);
+            setPicked('');
+            setMessage('이 페이지의 영역과 모듈을 모두 비웠습니다. "되돌리기" 를 누르면 돌아옵니다.');
+          }}
+        >
+          레이아웃 초기화
+        </ToolButton>
         <ToolButton addClass="md:ml-auto" disabled={!onUndo} onClick={() => onUndo?.()}>
           되돌리기
         </ToolButton>
         <ToolButton disabled={!onRedo} onClick={() => onRedo?.()}>
           다시
         </ToolButton>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full md:w-44">
+          <SelectBox
+            name="끌 때 맞추는 칸"
+            value={String(unit)}
+            options={[
+              { value: '1', label: '격자: 48칸 (세밀)' },
+              { value: '2', label: '격자: 24칸' },
+              { value: '4', label: '격자: 12칸 (크게)' },
+            ]}
+            onChange={(x) => onChange(patchPage(v, page.id, { snap: x === '1' ? undefined : (Number(x) as 2 | 4) }))}
+          />
+        </div>
+        <div className="w-full md:w-40">
+          <SelectBox
+            name="격자 보기 크기"
+            value={String(zoom)}
+            options={[100, 75, 50].map((n) => ({ value: String(n), label: `격자 크기: ${n}%` }))}
+            onChange={(x) => {
+              setZoom(Number(x));
+              save(STORAGE_KEY.module.zoom, Number(x));
+            }}
+          />
+        </div>
+        <RowsField key={rows} rows={rows} auto={page.rows === undefined} onChange={(n) => onChange(patchPage(v, page.id, { rows: n }))} />
         <div className="w-full md:w-32">
           <SelectBox<'sm' | 'md' | 'lg'>
             name="모듈 사이 간격"
@@ -218,8 +293,8 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
           {GROUPS.length > 1 && <ChipGroup options={GROUPS.map((g) => ({ value: g, label: g }))} value={group} onChange={setGroup} />}
           <ul className="scrollbar-thin flex gap-2 overflow-x-auto pb-1 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
-            {PALETTE.filter((p) => p.group === group).map((p) => (
-              <li key={p.key} className="shrink-0">
+            {palette.filter((p) => p.group === group).map((p) => (
+              <li key={p.key} className="relative shrink-0">
                 <button
                   type="button"
                   data-palette={p.key}
@@ -232,6 +307,20 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
                   <b className="text-xs text-gray-900">{p.label}</b>
                   <span className="text-3xs text-gray-500">{p.hint}</span>
                 </button>
+                {p.apis && (
+                  <button
+                    type="button"
+                    aria-label={`내 모듈 "${p.label}" 지우기`}
+                    title="내 모듈에서 지우기 (이미 놓은 것은 그대로)"
+                    onClick={() => {
+                      removeMine(p.key);
+                      setMine(minePalette());
+                    }}
+                    className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded text-sm text-gray-500 hover:bg-gray-100 hover:text-red-600"
+                  >
+                    ×
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -239,7 +328,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         {/* 안내는 격자 위에 겹친다 — 위에 끼워 넣으면 격자가 밀려 다음에 놓을 자리가 어긋난다 */}
         <div className="relative min-h-0 min-w-0">
           <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto rounded-lg border border-grayBlue-300 lg:h-full lg:max-h-none">
-            <Canvas boxRef={box} areas={areas} picked={picked} plan={plan} errors={errors} onDrag={drag} onPick={setPicked} onKey={onKey} />
+            <Canvas boxRef={box} areas={areas} picked={picked} plan={plan} errors={errors} unit={unit} rows={rows} zoom={zoom / 100} onDrag={drag} onPick={setPicked} onKey={onKey} />
           </div>
           <div role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-30">
             {message && <Notice tone="warn" items={[message]} />}
@@ -247,7 +336,10 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         </div>
         <div className="scrollbar-thin relative min-w-0 overflow-x-clip rounded-lg border border-grayBlue-200 p-3 lg:overflow-y-auto lg:overflow-x-hidden">
           {area ? (
-            <AreaSettings area={area} onChange={setArea} onRemove={() => remove(area.id)} />
+            <div className="flex flex-col gap-3">
+              <AreaSettings area={area} onChange={setArea} onRemove={() => remove(area.id)} />
+              <RectFields key={JSON.stringify(area.at)} at={area.at} bounds={PAGE_BOUNDS} onApply={(at) => applyRect(area.id, at, '다른 영역과 겹치거나, 안의 모듈보다 작거나, 격자를 벗어납니다.')} />
+            </div>
           ) : item && owner ? (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
@@ -268,9 +360,10 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
                   </ToolButton>
                 </RowActions>
               </div>
+              <RectFields key={JSON.stringify(item.at)} at={item.at} bounds={boundsOf(owner)} onApply={(at) => applyRect(item.id, at, '다른 모듈과 겹치거나 영역을 벗어납니다.')} />
               {itemErrors(item, v, page).length > 0 && <Notice tone="warn" items={itemErrors(item, v, page)} />}
-              <ItemSettings key={item.id} item={item} value={v} page={page} onChange={onChange} />
-              {item.def !== 'popup' && <StyleFields item={item} onChange={(style) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, style } : i)) })} />}
+              <ItemSettings key={item.id} item={item} value={v} page={page} onChange={onChange} onMine={() => setMine(minePalette())} />
+              {!isFloating(item) && <StyleFields item={item} onChange={(style) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, style } : i)) })} />}
               <Check label="모바일에서 숨기기" checked={!!item.mobile?.hide} onChange={(hide) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, mobile: { ...i.mobile, hide } } : i)) })} />
             </div>
           ) : (

@@ -24,16 +24,18 @@ export function SelectBox<T extends string>({
   name?: string;
   disabled?: boolean;
 }) {
+  // 빈 값 선택지("자동" · "없음")는 안내 글 자리에 — 값이 비었을 때 그대로 보이고 다시 고를 수 있다
+  const empty = options.find((o) => o.value === '');
   return (
     <Select
       name={name}
       value={value}
-      label={placeholder ?? '선택'}
+      label={empty?.label ?? placeholder ?? '선택'}
       disabled={disabled}
-      options={options}
+      options={empty ? options.filter((o) => o !== empty) : options}
       addClass={cn('w-full md:w-full h-10 px-3 py-0 pr-8 text-sm leading-10 border-gray-300 bg-white', addClass)}
       onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-        if (e.target.value !== '' || placeholder) onChange(e.target.value as T);
+        if (e.target.value !== '' || placeholder || empty) onChange(e.target.value as T);
       }}
     />
   );

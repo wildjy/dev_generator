@@ -11,10 +11,10 @@ import { rowLink } from '../bind';
 import { baseName, firstPage, stateLines } from './common';
 import type { Flow } from './index';
 
-const COLS: Record<string, string> = { '2': 'grid-cols-2', '3': 'grid-cols-2 md:grid-cols-3', '4': 'grid-cols-2 lg:grid-cols-4', '1': 'grid-cols-1' };
+export const COLS: Record<string, string> = { '2': 'grid-cols-2', '3': 'grid-cols-2 md:grid-cols-3', '4': 'grid-cols-2 lg:grid-cols-4', '1': 'grid-cols-1' };
 
 /** 카드 아래의 작은 값 — 금액 · 날짜 · 숫자 순으로 둘까지 */
-function metas(api: ApiInput, taken: (FieldAccess | undefined)[]): { f: FieldAccess; role: FieldRole }[] {
+export function metas(api: ApiInput, taken: (FieldAccess | undefined)[]): { f: FieldAccess; role: FieldRole }[] {
   const a = analyzeScreen(api);
   const rank: FieldRole[] = ['money', 'date', 'status', 'number'];
   return a.fields
@@ -24,7 +24,7 @@ function metas(api: ApiInput, taken: (FieldAccess | undefined)[]): { f: FieldAcc
     .sort((x, y) => rank.indexOf(x.role) - rank.indexOf(y.role))
     .slice(0, 2);
 }
-const metaExpr = ({ f, role }: { f: FieldAccess; role: FieldRole }) => {
+export const metaExpr = ({ f, role }: { f: FieldAccess; role: FieldRole }) => {
   const e = accessExpr('row', f);
   const q = f.nullable ? '?.' : '.';
   if (f.shape.kind === 'prim' && f.shape.t === 'number') return `${e}${q}toLocaleString('ko-KR')${role === 'money' ? "}원{''" : ''}`;

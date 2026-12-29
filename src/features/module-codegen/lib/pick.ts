@@ -21,6 +21,7 @@ export const API_SLOTS: Partial<Record<ModuleId, ApiSlot[]>> = {
   login: [{ key: 'main', label: '로그인 API', need: true }],
   form: [{ key: 'main', label: '등록 · 수정 API', need: true }, { key: 'source', label: '지금 값을 읽는 API', hint: '수정 폼을 열 때 채울 값입니다.' }],
   cards: [{ key: 'main', label: '목록 API', need: true }],
+  custom: [{ key: 'main', label: '목록 API', need: true }],
   chips: [{ key: 'main', label: '결과 목록 API', need: true }],
   reviews: [{ key: 'main', label: '글 목록 API', need: true }, { key: 'create', label: '쓰기 API', hint: '목록 위에 쓰는 칸이 생깁니다.' }, { key: 'remove', label: '지우기 API', hint: '글마다 지우기가 생깁니다. 응답에 isMine 같은 값이 있으면 내 글에만 보입니다.' }],
   steps: [{ key: 'main', label: '보내기 API', need: true }],
@@ -35,7 +36,9 @@ export const API_SLOTS: Partial<Record<ModuleId, ApiSlot[]>> = {
   popup: [{ key: 'main', label: '공지 목록 API', hint: '비우면 아래에 직접 적은 내용을 씁니다.' }],
 };
 /** 직접 적은 내용으로도 되는 모듈 */
-export const CONTENT_MODULES: ModuleId[] = ['hero', 'faq', 'popup'];
+export const CONTENT_MODULES: ModuleId[] = ['hero', 'faq', 'popup', 'alert', 'confirm'];
+/** 행이 여러 개인 모듈 — 항목을 누르면 갈 곳을 정한다 */
+export const isListModule = (def: ModuleId) => def === 'list' || def === 'chips' || def === 'cards' || def === 'custom';
 
 /** 앞의 몇 개만 불러 보여 주는 모듈에 쓸 수 있는 목록인지 */
 function feedReason(api: ApiInput, m: ModuleItem | null, given: string[] = []): string | null {

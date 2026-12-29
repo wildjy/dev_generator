@@ -6,7 +6,7 @@
 import { jsxText } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { directSpec } from '@/shared/lib/modulePath';
-import type { BottomLink, FrameIcon, MenuNode } from '../model/types';
+import type { BottomLink, FrameIcon, MenuNode, ScrollMode, SiteFrame } from '../model/types';
 import { pageItems } from './bind';
 import { type Ctx, file, hrefOf, ind, libPath, lit, menuPath, pageById, routePath, Uses, viewIndex, viewPath, viewSpec } from './ctx';
 
@@ -33,17 +33,22 @@ const svg = (d: string, cls = 'h-6 w-6') => [
 ];
 const WRAP = 'mx-auto w-full max-w-7xl px-4 md:px-6';
 
+/** 하단 메뉴를 켰는지 — 켜고 끄기 전에 저장한 것은 바로 가기가 있으면 켠 것 */
+export const bottomOn = (f: SiteFrame) => f.bottom.on !== false && f.bottom.mobile.length + f.bottom.pc.length > 0;
+export const footerScroll = (f: SiteFrame): ScrollMode => f.footer.scroll ?? 'static';
+export const bottomScroll = (f: SiteFrame): ScrollMode => f.bottom.scroll ?? 'hide';
+
 const usedParts = (c: Ctx) => {
   const f = c.v.frame;
   return {
     header: f.header.on,
     footer: f.footer.on,
     lnb: f.lnb.on && f.menu.some((m) => m.children.length > 0),
-    bottom: f.bottom.mobile.length + f.bottom.pc.length > 0,
+    bottom: bottomOn(f),
     crumb: f.crumb,
     toTop: f.toTop,
     strip: f.strip.on && !!f.strip.text.trim(),
-    hides: (f.header.on && f.header.scroll === 'hide') || f.bottom.mobile.length + f.bottom.pc.length > 0,
+    hides: (f.header.on && f.header.scroll === 'hide') || (f.footer.on && footerScroll(f) === 'hide') || (bottomOn(f) && bottomScroll(f) === 'hide'),
     gate: c.v.pages.some((p) => p.needLogin),
   };
 };
@@ -128,7 +133,7 @@ const hideHook = (c: Ctx) =>
     `import { useEffect, useState } from 'react';`,
     '',
     '/**',
-    ' * 스크롤을 내리면 숨기고(true) 올리면 보인다(false) — 헤더 · 하단 메뉴.',
+    ' * 스크롤을 내리면 숨기고(true) 올리면 보인다(false) — 헤더 · 푸터 · 하단 메뉴.',
     ' * - 맨 위 근처(threshold px 안)와 페이지 맨 끝에서는 늘 보인다',
     ' * - 손떨림으로 깜빡이지 않게 delta px 이상 움직였을 때만 바꾼다',
     ' */',
@@ -409,6 +414,16 @@ function footerFile(c: Ctx): OutputFile {
   const u = new Uses().add('next/navigation', 'usePathname').add(directSpec(path, menuPath(c)), 'isHidden', 'SITE_NAME');
   const groups = footer.groups.map((g) => ({ title: g.title.trim(), links: g.links.filter((l) => l.label.trim() && pageById(c, l.page)) })).filter((g) => g.title && g.links.length);
   if (groups.length) u.def('next/link', 'Link').react('useState');
+  const mode = footerScroll(c.v.frame);
+  const hide = mode === 'hide';
+  if (hide) u.react('useState').add(directSpec(path, libPath(c, 'useHideOnScroll.ts')), 'useHideOnScroll');
+  // 화면 아래에 붙이면 하단 메뉴와 같은 자리다 — 그 높이만큼 안쪽을 비우고(내용이 가려지지 않게), 하단 메뉴가 비워 둔 자리와는 겹친다
+  const bottom = c.v.frame.bottom;
+  const under = bottomOn(c.v.frame) && bottomScroll(c.v.frame) !== 'static';
+  const room = under ? [bottom.mobile.length ? 'pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))] -mb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]' : '', bottom.pc.length ? 'md:pb-24 md:-mb-24' : bottom.mobile.length ? 'md:pb-0 md:mb-0' : ''].filter(Boolean).join(' ') : '';
+  const base = `mt-10 border-t border-gray-200 bg-gray-50${mode === 'static' ? '' : ` sticky bottom-0 z-20${room ? ` ${room}` : ''}`}`;
+  // 긴 푸터가 화면을 다 가리지 않게
+  const cap = mode === 'static' ? '' : ' scrollbar-thin max-h-[50dvh] overflow-y-auto';
   const rows = groups.map((g) => `  { title: ${lit(g.title)}, links: [${g.links.map((l) => `{ label: ${lit(l.label.trim())}, href: ${hrefOf(c, l.page, path, u)} }`).join(', ')}] },`);
   const cols = groups.length <= 2 ? 'md:grid-cols-2' : groups.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-4';
   return file(path, [
@@ -417,13 +432,15 @@ function footerFile(c: Ctx): OutputFile {
     ...u.lines(c.sharedUi),
     '',
     ...(rows.length ? ['/** 링크 묶음 */', 'const FOOTER_GROUPS = [', ...rows, '];', ''] : []),
-    `/** 푸터 — ${rows.length ? '링크 묶음은 넓은 화면에서 여러 열, 모바일에서는 제목을 눌러 펼친다' : '회사 정보'} */`,
+    `/** 푸터 — ${rows.length ? '링크 묶음은 넓은 화면에서 여러 열, 모바일에서는 제목을 눌러 펼친다' : '회사 정보'}${mode === 'static' ? '' : hide ? '. 화면 아래에 붙고, 스크롤을 내리면 숨고 올리면 나온다' : '. 늘 화면 아래에 붙어 있다'} */`,
     'export function SiteFooter() {',
     "  const pathname = usePathname() ?? '/';",
-    "  if (isHidden(pathname, 'footer')) return null;",
+    ...(hide ? ['  /** 키보드 초점이 푸터 안에 있으면 숨기지 않는다 */', '  const [focused, setFocused] = useState(false);', "  const off = isHidden(pathname, 'footer');", '  const hidden = useHideOnScroll(!off) && !focused;', '  if (off) return null;'] : ["  if (isHidden(pathname, 'footer')) return null;"]),
     '  return (',
-    '    <footer className="mt-10 border-t border-gray-200 bg-gray-50">',
-    `      <div className="${WRAP} py-6 md:py-10">`,
+    ...(hide
+      ? ['    <footer', "      onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}", '      onBlur={() => setFocused(false)}', '      data-hidden={hidden || undefined}', `      className={\`${base} ${HIDE_MOVE} \${hidden ? 'invisible translate-y-full' : ''}\`}`, '    >']
+      : [`    <footer className="${base}">`]),
+    `      <div className="${WRAP} ${mode === 'static' ? 'py-6 md:py-10' : 'py-4'}${cap}">`,
     ...(rows.length ? [`        <div className="grid ${cols} md:gap-8">`, '          {FOOTER_GROUPS.map((g) => (', '            <FooterGroup key={g.title} {...g} />', '          ))}', '        </div>'] : []),
     `        <div className="${rows.length ? 'mt-6 ' : ''}text-xs leading-relaxed text-gray-500">`,
     '          <b className="text-sm text-gray-700">{SITE_NAME}</b>',
@@ -470,7 +487,12 @@ function bottomFile(c: Ctx): OutputFile {
   const live = (l: BottomLink[]) => l.filter((x) => x.label.trim() && pageById(c, x.page));
   const mobile = live(b.mobile);
   const pc = live(b.pc);
-  const u = new Uses().def('next/link', 'Link').add('next/navigation', 'usePathname').react('useEffect', 'useState').add(directSpec(path, menuPath(c)), 'isHidden', 'isUnder').add(directSpec(path, libPath(c, 'useHideOnScroll.ts')), 'useHideOnScroll');
+  const mode = bottomScroll(c.v.frame);
+  const hide = mode === 'hide';
+  const stuck = mode !== 'static';
+  const u = new Uses().def('next/link', 'Link').add('next/navigation', 'usePathname').add(directSpec(path, menuPath(c)), 'isHidden', 'isUnder');
+  if (stuck) u.react('useEffect', 'useState');
+  if (hide) u.add(directSpec(path, libPath(c, 'useHideOnScroll.ts')), 'useHideOnScroll');
   const icons = [...new Set([...mobile, ...pc].map((x) => x.icon))];
   const row = (x: BottomLink) => `  { label: ${lit(x.label.trim())}, href: ${hrefOf(c, x.page, path, u)}, icon: ICONS.${x.icon} },`;
   const lists = [...(mobile.length ? ['/** 모바일 — 화면 너비 전체의 탭 막대 */', 'const MOBILE_LINKS = [', ...mobile.map(row), '];', ''] : []), ...(pc.length ? ['/** 넓은 화면 — 가운데 아래에 뜬 막대 */', 'const PC_LINKS = [', ...pc.map(row), '];', ''] : [])];
@@ -485,38 +507,39 @@ function bottomFile(c: Ctx): OutputFile {
     '};',
     '',
     ...lists,
-    '/**',
-    ' * 하단 메뉴 — 내리면 숨고 올리면 나온다. 맨 위 · 맨 끝에서는 늘 보이고, 키보드 초점이 안에 있으면 숨지 않는다.',
-    ' * 모바일에서 입력칸을 쓰는 동안은 치운다 (화면 키보드 위로 올라와 입력칸을 가림)',
-    ' */',
+    ...(stuck
+      ? ['/**', ` * 하단 메뉴 — ${hide ? '내리면 숨고 올리면 나온다. 맨 위 · 맨 끝에서는 늘 보이고, 키보드 초점이 안에 있으면 숨지 않는다' : '늘 화면 아래에 붙어 있다'}.`, ' * 모바일에서 입력칸을 쓰는 동안은 치운다 (화면 키보드 위로 올라와 입력칸을 가림)', ' */']
+      : ['/** 하단 메뉴 — 화면에 붙지 않고 페이지 맨 끝에 놓인다 */']),
     'export function SiteBottomMenu() {',
     "  const pathname = usePathname() ?? '/';",
-    '  const [focused, setFocused] = useState(false);',
-    '  const [typing, setTyping] = useState(false);',
-    "  const off = isHidden(pathname, 'bottom');",
-    '  const hidden = (useHideOnScroll(!off) && !focused) || typing;',
-    '  useEffect(() => {',
-    "    const isInput = (t: EventTarget | null) => t instanceof HTMLElement && t.matches('input:not([type=checkbox], [type=radio], [type=button]), textarea, select') && window.matchMedia('(max-width: 767px)').matches;",
-    '    const onIn = (e: FocusEvent) => setTyping(isInput(e.target));',
-    '    const onOut = () => setTyping(false);',
-    "    document.addEventListener('focusin', onIn);",
-    "    document.addEventListener('focusout', onOut);",
-    '    return () => {',
-    "      document.removeEventListener('focusin', onIn);",
-    "      document.removeEventListener('focusout', onOut);",
-    '    };',
-    '  }, []);',
-    '  if (off) return null;',
+    ...(hide ? ['  const [focused, setFocused] = useState(false);'] : []),
+    ...(stuck
+      ? [
+          '  const [typing, setTyping] = useState(false);',
+          "  const off = isHidden(pathname, 'bottom');",
+          `  const hidden = ${hide ? '(useHideOnScroll(!off) && !focused) || typing' : 'typing'};`,
+          '  useEffect(() => {',
+          "    const isInput = (t: EventTarget | null) => t instanceof HTMLElement && t.matches('input:not([type=checkbox], [type=radio], [type=button]), textarea, select') && window.matchMedia('(max-width: 767px)').matches;",
+          '    const onIn = (e: FocusEvent) => setTyping(isInput(e.target));',
+          '    const onOut = () => setTyping(false);',
+          "    document.addEventListener('focusin', onIn);",
+          "    document.addEventListener('focusout', onOut);",
+          '    return () => {',
+          "      document.removeEventListener('focusin', onIn);",
+          "      document.removeEventListener('focusout', onOut);",
+          '    };',
+          '  }, []);',
+          '  if (off) return null;',
+        ]
+      : ["  if (isHidden(pathname, 'bottom')) return null;"]),
     '  return (',
     '    <>',
-    '      {/* 메뉴 높이만큼 비워 마지막 내용이 가려지지 않게 */}',
-    `      <div aria-hidden className="${mobile.length ? 'h-[calc(3.5rem+1px+env(safe-area-inset-bottom))]' : ''} ${pc.length ? (mobile.length ? 'md:h-24' : 'hidden h-24 md:block') : 'md:hidden'}" />`,
+    ...(stuck ? ['      {/* 메뉴 높이만큼 비워 마지막 내용이 가려지지 않게 */}', `      <div aria-hidden className="${mobile.length ? 'h-[calc(3.5rem+1px+env(safe-area-inset-bottom))]' : ''} ${pc.length ? (mobile.length ? 'md:h-24' : 'hidden h-24 md:block') : 'md:hidden'}" />`] : []),
     '      <div',
     '        data-bottom-menu',
-    '        data-hidden={hidden || undefined}',
-    "        onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}",
-    '        onBlur={() => setFocused(false)}',
-    `        className={\`fixed inset-x-0 bottom-0 z-30 ${mobile.length ? '' : 'hidden md:block '}${pc.length ? '' : 'md:hidden '}${HIDE_MOVE} \${hidden ? 'invisible translate-y-full' : ''}\`}`,
+    ...(stuck ? ['        data-hidden={hidden || undefined}'] : []),
+    ...(hide ? ["        onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}", '        onBlur={() => setFocused(false)}'] : []),
+    stuck ? `        className={\`fixed inset-x-0 bottom-0 z-30 ${mobile.length ? '' : 'hidden md:block '}${pc.length ? '' : 'md:hidden '}${HIDE_MOVE} \${hidden ? 'invisible translate-y-full' : ''}\`}` : `        className="${[mobile.length ? '' : 'hidden md:block', pc.length ? 'md:pt-6' : 'md:hidden'].filter(Boolean).join(' ')}"`,
     '      >',
     ...(mobile.length
       ? [
@@ -559,7 +582,7 @@ function bottomFile(c: Ctx): OutputFile {
 
 function toTopFile(c: Ctx): OutputFile {
   const u = new Uses().react('useEffect', 'useState');
-  const high = c.v.frame.bottom.mobile.length > 0;
+  const high = bottomOn(c.v.frame) && bottomScroll(c.v.frame) !== 'static' && c.v.frame.bottom.mobile.length > 0;
   return file(at(c, 'SiteTopButton'), [
     `'use client';`,
     '',

@@ -1,4 +1,4 @@
-/** 공지 팝업 — 페이지에 들어오면 뜨는 창. 여러 개면 닫을 때마다 다음 것, "오늘 하루 보지 않기" 는 전부 */
+/** 공지 팝업 — 페이지에 들어오면 뜨는 창. 여러 개면 닫을 때마다 다음 것, "오늘 하루 보지 않기"(끌 수 있음)는 전부 */
 import { viewButton, ind } from '@/entities/api';
 import { apiOf } from '../bind';
 import { type Ctx, Uses } from '../ctx';
@@ -11,7 +11,8 @@ function popupCode(c: Ctx, name: string): string[] {
   const u = new Uses().react('useEffect', 'useState').def('next/link', 'Link');
   u.shared.add('LayerPopup');
   const ui = { kit: c.kit, used: u.shared };
-  const buttons = [...viewButton(ui, '오늘 하루 보지 않기', { onClick: 'hideToday', wide: true }), ...viewButton(ui, '닫기', { onClick: 'close', primary: true })];
+  const later = viewButton(ui, '오늘 하루 보지 않기', { onClick: 'hideToday', wide: true });
+  const done = viewButton(ui, '닫기', { onClick: 'close', primary: true });
   return [
     `'use client';`,
     '',
@@ -30,13 +31,13 @@ function popupCode(c: Ctx, name: string): string[] {
     'const today = () => new Date().toDateString();',
     '',
     '/** 공지 팝업 — 하나씩 차례로 뜬다. id = 닫은 것을 기억하는 이름 (내용을 새로 바꾸면 id 도 바꾼다) */',
-    `export function ${name}({ id, items }: { id: string; items: PopupNotice[] }) {`,
+    `export function ${name}({ id, items, canHideToday = true }: { id: string; items: PopupNotice[]; /** "오늘 하루 보지 않기" 버튼을 둔다 */ canHideToday?: boolean }) {`,
     '  // 오늘 보지 않기로 했는지는 브라우저에서만 알 수 있어 처음에는 그리지 않는다',
     '  const [at, setAt] = useState(-1);',
     '  const key = `popup-hidden-${id}`;',
     '  useEffect(() => {',
-    '    if (window.localStorage.getItem(key) !== today()) setAt(0);',
-    '  }, [key]);',
+    '    if (!canHideToday || window.localStorage.getItem(key) !== today()) setAt(0);',
+    '  }, [key, canHideToday]);',
     '  const item = items[at];',
     '  if (!item) return null;',
     '  const close = () => setAt(at + 1);',
@@ -56,8 +57,13 @@ function popupCode(c: Ctx, name: string): string[] {
     '          </Link>',
     '        )}',
     '      </div>',
-    '      <div className="mt-4 flex shrink-0 justify-between gap-2">',
-    ...ind(buttons, 8),
+    '      <div className="mt-4 flex shrink-0 justify-end gap-2">',
+    '        {canHideToday && (',
+    '          <div className="mr-auto">',
+    ...ind(later, 12),
+    '          </div>',
+    '        )}',
+    ...ind(done, 8),
     '      </div>',
     '    </LayerPopup>',
     '  );',
@@ -68,9 +74,10 @@ function popupCode(c: Ctx, name: string): string[] {
 export const popup: Flow = (e, m) => {
   const { c } = e;
   const slice = 'notice-popup';
+  const attrs = `id="${domId(e, m)}"${m.options.today === false ? ' canHideToday={false}' : ''}`;
   const inner = addPart(c, { base: 'NoticePopup', slice, types: ['PopupNotice'] }, (n) => popupCode(c, n));
   const api = apiOf(c.v, m);
-  if (!api) return [`<${usePart(e, inner)} id="${domId(e, m)}" items={${contentRows(e, 'POPUP_NOTICES', '공지 팝업', m.content, ['title', 'text', 'image', 'button', 'page'])}} />`];
-  const part = addPart(c, { base: feedName(api, 'Popup'), slice }, (name, path) => feedPart(c, name, path, { api, item: m, inner: inner.name, innerFile: inner.name, prop: 'items', spots: ['title', 'text', 'image'], count: Math.min(Number(m.options.count) || 1, 5), doc: '공지 팝업', quiet: true }).map((l) => l.replace(`<${inner.name} `, `<${inner.name} id="${domId(e, m)}" `)));
+  if (!api) return [`<${usePart(e, inner)} ${attrs} items={${contentRows(e, 'POPUP_NOTICES', '공지 팝업', m.content, ['title', 'text', 'image', 'button', 'page'])}} />`];
+  const part = addPart(c, { base: feedName(api, 'Popup'), slice }, (name, path) => feedPart(c, name, path, { api, item: m, inner: inner.name, innerFile: inner.name, prop: 'items', spots: ['title', 'text', 'image'], count: Math.min(Number(m.options.count) || 1, 5), doc: '공지 팝업', quiet: true }).map((l) => l.replace(`<${inner.name} `, `<${inner.name} ${attrs} `)));
   return [`<${usePart(e, part)} />`];
 };

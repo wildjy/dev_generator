@@ -5,10 +5,12 @@ import type { ContentItem, ModuleId, SitePage } from '../model/types';
 import { PageSelect } from './FrameSection';
 
 /** 모듈마다 쓰는 칸 */
-const SPOTS: Partial<Record<ModuleId, { name: string; keys: (keyof ContentItem)[]; tag?: string }>> = {
+const SPOTS: Partial<Record<ModuleId, { name: string; keys: (keyof ContentItem)[]; tag?: string; /** 하나만 쓴다 */ one?: boolean }>> = {
   hero: { name: '슬라이드', keys: ['tag', 'title', 'text', 'image', 'imageMobile', 'button', 'page'], tag: '작은 글 (선택)' },
   faq: { name: '질문', keys: ['tag', 'title', 'text'], tag: '분류 (선택)' },
   popup: { name: '공지', keys: ['title', 'text', 'image', 'button', 'page'] },
+  alert: { name: '알림', keys: ['title', 'text'], one: true },
+  confirm: { name: '물어볼 말', keys: ['title', 'text'], one: true },
 };
 
 /** 직접 적는 내용 — 슬라이드 · 질문 · 공지 */
@@ -26,7 +28,7 @@ export function ContentEditor({ def, list, pages, onChange }: { def: ModuleId; l
           <div key={i} className="flex flex-col gap-1.5 rounded-lg border border-gray-200 p-2">
             <div className="flex items-center gap-1.5">
               <Input value={x.title} onChange={(e) => set({ title: e.target.value })} placeholder="제목" aria-label={`${name} 제목`} />
-              <RowActions first={i === 0} last={i === list.length - 1} onMove={(d) => onChange(moved(list, i, d))} onRemove={() => onChange(without(list, i))} name={name} />
+              {!s.one && <RowActions first={i === 0} last={i === list.length - 1} onMove={(d) => onChange(moved(list, i, d))} onRemove={() => onChange(without(list, i))} name={name} />}
             </div>
             {has('tag') && <Input value={x.tag} onChange={(e) => set({ tag: e.target.value })} placeholder={s.tag} aria-label={`${name} ${s.tag}`} />}
             <TextArea rows={2} value={x.text} onChange={(e) => set({ text: e.target.value })} placeholder="내용" aria-label={`${name} 내용`} />
@@ -37,9 +39,11 @@ export function ContentEditor({ def, list, pages, onChange }: { def: ModuleId; l
           </div>
         );
       })}
-      <ToolButton mode="tertiary" addClass="self-start" onClick={() => onChange([...list, newContent()])}>
-        {s.name} 추가
-      </ToolButton>
+      {!(s.one && list.length) && (
+        <ToolButton mode="tertiary" addClass="self-start" onClick={() => onChange([...list, newContent()])}>
+          {s.name} 추가
+        </ToolButton>
+      )}
     </div>
   );
 }

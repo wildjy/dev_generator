@@ -137,6 +137,44 @@ try {
   await sleep(80);
   has('띠 공지: 닫힘', await inner(`!document.querySelector('[aria-label="공지"]')`));
 
+  /* ───── 스크롤할 때 — 푸터 · 하단 메뉴를 편집 화면에서 바꾼다 ───── */
+  const inPanel = (panel, chip) => ev(`(() => { const e = [...document.querySelectorAll('[aria-label="${panel} 설정"] [role=radio]')].find((x) => x.textContent.trim() === '${chip}'); e.click(); return true; })()`);
+  const frameChip = (text) => ev(`(() => { const e = [...document.querySelectorAll('[aria-label="쓸 공통 틀"] [role=checkbox]')].find((x) => x.textContent.trim() === '${text}'); e.click(); return true; })()`);
+  const again = async () => { await pane(1); await ev(`window.__t.click('출력')`); await sleep(700); if (!(await ev(`!!document.querySelector('iframe')?.offsetParent`))) await ev(`window.__t.chip('미리 보기 (실제로 그려 보기)')`); await innerWait(`!!document.querySelector('main')`); await sleep(500); };
+  await pane(0);
+  has('공통 틀: 켠 것의 설정이 함께 보임', await ev(`['헤더', '푸터', '하단 메뉴'].every((x) => document.querySelector('[aria-label="' + x + ' 설정"]')?.getClientRects().length)`));
+  for (const [name, footer, bottom] of [['고정', '늘 아래에 고정', '늘 아래에 고정'], ['숨김', '내리면 숨고 올리면 보임', '내리면 숨고 올리면 보임'], ['고정 안 함', '고정하지 않음', '고정하지 않음']]) {
+    await pane(0);
+    await inPanel('푸터', footer);
+    await inPanel('하단 메뉴', bottom);
+    await again();
+    for (const [chip, width] of [['PC 1280', 1280], ['모바일 390', 390]]) {
+      await ev(`window.__t.chip(${S(chip)})`);
+      await sleep(300);
+      await go('/about');
+      await tall();
+      const look = () => inner(`(() => { const f = document.querySelector('footer').getBoundingClientRect(), m = document.querySelector('[data-bottom-menu]').getBoundingClientRect(), t = [...document.querySelectorAll('footer p')].pop().getBoundingClientRect(); return { f: getComputedStyle(document.querySelector('footer')).visibility === 'visible' && f.top < innerHeight && f.bottom > 0, m: getComputedStyle(document.querySelector('[data-bottom-menu]')).visibility === 'visible' && m.top < innerHeight && m.bottom > 0, share: f.height / innerHeight, clear: t.bottom <= m.top + 1 || t.top >= m.bottom }; })()`);
+      await scroll(0);
+      await scroll(700);
+      const down = await look();
+      const stuck = name === '고정';
+      has(`스크롤 ${name} ${chip}: 내린 뒤 푸터 · 하단 메뉴`, down.f === stuck && down.m === stuck, down);
+      if (stuck) has(`스크롤 ${name} ${chip}: 푸터가 화면을 다 가리지 않고 하단 메뉴에 덮이지 않음`, down.share < 0.65 && down.clear, down);
+      await scroll(500);
+      const up = await look();
+      has(`스크롤 ${name} ${chip}: 올린 뒤`, up.f === (name !== '고정 안 함') && up.m === (name !== '고정 안 함'), up);
+      await scroll(99999);
+      const end = await look();
+      has(`스크롤 ${name} ${chip}: 맨 끝에서는 둘 다 보이고 겹치지 않음`, end.f && end.m && end.clear, end);
+      has(`스크롤 ${name} ${chip}: 넘침 없음`, !(await inner(OVER)).length, await inner(OVER));
+      if (stuck) await saveShot(`stuck-${width}`);
+    }
+  }
+  await pane(0);
+  await frameChip('하단 메뉴');
+  await frameChip('푸터');
+  has('공통 틀: 끄면 설정이 사라지고 다시 켜면 그대로', await (async () => { const off = await ev(`!document.querySelector('[aria-label="하단 메뉴 설정"]')`); await frameChip('하단 메뉴'); await sleep(80); return off && (await ev(`document.querySelectorAll('[aria-label="하단 메뉴 설정"] input').length > 1`)); })());
+
   /* ───── M2 격자 ───── */
   await ev(`(window.scrollTo({ top: 0, behavior: 'instant' }), true)`);
   await pane(0);
@@ -144,7 +182,23 @@ try {
   await sleep(300);
   await ev(`([...document.querySelectorAll('button')].filter((e) => e.offsetParent && e.textContent.trim() === '초기화').pop().click(), true)`);
   await sleep(300);
-  has('단계: 페이지와 메뉴가 한 화면에', await ev(`['페이지', '메뉴 · 공통 틀'].every((t) => [...document.querySelectorAll('h3')].some((h) => h.textContent.startsWith(t) && h.getClientRects().length))`));
+  has('단계: 페이지와 메뉴가 한 화면에', await ev(`['페이지', '사이트 메뉴', '공통 틀'].every((t) => [...document.querySelectorAll('h3')].some((h) => h.textContent.startsWith(t) && h.getClientRects().length))`));
+  // 페이지를 더하면 메뉴에도 — 제목을 고치면 따라가고, 스위치로 뺀다
+  {
+    const menus = () => ev(`[...document.querySelectorAll('input[aria-label$=" 이름"]')].filter((e) => e.offsetParent && e.ariaLabel !== '사이트 이름' && e.placeholder === '이름').map((e) => e.value).join()`);
+    const was = await menus();
+    await ev(`(window.__t.click('페이지 추가'), true)`);
+    await sleep(100);
+    await ev(`(() => { const i = document.querySelector('[aria-label="페이지 제목"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '이벤트'); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(100);
+    has('메뉴 연동: 추가한 페이지가 새 제목으로 메뉴에', (await menus()).split(',').includes('이벤트') && !was.includes('이벤트'), await menus());
+    await ev(`(document.querySelector('[aria-label="메뉴에 넣기"]').click(), true)`);
+    await sleep(100);
+    has('메뉴 연동: 빼면 목록에 표시', !(await menus()).split(',').includes('이벤트') && /메뉴에 없음/.test(await ev(`document.querySelector('[data-page][aria-pressed=true]').textContent`)));
+    await ev(`([...document.querySelectorAll('button')].find((e) => e.offsetParent && /페이지 삭제/.test(e.outerHTML.split('>')[0] + (e.parentElement?.title ?? ''))).click(), true)`);
+    await sleep(150);
+    has('메뉴 연동: 페이지를 지우면 처음으로', (await menus()) === was && (await ev(`document.querySelectorAll('[data-page]').length`)) === 1, await menus());
+  }
   has('단계: 출력 전에는 결과로 못 감', await ev(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('3 ')).disabled`));
   // 옆으로 밀리는 중 — 두 화면이 함께 보이고 새 화면은 오른쪽에서
   await ev(`(window.__t.click('다음 단계'), true)`);
@@ -163,6 +217,114 @@ try {
   await sleep(200);
   const [cx, cy, cw] = await rectOf('[data-canvas]');
   const at = (x, y) => [cx + (cw / 12) * (x - 0.5), cy + 36 * (y - 0.5)];
+  /** 시작 틀 · 숫자 입력 · 알맞은 API · 겹치는 팝업 · 조합 모듈 · 초기화 — 끝나면 되돌려 그린 것을 그대로 둔다 */
+  const part2 = async () => {
+    const text = () => ev(`document.body.innerText`);
+    const areas = () => ev(`[...document.querySelectorAll('[data-area]')].map((e) => /(\\d+ × \\d+)칸/.exec(e.ariaLabel)[1]).join()`);
+    const items = () => ev(`[...document.querySelectorAll('[data-item]')].map((e) => e.ariaLabel).join()`);
+    const before = [await areas(), await items()];
+    const startChip = (t) => ev(`([...document.querySelectorAll('[aria-label="시작 틀"] [role=checkbox]')].find((x) => x.textContent.trim() === '${t}').click(), true)`);
+    const group = (t) => ev(`([...document.querySelectorAll('[role=radio]')].find((x) => x.offsetParent && x.textContent.trim() === '${t}').click(), true)`);
+    const type = async (name, value) => { await ev(`(() => { const i = document.querySelector('[aria-label="${name}"]'); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '${value}'); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); await ev(`(document.activeElement.blur(), true)`); await sleep(80); };
+    await ev(`(window.__t.click('레이아웃 초기화'), true)`);
+    await sleep(80);
+    has('초기화: 비우고 되돌리는 법을 알림', (await count('[data-area]')) === 0 && /되돌리기/.test(await ev(`document.querySelector('[role=status]').textContent`)));
+    const box = () => rectOf('[data-canvas]');
+    const zoomTo = (n) => ev(`(() => { const e = document.querySelector('select[name="격자 보기 크기"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, '${n}'); e.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+    const wide = await box();
+    await zoomTo(50);
+    await sleep(120);
+    const half = await box();
+    has('격자 크기: 50% 면 가로 · 세로 절반', Math.abs(half[2] / wide[2] - 0.5) < 0.02 && Math.abs(half[3] / wide[3] - 0.5) < 0.02, [wide, half]);
+    await b.drag([half[0] + half[2] * 0.02, half[1] + 9], [half[0] + half[2] * 0.48, half[1] + 18 * 3 - 9]);
+    has('격자 크기: 줄여도 끈 자리에 그려짐', (await areas()) === '24 × 3' || (await areas()) === '23 × 3', await areas());
+    await ev(`(window.__t.click('되돌리기'), true)`);
+    await zoomTo(100);
+    await type('격자 줄 수', 12);
+    has('격자 줄 수: 적은 만큼', Math.abs((await box())[3] - 12 * 36) < 3, await box());
+    await ev(`(window.__t.click('자동'), true)`);
+    await sleep(80);
+    has('격자 줄 수: 자동으로 되돌림', Math.abs((await box())[3] - 20 * 36) < 3, await box());
+    await startChip('한 칸');
+    await startChip('두 칸');
+    await sleep(80);
+    has('시작 틀: 둘을 함께 켬', (await count('[data-area]')) === 3 && (await ev(`document.querySelectorAll('[aria-label="시작 틀"] [aria-checked=true]').length`)) === 2, await areas());
+    await startChip('한 칸');
+    await sleep(80);
+    has('시작 틀: 하나만 끔', (await count('[data-area]')) === 2, await areas());
+    await startChip('두 칸');
+    await startChip('한 칸');
+    await sleep(80);
+    await group('목록 · 내용');
+    await sleep(80);
+    const put = async (key) => { await ev(`(document.querySelector('[data-palette="${key}"]').focus(), document.activeElement.click(), true)`); await sleep(200); };
+    await put('list');
+    has('선택 상자: 빈 값의 글자가 보임', await ev(`/아무 일도 하지 않기/.test(document.body.innerText)`));
+    has('알맞은 API: 목록 세트를 놓으면 채워짐', !(await text()).includes('목록 API를 고르세요') && (await count('[data-item]')) === 1);
+    await ev(`(document.querySelector('[role=combobox][aria-label="API 선택"], [data-item]') && [...document.querySelectorAll('[role=combobox]')].filter((x) => x.offsetParent).find((x) => /api\\/v1/.test(x.textContent)).querySelector('button').click(), true)`);
+    await sleep(200);
+    const list = await ev(`[...document.querySelectorAll('li[role=option]')].filter((x) => x.offsetParent).map((x) => ({ t: x.textContent, off: x.ariaDisabled === 'true' }))`);
+    has('추천: 맨 앞에 추천 표시, 맞지 않는 것은 없음', list.length > 3 && /추천/.test(list[0].t) && list.filter((x) => /추천/.test(x.t)).length <= 3 && !list.some((x) => x.off), list.slice(0, 4));
+    has('추천: 뺀 API 의 이유', /맞지 않아 뺀 API \d+개/.test(await text()));
+    await ev(`(document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), document.body.click(), true)`);
+    await sleep(150);
+    await type('너비', 20);
+    has('숫자 입력: 너비', /— 20 × /.test(await items()), await items());
+    await type('시작 칸', 40);
+    has('숫자 입력: 벗어나면 이유와 함께 그대로', /벗어납니다/.test(await text()) && /— 20 × /.test(await items()));
+    await group('팝업');
+    await sleep(80);
+    for (const k of ['popup', 'alert', 'confirm']) await put(k);
+    has('팝업: 셋을 놓음', /공지 팝업.*알림창.*확인창/.test(await items()), await items());
+    await type('시작 줄', 1);
+    await type('시작 칸', 1);
+    has('팝업: 다른 모듈과 겹쳐 놓임', await ev(`(() => { const r = (re) => [...document.querySelectorAll('[data-item]')].find((e) => re.test(e.ariaLabel)).getBoundingClientRect(); const a = r(/목록 세트/), c = r(/확인창/); return Math.abs(a.left - c.left) < 2 && Math.abs(a.top - c.top) < 2; })()`));
+    await ev(`(document.querySelector('[aria-label="오늘 하루 보지 않기 버튼"]').click(), true)`);
+    await sleep(80);
+    await group('조합');
+    await sleep(80);
+    await put('custom');
+    has('조합 모듈: 부품 고르기 · 순서', await ev(`['붙일 부품', '놓는 순서', '목록 모양', '내 모듈로 저장'].every((x) => document.body.innerText.includes(x))`));
+    await saveShot('custom');
+    await ev(`([...document.querySelectorAll('[aria-label="붙일 부품"] [role=checkbox]')].find((x) => x.textContent.trim() === '검색').click(), true)`);
+    // 만든 사이트에서 — 창이 뜨고, 닫고, 조합 모듈의 검색 · 페이지 번호가 움직인다
+    await inner(`(localStorage.removeItem('x'), Object.keys(localStorage).filter((k) => /^(popup|message)-hidden-/.test(k)).forEach((k) => localStorage.removeItem(k)), true)`).catch(() => {});
+    await again();
+    await innerWait(`document.querySelectorAll('[role=alertdialog]').length === 2`);
+    await inner(TOOLS);
+    const dialogs = () => inner(`document.querySelectorAll('[role=alertdialog]').length`);
+    has('창: 알림창은 확인만, 확인창은 취소 · 오늘 보지 않기까지', await inner(`(() => { const t = [...document.querySelectorAll('[role=alertdialog]')].map((d) => [...d.querySelectorAll('button')].map((x) => x.textContent.trim()).filter(Boolean).join('/')).sort().join(' | '); return t; })()`) === '오늘 하루 보지 않기/취소/확인 | 확인', await inner(`[...document.querySelectorAll('[role=alertdialog]')].map((d) => [...d.querySelectorAll('button')].map((x) => x.textContent.trim()).join('/')).join(' | ')`));
+    await saveShot('dialogs');
+    await inner(`([...document.querySelectorAll('[role=alertdialog] button')].find((x) => x.textContent.trim() === '오늘 하루 보지 않기').click(), true)`);
+    await sleep(120);
+    await inner(`(document.querySelector('[role=alertdialog] button:last-of-type').click(), true)`);
+    await sleep(120);
+    has('창: 닫히고 오늘 보지 않기는 기억', (await dialogs()) === 0 && (await inner(`Object.keys(localStorage).filter((k) => /^message-hidden-/.test(k)).length`)) === 1);
+    await inner(`(window.__t.btn('닫기')[0]?.click(), true)`);
+    const board = `document.querySelector('main form[role=search]:has(input[placeholder="검색어"])')?.parentElement`;
+    await innerWait(`(${board})?.querySelectorAll('ul > li').length > 0`);
+    has('조합 모듈: 고른 차례대로 놓임', await inner(`(() => { const c = [...(${board}).children].map((x) => x.tagName + (x.tagName === 'UL' ? '' : ':' + x.textContent.trim().slice(0, 3))); return c[0].startsWith('FORM') && c.findIndex((x) => /전체/.test(x)) < c.indexOf('UL') && c.indexOf('UL') > 0; })()`), await inner(`[...(${board}).children].map((x) => x.tagName + x.textContent.slice(0, 12)).join()`));
+    await inner(`(() => { const i = (${board}).querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'zzz없는말'); i.dispatchEvent(new Event('input', { bubbles: true })); i.form.requestSubmit(); return true; })()`);
+    await innerWait(`/보일 내용이 없습니다/.test((${board}).textContent) || (${board}).querySelectorAll('ul > li').length > 0`);
+    await sleep(500);
+    has('조합 모듈: 검색어를 보냄', await ev(`decodeURIComponent(document.body.innerText).includes('zzz없는말')`));
+    has('조합 모듈: 넘침 없음', !(await inner(OVER)).length, await inner(OVER));
+    await pane(1);
+    await type('내 모듈 이름', '내 목록');
+    await ev(`([...document.querySelector('[aria-label="내 모듈 이름"]').closest('.flex.items-center').querySelectorAll('button')].find((e) => e.textContent.trim() === '저장').click(), true)`);
+    await sleep(150);
+    has('내 모듈: 목록에 나옴', /내 목록/.test(await ev(`document.querySelector('[data-palette^="mine-"]')?.textContent ?? ''`)));
+    const n = await count('[data-item]');
+    await put(await ev(`document.querySelector('[data-palette^="mine-"]').dataset.palette`));
+    has('내 모듈: 놓으면 API 까지', (await count('[data-item]')) === n + 1 && !(await text()).includes('목록 API를 고르세요'), await items());
+    await ev(`(document.querySelector('[aria-label^="내 모듈"][aria-label$="지우기"]').click(), true)`);
+    await sleep(100);
+    has('내 모듈: 지우기', (await count('[data-palette^="mine-"]')) === 0);
+    has('화면 오류 없음', !b.errors.length, b.errors.slice(0, 2));
+    // 그린 것이 돌아올 때까지 되돌린다
+    for (let i = 0; i < 30 && S([await areas(), await items()]) !== S(before); i++) { await ev(`(window.__t.click('되돌리기'), true)`); await sleep(60); }
+    has('되돌리기: 초기화 앞으로', S([await areas(), await items()]) === S(before), [await areas(), await items()]);
+  };
   /** 12칸으로 센 자리의 첫 칸 · 끝 칸 가운데 (한 칸 = 48칸의 네 칸) */
   const first = (x, y) => [at(x, y)[0] - (cw / 48) * 1.5, at(x, y)[1]];
   const edge = (x, y) => [at(x, y)[0] + (cw / 48) * 1.5, at(x, y)[1]];
@@ -196,12 +358,13 @@ try {
   await b.key('ArrowRight', 'ArrowRight', 39);
   has('격자: 화살표로 옮기기', await ev(`Math.abs([...document.querySelectorAll('[data-item]')].find((e) => /아코디언/.test(e.ariaLabel)).getBoundingClientRect().left - ${at(5, 1)[0] - cw / 24 + cw / 48}) < 3`));
   await saveShot('canvas');
+  await part2();
   // 그린 자리 = 미리 보기 자리
   const drawn = await ev(`[...document.querySelectorAll('[data-item]')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round((r.left - ${cx}) / (${cw} / 48)) + 1, Math.round(r.width / (${cw} / 48)), Math.round((r.top - document.querySelector('[data-canvas]').getBoundingClientRect().top) / 36) + 1]; })`);
   await ev(`(window.__t.click('출력'), true)`);
   await waitFor(`!!document.querySelector('iframe[title="사이트 미리 보기"]') || [...document.querySelectorAll('[role=radio]')].some((e) => e.textContent.includes('미리 보기 (실제로'))`);
   await sleep(480);
-  has('단계: 출력하면 결과 화면으로', await ev(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('3 ')).ariaSelected === 'true' && !!document.querySelector('iframe, pre')?.offsetParent`));
+  has('단계: 출력하면 결과 화면으로', await ev(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('3 ')).ariaSelected === 'true' && (!!document.querySelector('iframe')?.offsetParent || document.body.innerText.includes('생성 파일 · 넣을 경로'))`));
   if (!(await ev(`!!document.querySelector('iframe')`))) await ev(`window.__t.chip('미리 보기 (실제로 그려 보기)')`);
   await innerWait(`!!document.querySelector('main section')`);
   for (const [chip, width] of [['PC 1280', 1280], ['태블릿 768', 768], ['모바일 390', 390]]) {
@@ -212,6 +375,17 @@ try {
     if (width >= 768) has(`격자 ${chip}: 그린 자리와 미리 보기 자리가 같음`, S(real.map((r) => r.slice(0, 2))) === S(drawn.map((r) => r.slice(0, 2))), { real, drawn });
     else has(`격자 ${chip}: 한 줄로 쌓임`, real.every((r, i) => r[1] >= 47 && (!i || r[2] > real[i - 1][2])), real);
     if (width === 1280) await saveShot('grid-1280');
+    // 가이드 라인 — 켜면 실제 자리와 같은 선, 끄면 없어짐
+    await ev(`window.__t.click('가이드 라인 켜기')`);
+    await innerWait(`document.querySelectorAll('[data-guide-kind=item]').length === ${drawn.length}`);
+    await sleep(100);
+    const guide = await inner(`(() => { const k = (x) => [...document.querySelectorAll('[data-guide-kind=' + x + ']')]; const near = (a, b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return Math.abs(p.left - q.left) < 2 && Math.abs(p.top - q.top) < 2 && Math.abs(p.width - q.width) < 2; }; const g = document.querySelector('main div.grid'); return { col: k('col').length, area: k('area').length === g.children.length && k('area').every((x, i) => near(x, g.children[i])), item: near(k('item')[0], g.children[0].children[0]), frame: k('frame').map((x) => x.textContent).join(), through: !document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('[data-guide]') }; })()`);
+    has(`가이드 라인 ${chip}: 자리가 맞고 누르기를 막지 않음`, guide.area && guide.item && guide.through && /헤더/.test(guide.frame) && guide.col === (width >= 768 ? 6 : 0), guide);
+    if (width === 1280) await saveShot('guide-1280');
+    has(`가이드 라인 ${chip}: 넘침 없음`, !(await inner(OVER)).length);
+    await ev(`window.__t.click('가이드 라인 끄기')`);
+    await sleep(150);
+    has(`가이드 라인 ${chip}: 끄면 없어짐`, !(await inner(`!!document.querySelector('[data-guide]')`)));
   }
 
   }

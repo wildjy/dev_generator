@@ -2,6 +2,7 @@
  * 격자 계산 — 편집 화면 · 검증 · 생성이 같이 쓰는 순수 함수.
  * 겹치면 놓지 않는다 (다른 것을 밀어내지 않음 — 잡아 둔 배치가 흐트러지지 않게).
  */
+import { isDialog, isFloating } from '../model/modules';
 import { type Area, COLS, FINE, type ModuleItem, type Rect, ROWS, type SitePage } from '../model/types';
 
 export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -12,6 +13,9 @@ export interface Bounds {
 }
 export const PAGE_BOUNDS: Bounds = { cols: COLS, rows: ROWS };
 export const boundsOf = (a: Area): Bounds => ({ cols: a.at.w, rows: a.at.h });
+
+/** 이 모듈과 겹치면 안 되는 자리 — 창으로 뜨는 모듈은 무엇과도 겹쳐도 된다 */
+export const blockers = (items: ModuleItem[], m: ModuleItem): Rect[] => (isFloating(m) ? [] : items.filter((i) => i.id !== m.id && !isFloating(i)).map((i) => i.at));
 
 export const inside = (r: Rect, b: Bounds) => r.x >= 1 && r.y >= 1 && r.w >= 1 && r.h >= 1 && r.x + r.w - 1 <= b.cols && r.y + r.h - 1 <= b.rows;
 /** 놓을 수 있는지 — 칸 안이고 다른 것과 겹치지 않음 */
@@ -33,6 +37,14 @@ export const resizeRect = (r: Rect, dw: number, dh: number, b: Bounds, min: { w:
   w: clamp(r.w + dw, Math.min(min.w, b.cols - r.x + 1), b.cols - r.x + 1),
   h: clamp(r.h + dh, Math.min(min.h, b.rows - r.y + 1), b.rows - r.y + 1),
 });
+
+/** 가로를 단위(칸 수)에 맞추기 — 왼쪽 끝 · 오른쪽 끝을 가까운 단위로 */
+export const snapX = (r: Rect, unit: number): Rect => ({ ...r, x: Math.round((r.x - 1) / unit) * unit + 1 });
+export const snapW = (r: Rect, unit: number, min = 1): Rect => {
+  const left = r.x - 1;
+  const w = Math.max(unit - (left % unit), Math.round((left + r.w) / unit) * unit - left);
+  return { ...r, w: w < min ? w + unit : w };
+};
 
 /** 영역이 안에 든 모듈보다 작아지지 않게 — 모듈이 차지한 끝 칸 */
 export const contentMin = (a: Area): { w: number; h: number } => ({ w: Math.max(1, ...a.items.map((i) => i.at.x + i.at.w - 1)), h: Math.max(1, ...a.items.map((i) => i.at.y + i.at.h - 1)) });
@@ -62,7 +74,7 @@ export const byMobile = (list: ModuleItem[]): ModuleItem[] => byPlace(list).sort
  */
 export function gridFrom(p: SitePage): 'md' | 'lg' {
   if (p.gridFrom) return p.gridFrom;
-  return p.areas.some((a) => a.items.some((i) => Math.min(a.at.w, i.at.w) <= 3 * FINE && i.def !== 'block')) ? 'lg' : 'md';
+  return p.areas.some((a) => a.items.some((i) => Math.min(a.at.w, i.at.w) <= 3 * FINE && i.def !== 'block' && !isDialog(i))) ? 'lg' : 'md';
 }
 
 /**
@@ -78,7 +90,7 @@ export interface GridKind {
 }
 export function gridOf(p: SitePage): GridKind {
   const even = (r: Rect) => (r.x - 1) % FINE === 0 && r.w % FINE === 0;
-  const fine = !p.areas.every((a) => even(a.at) && a.items.every((i) => i.def === 'popup' || even(i.at)));
+  const fine = !p.areas.every((a) => even(a.at) && a.items.every((i) => isFloating(i) || even(i.at)));
   const k = fine ? 1 : FINE;
   return { fine, cols: COLS / k, w: (w) => w / k, x: (x) => (x - 1) / k + 1 };
 }

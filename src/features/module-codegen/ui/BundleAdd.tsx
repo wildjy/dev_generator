@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { type ApiInput, apiItemKey } from '@/entities/api';
+import { type ApiInput, apiItemKey, baseOf } from '@/entities/api';
 import { Field, Input, Notice, ToolButton } from '@/shared/ui';
 import { addBundle, bundleOf } from '../model/bundle';
 import type { ModuleInput } from '../model/types';
-import { ApiPick, apiChoices } from './ApiPick';
+import { apiChoices } from '../lib/choices';
+import { rankBy } from '../lib/recommend';
+import { ApiPick } from './ApiPick';
 
 /** 게시판 한 묶음 — 목록 API 만 고르면 상세 · 등록 · 수정 페이지까지 만들고 잇는다 */
 export function BundleAdd({ value: v, onAdd, onClose }: { value: ModuleInput; onAdd: (n: ModuleInput, first: string) => void; onClose: () => void }) {
@@ -18,8 +20,9 @@ export function BundleAdd({ value: v, onAdd, onClose }: { value: ModuleInput; on
         <ApiPick
           label="목록 API"
           value={api ? apiItemKey(api) : ''}
-          site={v.apis}
-          reason={(a) => (bundleOf(a, stack) ? null : '경로 값 없이 부르는 목록 조회 API 가 아닙니다.')}
+          // 아직 페이지가 없는 자원의 목록을 추천한다
+          rank={() => rankBy(apiChoices(v.apis), (a) => (bundleOf(a, stack) ? null : '경로 값 없이 부르는 목록 조회 API 가 아닙니다.'), (a) => (v.pages.some((p) => p.url === baseOf(a)) ? 0 : 1))}
+          by={Object.keys(v.apis).join()}
           onPick={(a) => {
             setApi(a);
             if (!title.trim()) setTitle(a.description.replace(/\s*(목록|리스트|조회)\s*$/, '').trim());

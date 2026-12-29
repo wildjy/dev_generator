@@ -34,7 +34,7 @@ export function ChipGroup<T extends string | number>({
 }
 
 /** 여러 개를 고르는 칩 그룹 — 모양은 ChipGroup 과 같다. 고른 값은 선택지 순서로 돌려준다 */
-export function ChipChecks({ label, options, values, onChange }: { label: string; options: { value: string; label: string }[]; values: string[]; onChange: (next: string[]) => void }) {
+export function ChipChecks({ label, options, values, onChange }: { label: string; options: { value: string; label: string; disabled?: boolean }[]; values: string[]; onChange: (next: string[]) => void }) {
   const on = new Set(values);
   return (
     <ChipSwiper role="group" aria-label={label}>
@@ -45,8 +45,9 @@ export function ChipChecks({ label, options, values, onChange }: { label: string
           role="checkbox"
           aria-checked={on.has(o.value)}
           isActive={on.has(o.value)}
-          addClass={chipClass(on.has(o.value))}
-          onClick={() => onChange(options.map((x) => x.value).filter((x) => (x === o.value ? !on.has(x) : on.has(x))))}
+          disabled={o.disabled}
+          addClass={chipClass(on.has(o.value), o.disabled)}
+          onClick={() => !o.disabled && onChange(options.map((x) => x.value).filter((x) => (x === o.value ? !on.has(x) : on.has(x))))}
           title={o.label}
         />
       ))}

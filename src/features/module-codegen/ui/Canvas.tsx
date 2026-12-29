@@ -3,13 +3,14 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/shared/ui';
 import type { Drag, Plan } from '../lib/canvas';
 import { toPage } from '../lib/canvas';
-import { type Area, COLS, FINE, type ModuleItem, type Rect, ROWS } from '../model/types';
+import { isFloating } from '../model/modules';
+import { type Area, COLS, FINE, type ModuleItem, type Rect } from '../model/types';
 import { itemLabel } from './itemLabel';
 
-/** 캔버스 한 칸의 높이 (px) — 실제 페이지에서는 4rem */
+/** 캔버스 한 칸의 높이 (px, 100% 로 볼 때) — 실제 페이지에서는 4rem */
 export const ROW_PX = 36;
 
-const place = (r: Rect) => ({ left: `${((r.x - 1) / COLS) * 100}%`, width: `${(r.w / COLS) * 100}%`, top: (r.y - 1) * ROW_PX, height: r.h * ROW_PX });
+const placeIn = (rowPx: number) => (r: Rect) => ({ left: `${((r.x - 1) / COLS) * 100}%`, width: `${(r.w / COLS) * 100}%`, top: (r.y - 1) * rowPx, height: r.h * rowPx });
 
 export const boxVariants = cva('absolute touch-none select-none focus:outline-none', {
   variants: {
@@ -32,8 +33,10 @@ function Handle({ label, onDown }: { label: string; onDown: (e: ReactPointerEven
   );
 }
 
-/** 48 × 48 격자 — 빈 곳을 끌면 영역, 영역 · 모듈을 끌면 옮기기, 오른쪽 아래를 끌면 크기 */
-export function Canvas({ boxRef, areas, picked, plan, errors, onDrag, onPick, onKey }: { boxRef: RefObject<HTMLDivElement | null>; areas: Area[]; picked: string; plan: Plan | null; /** 고칠 것이 있는 모듈 id */ errors: Set<string>; onDrag: (d: (from: { x: number; y: number }) => Drag, e: ReactPointerEvent) => void; onPick: (id: string) => void; onKey: (e: KeyboardEvent, id: string, minW: number) => void }) {
+/** 가로 48칸 격자 — 빈 곳을 끌면 영역, 영역 · 모듈을 끌면 옮기기, 오른쪽 아래를 끌면 크기 */
+export function Canvas({ boxRef, areas, picked, plan, errors, unit, rows, zoom, onDrag, onPick, onKey }: { /** 보일 줄 수 */ rows: number; /** 보기 크기 (1 = 100%) */ zoom: number; /** 끌 때 맞추는 가로 칸 수 — 가는 줄을 이만큼마다 긋는다 */ unit: number; boxRef: RefObject<HTMLDivElement | null>; areas: Area[]; picked: string; plan: Plan | null; /** 고칠 것이 있는 모듈 id */ errors: Set<string>; onDrag: (d: (from: { x: number; y: number }) => Drag, e: ReactPointerEvent) => void; onPick: (id: string) => void; onKey: (e: KeyboardEvent, id: string, minW: number) => void }) {
+  const rowPx = ROW_PX * zoom;
+  const place = placeIn(rowPx);
   const start = (id: string, make: (from: { x: number; y: number }) => Drag) => (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -51,12 +54,12 @@ export function Canvas({ boxRef, areas, picked, plan, errors, onDrag, onPick, on
         aria-pressed={picked === m.id}
         aria-label={`${label} 모듈 — ${m.at.w} × ${m.at.h}칸`}
         style={place(toPage(a, m.at))}
-        className={cn(boxVariants({ kind: 'item', active: picked === m.id, error: errors.has(m.id) }), 'z-10 cursor-move')}
+        className={cn(boxVariants({ kind: 'item', active: picked === m.id, error: errors.has(m.id) }), isFloating(m) ? 'z-20 border-dashed bg-blue-50 shadow-md' : 'z-10', 'cursor-move')}
         onPointerDown={start(m.id, (from) => ({ kind: 'item', mode: 'move', id: m.id, from, minW }))}
         onKeyDown={(e) => onKey(e, m.id, minW)}
       >
         <b className="truncate text-xs text-gray-900">{label}</b>
-        {m.at.h > 1 && (
+        {m.at.h * rowPx > 34 && (
           <span className="truncate text-3xs text-gray-500">
             {sub ? `${sub} · ` : ''}
             {m.at.w} × {m.at.h}
@@ -70,11 +73,12 @@ export function Canvas({ boxRef, areas, picked, plan, errors, onDrag, onPick, on
     <div
       ref={boxRef}
       data-canvas
-      className="relative w-full overflow-hidden bg-white"
+      className="relative mx-auto overflow-hidden bg-white"
       style={{
-        height: ROWS * ROW_PX,
+        width: `${zoom * 100}%`,
+        height: rows * rowPx,
         backgroundImage: 'linear-gradient(to right, rgb(148 163 184 / .5) 1px, transparent 1px), linear-gradient(to right, rgb(148 163 184 / .2) 1px, transparent 1px), linear-gradient(to bottom, rgb(148 163 184 / .28) 1px, transparent 1px)',
-        backgroundSize: `${(100 / COLS) * FINE}% 100%, ${100 / COLS}% 100%, 100% ${ROW_PX}px`,
+        backgroundSize: `${(100 / COLS) * FINE}% 100%, ${(100 / COLS) * unit}% 100%, 100% ${rowPx}px`,
         // 세로줄은 칸 너비를 백분율로 반복한다. 진한 줄은 네 칸마다 — 여기에 맞추면 생성 코드가 12칸 격자로 짧아진다
         backgroundRepeat: 'repeat',
         cursor: 'crosshair',

@@ -3,25 +3,30 @@ import { type ComponentType, type ReactNode, useEffect, useMemo, useState, useSy
 import { type FramePayload, type FromFrame, isTrusted, TARGET, type ToFrame } from '../model/frameMessage';
 import { matchRoute } from '../model/navigation';
 import { buildRuntime, type Runtime } from '../model/runtime';
+import { GuideLines } from './GuideLines';
 import { Boundary } from './parts';
 
 const send = (m: FromFrame) => window.parent.postMessage(m, TARGET());
 
-function Site({ rt, p, url }: { rt: Runtime; p: FramePayload; url: string }) {
+function Site({ rt, p, url, guide }: { rt: Runtime; p: FramePayload; url: string; guide: boolean }) {
   const Layout = rt.load(p.layout).default as ComponentType<{ children: ReactNode }>;
   const hit = matchRoute(p.pages.map((x) => x.url), url.split('?')[0]);
   const page = p.pages.find((x) => x.url === hit?.route);
   const View = page && (rt.load(page.path).default as ComponentType);
   return (
-    <Layout>
-      <Boundary key={url.split('?')[0]}>{View ? <View /> : <p className="py-16 text-center text-sm text-gray-500">없는 주소입니다 (실제 Next.js 에서는 404).</p>}</Boundary>
-    </Layout>
+    <>
+      <Layout>
+        <Boundary key={url.split('?')[0]}>{View ? <View /> : <p className="py-16 text-center text-sm text-gray-500">없는 주소입니다 (실제 Next.js 에서는 404).</p>}</Boundary>
+      </Layout>
+      {guide && <GuideLines guide={page?.guide} />}
+    </>
   );
 }
 
 /** iframe 안쪽 — 받은 생성 코드를 불러와 공통 틀과 페이지를 그린다 */
 export function ModulePreviewFrame() {
   const [payload, setPayload] = useState<FramePayload | null>(null);
+  const [guide, setGuide] = useState(false);
   const [tick, setTick] = useState(0);
   const built = useMemo(() => {
     if (!payload) return null;
@@ -40,6 +45,7 @@ export function ModulePreviewFrame() {
       if (e.data.type === 'module-preview:render') setPayload(e.data.payload);
       else if (e.data.type === 'module-preview:go') rt?.nav.go(e.data.href);
       else if (e.data.type === 'module-preview:back') rt?.nav.back();
+      else if (e.data.type === 'module-preview:guide') setGuide(e.data.on);
     };
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
@@ -58,7 +64,7 @@ export function ModulePreviewFrame() {
   return (
     <Boundary>
       <QueryClientProvider client={rt.client}>
-        <Site rt={rt} p={payload} url={url} />
+        <Site rt={rt} p={payload} url={url} guide={guide} />
       </QueryClientProvider>
     </Boundary>
   );

@@ -2,6 +2,8 @@ import { analyzeScreen, type ApiInput, apiItemKey } from '@/entities/api';
 import { Field, Input, RowActions, SelectBox, ToolButton } from '@/shared/ui';
 import { plainFields } from '../lib/api';
 import { apiOf } from '../lib/bind';
+import { apiChoices } from '../lib/choices';
+import { rankBy } from '../lib/recommend';
 import { chipParams, optionParams, optionReason } from '../lib/validate';
 import { moved, replaced, without } from '../model/edit';
 import { newStep } from '../model/modules';
@@ -44,6 +46,9 @@ export function ChipSteps({ item: m, value: v, onChange }: { item: ModuleItem; v
         const before = steps.slice(0, i);
         // 직접 적은 선택지는 앞 조건 하나에만 잇는다
         const parent = !s.api ? before.find((x) => x.id === s.parents[0]?.step) : undefined;
+        /** 보낼 값과 이름이 맞는 목록 — regionId 의 지역 목록 */
+        const stem = s.param.replace(/(id|ids|code|cd|key|no)$/i, '').toLowerCase();
+        const forParam = (a: ApiInput) => (stem.length > 1 && `${a.fnName} ${a.url}`.toLowerCase().includes(stem) ? 1 : 0);
         const pickApi = (a: ApiInput) => {
           const keys = plainFields(analyzeScreen(a)).map((f) => f.key);
           const valueKey = keys.find((k) => k === s.param) ?? keys.find((k) => /(id|code|cd|key|no)$/i.test(k)) ?? keys[0] ?? '';
@@ -70,7 +75,7 @@ export function ChipSteps({ item: m, value: v, onChange }: { item: ModuleItem; v
               <Check label="여러 개 고르기" checked={s.multi} onChange={(multi) => set({ multi })} />
             </div>
             {!s.multi && <Choice label="모양" value={s.look} options={[['chip', '칩'], ['select', '선택 상자']]} onChange={(look) => set({ look: look as ChipStep['look'] })} />}
-            <ApiPick label="선택지 API" hint="비우면 아래에 직접 적은 선택지를 씁니다." value={s.api} site={v.apis} reason={optionReason} onPick={pickApi} onClear={() => set({ api: '', valueKey: '', labelKey: '', parents: [] })} />
+            <ApiPick label="선택지 API" hint="비우면 아래에 직접 적은 선택지를 씁니다." value={s.api} rank={() => rankBy(apiChoices(v.apis), optionReason, forParam)} by={JSON.stringify([s.param, Object.keys(v.apis)])} onPick={pickApi} onClear={() => set({ api: '', valueKey: '', labelKey: '', parents: [] })} />
             {api ? (
               <>
                 <SelectBox name={`${name} 값 필드`} value={s.valueKey} options={fields.map((f) => ({ ...f, label: `보낼 값: ${f.label}` }))} onChange={(valueKey) => set({ valueKey })} />

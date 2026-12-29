@@ -5,5 +5,6 @@ export type { ModuleInput, ModuleSettings } from './model/types';
 export { makeCtx, type PageInfo as SitePageInfo } from './lib/ctx';
 export { layoutPath } from './lib/frame';
 export { qtyNeed } from './lib/flows/cart';
+export { pageGuide, type PageGuide } from './lib/guide';
 export { buildSite } from './lib/site';
 export { apiOf, itemKeys, pageItems } from './lib/bind';

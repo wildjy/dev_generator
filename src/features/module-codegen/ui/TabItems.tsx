@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
+import type { ApiInput } from '@/entities/api';
+import { apiChoices } from '../lib/choices';
+import { withBest } from '../lib/recommend';
 import { itemErrors, itemName, NOT_IN_TABS } from '../lib/validate';
 import { moved, replaced, without } from '../model/edit';
+import { minePalette } from '../model/mine';
 import { newTab, PALETTE } from '../model/modules';
 import type { ModuleInput, ModuleItem, SitePage } from '../model/types';
 import { ItemSettings } from './ItemSettings';
 
-const CHOICES = PALETTE.filter((p) => !NOT_IN_TABS.includes(p.make().def)).map((p) => ({ value: p.key, label: p.label }));
+const CHOICES = PALETTE.filter((p) => !NOT_IN_TABS.includes(p.make().def));
 
 /** 내용 탭 — 탭마다 넣을 모듈. 안의 모듈도 같은 설정 화면으로 고친다 */
-export function TabItems({ item: m, value: v, page, onTabs, onChange }: { item: ModuleItem; value: ModuleInput; page: SitePage; onTabs: (tabs: NonNullable<ModuleItem['tabs']>) => void; onChange: (n: ModuleInput) => void }) {
+export function TabItems({ item: m, value: v, page, onTabs, onChange }: { item: ModuleItem; value: ModuleInput; page: SitePage; onTabs: (tabs: NonNullable<ModuleItem['tabs']>, apis?: ApiInput[]) => void; onChange: (n: ModuleInput) => void }) {
   const tabs = m.tabs ?? [];
   const [open, setOpen] = useState('');
+  const entries = [...CHOICES, ...minePalette()];
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm">탭</span>
@@ -38,12 +43,12 @@ export function TabItems({ item: m, value: v, page, onTabs, onChange }: { item: 
             <SelectBox
               name={`탭 ${i + 1} 에 모듈 넣기`}
               value=""
-              options={[{ value: '', label: '모듈 넣기' }, ...CHOICES]}
+              options={[{ value: '', label: '모듈 넣기' }, ...entries.map((p) => ({ value: p.key, label: p.label }))]}
               onChange={(k) => {
-                const entry = PALETTE.find((p) => p.key === k);
+                const entry = entries.find((p) => p.key === k);
                 if (!entry) return;
-                const item = entry.make();
-                set({ items: [...t.items, item] });
+                const { item, apis } = withBest(v, page, entry.make(), apiChoices(v.apis));
+                onTabs(replaced(tabs, i, { ...t, items: [...t.items, item] }), Object.values({ ...entry.apis, ...apis }));
                 setOpen(item.id);
               }}
             />

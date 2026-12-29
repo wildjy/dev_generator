@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { layoutPath, makeCtx, type ModuleInput, type ModuleSettings } from '@/features/module-codegen';
+import { layoutPath, makeCtx, type ModuleInput, type ModuleSettings, pageGuide } from '@/features/module-codegen';
 import type { PreviewProps } from '@/shared/lib/generator';
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import { type FramePayload, type FromFrame, isTrusted, PREVIEW_HASH, TARGET, type ToFrame } from '../model/frameMessage';
@@ -29,6 +29,8 @@ const HEIGHT = 720;
 export function ModulePreview({ input, settings, level, variants, result }: PreviewProps<ModuleInput, ModuleSettings>) {
   const [width, setWidth] = useState('full');
   const [scenario, setScenario] = useState<PreviewScenario>('ok');
+  /** 영역 · 모듈의 테두리를 덧그린다 — 확인용, 생성 코드에는 없다 */
+  const [guide, setGuide] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [ready, setReady] = useState(0);
   const [state, setState] = useState<Extract<FromFrame, { type: 'module-preview:state' }> | null>(null);
@@ -38,7 +40,7 @@ export function ModulePreview({ input, settings, level, variants, result }: Prev
 
   const payload = useMemo<FramePayload>(() => {
     const c = makeCtx(input, settings, level, variants);
-    const pages = c.pages.map((p) => ({ url: p.page.url, path: routeFileOf(c, p) }));
+    const pages = c.pages.map((p) => ({ url: p.page.url, path: routeFileOf(c, p), guide: pageGuide(p.page) }));
     // 미리 보기는 바깥에서 QueryClient 를 넣는다 (목 서버 오류를 다시 시도하지 않고 바로 보이게)
     const files = result.files.map((f) => (f.label === 'SiteProviders.tsx' ? { ...f, code: 'export function SiteProviders({ children }: { children: any }) {\n  return children;\n}\n' } : f));
     const start = pages.find((p) => !p.url.includes('['))?.url ?? pages[0].url.replace(/\[[^\]]+\]/, '1');
@@ -59,6 +61,9 @@ export function ModulePreview({ input, settings, level, variants, result }: Prev
     if (ready) post({ type: 'module-preview:render', payload });
   }, [ready, payload]);
   useEffect(() => {
+    if (ready) post({ type: 'module-preview:guide', on: guide });
+  }, [ready, guide]);
+  useEffect(() => {
     const el = box.current;
     if (!el) return;
     const ro = new ResizeObserver(() => setBoxWidth(el.clientWidth));
@@ -74,6 +79,9 @@ export function ModulePreview({ input, settings, level, variants, result }: Prev
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="w-16 shrink-0 text-2xs text-gray-500">화면 너비</span>
         <ChipGroup options={WIDTHS} value={width} onChange={setWidth} />
+        <ToolButton mode="tertiary" addClass="ml-auto" aria-pressed={guide} title="영역 · 모듈 · 공통 틀의 자리를 선으로 보입니다 (생성 코드에는 들어가지 않습니다)" onClick={() => setGuide(!guide)}>
+          가이드 라인 {guide ? '끄기' : '켜기'}
+        </ToolButton>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="w-16 shrink-0 text-2xs text-gray-500">목 서버</span>

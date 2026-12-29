@@ -6,7 +6,7 @@ import { SlidePane } from '@/shared/ui';
 import { type History, pushHistory, redo, startHistory, undo } from '../lib/grid';
 import { freshApis, pruneApis } from '../model/edit';
 import type { ModuleInput, ModuleSettings } from '../model/types';
-import { FrameSection } from './FrameSection';
+import { FrameSection, MenuSection } from './FrameSection';
 import { LayoutSection } from './LayoutSection';
 import { PageSection } from './PageSection';
 
@@ -51,8 +51,11 @@ export function ModuleForm({ value: v, onChange, step = 0 }: { value: ModuleInpu
   return (
     <>
       <SlidePane index={0} at={step}>
-        <div className="grid items-start gap-3 xl:grid-cols-2">
-          <PageSection value={v} onChange={change} current={page?.id ?? ''} onCurrent={setPicked} />
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-3 xl:grid-cols-2 [&>*]:min-w-0">
+            <PageSection value={v} onChange={change} current={page?.id ?? ''} onCurrent={setPicked} />
+            <MenuSection value={v} onChange={change} />
+          </div>
           <FrameSection value={v} onChange={change} />
         </div>
       </SlidePane>

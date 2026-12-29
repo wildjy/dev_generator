@@ -12,11 +12,12 @@ export const baseName = (api: ApiInput) => screenName(api, 'list').replace(/List
 export const feedName = (api: ApiInput, kind: string) => (baseName(api).endsWith(kind) ? `${baseName(api)}Feed` : `${baseName(api)}${kind}`);
 
 /** 직접 적은 내용 → 상수. 갈 페이지는 주소 식으로 (L3+ 는 경로 상수) */
-export function contentRows(e: PageEnv, name: string, doc: string, items: ContentItem[], keys: (keyof ContentItem)[]): string {
+export function contentRows(e: PageEnv, name: string, doc: string, items: ContentItem[], keys: (keyof ContentItem)[], more: Record<string, string> = {}): string {
   const rows = items.map((x) => {
     const own = keys.filter((k) => k !== 'page' && x[k].trim()).map((k) => `${k}: ${lit(x[k].trim())}`);
     const to = keys.includes('page') && pageById(e.c, x.page) ? [`href: ${e.content ? hrefOf(e.c, x.page, e.content, e.cu) : hrefOf(e.c, x.page, e.path, e.u)}`] : [];
-    return `{ ${[...own, ...to].join(', ')} }`;
+    const extra = Object.entries(more).filter(([, x]) => x).map(([k, x]) => `${k}: ${lit(x)}`);
+    return `{ ${[...own, ...to, ...extra].join(', ')} }`;
   });
   return contentConst(e.consts, name, doc, rows);
 }

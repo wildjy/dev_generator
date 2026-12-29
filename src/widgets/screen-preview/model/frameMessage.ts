@@ -3,6 +3,7 @@
  * iframe 안이라 스크롤 · 화면 너비(md:) · 고정 위치가 진짜로 동작한다.
  */
 import type { ApiInput } from '@/entities/api';
+import type { PageGuide } from '@/features/module-codegen';
 import type { Level, OutputFile } from '@/shared/lib/generator';
 import type { PreviewScenario, RuntimeOptions } from './runtime';
 
@@ -15,7 +16,7 @@ export interface FramePayload {
   files: OutputFile[];
   sharedUiPath: string;
   layout: string;
-  pages: { url: string; path: string }[];
+  pages: { url: string; path: string; guide: PageGuide }[];
   start: string;
   scenario: PreviewScenario;
   lists: NonNullable<RuntimeOptions['lists']>;
@@ -30,7 +31,7 @@ export interface FrameExchange {
   failed?: string;
   reqBody: string | null;
 }
-export type ToFrame = { type: 'module-preview:render'; payload: FramePayload } | { type: 'module-preview:go'; href: string } | { type: 'module-preview:back' };
+export type ToFrame = { type: 'module-preview:render'; payload: FramePayload } | { type: 'module-preview:go'; href: string } | { type: 'module-preview:back' } | { type: 'module-preview:guide'; on: boolean };
 export type FromFrame = { type: 'module-preview:ready' } | { type: 'module-preview:state'; url: string; canBack: boolean; exchanges: FrameExchange[]; error?: string };
 
 /**

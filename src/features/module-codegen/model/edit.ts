@@ -1,8 +1,9 @@
 /** 입력 고치기 — 편집 화면이 쓰는 순수 함수 (페이지 · 메뉴 · 영역 · 모듈) */
 import { type ApiInput, apiItemKey } from '@/entities/api';
 import { allItems } from '../lib/env';
-import { uid } from './defaults';
-import { type Area, COLS, type MenuNode, type ModuleInput, type ModuleItem, type Rect, type SitePage } from './types';
+import { paramOf } from '../lib/ctx';
+import { bottomLink, LAYOUTS, menuNode, uid } from './defaults';
+import { type Area, COLS, type FrameIcon, type MenuNode, type ModuleInput, type ModuleItem, type Rect, ROWS, type SitePage } from './types';
 
 export const patchPage = (v: ModuleInput, id: string, next: Partial<SitePage>): ModuleInput => ({ ...v, pages: v.pages.map((p) => (p.id === id ? { ...p, ...next } : p)) });
 
@@ -29,14 +30,76 @@ export const mapItems = (items: ModuleItem[], fn: (i: ModuleItem) => ModuleItem)
 export const cloneItem = (m: ModuleItem): ModuleItem => ({ ...structuredClone(m), id: uid('i'), ...(m.tabs ? { tabs: m.tabs.map((t) => ({ ...t, id: uid('t'), items: t.items.map(cloneItem) })) } : {}) });
 export const mapAreas = (p: SitePage, fn: (i: ModuleItem) => ModuleItem): Area[] => p.areas.map((a) => ({ ...a, items: mapItems(a.items, fn) }));
 
+/** 시작 틀 켜기 · 끄기 — 켜면 지금 레이아웃 아래에 이어 붙이고, 끄면 그 틀의 영역을 빼고 아래 것을 끌어 올린다. 못 하면 이유 */
+export function toggleLayout(areas: Area[], id: string): { areas: Area[] } | { why: string } {
+  const mine = areas.filter((a) => a.layout === id);
+  const end = (list: Area[]) => Math.max(0, ...list.map((a) => a.at.y + a.at.h - 1));
+  if (!mine.length) {
+    const add = LAYOUTS.find((l) => l.id === id)!.areas();
+    const from = end(areas);
+    if (from + end(add) > ROWS) return { why: '아래에 틀을 이어 붙일 자리가 없습니다. 영역의 높이를 줄여 주세요.' };
+    return { areas: [...areas, ...add.map((a) => ({ ...a, at: { ...a.at, y: a.at.y + from } }))] };
+  }
+  if (mine.some((a) => a.items.length)) return { why: '이 틀의 영역에 모듈이 있어 뺄 수 없습니다. 모듈을 옮기거나 지운 뒤 다시 누르세요.' };
+  let rest = areas.filter((a) => a.layout !== id);
+  // 비게 된 줄만 당긴다 — 원래 비워 둔 줄은 그대로
+  for (let y = end(mine); y >= 1; y--) {
+    const on = (list: Area[]) => list.some((a) => a.at.y <= y && y < a.at.y + a.at.h);
+    if (on(mine) && !on(rest)) rest = rest.map((a) => (a.at.y > y ? { ...a, at: { ...a.at, y: a.at.y - 1 } } : a));
+  }
+  return { areas: rest };
+}
+
+/** 하단 메뉴 켜기 · 끄기 — 처음 켤 때는 메뉴(없으면 페이지)의 앞 네 개로 채운다. 끄면 적어 둔 것은 남는다 */
+export function toggleBottom(v: ModuleInput, on: boolean): ModuleInput {
+  const b = v.frame.bottom;
+  const icons: FrameIcon[] = ['home', 'list', 'bell', 'user'];
+  const open = v.pages.filter((p) => !paramOf(p.url));
+  const menu = v.frame.menu.filter((m) => m.label.trim() && open.some((p) => p.id === m.page));
+  const from = menu.length ? menu.map((m) => ({ label: m.label, page: m.page })) : open.map((p) => ({ label: p.title.trim() || p.url, page: p.id }));
+  const empty = on && !b.mobile.length && !b.pc.length;
+  return { ...v, frame: { ...v.frame, bottom: { ...b, on, ...(empty ? { mobile: from.slice(0, 4).map((x, i) => bottomLink(x.label, x.page, icons[i])) } : {}) } } };
+}
+
+/** 다른 사이트에서도 쓸 수 있게 — 이 사이트의 페이지로 가는 것을 비운다 */
+export const unlinked = (m: ModuleItem): ModuleItem => ({ ...structuredClone(m), after: { go: 'none', to: '' }, content: m.content.map((c) => ({ ...c, page: '' })), options: Object.fromEntries(Object.entries(m.options).filter(([k]) => !/Page$/.test(k))) });
+
+/** 메뉴에서 이 페이지를 뺀다 — 하위 메뉴가 남으면 첫 하위 페이지로 */
+const dropFromMenu = (list: MenuNode[], id: string): MenuNode[] =>
+  list.flatMap((m) => {
+    const children = dropFromMenu(m.children, id);
+    if (m.page !== id) return [{ ...m, children }];
+    return children.length ? [{ ...m, page: children[0].page, children }] : [];
+  });
+export const inMenu = (list: MenuNode[], id: string): boolean => list.some((m) => m.page === id || inMenu(m.children, id));
+/** 메뉴에 넣기 · 빼기 — 이미 있으면 그대로. 주소 값이 필요한 상세 페이지는 바로 갈 수 없어 넣지 않는다 */
+export function setInMenu(v: ModuleInput, id: string, on: boolean): ModuleInput {
+  const p = v.pages.find((x) => x.id === id);
+  if (!p || on === inMenu(v.frame.menu, id) || (on && paramOf(p.url))) return v;
+  const menu = on ? [...v.frame.menu, menuNode(p.title.trim() || p.url, id)] : dropFromMenu(v.frame.menu, id);
+  return { ...v, frame: { ...v.frame, menu } };
+}
+/** 페이지 더하기 — 메뉴에도 함께 넣는다 */
+export const addPage = (v: ModuleInput, p: SitePage): ModuleInput => setInMenu({ ...v, pages: [...v.pages, p] }, p.id, true);
+/** 제목 바꾸기 — 제목과 같은 글자를 쓰던 메뉴 · 푸터 · 하단 메뉴도 따라간다 (따로 고친 이름은 그대로) */
+export function renamePage(v: ModuleInput, id: string, title: string): ModuleInput {
+  const old = v.pages.find((p) => p.id === id);
+  if (!old) return v;
+  const [from, to] = [old, { ...old, title }].map((p) => p.title.trim() || p.url);
+  const link = <T extends { label: string; page: string }>(l: T): T => (l.page === id && l.label === from ? { ...l, label: to } : l);
+  const menu = (list: MenuNode[]): MenuNode[] => list.map((m) => ({ ...link(m), children: menu(m.children) }));
+  const f = v.frame;
+  return { ...patchPage(v, id, { title }), frame: { ...f, menu: menu(f.menu), footer: { ...f.footer, groups: f.footer.groups.map((g) => ({ ...g, links: g.links.map(link) })) }, bottom: { ...f.bottom, mobile: f.bottom.mobile.map(link), pc: f.bottom.pc.map(link) } } };
+}
+/** 주소 바꾸기 — 상세(주소 값) 페이지가 되면 메뉴에서 빼고, 보통 주소로 돌아오면 다시 넣는다 */
+export function movePage(v: ModuleInput, id: string, url: string): ModuleInput {
+  const was = !!paramOf(v.pages.find((p) => p.id === id)?.url ?? '');
+  const next = patchPage(v, id, { url });
+  return was === !!paramOf(url) ? next : setInMenu(next, id, was);
+}
+
 /** 페이지 지우기 — 그 페이지로 가던 메뉴 · 링크 · 버튼도 함께 정리한다 (하위 메뉴가 남으면 첫 하위 페이지로) */
 export function removePage(v: ModuleInput, id: string): ModuleInput {
-  const menu = (list: MenuNode[]): MenuNode[] =>
-    list.flatMap((m) => {
-      const children = menu(m.children);
-      if (m.page !== id) return [{ ...m, children }];
-      return children.length ? [{ ...m, page: children[0].page, children }] : [];
-    });
   const f = v.frame;
   const keep = <T extends { page: string }>(list: T[]) => list.filter((l) => l.page !== id);
   const clean = (i: ModuleItem): ModuleItem => ({
@@ -50,10 +113,10 @@ export function removePage(v: ModuleInput, id: string): ModuleInput {
     pages: v.pages.filter((p) => p.id !== id).map((p) => ({ ...p, areas: mapAreas(p, clean) })),
     frame: {
       ...f,
-      menu: menu(f.menu),
+      menu: dropFromMenu(f.menu, id),
       header: { ...f.header, login: f.header.login === id ? '' : f.header.login },
       footer: { ...f.footer, groups: f.footer.groups.map((g) => ({ ...g, links: keep(g.links) })) },
-      bottom: { mobile: keep(f.bottom.mobile), pc: keep(f.bottom.pc) },
+      bottom: { ...f.bottom, mobile: keep(f.bottom.mobile), pc: keep(f.bottom.pc) },
       strip: { ...f.strip, page: f.strip.page === id ? '' : f.strip.page },
     },
   };

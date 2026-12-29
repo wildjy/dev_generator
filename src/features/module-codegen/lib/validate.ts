@@ -1,14 +1,14 @@
 /** 입력 검사 — 비면 통과. 어느 페이지 · 모듈인지 앞에 적는다 */
 import { analyzeScreen, type ApiInput, blockErrors, blockInfo, buildSpec, defaultApiSettings, screenCall } from '@/entities/api';
-import { moduleInfo } from '../model/modules';
+import { isDialog, moduleInfo } from '../model/modules';
 import type { MenuNode, ModuleInput, ModuleItem, SitePage } from '../model/types';
 import { accountErrors, phoneErrors } from './account';
 import { plainFields } from './api';
 import { apiOf, idSource, itemKeys, pageItems, resultField, rowLink } from './bind';
 import { paramOf, urlShape } from './ctx';
 import { allItems } from './env';
-import { boundsOf, fits, PAGE_BOUNDS } from './grid';
-import { API_SLOTS, apiReason, CONTENT_MODULES } from './pick';
+import { blockers, boundsOf, fits, PAGE_BOUNDS } from './grid';
+import { API_SLOTS, apiReason, CONTENT_MODULES, isListModule } from './pick';
 import { baseScreen, linkTarget, stepsFor } from './screens';
 
 const URL_RE = /^\/$|^(\/([a-z0-9][a-z0-9-_]*|\[[A-Za-z_]\w*\]))+$/i;
@@ -74,7 +74,8 @@ export function validateSite(v: ModuleInput): string[] {
       g.links.forEach((l) => (l.label.trim() ? link(`푸터 "${l.label}"`, l.page) : out.push(`푸터 "${g.title}": 링크 이름을 적어 주세요.`)));
     });
   }
-  for (const [name, list] of [['모바일 하단 메뉴', f.bottom.mobile], ['PC 하단 메뉴', f.bottom.pc]] as const) {
+  if (f.bottom.on && !f.bottom.mobile.length && !f.bottom.pc.length) out.push('하단 메뉴: 바로 가기를 하나 이상 넣거나 끄세요.');
+  for (const [name, list] of f.bottom.on === false ? [] : ([['모바일 하단 메뉴', f.bottom.mobile], ['PC 하단 메뉴', f.bottom.pc]] as const)) {
     if (list.length > 5) out.push(`${name}: 다섯 개까지 넣을 수 있습니다.`);
     list.forEach((l) => (l.label.trim() ? link(`${name} "${l.label}"`, l.page) : out.push(`${name}: 이름을 적어 주세요.`)));
     if (new Set(list.map((l) => l.label.trim())).size < list.length) out.push(`${name}: 이름이 서로 달라야 합니다.`);
@@ -87,7 +88,7 @@ export function validateSite(v: ModuleInput): string[] {
     p.areas.forEach((a, i) => {
       if (!fits(a.at, p.areas.filter((x) => x !== a).map((x) => x.at), PAGE_BOUNDS)) out.push(`${at(a.name || `영역 ${i + 1}`)}: 다른 영역과 겹치거나 격자를 벗어났습니다.`);
       a.items.forEach((m) => {
-        if (!fits(m.at, a.items.filter((x) => x !== m).map((x) => x.at), boundsOf(a))) out.push(`${at(a.name)}: 모듈이 겹치거나 영역을 벗어났습니다.`);
+        if (!fits(m.at, blockers(a.items, m), boundsOf(a))) out.push(`${at(a.name)}: 모듈이 겹치거나 영역을 벗어났습니다.`);
       });
     });
     for (const m of allItems(p.areas.flatMap((a) => a.items))) out.push(...itemErrors(m, v, p).map((x) => `${at(itemName(m))}: ${x}`));
@@ -107,11 +108,13 @@ export const PAGE_LINKS: Partial<Record<ModuleItem['def'], [key: string, label: 
   login: [['joinPage', '회원가입 버튼'], ['findPage', '비밀번호 찾기 버튼']],
   signup: [['listPage', '취소 버튼']],
   password: [['listPage', '취소 버튼']],
+  alert: [['okPage', '확인을 누르면 갈 곳']],
+  confirm: [['okPage', '확인을 누르면 갈 곳'], ['cancelPage', '취소를 누르면 갈 곳']],
   cart: [['orderPage', '주문하기 버튼'], ['shopPage', '비었을 때 갈 곳']],
 };
 
 /** 탭 안에 넣지 않는 모듈 — 탭 · 창 · 화면 너비를 쓰는 것 */
-export const NOT_IN_TABS: ModuleItem['def'][] = ['tabs', 'popup', 'hero'];
+export const NOT_IN_TABS: ModuleItem['def'][] = ['tabs', 'popup', 'alert', 'confirm', 'hero'];
 function tabErrors(m: ModuleItem): string[] {
   const list = m.tabs ?? [];
   const out: string[] = [];
@@ -204,6 +207,7 @@ export function itemErrors(m: ModuleItem, v: ModuleInput, p: SitePage): string[]
       if (to && paramOf(to.url)) out.push(`${i + 1}번째 내용: "${to.title}" 은(는) 주소 값이 필요한 페이지라 바로 갈 수 없습니다.`);
     });
   }
+  if (isDialog(m) && m.options.open === 'button' && !String(m.options.button ?? '').trim()) out.push('창을 여는 버튼의 글자를 적어 주세요.');
   if (m.def === 'chips' && main && !out.length) out.push(...chipErrors(m, v, main, p));
   if (m.def === 'phone' && !out.length) out.push(...phoneErrors(v, m));
   if ((m.def === 'signup' || m.def === 'password') && main && !out.length) out.push(...accountErrors(v, m, baseScreen(main, m, [])));
@@ -211,7 +215,7 @@ export function itemErrors(m: ModuleItem, v: ModuleInput, p: SitePage): string[]
   if (out.length) return out;
 
   // 어느 항목인지 받을 곳
-  const key = main && !CONTENT_MODULES.includes(m.def) && m.def !== 'cards' ? itemKeys(main)[0] : undefined;
+  const key = main && !CONTENT_MODULES.includes(m.def) && m.def !== 'cards' && m.def !== 'custom' ? itemKeys(main)[0] : undefined;
   const from = idSource(p, m);
   const side = m.def === 'reviews' && apiOf(v, m, 'create') ? itemKeys(apiOf(v, m, 'create')!)[0] : undefined;
   if (side && !key && !from) out.push(`쓰기 API 가 어느 항목인지(${side.key}) 받을 곳이 없습니다 — 주소 값이 있는 페이지에 놓으세요.`);
@@ -227,11 +231,11 @@ export function itemErrors(m: ModuleItem, v: ModuleInput, p: SitePage): string[]
     const to = page(m.after.to);
     const param = to && paramOf(to.url);
     if (!to) out.push('갈 페이지를 고르세요.');
-    else if (m.def === 'list' || m.def === 'chips' || m.def === 'cards') {
+    else if (isListModule(m.def)) {
       if (!param) out.push(`"${to.title}" 주소에 항목 값([이름])이 없습니다 — 누른 항목을 열 수 없습니다.`);
     } else if (param && !key && !paramOf(p.url) && !resultField(main!, param)) out.push(`저장 응답에 ${param} 이(가) 없어 "${to.title}" (으)로 갈 수 없습니다 — 목록 페이지로 바꾸세요.`);
   }
-  const target = main && (m.def === 'list' || m.def === 'chips' || m.def === 'cards') ? linkTarget(v, p, m) : null;
+  const target = main && isListModule(m.def) ? linkTarget(v, p, m) : null;
   if (target && !rowLink(main!, target.api, target.param)) out.push(`목록의 행에 넘길 ID(${target.param})가 없습니다.`);
   for (const [k, label] of PAGE_LINKS[m.def] ?? []) {
     const id = String(m.options[k] ?? '');

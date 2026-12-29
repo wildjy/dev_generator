@@ -8,6 +8,7 @@ import { constLines, isLoginApi, jsxText, viewButton } from '@/entities/api';
 import { pagePathOf, type StructureId } from '@/shared/config/structure';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
+import { isDialog, isFloating } from '../model/modules';
 import { FINE } from '../model/types';
 import type { Area, ItemStyle, ModuleInput, ModuleItem, ModuleSettings } from '../model/types';
 import { argName, type Ctx, file, ind, kebab, lit, makeCtx, type PageInfo, propKey, routePath, routesCheck, routesFile, routesPath, type SiteScreen, Uses } from './ctx';
@@ -54,7 +55,7 @@ function styleClass(s: ItemStyle | undefined, h: number, bp: 'md' | 'lg'): strin
 function itemJsx(e: PageEnv, item: ModuleItem, area: Area, g: PageGrid): string[] {
   const { bp } = g;
   const inner = renderItem(e, item, item.at.w / FINE);
-  const head = item.title.trim() && item.def !== 'block' && item.def !== 'hero' && item.def !== 'popup' ? [`<h2 className="text-lg font-semibold">${jsxText(item.title.trim())}</h2>`] : [];
+  const head = item.title.trim() && item.def !== 'block' && item.def !== 'hero' && !isDialog(item) ? [`<h2 className="text-lg font-semibold">${jsxText(item.title.trim())}</h2>`] : [];
   const cls = join('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3', item.style?.align && item.style.align !== 'start' ? '' : 'content-start', placeClass(item.at, bp, g.kind), g.gutter?.item, mobileClass(item, area.items, bp), styleClass(item.style, item.at.h, bp));
   return [`<div className="${cls}">`, ...ind([...head, ...inner], 2), '</div>'];
 }
@@ -75,9 +76,9 @@ function pageBody(c: Ctx, p: PageInfo, path: string, files: Map<string, OutputFi
   const kind = gridOf(page);
   const g: PageGrid = { bp, kind, gap: GAP[page.gap ?? 'md'], gutter: kind.fine ? GUTTER[bp][page.gap ?? 'md'] : null };
   const areas = byPlace(page.areas);
-  // 창으로 뜨는 모듈(공지 팝업)은 격자 자리를 차지하지 않는다
-  const popups = page.areas.flatMap((a) => a.items).filter((i) => i.def === 'popup');
-  const body = areas.flatMap((a) => areaJsx(e, { ...a, items: a.items.filter((i) => i.def !== 'popup') }, g));
+  // 창으로 뜨는 모듈(팝업)은 격자 자리를 차지하지 않는다
+  const popups = page.areas.flatMap((a) => a.items).filter(isFloating);
+  const body = areas.flatMap((a) => areaJsx(e, { ...a, items: a.items.filter((i) => !isFloating(i)) }, g));
   const layers = popups.flatMap((i) => renderItem(e, i, 12));
   const h1 = `<h1 className="${page.showTitle ? 'mb-4 text-xl font-semibold' : 'sr-only'}">${jsxText(page.title.trim())}</h1>`;
   const lines = [...(e.router ? ['const router = useRouter();'] : [])];

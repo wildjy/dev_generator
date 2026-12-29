@@ -15,6 +15,9 @@ import { FileTree } from './FileTree';
 /** 생성 결과 패널 — 레벨 탭 · 파일 탭 · 코드 · 복사 / 내려받기 · 쌓인 목록 */
 const API_GUIDE = ['① API 주소를 붙여넣고 "URL 분석"', '② 메서드 · 용도(조회/변경) 선택', '③ 파라미터 확인, queryKey 방식 선택', '④ 응답 Example Value 붙여넣기', '⑤ 출력 후 L1~L5 를 바꿔 보며 복사'];
 
+/** 합본을 처음부터 접어 두는 파일 수 */
+const FOLD_FROM = 10;
+
 export function OutputPanel({ result, level, onLevel, levels, variantGroups = [], variants = {}, onVariant, emptyGuide = API_GUIDE, stale, onGenerate, stack, focusResult, pickResult, filesAside, preview }: OutputPanelProps) {
   const [view, setView] = useState<'code' | 'preview'>('code');
   const showPreview = !!preview && view === 'preview';
@@ -22,6 +25,8 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
   const [picked, setPicked] = useState<string | null>(null);
   /** API 를 골랐을 때 — single: 이 API 코드만 / merged: 이 API 가 들어 있는 합친 파일 */
   const [apiView, setApiView] = useState<'single' | 'merged'>('single');
+  /** 합본 펼치기 — null 이면 파일이 많을 때만 접어 둔다 */
+  const [mergedOpen, setMergedOpen] = useState<boolean | null>(null);
   const [toast, setToast] = useState('');
   const [toastOn, setToastOn] = useState(false);
 
@@ -49,6 +54,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
   const current = picked ? files.find((f) => f.path === picked) : undefined;
   const combined = files.map((f) => `// ════════ ${f.path} ════════\n${f.code}`).join('\n');
   const code = current ? current.code : combined;
+  const showCode = !!current || (mergedOpen ?? files.length < FOLD_FROM);
   const lineCount = code ? code.split('\n').length : 0;
 
   const notify = (msg: string) => {
@@ -205,7 +211,9 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
                   </button>
                 </>
               ) : (
-                <>{picking && `고른 API ${stack!.pick.keys.length}개 · `}파일 {files.length}개 합본</>
+                <ToolButton mode="tertiary" aria-expanded={showCode} onClick={() => setMergedOpen(!showCode)}>
+                  {picking && `고른 API ${stack!.pick.keys.length}개 · `}파일 {files.length}개 합본 {showCode ? '접기' : '펼치기'}
+                </ToolButton>
               )}
             </span>
             <span className="flex items-center gap-1">
@@ -222,7 +230,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
               </StatusBadge>
             </span>
           </div>
-          <CodeBlock code={code} />
+          {showCode && <CodeBlock code={code} />}
           </>
           )}
         </>

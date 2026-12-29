@@ -26,12 +26,15 @@ await build({
     "export { SITE_SAMPLE_APIS, NOTICE_APIS } from './features/module-codegen/model/sampleApis';",
     "export { addBundle, bundleOf } from './features/module-codegen/model/bundle';",
     "export { apiReason } from './features/module-codegen/lib/pick';",
+    "export { apiChoices } from './features/module-codegen/lib/choices';",
+    "export { rankApis, recommended, withBest } from './features/module-codegen/lib/recommend';",
+    "export { partReason } from './features/module-codegen/lib/flows/custom';",
     "export { apiItemKey, defaultApiSettings, emptyParam, SCREEN_SAMPLES } from './entities/api';",
     "export { validateSite, itemErrors, urlError, pageErrors } from './features/module-codegen/lib/validate';",
     "export * from './features/module-codegen/model/defaults';",
-    "export { cloneItem, fixGrid, pruneApis, removePage, moved } from './features/module-codegen/model/edit';",
+    "export { cloneItem, fixGrid, pruneApis, removePage, moved, toggleBottom, toggleLayout, unlinked, addPage, inMenu, movePage, renamePage, setInMenu } from './features/module-codegen/model/edit';",
     "export * from './features/module-codegen/lib/canvas';",
-    "export { newBlockModule, newItem, newStep, newTab, PALETTE } from './features/module-codegen/model/modules';",
+    "export { newBlockModule, newItem, newStep, newTab, PALETTE, isFloating } from './features/module-codegen/model/modules';",
     "export { MODULE_SAMPLES } from './features/module-codegen/model/samples';",
     "export { STRUCTURES } from './shared/config/structure';",
     "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
@@ -135,6 +138,55 @@ const has = (name, ok, got = '') => {
   has('원래 입력은 바뀌지 않음', JSON.stringify(all[0].items[0].at) === JSON.stringify(R(1, 1, 3, 2)));
 }
 
+/* ───────── 시작 틀 · 숫자로 놓기 · 맞춤 칸 · 겹치는 팝업 ───────── */
+{
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  const box = (id, at, items = []) => ({ ...m.newArea(at, id), id, items });
+  const on = (areas, id) => { const x = m.toggleLayout(areas, id); return x.areas ?? x.why; };
+  let all = m.LAYOUTS.reduce((acc, l) => on(acc, l.id), []);
+  has('시작 틀: 넷을 모두 이어 붙임', Array.isArray(all) && new Set(all.map((a) => a.layout)).size === m.LAYOUTS.length && !all.some((a, i) => all.some((b, j) => i < j && m.overlaps(a.at, b.at))) && all.every((a) => a.at.y + a.at.h - 1 <= 48), JSON.stringify(all));
+  for (const l of m.LAYOUTS) {
+    const less = on(all, l.id);
+    const rows = new Set(less.flatMap((a) => Array.from({ length: a.at.h }, (_, i) => a.at.y + i)));
+    has(`시작 틀: ${l.label} 만 빼면 빈 줄 없이 당김`, !less.some((a) => a.layout === l.id) && Math.max(...rows) === rows.size && !less.some((a, i) => less.some((b, j) => i < j && m.overlaps(a.at, b.at))), JSON.stringify(less.map((a) => a.at)));
+  }
+  const own = [box('나', R(1, 3, 48, 4))];
+  has('시작 틀: 직접 그린 영역은 그대로', JSON.stringify(on(on(own, 'one'), 'one')) === JSON.stringify(own));
+  const filled = all.map((a, i) => (i ? a : { ...a, items: [m.newBlockModule('notice', { at: R(1, 1, 12, 1) })] }));
+  has('시작 틀: 모듈이 든 틀은 빼지 않음', /모듈이 있어/.test(on(filled, filled[0].layout)));
+  has('시작 틀: 자리가 없으면 이유', /자리가 없습니다/.test(on([box('A', R(1, 1, 48, 45))], 'one')));
+
+  const it = (id, at, def = 'faq', options = {}) => ({ ...m.newItem(def, { at, options }), id });
+  const areas = [box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 16, 2)), it('b', R(1, 3, 16, 2))]), box('B', R(25, 1, 24, 6))];
+  const get = (list, id) => list?.flatMap((a) => [a, ...a.items]).find((x) => x.id === id)?.at;
+  has('숫자로 놓기: 모듈 · 영역', get(m.setRect(areas, 'a', R(5, 1, 20, 2)), 'a').x === 5 && get(m.setRect(areas, 'A', R(1, 1, 20, 6)), 'A').w === 20);
+  has('숫자로 놓기: 겹침 · 벗어남 · 모듈보다 작은 영역은 막음', [m.setRect(areas, 'a', R(1, 2, 16, 2)), m.setRect(areas, 'a', R(10, 1, 16, 2)), m.setRect(areas, 'A', R(1, 1, 25, 6)), m.setRect(areas, 'A', R(1, 1, 24, 3)), m.setRect(areas, 'B', R(25, 1, 24, 60))].every((x) => x === null));
+
+  const drag = (d, to, unit) => m.planDrag(areas, d, to, unit);
+  for (const unit of [2, 4]) {
+    const near = (r) => (r.x - 1) % unit === 0 && (r.x + r.w - 1) % unit === 0;
+    has(`맞춤 ${unit}칸: 그리기 · 크기 · 옮기기`, near(drag({ kind: 'draw', from: { x: 6, y: 10 } }, { x: 19, y: 12 }, unit).rect) && near(get(drag({ kind: 'item', mode: 'size', id: 'a', from: { x: 16, y: 2 }, minW: 8 }, { x: 13, y: 2 }, unit).areas, 'a')) && near(get(drag({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 8 }, { x: 6, y: 5 }, unit).areas, 'a')) && near(get(drag({ kind: 'area', mode: 'size', id: 'B', from: { x: 48, y: 6 } }, { x: 39, y: 6 }, unit).areas, 'B')));
+  }
+
+  const rowsOf = (h, rows) => m.shownRows({ areas: h ? [box('A', R(1, 1, 48, h))] : [], rows });
+  has('줄 수: 자동은 내용 + 여유, 적으면 그만큼, 내용보다 줄지 않고 48줄까지', JSON.stringify([rowsOf(0), rowsOf(20), rowsOf(47), rowsOf(5, 10), rowsOf(12, 10), rowsOf(5, 60)]) === '[20,26,48,10,12,48]');
+
+  const pop = it('p', R(1, 1, 12, 1), 'popup');
+  const put = m.placeItem(areas, pop, { w: 12, h: 1 }, 8, 'A');
+  const over = drag({ kind: 'new', item: pop, size: { w: 12, h: 1 }, minW: 8 }, { x: 2, y: 1 });
+  has('팝업: 다른 모듈 위에 놓임', get(over.areas, 'p').y === 1 && get(put, 'p') !== undefined);
+  has('팝업: 영역 밖에 놓아도 가까운 영역에', drag({ kind: 'new', item: pop, size: { w: 12, h: 1 }, minW: 8 }, { x: 40, y: 30 }).areas?.[1].items.length === 1);
+  has('팝업: 위로 다른 모듈을 옮길 수 있음', !!m.setRect(over.areas, 'b', R(1, 5, 16, 2)) && !!m.setRect(m.setRect(over.areas, 'a', R(1, 5, 16, 2)), 'b', R(1, 1, 16, 2)));
+  const full = [box('F', R(1, 1, 12, 1), [it('f', R(1, 1, 12, 1))])];
+  const many = ['x', 'y'].reduce((l, id) => m.placeItem(l, it(id, R(1, 1, 1, 1), 'alert'), { w: 12, h: 1 }, 8), full);
+  has('팝업: 꽉 찬 영역에도 여러 개', many?.[0].items.length === 3);
+  has('창 · 버튼: 버튼으로 여는 창은 자리를 차지함', m.isFloating(it('q', R(1, 1, 1, 1), 'confirm')) && !m.isFloating(it('q', R(1, 1, 1, 1), 'confirm', { open: 'button' })) && m.setRect([box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 16, 2)), it('q', R(1, 4, 12, 1), 'confirm', { open: 'button' })])], 'q', R(1, 1, 12, 1)) === null);
+  const swapped = m.settle([box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 16, 2)), it('q', R(1, 1, 12, 1), 'confirm', { open: 'button' })])], 'q', 8);
+  has('창 · 버튼: 버튼으로 바꾸면 빈자리로', !m.overlaps(get(swapped, 'q'), get(swapped, 'a')), JSON.stringify(get(swapped, 'q')));
+  const mix = it('u', R(1, 1, 12, 1), 'confirm', { open: 'button', okPage: 'p1', button: '열기' });
+  has('내 모듈: 페이지로 가는 것만 비움', JSON.stringify(m.unlinked({ ...mix, after: { go: 'page', to: 'p1' } }).options) === '{"open":"button","button":"열기"}' && m.unlinked(mix).after.go === 'none');
+}
+
 /* ───────── 48칸 — 저장값 바꾸기 · 자리 클래스 ───────── */
 {
   const R = (x, y, w, h) => ({ x, y, w, h });
@@ -163,6 +215,27 @@ const has = (name, ok, got = '') => {
   for (const p of v.pages) {
     const next = m.removePage(v, p.id);
     has(`페이지 지우기: ${p.title} 뒤에도 메뉴가 바름`, !m.validateSite(next).length && !JSON.stringify(next).includes(p.id), m.validateSite(next).join(' / '));
+  }
+  // 페이지 ↔ 메뉴
+  {
+    const p = m.newPage('/event', '이벤트');
+    const more = m.addPage(v, p);
+    const last = (x) => x.frame.menu.at(-1);
+    has('메뉴 연동: 페이지를 더하면 메뉴 끝에', last(more).page === p.id && last(more).label === '이벤트' && !m.validateSite(more).length, m.validateSite(more).join());
+    const down = { ...more, frame: { ...more.frame, bottom: { mobile: [m.bottomLink('이벤트', p.id, 'home')], pc: [m.bottomLink('따로', p.id, 'home')] } } };
+    const named = m.renamePage(down, p.id, '행사');
+    has('메뉴 연동: 제목을 바꾸면 같은 이름을 쓰던 곳만 따라감', last(named).label === '행사' && named.frame.bottom.mobile[0].label === '행사' && named.frame.bottom.pc[0].label === '따로' && named.pages.at(-1).title === '행사');
+    const own = m.renamePage({ ...more, frame: { ...more.frame, menu: more.frame.menu.map((x) => (x.page === p.id ? { ...x, label: '내 이름' } : x)) } }, p.id, '행사');
+    has('메뉴 연동: 따로 고친 메뉴 이름은 그대로', last(own).label === '내 이름');
+    const blank = m.renamePage(m.renamePage(more, p.id, ''), p.id, '다시');
+    has('메뉴 연동: 제목을 지웠다 다시 적어도 이어짐', last(blank).label === '다시');
+    const deep = m.movePage(more, p.id, '/event/[eventId]');
+    has('메뉴 연동: 상세 주소가 되면 빠지고 되돌리면 들어감', !m.inMenu(deep.frame.menu, p.id) && !m.validateSite(deep).length && m.inMenu(m.movePage(deep, p.id, '/event').frame.menu, p.id));
+    has('메뉴 연동: 뺀 것은 주소를 고쳐도 다시 넣지 않음', !m.inMenu(m.movePage(m.setInMenu(more, p.id, false), p.id, '/event-2').frame.menu, p.id));
+    has('메뉴 연동: 상세 페이지는 넣지 않음 · 두 번 넣지 않음', m.setInMenu(deep, p.id, true) === deep && m.setInMenu(more, p.id, true) === more);
+    const parent = v.frame.menu.find((x) => x.children.length);
+    const less = m.setInMenu(v, parent.page, false);
+    has('메뉴 연동: 하위가 있는 메뉴를 빼도 하위는 남음', !m.validateSite(less).length && less.frame.menu.some((x) => x.children.length || x.page !== parent.page), m.validateSite(less).join());
   }
   const detail = m.newPage('/a/[id]', '상세');
   const bad = { ...v, pages: [...v.pages, detail], frame: { ...v.frame, menu: [m.menuNode('상세', detail.id)] } };
@@ -324,6 +397,75 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   const cartOut = m.generateSite(inputs.at(-1).input, m.defaultModuleSettings(), 3, { kit: 'sharedui' }, 'fsd').files.map((f) => f.code).join('\n');
   has('장바구니: 그 페이지만 하단 메뉴를 숨김', (cartOut.match(/hide: \['bottom'\]/g) ?? []).length === 2, (cartOut.match(/hide: .*/g) ?? []).join());
   has('장바구니: 줄 합계(totalPrice)가 아니라 한 개 값으로', !cartOut.includes('row.totalPrice') && cartOut.includes('row.unitPrice'));
+  /* 스크롤할 때 — 푸터 · 하단 메뉴 */
+  {
+    const v = m.MODULE_SAMPLES.find((s) => /^공통 틀만/.test(s.name)).input();
+    const { mobile, pc } = v.frame.bottom;
+    const F = (name, footer, bottom, o = {}) => inputs.push({ name: `스크롤: ${name}`, input: { ...v, frame: { ...v.frame, footer: { ...v.frame.footer, scroll: footer }, bottom, ...o } } });
+    F('푸터 · 하단 모두 고정', 'fixed', { on: true, scroll: 'fixed', mobile, pc });
+    F('푸터 숨김 · 하단 모바일만 숨김', 'hide', { on: true, scroll: 'hide', mobile, pc: [] });
+    F('푸터 숨김 · 하단 PC 만 고정 안 함', 'hide', { on: true, scroll: 'static', mobile: [], pc }, { header: { ...v.frame.header, scroll: 'fixed' } });
+    F('푸터 고정 · 하단 적어 둔 채 끔', 'fixed', { on: false, mobile, pc }, { header: { ...v.frame.header, on: false } });
+    const files = (i) => m.generateSite(inputs.at(i).input, m.defaultModuleSettings(), 3, { kit: 'sharedui' }, 'fsd').files;
+    has('하단 메뉴 끄기: 만들지 않음', !files(-1).some((f) => /BottomMenu/.test(f.path + f.code)) && !files(-1).some((f) => /useHideOnScroll/.test(f.path)));
+    has('스크롤: 고정이면 숨기는 훅을 쓰지 않음', !files(-4).filter((f) => /Footer|BottomMenu/.test(f.path)).some((f) => /useHideOnScroll/.test(f.code)));
+    has('하단 메뉴 켜기: 비어 있으면 메뉴로 채움 · 끄면 남김', (() => { const none = { ...v, frame: { ...v.frame, bottom: { mobile: [], pc: [] } } }; const on = m.toggleBottom(none, true); const off = m.toggleBottom(on, false); return on.frame.bottom.mobile.length > 0 && !m.validateSite(on).length && off.frame.bottom.mobile.length === on.frame.bottom.mobile.length && off.frame.bottom.on === false; })());
+    has('페이지 지우기: 하단 메뉴 설정은 남김', (() => { const x = m.removePage(inputs.at(-1).input, v.pages.at(-1).id).frame.bottom; return x.on === false; })());
+    has('하단 메뉴: 켜고 비우면 알림', m.validateSite({ ...v, frame: { ...v.frame, bottom: { on: true, mobile: [], pc: [] } } }).some((e) => /하단 메뉴/.test(e)));
+  }
+  /* 알림창 · 확인창 · 오늘 하루 보지 않기 */
+  const next = page('/next', []);
+  const say = (def, y, options, o) => it(def, R(1, y, 3, 1), {}, { content: [c({ title: "'하나' <b>", text: '두\n줄' })], options, ...o });
+  add('창: 들어오면 · 버튼 · 이동 · 오늘 보지 않기 · 겹침', [S.fetchNotice], [
+    next,
+    page('/w1', [say('alert', 1, {}), say('confirm', 1, { today: true, ok: "예 '네'", cancel: '아니오', okPage: next.id, cancelPage: next.id }), say('popup', 1, { today: false }), say('alert', 1, { today: true }), it('faq', R(1, 1, 12, 3), {}, { content: [c()] })]),
+    page('/w2/[noticeId]', [say('alert', 1, { open: 'button', button: '안내 "보기" {a}', okPage: next.id }), say('confirm', 2, { open: 'button', button: '지우기' }), it('detail', R(1, 4, 12, 4), { main: S.fetchNotice })]),
+  ]);
+  const wins = m.generateSite(inputs.at(-1).input, m.defaultModuleSettings(), 3, { kit: 'sharedui' }, 'fsd').files.map((f) => f.code).join('\n');
+  has('창: 오늘 보지 않기를 끈 공지 · 켠 알림', wins.includes('canHideToday={false}') && / canHideToday[ />]/.test(wins));
+  has('창: 버튼으로 여는 창은 버튼 글자가 있어야', /버튼의 글자/.test(m.validateSite(site([], [page('/a', [say('alert', 1, { open: 'button' })])])).join()));
+  /* 조합 모듈 — 놓을 수 있는 API 전부 × 모양 × 부품 순서 */
+  {
+    const looks = ['thumb', 'row', 'text'];
+    const orders = ['search,tabs,count,list,pages', 'pages,list,count,tabs,search', 'list', 'tabs,list,pages', 'search,list'];
+    const openEnd = { ...S.fetchNotices, fnName: 'fetchFeed', url: 'GET https://api.example.com/api/v1/feeds', domain: 'feed', schema: undefined, responseExample: '{"items":[{"id":1,"title":null,"summary":"글","thumbnailUrl":null,"price":null,"status":"OPEN"}],"hasNext":true}' };
+    const offset = { ...openEnd, fnName: 'fetchFeedByOffset', url: 'GET https://api.example.com/api/v1/feeds-offset', params: [E({ name: 'offset', type: 'number' }), E({ name: 'limit', type: 'number' }), E({ name: 'keyword', required: false }), E({ name: 'type', type: 'number', enum: [1, 2] })], responseExample: '{"items":[{"id":1,"title":"글"}],"total":3}' };
+    const v0 = m.defaultModuleInput();
+    const ok = [...new Map([...Object.values(S), whole, openEnd, offset].filter((a) => a && a.fnName).map((a) => [m.apiItemKey(a), a])).values()].filter((a) => !m.apiReason({ ...v0, apis: {} }, m.newItem('custom'), 'main', a));
+    has('조합 모듈: 놓을 수 있는 목록 API', ok.length >= 8, ok.map((a) => a.fnName).join());
+    const seen = { search: 0, tabs: 0, count: 0, pages: 0 };
+    for (const a of ok) for (const k of Object.keys(seen)) if (!m.partReason(a, k)) seen[k]++;
+    has('조합 모듈: 부품마다 되는 API 가 있음', Object.values(seen).every((n) => n > 0), JSON.stringify(seen));
+    const to = page('/notices/[noticeId]', []);
+    add(`조합 모듈: 목록 API ${ok.length}개`, [...ok, S.fetchNotices], [
+      to,
+      ...[0, 1].map((t) => page(`/c${t}`, ok.map((a, i) => it('custom', R(1 + (i % 2) * 6, 1 + Math.floor(i / 2), 6, 1), { main: a }, { options: { look: looks[(i + t) % 3], parts: orders[(i + t * 2) % 5], count: String(5 + i), cols: String(2 + (i % 3)) } })))),
+      page('/link', looks.map((look, i) => it('custom', R(1, 1 + i * 3, 12, 3), { main: S.fetchNotices }, { options: { look, parts: orders[0], f_text: i ? '-' : '' }, after: { go: 'page', to: to.id } }))),
+    ]);
+  }
+  /* 알맞은 API — 새로 놓을 때의 처음 값 */
+  {
+    const v0 = m.defaultModuleInput();
+    const list = m.apiChoices({});
+    has('API 후보: 저장한 것이 없으면 모두 예시', list.length > 20 && list.every((x) => x.example));
+    const best = (def, url = '/', choices = list) => { const p = m.newPage(url, '쪽'); const r = m.withBest({ ...v0, pages: [p] }, p, m.newItem(def), choices); return [r.item, r.apis]; };
+    const name = (def, url, slot = 'main', choices) => { const [i, apis] = best(def, url, choices); return apis[i.apis[slot]]?.fnName ?? ''; };
+    const want = { 'login /login': 'login', 'signup /join': 'signUp', 'cart /cart': 'fetchCartItems', 'profile /me': 'fetchMe', 'summary /admin': /Summary$/, 'password /password': /[pP]assword/, 'list /notices': 'fetchNotices', 'list /products': /Products$/, 'detail /products/[productId]': 'fetchProduct', 'detail /notices/[noticeId]': 'fetchNotice', 'reviews /products/[productId]': 'fetchReviews', 'reviews /facilities/[facilityId]': 'fetchFacilityReviews', 'custom /notices': 'fetchNotices', 'chips /facilities': 'fetchFacilities', 'form /notices/new': 'createNotice', 'form /notices/[noticeId]/edit': 'updateNotice', 'steps /reservations': 'createReservation' };
+    for (const [k, w] of Object.entries(want)) { const got = name(...k.split(' ')); has(`알맞은 API: ${k}`, w instanceof RegExp ? w.test(got) : got === w, got || '없음'); }
+    has('알맞은 API: 인증은 발송 · 확인 모두', name('phone', '/v', 'send') === 'sendPhoneCode' && name('phone', '/v', 'check') === 'verifyPhoneCode', `${name('phone', '/v', 'send')} ${name('phone', '/v', 'check')}`);
+    has('알맞은 API: 직접 적는 모듈은 예시로 채우지 않음', ['hero', 'faq', 'popup', 'alert'].every((d) => !Object.keys(best(d)[1]).length));
+    const mineFirst = [...list.filter((x) => x.api.fnName !== 'fetchBanners'), { api: S.fetchBanners, example: false }];
+    has('알맞은 API: 직접 적는 모듈도 이름이 맞는 내 API 가 있으면', name('hero', '/', 'main', mineFirst) === 'fetchBanners');
+    has('알맞은 API: 이름이 다른 내 API 로 채우지 않음', !Object.keys(best('faq', '/', mineFirst)[1]).length);
+    has('알맞은 API: 예시보다 내 API', name('list', '/notices', 'main', [...list.filter((x) => x.api.fnName !== 'fetchOrders'), { api: S.fetchOrders, example: false }]) === 'fetchOrders');
+    for (const def of ['list', 'detail', 'cards', 'hero', 'faq', 'popup', 'login', 'signup', 'phone', 'password', 'profile', 'form', 'steps', 'cart', 'custom', 'reviews', 'summary', 'chips']) {
+      const p = m.newPage('/products/[productId]', '쪽');
+      const slot = def === 'phone' ? 'send' : 'main';
+      const ranked = m.rankApis({ ...v0, pages: [p] }, p, m.newItem(def), slot, list);
+      has(`추천: ${def} 는 맞는 것이 앞`, ranked.findIndex((x) => x.why) === -1 || !ranked.slice(ranked.findIndex((x) => x.why)).some((x) => !x.why));
+      has(`추천: ${def} 는 셋까지 · 맞지 않는 것은 없음`, m.recommended(ranked).size <= 3 && ranked.every((x) => !x.why || !m.recommended(ranked).has(m.apiItemKey(x.api))));
+    }
+  }
   for (const x of inputs) has(`경우 "${x.name}" 입력 검사 통과`, !m.validateSite(x.input).length, m.validateSite(x.input).join(' / '));
 
   // 이을 수 없는 것은 이유와 함께 막는다

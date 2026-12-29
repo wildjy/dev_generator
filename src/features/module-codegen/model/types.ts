@@ -38,6 +38,9 @@ export type ModuleId =
   | 'form'
   | 'faq'
   | 'popup'
+  | 'alert'
+  | 'confirm'
+  | 'custom'
   | 'chips'
   | 'reviews'
   | 'steps'
@@ -124,6 +127,8 @@ export interface Area {
   id: string;
   name: string;
   tag: 'section' | 'aside' | 'header';
+  /** 시작 틀로 만든 영역 — 틀의 id (다시 누르면 함께 빠진다) */
+  layout?: string;
   at: Rect;
   items: ModuleItem[];
 }
@@ -139,6 +144,10 @@ export interface SitePage {
   areas: Area[];
   /** 자리를 잰 가로 칸 수 — 없으면 12칸이던 때 저장한 것 (model/edit `fixGrid` 가 바꾼다) */
   cols?: number;
+  /** 끌 때 맞추는 단위 — 가로 칸 수 (비면 1칸) */
+  snap?: 2 | 4;
+  /** 편집 화면에 보일 격자 줄 수 (비면 내용에 맞춰 자동). 만든 사이트와는 상관없다 */
+  rows?: number;
   needLogin: boolean;
   /** 제목(h1)을 화면에 보인다 — 끄면 화면 낭독기만 읽는다 */
   showTitle: boolean;
@@ -163,14 +172,17 @@ export interface BottomLink {
   page: string;
   icon: FrameIcon;
 }
+/** 스크롤할 때 — hide: 내리면 숨고 올리면 보임, fixed: 늘 붙어 있음, static: 제자리 */
+export type ScrollMode = 'hide' | 'fixed' | 'static';
 export interface SiteFrame {
   name: string;
   menu: MenuNode[];
-  header: { on: boolean; scroll: 'fixed' | 'hide' | 'static'; drawer: 'left' | 'right'; logo: 'left' | 'center'; /** 오른쪽 위 로그인 링크 — 페이지 id (비면 없음) */ login: string };
-  footer: { on: boolean; groups: { id: string; title: string; links: { label: string; page: string }[] }[]; text: string };
+  header: { on: boolean; scroll: ScrollMode; drawer: 'left' | 'right'; logo: 'left' | 'center'; /** 오른쪽 위 로그인 링크 — 페이지 id (비면 없음) */ login: string };
+  /** scroll — 비면 static (페이지 끝에) */
+  footer: { on: boolean; scroll?: ScrollMode; groups: { id: string; title: string; links: { label: string; page: string }[] }[]; text: string };
   lnb: { on: boolean; side: 'left' | 'right' };
-  /** 비면 없음 */
-  bottom: { mobile: BottomLink[]; pc: BottomLink[] };
+  /** 둘 다 비면 없음. on 이 false 면 적어 둔 채로 끈다. scroll — 비면 hide */
+  bottom: { on?: boolean; scroll?: ScrollMode; mobile: BottomLink[]; pc: BottomLink[] };
   crumb: boolean;
   toTop: boolean;
   strip: { on: boolean; text: string; page: string };

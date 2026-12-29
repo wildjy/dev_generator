@@ -13,13 +13,13 @@ export const twelfth = (x: number, y: number, w: number, h: number): Rect => ({ 
 export const menuNode = (label: string, page: string, children: MenuNode[] = []): MenuNode => ({ id: uid('m'), label, page, children });
 export const bottomLink = (label: string, page: string, icon: FrameIcon) => ({ id: uid('b'), label, page, icon });
 
-/** 시작 틀 — 페이지의 1차 레이아웃 */
+/** 시작 틀 — 페이지의 1차 레이아웃. 여러 개를 고르면 아래로 이어 붙는다 (model/edit `toggleLayout`) */
 export const LAYOUTS: { id: string; label: string; areas: () => Area[] }[] = [
   { id: 'one', label: '한 칸', areas: () => [newArea(twelfth(1, 1, 12, 8))] },
   { id: 'side', label: '옆 + 본문', areas: () => [newArea(twelfth(1, 1, 3, 8), '옆', 'aside'), newArea(twelfth(4, 1, 9, 8))] },
   { id: 'top', label: '상단 + 옆 + 본문', areas: () => [newArea(twelfth(1, 1, 12, 3), '상단'), newArea(twelfth(1, 4, 3, 8), '옆', 'aside'), newArea(twelfth(4, 4, 9, 8))] },
   { id: 'two', label: '두 칸', areas: () => [newArea(twelfth(1, 1, 6, 8), '왼쪽'), newArea(twelfth(7, 1, 6, 8), '오른쪽')] },
-];
+].map((l) => ({ ...l, areas: () => l.areas().map((a) => ({ ...a, layout: l.id })) }));
 
 export const defaultFrame = (home: string): SiteFrame => ({
   name: '우리 사이트',

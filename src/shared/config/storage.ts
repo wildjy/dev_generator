@@ -78,6 +78,12 @@ export const STORAGE_KEY = {
     /** 단계 이동이 넘긴 API 키 — 목 데이터 · 테스트가 열리며 그 API 의 도메인을 고른다 */
     pick: 'mock-test:pick',
   },
+  module: {
+    /** 내 모듈 — 이름을 붙여 저장한 조합 모듈 (사이트가 바뀌어도 남는다) */
+    mine: 'module:mine',
+    /** 레이아웃 격자의 보기 크기 (%) */
+    zoom: 'module:zoom',
+  },
   swagger: {
     profiles: 'swagger:profiles',
     current: 'swagger:current',
