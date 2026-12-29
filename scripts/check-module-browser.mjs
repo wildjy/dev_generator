@@ -48,14 +48,15 @@ const open = async (sample) => {
   await ev(`window.__t.chip('미리 보기 (실제로 그려 보기)')`);
   await innerWait(`!!document.querySelector('main')`);
 };
-const go = async (href) => {
+/** to = 화면이 주소를 바로 고칠 때 마지막에 남을 주소 */
+const go = async (href, to = href) => {
   const bar = `document.querySelector('[aria-label="미리 보기 주소"]')`;
   if ((await ev(`${bar}.value`)) === href) return;
   await ev(`(window.__url = '', window.__on ??= (window.addEventListener('message', (e) => { if (e.data?.url) window.__url = e.data.url; }), 1), true)`);
   await ev(`(() => { const i = ${bar}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${S(href)}); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await sleep(120);
   await ev(`(window.__t.btn('이동').find((e) => e.textContent.trim() === '이동').click(), true)`);
-  await waitFor(`window.__url === ${S(href)}`);
+  await waitFor(`window.__url === ${S(to)}`);
   await sleep(100);
 };
 /** 화면 너비보다 넓은 요소 — 가로로 넘기는 칸(overflow-x) 안은 뺀다 */
@@ -205,6 +206,16 @@ try {
           await sleep(350);
           has(`${name} ${chip} ${url}: 가로 넘침 없음`, !(await inner(OVER)).length, await inner(OVER));
         }
+        // 미리 보기에 없는 너비 — 창 틀의 너비를 직접 바꿔 본다
+        if (width !== 390) {
+          const other = width === 1280 ? 1024 : 320;
+          await ev(`(document.querySelector('iframe[title="사이트 미리 보기"]').style.width = '${other}px', true)`);
+          for (const url of urls) {
+            await go(url);
+            await sleep(350);
+            has(`${name} ${other} ${url}: 가로 넘침 없음`, (await inner('window.innerWidth')) === other && !(await inner(OVER)).length, await inner(OVER));
+          }
+        }
         if (width !== 768) { await go(urls[0]); await sleep(300); await saveShot(`${name}-${width}`); }
       }
     };
@@ -307,6 +318,21 @@ try {
       await press('부산');
       await sleep(500);
       has('조건 칩: 앞 조건을 바꾸면 기댄 것만 비움', /부산[\s\S]*주차[\s\S]*샤워실/.test(await text('[aria-label="고른 조건"]')) && !/수영/.test(await text('[aria-label="고른 조건"]')), await text('[aria-label="고른 조건"]'));
+      const bar = `document.querySelector('[aria-label="미리 보기 주소"]').value`;
+      has('조건 칩: 고른 조건이 주소에', /regionCode=BUSAN&options=PARKING&options=SHOWER$/.test(await ev(bar)), await ev(bar));
+      await go('/');
+      await go('/facilities?regionCode=SEOUL&serviceCode=YOGA&options=NONE&options=KIDS&options=KIDS', '/facilities?regionCode=SEOUL&serviceCode=YOGA&options=KIDS');
+      await innerWait(`document.querySelectorAll('main tbody tr').length > 0`);
+      has('조건 칩: 주소로 열면 글자까지 되살리고 없는 값은 뺌', /서울[\s\S]*요가[\s\S]*유아 공간/.test(await text('[aria-label="고른 조건"]')) && (await inner(`document.querySelectorAll('[aria-label="고른 조건"] li').length`)) === 3, await text('[aria-label="고른 조건"]'));
+      const picks = `[...document.querySelectorAll('[aria-label="고른 조건"] li')].map((x) => x.textContent.replace('✕', '').trim()).join()`;
+      await go('/facilities?regionCode=BUSAN&regionCode=SEOUL');
+      await innerWait(`${picks} === '부산'`);
+      has('조건 칩: 같은 페이지에서 주소만 바뀌어도 따라감 · 하나만 고르는 조건은 첫 값만', true);
+      await go('/facilities?serviceCode=YOGA');
+      await innerWait(`/지역을 고르면/.test(document.querySelector('main').innerText)`);
+      has('조건 칩: 앞 조건 없는 주소에서 멈추지 않음', (await inner(picks)) === '' && !/불러오는 중/.test(await text()), await text());
+      await go('/facilities?regionCode=SEOUL&options=KIDS');
+      await innerWait(`${picks} === '서울,유아 공간'`);
       await press('전체 지우기');
       await sleep(200);
       has('조건 칩: 전체 지우기', /지역을 고르면/.test(await text()));

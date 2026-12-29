@@ -129,9 +129,10 @@ function tabErrors(m: ModuleItem): string[] {
 /** 조건으로 보낼 수 있는 결과 API 의 요청 값 */
 export const chipParams = (v: ModuleInput, m: ModuleItem, main: ApiInput) => screenCall({ ...baseScreen(main, m, Object.values(v.apis)), withSearch: false, tabs: null }, 3).rows;
 
-function chipErrors(m: ModuleItem, v: ModuleInput, main: ApiInput): string[] {
+function chipErrors(m: ModuleItem, v: ModuleInput, main: ApiInput, p: SitePage): string[] {
   const steps = m.steps ?? [];
   const out: string[] = [];
+  if (m.options.url && pageItems(p).some((x) => x !== m && x.def === 'chips' && x.options.url && x.steps?.some((s) => steps.some((t) => t.param === s.param)))) out.push('같은 페이지의 다른 조건 칩과 주소에 담을 이름이 겹칩니다 — 한쪽은 "주소에 담기" 를 꺼 주세요.');
   if (!steps.length) return ['조건을 하나 이상 만드세요.'];
   if (steps.length > 5) out.push('조건은 다섯 개까지 넣을 수 있습니다.');
   const rows = chipParams(v, m, main);
@@ -203,7 +204,7 @@ export function itemErrors(m: ModuleItem, v: ModuleInput, p: SitePage): string[]
       if (to && paramOf(to.url)) out.push(`${i + 1}번째 내용: "${to.title}" 은(는) 주소 값이 필요한 페이지라 바로 갈 수 없습니다.`);
     });
   }
-  if (m.def === 'chips' && main && !out.length) out.push(...chipErrors(m, v, main));
+  if (m.def === 'chips' && main && !out.length) out.push(...chipErrors(m, v, main, p));
   if (m.def === 'phone' && !out.length) out.push(...phoneErrors(v, m));
   if ((m.def === 'signup' || m.def === 'password') && main && !out.length) out.push(...accountErrors(v, m, baseScreen(main, m, [])));
   if (m.def === 'steps' && main && !out.length && stepsFor(m, baseScreen(main, m, [])).filter((s) => s.keys.length).length < 2) out.push('입력칸을 두 단계 이상으로 나눠 주세요.');

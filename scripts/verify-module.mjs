@@ -243,7 +243,9 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   const chipView = page('/facilities/[facilityId]', [it('detail', R(1, 1, 12, 5), { main: S.fetchFacility })]);
   add('조건 칩: 직접 적은 연관 · 숫자 · 본문 · API 연관 · 결과 보기', [S.fetchAdminOrders, num, S.fetchFacilities, S.fetchRegions, S.fetchServices, S.fetchFacility], [
     page('/a', [it('chips', R(1, 1, 12, 5), { main: S.fetchAdminOrders }, { steps: [s1, s2, s3, s4], options: { run: 'button' } }), it('chips', R(1, 6, 12, 5), { main: num }, { steps: [n1, step({ param: 'ids', multi: true, options: opts('3', '4') }), step({ param: 'open', options: opts('true', 'false') })], options: { shape: 'cards' } })]),
-    page('/b', [it('chips', R(1, 1, 12, 5), { main: S.fetchFacilities }, { steps: [api1, api2], after: { go: 'page', to: chipView.id } }), it('chips', R(1, 6, 12, 5), { main: S.fetchFacilities }, { steps: [step({ param: 'regionCode', required: true, look: 'select', options: opts('SEOUL') })] })]),
+    page('/u', [it('chips', R(1, 1, 6, 5), { main: S.fetchAdminOrders }, { steps: [s1, s2, s3, s4], options: { run: 'button', url: true } }), it('chips', R(7, 1, 6, 5), { main: num }, { steps: [n1, step({ param: 'ids', multi: true, options: opts('3', '4') })], options: { url: true }, style: { pad: 'lg', tone: 'gray', align: 'stretch', fixed: true } })]),
+    page('/w', [it('chips', R(1, 1, 12, 5), { main: S.fetchFacilities }, { steps: [api1, api2], options: { run: 'button', url: true } })]),
+    page('/b', [it('chips', R(1, 1, 12, 5), { main: S.fetchFacilities }, { steps: [api1, api2], after: { go: 'page', to: chipView.id } }), it('chips', R(1, 6, 12, 5), { main: S.fetchFacilities }, { steps: [step({ param: 'regionCode', required: true, look: 'select', options: opts('SEOUL') })], options: { url: false } })]),
     chipView,
   ]);
   const whole = { ...S.fetchFaqs, fnName: 'fetchMemos', url: 'GET https://api.example.com/api/v1/memos', domain: 'memo', responseExample: '[{"id":"m1","nickName":null,"content":"글","editable":true}]' };
@@ -320,6 +322,7 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   no('필수 값인데 골라야 함이 꺼짐', /꼭 골라야 함/, ...chipsOf([step({ param: 'regionCode', options: opts('a') })]));
   no('선택지 API 의 필수 값을 잇지 않음', /앞 조건에서 이어 주세요/, ...chipsOf([step({ param: 'regionCode', required: true, options: opts('a') }), { ...api2, parents: [] }]));
   no('뒤 조건에 기댐', /앞에 있는 조건에만/, ...chipsOf([{ ...api2, parents: [{ step: 'z', param: 'regionCode' }] }, step({ id: 'z', param: 'regionCode', required: true, options: opts('a') })]));
+  no('조건 칩 둘이 같은 이름을 주소에', /주소에 담을 이름이 겹칩니다/, [S.fetchFacilities], [page('/a', [1, 6].map((y) => it('chips', R(1, y, 12, 5), { main: S.fetchFacilities }, { steps: [step({ param: 'regionCode', required: true, options: opts('a') })], options: { url: true } })))]);
   no('탭 하나 · 빈 탭', /두 개 이상.*모듈을 하나 이상/, [], [page('/a', [it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나')] })])]);
   no('탭 안의 탭', /탭 안에 넣을 수 없습니다/, [], [page('/a', [it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나', [m.newItem('tabs')]), m.newTab('둘', [m.newBlockModule('notice')])] })])]);
   no('탭 안 모듈의 오류', /받을 곳이 없습니다/, [S.fetchNotice], [page('/a', [it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나', [inner]), m.newTab('둘', [m.newBlockModule('notice')])] })])]);

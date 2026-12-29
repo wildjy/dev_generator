@@ -52,6 +52,9 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
   const of = (id: string) => steps.find((s) => s.id === id)!;
   const button = m.options.run === 'button';
   const must = steps.filter((s) => s.required);
+  /** 고른 조건을 주소에 담는다 — 새로 고침 · 뒤로 가기 · 공유에도 같은 결과 */
+  const url = m.options.url === true;
+  if (url) u.react('Suspense', 'useEffect', 'useRef').add('next/navigation', 'usePathname', 'useRouter', 'useSearchParams');
   const anySelect = steps.some((s) => s.look === 'select' && !s.multi);
   const anyChip = steps.some((s) => s.look !== 'select' || s.multi);
   const constName = (s: ChipStep) => `${s.param.replace(/[^A-Za-z0-9]+/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase()}_OPTIONS`;
@@ -75,11 +78,11 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
     return [
       '',
       `/** ${s.label} 선택지 — ${specOf(c, a2).fnName}${ps.length ? '. 앞 조건이 바뀌면 다시 불러온다' : ''} */`,
-      `function ${compName(s)}({ ${ps.length ? 'parents, ' : ''}value, onChange }: { ${ps.length ? `parents: { ${ps.map((p) => `${propKey(p.param)}: ${p.type}`).join('; ')} }; ` : ''}value: Option[]; onChange: (next: Option[]) => void }) {`,
+      `function ${compName(s)}({ ${ps.length ? 'parents, ' : ''}value, onChange${url ? ', onLabel' : ''} }: { ${ps.length ? `parents: { ${ps.map((p) => `${propKey(p.param)}: ${p.type}`).join('; ')} }; ` : ''}value: Option[]; onChange: (next: Option[]) => void${url ? '; onLabel: (next: Option[]) => void' : ''} }) {`,
       `  ${line}`,
       ...ind(stateLines(k), 2),
-      `  const options = ${listRowsExpr(a, 'data!')}.map((row) => ({ value: ${value.shape.kind === 'prim' && value.shape.t === 'string' && !value.nullable ? accessExpr('row', value) : mustText(value)}, label: ${mustText(label)} }));`,
-      `  return <Choices ${choiceAttrs(s)} options={options} value={value} onChange={onChange} />;`,
+      `  const options = ${listRowsExpr(a, 'data!')}.map((row) => ({ value: ${value.shape.kind === 'prim' && value.shape.t === 'string' && !value.nullable ? accessExpr('row', value) : mustText(value)}, label: ${mustText(label)}${url ? ` || ${mustText(value)}` : ''} }));`,
+      `  return <Choices ${choiceAttrs(s)} options={options} value={value} onChange={onChange}${url ? ' onLabel={onLabel}' : ''} />;`,
       '}',
     ];
   });
@@ -101,7 +104,17 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
   const choices = [
     '',
     '/** 선택지 한 줄 — 모바일에서는 옆으로 넘긴다 */',
-    `function Choices({ label, options, value, onChange${anyChip ? ', multi' : ''}${anySelect && anyChip ? ', select' : ''}, empty = '고를 수 있는 것이 없습니다.' }: { label: string; options: Option[]; value: Option[]; onChange: (next: Option[]) => void; multi?: boolean${anySelect && anyChip ? '; select?: boolean' : ''}; empty?: string }) {`,
+    `function Choices({ label, options, value, onChange${url ? ', onLabel' : ''}${anyChip ? ', multi' : ''}${anySelect && anyChip ? ', select' : ''}, empty = '고를 수 있는 것이 없습니다.' }: { label: string; options: Option[]; value: Option[]; onChange: (next: Option[]) => void${url ? '; onLabel: (next: Option[]) => void' : ''}; multi?: boolean${anySelect && anyChip ? '; select?: boolean' : ''}; empty?: string }) {`,
+    ...(url
+      ? [
+          '  // 주소에서 온 조건은 값만 있다 — 선택지가 오면 글자를 채우고, 선택지에 없는 값은 뺀다',
+          '  useEffect(() => {',
+          '    const known = value.flatMap((v) => options.find((o) => o.value === v.value) ?? []);',
+          '    if (known.length !== value.length) onChange(known);',
+          '    else if (known.some((o, i) => o.label !== value[i].label)) onLabel(known);',
+          '  });',
+        ]
+      : []),
     '  if (!options.length) return <p className="py-2 text-sm text-gray-500">{empty}</p>;',
     ...(anySelect
       ? [
@@ -115,7 +128,7 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
   ];
   const parentsReady = (s: ChipStep) => s.parents.map((p) => `${at('picked', of(p.step).param)}.length > 0`).join(' && ');
   const body = steps.flatMap((s, i) => {
-    const props = `value={${at('picked', s.param)}} onChange={(next) => pick(${q(s.param)}, next)}`;
+    const props = `value={${at('picked', s.param)}} onChange={(next) => pick(${q(s.param)}, next)}${url ? ` onLabel={(next) => setPicked((prev) => ({ ...prev, ${propKey(s.param)}: next }))}` : ''}`;
     const el = s.api
       ? [`<${compName(s)}${s.parents.length ? ` parents={{ ${s.parents.map((p) => `${propKey(p.param)}: ${valueExpr(paramType(c, c.v.apis[s.api], p.param), of(p.step).multi, at('picked', of(p.step).param))}`).join(', ')} }}` : ''} ${props} />`]
       : [`<Choices ${choiceAttrs(s)} options={${s.options.some((o) => Object.keys(o.when ?? {}).length) ? `${constName(s)}.filter((o) => fits(o, picked))` : constName(s)}} ${props} />`];
@@ -132,7 +145,8 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
   const lines: string[] = [];
 
   const ready = must.length ? must.map((s) => `${at('picked', s.param)}.length > 0`).join(' && ') : '';
-  const result = button ? (['asked ? children(toConditions(asked))']) : ready ? ['ready ? children(toConditions(picked))'] : null;
+  const wait = '<p className="py-10 text-center text-sm text-gray-500">조건을 불러오는 중…</p>';
+  const result = button ? [`${url ? 'shown' : 'asked'} ? children(toConditions(${url ? 'shown' : 'asked'}))`] : ready ? ['ready ? children(toConditions(picked))'] : null;
   const idle = `<p className="rounded-lg border border-dashed border-gray-300 py-10 text-center text-sm text-gray-500">${button ? '조건을 고르고 결과 보기를 누르세요.' : `${josa(must.map((s) => js(s.label)).join(' · '), '을', '를')} 고르면 결과가 나옵니다.`}</p>`;
   const top = c.v.frame.header.on && c.v.frame.header.scroll !== 'static' ? 'top-14' : 'top-0';
   const run = k.flavor === 'sharedui' ? (u.shared.add('Button'), [`<Button size="sm" mode="primary" addClass="w-auto px-4"${ready ? ' disabled={!ready}' : ''} onClick={() => ${ready ? 'ready && ' : ''}setAsked(picked)}>`, '  결과 보기', '</Button>']) : [`<button type="button" className="h-9 rounded bg-blue-700 px-4 text-sm text-white disabled:opacity-50"${ready ? ' disabled={!ready}' : ''} onClick={() => setAsked(picked)}>결과 보기</button>`];
@@ -179,17 +193,80 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
     '}',
     '',
     `/** 조건 ${steps.length}개를 차례로 골라 결과를 낸다 — 앞 조건을 바꾸면 거기에 기댄 뒤 조건만 비운다 */`,
-    `export function ${name}({ children }: ${name}Props) {`,
-    '  const [picked, setPicked] = useState<Picked>(EMPTY);',
-    ...(button ? ['  /** 결과 보기를 누른 조건 */', '  const [asked, setAsked] = useState<Picked | null>(null);'] : []),
-    '  const pick = (step: Step, next: Option[]) =>',
-    '    setPicked((prev) => {',
-    '      const out: Picked = { ...prev, [step]: next };',
-    '      for (const s of RESETS[step]) out[s] = [];',
-    '      return out;',
-    '    });',
+    ...(url
+      ? [
+          `export function ${name}(props: ${name}Props) {`,
+          '  return (',
+          '    <Suspense fallback={null}>',
+          `      <${name}Inner {...props} />`,
+          '    </Suspense>',
+          '  );',
+          '}',
+          '',
+          ...(steps.some((s) => s.multi) ? ['/** 여러 개 고르는 조건 */', `const MULTI: Step[] = [${steps.filter((s) => s.multi).map((s) => q(s.param)).join(', ')}];`] : []),
+          '/** 주소에 담긴 조건 — 글자는 선택지가 온 뒤에 채운다. 앞 조건이 없는 뒤 조건은 버린다 */',
+          'const fromUrl = (search: { getAll: (name: string) => string[] } | null): Picked => {',
+          '  const out: Picked = { ...EMPTY };',
+          '  for (const step of Object.keys(EMPTY) as Step[]) {',
+          '    const values = [...new Set(search?.getAll(step) ?? [])];',
+          `    out[step] = ${steps.every((s) => s.multi) ? 'values' : steps.some((s) => s.multi) ? '(MULTI.includes(step) ? values : values.slice(0, 1))' : 'values.slice(0, 1)'}.map((value) => ({ value, label: '' }));`,
+          '  }',
+          '  for (const step of Object.keys(EMPTY) as Step[]) if (!out[step].length) for (const s of RESETS[step]) out[s] = [];',
+          '  return out;',
+          '};',
+          '/** 고른 값만 — 주소와 화면이 같은지 견줄 때 */',
+          'const textOf = (p: Picked) => JSON.stringify((Object.keys(EMPTY) as Step[]).map((step) => p[step].map((o) => o.value)));',
+          '',
+          '/** 조건은 화면이 들고, 바뀔 때마다 주소에 적는다. useSearchParams 를 쓰므로 Suspense 경계 안에서 그린다 */',
+          `function ${name}Inner({ children }: ${name}Props) {`,
+          '  const search = useSearchParams();',
+          '  const pathname = usePathname();',
+          '  const router = useRouter();',
+          '  const [picked, setPicked] = useState<Picked>(() => fromUrl(search));',
+          ...(button ? ["  /** 결과 보기를 누른 조건 — 'url' 이면 주소로 열린 조건 그대로 */", "  const [asked, setAsked] = useState<Picked | 'url' | null>(() => (Object.values(fromUrl(search)).some((x) => x.length) ? 'url' : null));"] : []),
+          '  /** 이 화면이 주소에 적은 조건들 — 맨 앞이 지금 주소의 것 */',
+          '  const written = useRef([textOf(picked)]);',
+          '  // 메뉴 · 뒤로 가기로 주소가 바뀌면 화면도 따라간다 (직접 적은 주소는 건너뛴다)',
+          '  useEffect(() => {',
+          '    const next = fromUrl(search);',
+          '    const at = written.current.indexOf(textOf(next));',
+          '    written.current = at < 0 ? [textOf(next)] : written.current.slice(at);',
+          '    if (at >= 0) return;',
+          '    setPicked(next);',
+          ...(button ? ["    setAsked(Object.values(next).some((x) => x.length) ? 'url' : null);"] : []),
+          '  }, [search]);',
+          '  const save = (next: Picked) => {',
+          '    if (textOf(next) !== written.current[written.current.length - 1]) written.current.push(textOf(next));',
+          ...(button ? ["    if (asked === 'url') setAsked(picked);"] : []),
+          '    setPicked(next);',
+          "    const q = new URLSearchParams(search?.toString() ?? '');",
+          '    for (const step of Object.keys(EMPTY) as Step[]) {',
+          '      q.delete(step);',
+          '      for (const o of next[step]) q.append(step, o.value);',
+          '    }',
+          '    const text = q.toString();',
+          '    router.replace(`${pathname}${text && `?${text}`}`, { scroll: false });',
+          '  };',
+          '  const pick = (step: Step, next: Option[]) => {',
+          '    const out: Picked = { ...picked, [step]: next };',
+          '    for (const s of RESETS[step]) out[s] = [];',
+          '    save(out);',
+          '  };',
+        ]
+      : [
+          `export function ${name}({ children }: ${name}Props) {`,
+          '  const [picked, setPicked] = useState<Picked>(EMPTY);',
+          ...(button ? ['  /** 결과 보기를 누른 조건 */', '  const [asked, setAsked] = useState<Picked | null>(null);'] : []),
+          '  const pick = (step: Step, next: Option[]) =>',
+          '    setPicked((prev) => {',
+          '      const out: Picked = { ...prev, [step]: next };',
+          '      for (const s of RESETS[step]) out[s] = [];',
+          '      return out;',
+          '    });',
+        ]),
     '  const chosen = (Object.keys(EMPTY) as Step[]).flatMap((step) => picked[step].map((o) => ({ step, o })));',
     ...(ready ? [`  const ready = ${ready};`] : []),
+    ...(url ? ['  /** 주소에서 온 조건이 진짜 선택지인지 다 확인됐는지 */', "  const settled = chosen.every(({ o }) => o.label !== '');", ...(button ? [`  const shown = asked === 'url' ? (settled${ready ? ' && ready' : ''} ? picked : null) : asked;`] : [])] : []),
     '',
     '  return (',
     '    <div className="flex min-w-0 flex-col gap-4">',
@@ -200,7 +277,7 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
     '      {chosen.length > 0 && (',
     `        <div className="sticky ${top} z-10 flex min-w-0 items-center gap-2 bg-white py-2 md:static md:py-0">`,
     '          <ul aria-label="고른 조건" className="scrollbar-thin flex min-w-0 flex-1 gap-2 overflow-x-auto md:flex-wrap">',
-    '            {chosen.map(({ step, o }) => (',
+    `            {chosen${url ? ".filter(({ o }) => o.label !== '')" : ''}.map(({ step, o }) => (`,
     '              <li key={`${step}-${o.value}`} className="shrink-0">',
     '                <button type="button" aria-label={`${o.label} 빼기`} onClick={() => pick(step, picked[step].filter((x) => x.value !== o.value))} className="h-11 rounded-full bg-blue-50 px-3 text-sm text-blue-800 md:h-8">',
     '                  {o.label} <span aria-hidden>✕</span>',
@@ -208,12 +285,12 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
     '              </li>',
     '            ))}',
     '          </ul>',
-    `          <button type="button" onClick={() => setPicked(EMPTY)} className="h-11 shrink-0 text-sm text-gray-500 underline md:h-8">`,
+    `          <button type="button" onClick={() => ${url ? 'save' : 'setPicked'}(EMPTY)} className="h-11 shrink-0 text-sm text-gray-500 underline md:h-8">`,
     '            전체 지우기',
     '          </button>',
     '        </div>',
     '      )}',
-    ...(result ? [`      {${result[0]} : ${idle}}`] : ['      {children(toConditions(picked))}']),
+    ...(result ? [`      {${url ? `!settled ? ${wait} : ` : ''}${result[0]} : ${idle}}`] : [url ? `      {settled ? children(toConditions(picked)) : ${wait}}` : '      {children(toConditions(picked))}']),
     '    </div>',
     '  );',
     '}',

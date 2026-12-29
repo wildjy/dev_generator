@@ -142,6 +142,7 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
         <>
           <ChipSteps item={m} value={v} onChange={(steps, apis) => put({ ...m, steps }, apis)} />
           <Choice label="결과를 부르는 때" value={text('run', 'auto')} options={[['auto', '고르면 바로'], ['button', '결과 보기를 누르면']]} onChange={(x) => opt('run', x)} />
+          <Check label="고른 조건을 주소에 담기" checked={m.options.url === true} onChange={(x) => opt('url', x)} />
           <Choice label="결과 모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
         </>
       )}

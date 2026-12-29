@@ -59,7 +59,7 @@ const START: Partial<Record<ModuleId, () => Partial<ModuleItem>>> = {
   faq: () => ({ title: '자주 묻는 질문', content: [newContent({ tag: '이용', title: '이용 시간은 어떻게 되나요?', text: '평일 09:00 ~ 18:00 입니다.' }), newContent({ tag: '회원', title: '비밀번호를 잊었습니다.', text: '로그인 화면의 비밀번호 찾기를 이용해 주세요.' })] }),
   popup: () => ({ content: [newContent({ title: '서비스 점검 안내', text: '1월 5일 02:00 ~ 04:00 에는 이용할 수 없습니다.' })] }),
   cards: () => ({ options: { count: '4', cols: '4' } }),
-  chips: () => ({ steps: [newStep({ label: '조건 1' })] }),
+  chips: () => ({ steps: [newStep({ label: '조건 1' })], options: { url: true } }),
   tabs: () => ({ tabs: [newTab('설명'), newTab('리뷰')] }),
 };
 export const newItem = (def: ModuleId, o: Partial<ModuleItem> = {}): ModuleItem => ({ ...blank(def), ...START[def]?.(), ...o });

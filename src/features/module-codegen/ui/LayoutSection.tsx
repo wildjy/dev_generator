@@ -10,6 +10,7 @@ import { type Area, COLS, type ModuleInput, type ModuleItem, ROWS, type SitePage
 import { Canvas, ROW_PX } from './Canvas';
 import { itemLabel } from './itemLabel';
 import { ItemSettings } from './ItemSettings';
+import { StyleFields } from './StyleFields';
 import { Check } from './PageSection';
 
 /** 고른 영역의 설정 — 이름 · 종류 · 모바일 순서 */
@@ -189,7 +190,19 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
         >
           영역 추가
         </ToolButton>
-        <div className="w-full md:ml-auto md:w-60">
+        <div className="w-full md:ml-auto md:w-40">
+          <SelectBox<'sm' | 'md' | 'lg'>
+            name="모듈 사이 간격"
+            value={page.gap ?? 'md'}
+            options={[
+              { value: 'sm', label: '간격: 좁게' },
+              { value: 'md', label: '간격: 보통' },
+              { value: 'lg', label: '간격: 넓게' },
+            ]}
+            onChange={(g) => onChange(patchPage(v, page.id, { gap: g === 'md' ? undefined : g }))}
+          />
+        </div>
+        <div className="w-full md:w-60">
           <SelectBox<'auto' | 'md' | 'lg'>
             name="격자를 시작하는 너비"
             value={page.gridFrom ?? 'auto'}
@@ -256,6 +269,7 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
               </div>
               {itemErrors(item, v, page).length > 0 && <Notice tone="warn" items={itemErrors(item, v, page)} />}
               <ItemSettings key={item.id} item={item} value={v} page={page} onChange={onChange} />
+              {item.def !== 'popup' && <StyleFields item={item} onChange={(style) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, style } : i)) })} />}
               <Check label="모바일에서 숨기기" checked={!!item.mobile?.hide} onChange={(hide) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, mobile: { ...i.mobile, hide } } : i)) })} />
             </div>
           ) : (
