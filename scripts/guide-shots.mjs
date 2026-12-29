@@ -3,6 +3,7 @@
  *
  *   npm run guide:shots          (빌드 → 촬영 → 다시 빌드해 dist/guide 에도 복사)
  *   CHROME_PATH=... npm run guide:shots
+ *   node scripts/guide-shots.mjs --only module   (빌드 뒤, 모듈 조립 이미지만)
  *
  * 하는 일: 게이트(dist)와 예시 Swagger 문서 서버를 잠깐 띄우고, 헤드리스 Chrome 으로 화면을 조작하며
  * 설명서(src/pages/guide/model/content.ts)가 가리키는 이미지를 찍는다. 예시 데이터만 쓴다 (상품 · 주문, example.com).
@@ -20,6 +21,7 @@ const OUT = join(ROOT, 'public', 'guide');
 const GATE_PORT = 5197;
 const DOC_PORT = 5198;
 const CDP_PORT = 9341;
+const onlyModule = process.argv.includes('--only') && process.argv.at(-1) === 'module';
 const W = 1440;
 const SCALE = 2; // 선명하게 2배로 찍고 화면에서는 절반 크기로 보여 준다
 
@@ -152,14 +154,16 @@ try {
   await click('나중에');
   await sleep(400);
 
+  // 알림(토스트)은 이미지에서 가린다
+  await ev(`document.head.insertAdjacentHTML('beforeend', '<style>.fixed.bottom-6, .fixed.bottom-20 { visibility: hidden !important; }</style>'); true`);
+
+  if (!onlyModule) {
   /* ── API 연동: 예시 2개 쌓고 다시 첫 예시 */
   const sample = async (name) => { await ev(`window.__g.pickSample(${JSON.stringify(name)})`); await sleep(300); await click('출력'); await sleep(500); };
   await sample('상품 목록');
   await sample('상품 상세');
   await sample('상품 전체 수정');
   await sample('상품 목록');
-  // 알림(토스트)은 이미지에서 가린다
-  await ev(`document.head.insertAdjacentHTML('beforeend', '<style>.fixed.bottom-6, .fixed.bottom-20 { visibility: hidden !important; }</style>'); true`);
   await sleep(300);
   await ev(`window.__g.button('L3')?.click(); [...document.querySelectorAll('button')].find((b) => b.innerText.startsWith('L3'))?.click(); scrollTo(0, 0); true`);
   await shot('01-overview.webp');
@@ -351,15 +355,22 @@ try {
   await shot('28-mock-input.webp', `window.__g.rect([window.__g.section('시험할 API')])`);
   await shot('29-mock-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1000)`);
 
+  }
+
   /* ── 모듈 조립: 쇼핑몰 예시 → 상품 페이지 · 미리 보기(PC 목록 · 모바일 장바구니) */
   await navigate('module');
   await sleep(300);
   await ev(`window.__g.pickSample('쇼핑몰')`);
   await sleep(500);
-  await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => b.textContent.trim() === '상품' && window.__g.visible(b)).click(); true`);
+  await ev(`[...document.querySelectorAll('[aria-label="페이지 목록"] button')].find((b) => b.textContent.includes('/products') && window.__g.visible(b)).click(); true`);
   await sleep(300);
   await shot('30-module-pages.webp', `window.__g.rect([window.__g.section('페이지')])`);
-  await shot('32-module-frame.webp', `window.__g.rect([window.__g.section('공통 틀')], 0, 900)`);
+  await ev(`[...document.querySelectorAll('[aria-label="쓸 공통 틀"] [role=checkbox]')].find((x) => x.textContent.trim() === '플로팅 버튼').click(); true`);
+  await sleep(300);
+  await click('모바일과 같게 채우기');
+  await click('누르면 펼치기');
+  await sleep(300);
+  await shot('32-module-frame.webp', `window.__g.rect([window.__g.section('공통 틀')], 0, 1700)`);
   await click('다음 단계');
   await sleep(600);
   await ev(`(() => { const m = [...document.querySelectorAll('[data-item]')].find((e) => e.ariaLabel.startsWith('목록 세트')); m.focus(); m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
@@ -381,11 +392,33 @@ try {
     await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '이동' && window.__g.visible(b)).click(); true`);
     await waitFor(`document.querySelector('[aria-label="미리 보기 주소"]').value === ${JSON.stringify(href)} && document.querySelector('iframe[title="사이트 미리 보기"]').contentDocument.body.innerText.includes(${JSON.stringify(words)})`);
     await sleep(700);
-    await shot(name, `(() => { const box = document.querySelector('iframe[title="사이트 미리 보기"]').parentElement; return window.__g.rect([box.parentElement.firstElementChild, box], 8); })()`);
+    if (name) await shot(name, `(() => { const box = document.querySelector('iframe[title="사이트 미리 보기"]').parentElement; return window.__g.rect([window.__g.button('전체 화면').parentElement, box], 8); })()`);
   };
+  await click('화면 높이 (스크롤)');
   await site('PC 1280', '/products', '33-module-preview.webp', '무선 키보드');
   await site('모바일 390', '/cart', '34-module-mobile.webp', '합계');
+  // 전체 화면 — 보통 창 크기에서
+  await site('패널 너비', '/products', null, '무선 키보드');
+  await viewport(900);
+  await click('전체 화면');
+  await sleep(700);
+  await shot('36-module-full.webp');
+  await click('전체 화면 닫기');
+  await viewport(3600);
+  // 목록 세트의 기능 — 다섯이 모두 되는 예시 API 로
+  await ev(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.includes('레이아웃')).click(); true`);
+  await sleep(600);
+  await ev(`(() => { const m = [...document.querySelectorAll('[data-item]')].find((e) => e.ariaLabel.startsWith('목록 세트')); m.focus(); m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+  await waitFor(`!!document.querySelector('[aria-label="모듈 제목"]')`);
+  await ev(`(() => { const box = [...document.querySelectorAll('[role=combobox]')].filter((b) => window.__g.visible(b) && /GET/.test(b.textContent)).at(-1); box.id = 'g-pick'; box.querySelector('button').click(); return true; })()`);
+  await sleep(300);
+  await ev(`(() => { const o = [...document.querySelectorAll('#g-pick li[role=option]')].find((x) => x.textContent.includes('상품 찾기')); if (!o) throw new Error('예시 "상품 찾기" 없음: ' + [...document.querySelectorAll('#g-pick li')].map((x) => x.textContent).join(' / ')); o.click(); return true; })()`);
+  await waitFor(`document.querySelector('[data-search-fields]')?.textContent.includes('minPrice')`);
+  await waitFor(`!!document.querySelector('[data-search-fields]')`);
+  await sleep(300);
+  await shot('35-module-features.webp', `window.__g.rect([document.querySelector('[aria-label="붙일 기능"]').parentElement.parentElement, document.querySelector('[data-search-fields]')], 10, 860)`);
 
+  if (!onlyModule) {
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');
   const connect = async (url) => {
@@ -418,6 +451,8 @@ try {
   await ev(`window.__g.section('API 주소').querySelector('[role=combobox] > button').click(); true`);
   await sleep(400);
   await shot('13b-swagger-picker.webp', `window.__g.rect([window.__g.section('API 주소'), window.__g.section('API 주소').querySelector('[role=combobox] .inner-box')])`);
+
+  }
 
   if (errors.length) console.warn('화면 오류:', errors);
   console.log(`사용 설명서 이미지 ${shots.length}장 → public/guide\n  ${shots.join('\n  ')}`);
