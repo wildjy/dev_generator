@@ -25,6 +25,8 @@ await build({
     "export { validateSite, urlError, pageErrors } from './features/module-codegen/lib/validate';",
     "export * from './features/module-codegen/model/defaults';",
     "export { removePage, moved } from './features/module-codegen/model/edit';",
+    "export * from './features/module-codegen/lib/canvas';",
+    "export { newBlockModule, newItem, PALETTE } from './features/module-codegen/model/modules';",
     "export { MODULE_SAMPLES } from './features/module-codegen/model/samples';",
     "export { STRUCTURES } from './shared/config/structure';",
     "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
@@ -90,6 +92,42 @@ const has = (name, ok, got = '') => {
   eq('모바일 순서: 따로 정한 것이 먼저', m.byMobile([item('b', 5, 1), item('a', 1, 1), item('c', 1, 2, { mobile: { order: 1 } })]).map((i) => i.id), ['c', 'a', 'b']);
 }
 
+/* ───────── 끌기 (캔버스) ───────── */
+{
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  const box = (id, at, items = []) => ({ ...m.newArea(at, id), id, items });
+  const it = (id, at) => ({ ...m.newBlockModule('heading', { at }), id });
+  const all = [box('A', R(1, 1, 6, 6), [it('a', R(1, 1, 3, 2)), it('b', R(4, 1, 3, 2))]), box('B', R(7, 1, 6, 6))];
+  const at = (p, id) => { const i = p.areas?.flatMap((a) => a.items).find((x) => x.id === id); return i ? JSON.stringify(Object.values(i.at)) : 'X'; };
+  const plan = (d, to) => m.planDrag(all, d, to);
+  let p = plan({ kind: 'draw', from: { x: 2, y: 8 } }, { x: 9, y: 10 });
+  has('끌기: 빈 곳에 영역', p.areas?.length === 3 && JSON.stringify(p.rect) === JSON.stringify(R(2, 8, 8, 3)));
+  has('끌기: 겹치는 영역은 안 됨', plan({ kind: 'draw', from: { x: 2, y: 8 } }, { x: 9, y: 5 }).areas === null);
+  p = plan({ kind: 'area', mode: 'move', id: 'A', from: { x: 1, y: 1 } }, { x: 1, y: 7 });
+  has('끌기: 영역을 옮기면 안의 모듈이 따라감', p.areas?.[0].at.y === 7 && at(p, 'b') === '[4,1,3,2]');
+  has('끌기: 다른 영역 위로는 못 옮김', plan({ kind: 'area', mode: 'move', id: 'A', from: { x: 1, y: 1 } }, { x: 4, y: 1 }).areas === null);
+  p = plan({ kind: 'area', mode: 'size', id: 'A', from: { x: 6, y: 6 } }, { x: 1, y: 1 });
+  has('끌기: 영역은 모듈이 들어가는 만큼만 줄어듦', JSON.stringify(p.areas?.[0].at) === JSON.stringify(R(1, 1, 6, 2)));
+  p = plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 2, y: 1 }, minW: 1 }, { x: 2, y: 4 });
+  has('끌기: 모듈 옮기기', at(p, 'a') === '[1,4,3,2]');
+  has('끌기: 다른 모듈 위로는 안 됨', plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 1 }, { x: 3, y: 1 }).areas === null);
+  p = plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 1 }, { x: 11, y: 3 });
+  has('끌기: 다른 영역으로 (넘치면 안으로 당김)', p.areas?.[1].items.length === 1 && p.areas[0].items.length === 1 && at(p, 'a') === '[4,3,3,2]', at(p, 'a'));
+  p = plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 1 }, { x: 3, y: 11 });
+  has('끌기: 영역 밖에서는 자기 영역의 가장자리', at(p, 'a') === '[3,5,3,2]', at(p, 'a'));
+  p = plan({ kind: 'item', mode: 'size', id: 'b', from: { x: 6, y: 2 }, minW: 2 }, { x: 1, y: 5 });
+  has('끌기: 크기는 가로 · 세로 함께, 최소 너비까지', at(p, 'b') === '[4,1,2,5]', at(p, 'b'));
+  const fresh = it('n', R(1, 1, 1, 1));
+  p = plan({ kind: 'new', item: fresh, size: { w: 12, h: 3 }, minW: 3 }, { x: 8, y: 2 });
+  has('끌기: 새 모듈은 영역 너비로 줄임', at(p, 'n') === '[1,2,6,3]', at(p, 'n'));
+  p = plan({ kind: 'new', item: fresh, size: { w: 6, h: 3 }, minW: 3 }, { x: 1, y: 1 });
+  has('끌기: 자리가 차 있으면 그 영역의 빈자리로', at(p, 'n') === '[1,3,6,3]', at(p, 'n'));
+  has('끌기: 영역 밖은 없음', plan({ kind: 'new', item: fresh, size: { w: 3, h: 1 }, minW: 1 }, { x: 5, y: 11 }) === null);
+  has('눌러 넣기: 고른 영역부터', m.placeItem(all, fresh, { w: 3, h: 1 }, 1, 'B')[1].items.length === 1 && m.placeItem([box('C', R(1, 1, 1, 1), [it('c', R(1, 1, 1, 1))])], fresh, { w: 1, h: 1 }, 1) === null);
+  has('화살표: 옮기기 · 크기', at({ areas: m.nudge(all, 'a', 0, 1, false, 1) }, 'a') === '[1,2,3,2]' && at({ areas: m.nudge(all, 'a', -1, 0, true, 1) }, 'a') === '[1,1,2,2]' && m.nudge(all, 'a', 1, 0, false, 1) === null);
+  has('원래 입력은 바뀌지 않음', JSON.stringify(all[0].items[0].at) === JSON.stringify(R(1, 1, 3, 2)));
+}
+
 /* ───────── 입력 검사 · 페이지 지우기 ───────── */
 {
   for (const u of ['/', '/a', '/a-b/c_1', '/products/[productId]', '/a/[id]/edit']) has(`주소 맞음 ${u}`, !m.urlError(u), m.urlError(u));
@@ -119,6 +157,13 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   const v = m.MODULE_SAMPLES[0].input();
   const F = (frame) => ({ ...v, frame: { ...v.frame, ...frame } });
   inputs.push({ name: '기본 입력', input: m.defaultModuleInput() });
+  inputs.push({ name: '블록 전부 · 간격 · 순서 · 낮은 격자', input: { ...m.defaultModuleInput(), ...(() => {
+    const area = (y, tag, items) => ({ ...m.newArea({ x: 1, y, w: 12, h: 4 }, `영역 */ "${y}" {a}`, tag), items });
+    const bs = m.PALETTE.filter((x) => x.key.startsWith('block-')).map((x) => x.make());
+    const home = { ...m.defaultModuleInput().pages[0], gap: 'lg', gridFrom: 'lg', areas: [area(1, 'aside', bs.slice(0, 4).map((b, i) => ({ ...b, at: { x: 1 + i * 3, y: 1, w: 3, h: 4 }, mobile: { order: 4 - i } }))), area(5, 'header', bs.slice(4).map((b, i) => ({ ...b, at: { x: 1 + i * 4, y: 1, w: 4, h: 2 }, style: { pad: 'md', tone: 'card', align: 'center', fixed: true } })))] };
+    const v0 = m.defaultModuleInput();
+    return { pages: [home], frame: { ...v0.frame, menu: [m.menuNode('홈', home.id)] } };
+  })() } });
   inputs.push({ name: '틀 모두 끔', input: F({ header: { ...v.frame.header, on: false }, footer: { ...v.frame.footer, on: false }, lnb: { on: false, side: 'left' }, bottom: { mobile: [], pc: [] }, crumb: false, toTop: false, strip: { on: false, text: '', page: '' }, provider: false }) });
   inputs.push({ name: '헤더 고정 · 왼쪽 · 가운데 · 로그인 링크', input: F({ header: { on: true, scroll: 'fixed', drawer: 'left', logo: 'center', login: v.pages[3].id }, lnb: { on: true, side: 'right' }, bottom: { mobile: v.frame.bottom.mobile, pc: [] } }) });
   inputs.push({ name: '헤더 고정 안 함 · PC 하단만 · 메뉴 많음 · 링크 없는 띠', input: F({ header: { ...v.frame.header, scroll: 'static' }, menu: Array.from({ length: 8 }, (_, i) => m.menuNode(`메뉴 ${i}`, v.pages[i % 4].id)), bottom: { mobile: [], pc: v.frame.bottom.pc }, strip: { on: true, text: "따옴표 ' 와 {중괄호} <태그>", page: '' }, footer: { on: true, groups: [], text: '여러 줄\n회사 "정보" {a}' } }) });

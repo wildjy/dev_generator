@@ -1,5 +1,6 @@
 /** 예시 — 공통 틀만 있는 사이트부터 완성 사이트까지 */
-import { bottomLink, defaultFrame, menuNode, newPage } from './defaults';
+import { bottomLink, defaultFrame, menuNode, newArea, newPage } from './defaults';
+import { newBlockModule } from './modules';
 import type { ModuleInput } from './types';
 
 /** 공통 틀 — 모듈 없이 페이지 세 개를 오간다 */
@@ -24,4 +25,16 @@ function frameSample(): ModuleInput {
   };
 }
 
-export const MODULE_SAMPLES: { name: string; input: () => ModuleInput }[] = [{ name: '공통 틀만 (페이지 4개)', input: frameSample }];
+/** 격자 — 꾸밈 블록을 여러 모양으로 놓은 한 페이지 */
+function gridSample(): ModuleInput {
+  const top = { ...newArea({ x: 1, y: 1, w: 12, h: 4 }, '상단'), items: [newBlockModule('slider', { at: { x: 1, y: 1, w: 12, h: 4 } })] };
+  const side = { ...newArea({ x: 1, y: 5, w: 4, h: 6 }, '옆', 'aside'), items: [newBlockModule('notice', { at: { x: 1, y: 1, w: 4, h: 2 } }), newBlockModule('toggle', { at: { x: 1, y: 3, w: 4, h: 2 } })] };
+  const main = {
+    ...newArea({ x: 5, y: 5, w: 8, h: 6 }, '본문'),
+    items: [newBlockModule('heading', { at: { x: 1, y: 1, w: 8, h: 1 } }), newBlockModule('media', { at: { x: 1, y: 2, w: 8, h: 3 } }), newBlockModule('accordion', { at: { x: 1, y: 5, w: 5, h: 2 }, mobile: { order: 1 } }), newBlockModule('empty', { at: { x: 6, y: 5, w: 3, h: 2 }, mobile: { hide: true } })],
+  };
+  const home = newPage('/', '홈', { areas: [top, side, main], showTitle: false });
+  return { pages: [home], apis: {}, frame: { ...defaultFrame(home.id), name: '격자 예시' } };
+}
+
+export const MODULE_SAMPLES: { name: string; input: () => ModuleInput }[] = [{ name: '공통 틀만 (페이지 4개)', input: frameSample }, { name: '격자 배치 (꾸밈 블록)', input: gridSample }];

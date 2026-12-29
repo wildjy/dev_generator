@@ -1,0 +1,273 @@
+import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChipGroup, Field, Input, Notice, RowActions, Section, SelectBox, ToolButton } from '@/shared/ui';
+import { type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag } from '../lib/canvas';
+import { byMobile, gridFrom } from '../lib/grid';
+import { itemErrors } from '../lib/validate';
+import { LAYOUTS, uid } from '../model/defaults';
+import { moved, patchPage } from '../model/edit';
+import { moduleInfo, PALETTE, type PaletteEntry } from '../model/modules';
+import { type Area, COLS, type ModuleInput, type ModuleItem, ROWS, type SitePage } from '../model/types';
+import { Canvas, ROW_PX } from './Canvas';
+import { itemLabel } from './itemLabel';
+import { ItemSettings } from './ItemSettings';
+import { Check } from './PageSection';
+
+/** 고른 영역의 설정 — 이름 · 종류 · 모바일 순서 */
+function AreaSettings({ area: a, onChange, onRemove }: { area: Area; onChange: (n: Area) => void; onRemove: () => void }) {
+  const order = byMobile(a.items);
+  const setOrder = (list: ModuleItem[]) => onChange({ ...a, items: a.items.map((i) => ({ ...i, mobile: { ...i.mobile, order: list.findIndex((x) => x.id === i.id) + 1 } })) });
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <b className="text-sm">영역</b>
+        <RowActions first last name={a.name || '영역'} onRemove={onRemove} removeTitle="영역과 안의 모듈 삭제" />
+      </div>
+      <Field label="이름" hint="코드의 주석 · 화면 낭독기 이름으로 씁니다">
+        <Input value={a.name} onChange={(e) => onChange({ ...a, name: e.target.value })} aria-label="영역 이름" />
+      </Field>
+      <Field label="종류">
+        <ChipGroup options={[{ value: 'section' as const, label: '본문' }, { value: 'aside' as const, label: '옆' }, { value: 'header' as const, label: '머리' }]} value={a.tag} onChange={(tag) => onChange({ ...a, tag })} />
+      </Field>
+      {a.items.length > 1 && (
+        <Field label="모바일에서 쌓는 순서">
+          <ol className="flex flex-col gap-1">
+            {order.map((m, i) => (
+              <li key={m.id} className="flex items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1 truncate">
+                  {i + 1}. {itemLabel(m).label}
+                  {m.mobile?.hide && <span className="text-2xs text-gray-500"> (숨김)</span>}
+                </span>
+                <RowActions first={i === 0} last={i === order.length - 1} name={itemLabel(m).label} onMove={(d) => setOrder(moved(order, i, d))} />
+              </li>
+            ))}
+          </ol>
+        </Field>
+      )}
+    </div>
+  );
+}
+
+const GROUPS = [...new Set(PALETTE.map((p) => p.group))];
+
+/** ② 레이아웃과 모듈 — 영역을 그리고 모듈을 끌어다 놓는다 */
+export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { value: ModuleInput; page: SitePage; /** step = 되돌리기 한 번으로 셀 변경 */ onChange: (n: ModuleInput, step?: boolean) => void; onUndo: (() => void) | null; onRedo: (() => void) | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [picked, setPicked] = useState('');
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [message, setMessage] = useState('');
+  const [group, setGroup] = useState(GROUPS[0]);
+  /** 끄는 동안 마우스를 따라다니는 이름 (목록에서 끌어올 때) */
+  const [carry, setCarry] = useState<{ label: string; x: number; y: number } | null>(null);
+  const { areas } = page;
+  const latest = useRef({ areas, commit: (_: Area[]) => {} });
+  const commit = (next: Area[]) => onChange(patchPage(v, page.id, { areas: next }), true);
+  latest.current = { areas, commit };
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+
+  const cellOf = (e: { clientX: number; clientY: number }, clampIn: boolean): Cell | null => {
+    const r = box.current!.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+    if (!inside && !clampIn) return null;
+    const lim = (n: number, max: number) => Math.min(Math.max(n, 1), max);
+    return { x: lim(Math.floor(((e.clientX - r.left) / r.width) * COLS) + 1, COLS), y: lim(Math.floor((e.clientY - r.top) / ROW_PX) + 1, ROWS) };
+  };
+
+  /** 끌기 시작 — 손을 떼면 놓고, Esc 로 취소 */
+  const drag = (make: (from: Cell) => Drag, e: ReactPointerEvent, entry?: PaletteEntry) => {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).focus?.({ preventScroll: true });
+    stop.current?.();
+    const d = make(cellOf(e, true)!);
+    const from = { x: e.clientX, y: e.clientY };
+    let moving = false;
+    let now: Plan | null = null;
+    const move = (ev: PointerEvent) => {
+      // 조금 흔들린 것은 끌기로 보지 않는다 (누르기)
+      if (!moving && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 5) return;
+      moving = true;
+      const cell = cellOf(ev, d.kind !== 'new');
+      now = cell && planDrag(latest.current.areas, d, cell);
+      setPlan(now);
+      if (entry) setCarry({ label: entry.label, x: ev.clientX, y: ev.clientY });
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('keydown', esc);
+      stop.current = null;
+      setPlan(null);
+      setCarry(null);
+    };
+    const up = () => {
+      end();
+      setMessage('');
+      if (!moving) {
+        if (entry) put(entry);
+        return;
+      }
+      if (now?.areas) {
+        latest.current.commit(now.areas);
+        setPicked(now.id);
+      } else if (now) setMessage('다른 것과 겹쳐 놓을 수 없습니다. 빈 자리에 놓거나 크기를 줄여 주세요.');
+      else if (entry) setMessage('모듈은 영역 안에 놓습니다. 먼저 영역을 그려 주세요.');
+    };
+    const esc = (ev: globalThis.KeyboardEvent) => ev.key === 'Escape' && end();
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('keydown', esc);
+    stop.current = end;
+  };
+
+  /** 누르기만 했을 때 — 고른 영역의 빈자리에 */
+  const put = (entry: PaletteEntry) => {
+    const item = entry.make();
+    const at = areas.find((a) => a.id === picked || a.items.some((i) => i.id === picked))?.id;
+    const next = placeItem(areas, item, entry.size, moduleInfo(item.def).minW, at);
+    if (!next) return setMessage(areas.length ? '넣을 자리가 없습니다. 영역을 넓히거나 다른 모듈의 크기를 줄여 주세요.' : '먼저 영역을 그려 주세요.');
+    setMessage('');
+    commit(next);
+    setPicked(item.id);
+  };
+  const remove = (id: string) => {
+    commit(areas.filter((a) => a.id !== id).map((a) => ({ ...a, items: a.items.filter((i) => i.id !== id) })));
+    setPicked('');
+  };
+  const ARROW: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const onKey = (e: KeyboardEvent, id: string, minW: number) => {
+    if (e.key === 'Enter' || e.key === ' ') setPicked(id);
+    else if (e.key === 'Delete' || e.key === 'Backspace') remove(id);
+    else if (ARROW[e.key]) {
+      const next = nudge(areas, id, ...ARROW[e.key], e.shiftKey, minW);
+      if (next) commit(next);
+    } else return;
+    e.preventDefault();
+  };
+
+  const area = areas.find((a) => a.id === picked);
+  const owner = areas.find((a) => a.items.some((i) => i.id === picked));
+  const item = owner?.items.find((i) => i.id === picked);
+  const setArea = (n: Area) => onChange(patchPage(v, page.id, { areas: areas.map((a) => (a.id === n.id ? n : a)) }));
+  const errors = useMemo(() => new Set(areas.flatMap((a) => a.items).filter((m) => itemErrors(m, v, page).length).map((m) => m.id)), [areas, v, page]);
+  const auto = gridFrom({ ...page, gridFrom: undefined });
+
+  return (
+    <Section
+      step={2}
+      tone="violet"
+      title="레이아웃 · 모듈"
+      desc="빈 곳을 끌어 영역을 그리고, 모듈을 끌어다 놓습니다. 오른쪽 아래를 끌면 가로 · 세로 크기가 함께 바뀝니다."
+      aside={
+        <>
+          <ToolButton disabled={!onUndo} onClick={() => onUndo?.()}>
+            되돌리기
+          </ToolButton>
+          <ToolButton disabled={!onRedo} onClick={() => onRedo?.()}>
+            다시
+          </ToolButton>
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-2xs text-gray-500">시작 틀</span>
+        {LAYOUTS.map((l) => (
+          <ToolButton key={l.id} mode="tertiary" disabled={areas.some((a) => a.items.length > 0)} title={areas.some((a) => a.items.length > 0) ? '모듈을 놓은 뒤에는 바꿀 수 없습니다' : undefined} onClick={() => commit(l.areas())}>
+            {l.label}
+          </ToolButton>
+        ))}
+        <ToolButton
+          mode="tertiary"
+          onClick={() => {
+            const next = placeArea(areas);
+            if (next) {
+              commit(next);
+              setPicked(next[next.length - 1].id);
+            } else setMessage('영역을 더 넣을 자리가 없습니다.');
+          }}
+        >
+          영역 추가
+        </ToolButton>
+        <div className="w-full md:ml-auto md:w-60">
+          <SelectBox<'auto' | 'md' | 'lg'>
+            name="격자를 시작하는 너비"
+            value={page.gridFrom ?? 'auto'}
+            options={[
+              { value: 'auto', label: `격자 시작: 자동 (${auto === 'md' ? '태블릿' : 'PC'}부터)` },
+              { value: 'md', label: '격자 시작: 태블릿 768px 부터' },
+              { value: 'lg', label: '격자 시작: PC 1024px 부터' },
+            ]}
+            onChange={(g) => onChange(patchPage(v, page.id, { gridFrom: g === 'auto' ? undefined : g }))}
+          />
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[180px_minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-2">
+          {GROUPS.length > 1 && <ChipGroup options={GROUPS.map((g) => ({ value: g, label: g }))} value={group} onChange={setGroup} />}
+          <ul className="scrollbar-thin flex gap-2 overflow-x-auto pb-1 lg:max-h-[480px] lg:flex-col lg:overflow-y-auto">
+            {PALETTE.filter((p) => p.group === group).map((p) => (
+              <li key={p.key} className="shrink-0">
+                <button
+                  type="button"
+                  data-palette={p.key}
+                  title={`${p.hint} — 끌어다 놓거나 눌러서 넣기`}
+                  onPointerDown={(e) => e.button === 0 && e.pointerType !== 'touch' && drag(() => ({ kind: 'new', item: p.make(), size: p.size, minW: moduleInfo(p.make().def).minW }), e, p)}
+                  // 마우스는 위에서 처리한다 — 키보드 · 손가락만
+                  onClick={(e) => (e.detail === 0 || (e.nativeEvent as unknown as PointerEvent).pointerType === 'touch') && put(p)}
+                  className="flex min-h-11 w-32 cursor-grab flex-col justify-center rounded-lg border border-grayBlue-200 bg-white px-2.5 py-1.5 text-left hover:border-blue-800 lg:w-full"
+                >
+                  <b className="text-xs text-gray-900">{p.label}</b>
+                  <span className="text-3xs text-gray-500">{p.hint}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        {/* 안내는 격자 위에 겹친다 — 위에 끼워 넣으면 격자가 밀려 다음에 놓을 자리가 어긋난다 */}
+        <div className="relative min-w-0">
+          <Canvas boxRef={box} areas={areas} picked={picked} plan={plan} errors={errors} onDrag={drag} onPick={setPicked} onKey={onKey} />
+          <div role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-30">
+            {message && <Notice tone="warn" items={[message]} />}
+          </div>
+        </div>
+        <div className="scrollbar-thin relative min-w-0 overflow-x-clip rounded-lg border border-grayBlue-200 p-3 lg:max-h-[528px] lg:overflow-y-auto lg:overflow-x-hidden">
+          {area ? (
+            <AreaSettings area={area} onChange={setArea} onRemove={() => remove(area.id)} />
+          ) : item && owner ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <b className="text-sm">{itemLabel(item).label}</b>
+                <RowActions first last name={itemLabel(item).label} onRemove={() => remove(item.id)}>
+                  <ToolButton
+                    mode="tertiary"
+                    onClick={() => {
+                      const copy = { ...structuredClone(item), id: uid('i') };
+                      const next = placeItem(areas, copy, item.at, itemLabel(item).minW, owner.id);
+                      if (next) {
+                        commit(next);
+                        setPicked(copy.id);
+                      } else setMessage('복사할 자리가 없습니다.');
+                    }}
+                  >
+                    복사
+                  </ToolButton>
+                </RowActions>
+              </div>
+              {itemErrors(item, v, page).length > 0 && <Notice tone="warn" items={itemErrors(item, v, page)} />}
+              <ItemSettings key={item.id} item={item} value={v} page={page} onChange={onChange} />
+              <Check label="모바일에서 숨기기" checked={!!item.mobile?.hide} onChange={(hide) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, mobile: { ...i.mobile, hide } } : i)) })} />
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 여기에 나옵니다. 화살표로 옮기고 Shift + 화살표로 크기를 바꿀 수 있습니다.</p>
+          )}
+        </div>
+      </div>
+      {carry && (
+        <div className="pointer-events-none fixed z-[130] rounded-lg bg-blue-800 px-2.5 py-1 text-xs font-semi text-white shadow-lg" style={{ left: carry.x + 10, top: carry.y + 10 }}>
+          {carry.label}
+        </div>
+      )}
+    </Section>
+  );
+}

@@ -50,6 +50,11 @@ export function BlockFields({ block: b, onChange }: { block: PageBlock; onChange
           />
         </Field>
       )}
+      {info.image && (
+        <Field label="이미지 주소 (비우면 글만)">
+          <Input mono value={b.items[0]?.image ?? ''} onChange={(e) => setItems([{ ...(b.items[0] ?? newBlockItem()), image: e.target.value }])} placeholder="/images/a.png" aria-label={`${info.label} 이미지 주소`} />
+        </Field>
+      )}
       {info.items && (
         <div className="flex flex-col gap-2">
           {b.items.map((x, i) => (

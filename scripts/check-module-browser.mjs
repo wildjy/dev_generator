@@ -116,6 +116,61 @@ try {
   await sleep(80);
   has('띠 공지: 닫힘', await inner(`!document.querySelector('[aria-label="공지"]')`));
 
+  /* ───── M2 격자 ───── */
+  await ev(`(window.scrollTo({ top: 0, behavior: 'instant' }), true)`);
+  await ev(`(window.__t.click('초기화'), true)`);
+  await sleep(300);
+  await ev(`([...document.querySelectorAll('button')].filter((e) => e.offsetParent && e.textContent.trim() === '초기화').pop().click(), true)`);
+  await sleep(300);
+  const rectOf = (sel) => ev(`(() => { const r = document.querySelector(${S(sel)}).getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()`);
+  await ev(`(document.querySelector('[data-canvas]').scrollIntoView({ block: 'center', behavior: 'instant' }), true)`);
+  await sleep(200);
+  const [cx, cy, cw] = await rectOf('[data-canvas]');
+  const at = (x, y) => [cx + (cw / 12) * (x - 0.5), cy + 44 * (y - 0.5)];
+  const count = (sel) => ev(`document.querySelectorAll(${S(sel)}).length`);
+  const label = (sel) => ev(`document.querySelector(${S(sel)})?.getAttribute('aria-label') ?? ''`);
+  has('격자: 처음은 영역 하나', (await count('[data-area]')) === 1);
+  // 영역을 줄이고 그 아래에 새로 그린다
+  await b.drag(await ev(`(() => { const r = document.querySelector('[data-area] [data-handle]').getBoundingClientRect(); return [r.left + 14, r.top + 14]; })()`), at(12, 4));
+  has('격자: 영역 크기 줄이기', /12 × 4칸/.test(await label('[data-area]')), await label('[data-area]'));
+  await b.drag(at(1, 5), at(4, 10));
+  await b.drag(at(5, 5), at(12, 10));
+  has('격자: 빈 곳을 끌어 영역 둘 더', (await count('[data-area]')) === 3 && (await ev(`[...document.querySelectorAll('[data-area]')].map((e) => /(\\d+ × \\d+)칸/.exec(e.getAttribute('aria-label'))[1]).join()`)) === '12 × 4,4 × 6,8 × 6', await ev(`[...document.querySelectorAll('[data-area]')].map((e) => e.getAttribute('aria-label')).join()`));
+  await b.drag(at(3, 11), at(6, 8));
+  has('격자: 겹치면 놓이지 않고 까닭을 보임', (await count('[data-area]')) === 3 && (await ev(`document.body.innerText.includes('겹쳐 놓을 수 없습니다')`)));
+  const palette = async (text) => { const p = await ev(`(() => { const e = [...document.querySelectorAll('[role=radio]')].find((x) => x.offsetParent && x.textContent.trim() === '꾸밈'); e?.click(); const b = document.querySelector('[data-palette="block-${text}"]'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`); await sleep(120); return p; };
+  await palette('slider');
+  await b.drag(await palette('slider'), at(1, 1));
+  await b.drag(await palette('accordion'), at(5, 5));
+  await b.drag(await palette('empty'), at(1, 5));
+  has('격자: 모듈 세 개를 끌어다 놓기', (await count('[data-item]')) === 3 && (await ev(`[...document.querySelectorAll('[data-item]')].map((e) => e.getAttribute('aria-label')).join()`)) === '슬라이더 모듈 — 12 × 4칸,빈 상자 모듈 — 4 × 3칸,아코디언 모듈 — 8 × 3칸', await ev(`[...document.querySelectorAll('[data-item]')].map((e) => e.getAttribute('aria-label')).join()`));
+  await b.drag(at(3, 6), at(7, 9));
+  has('격자: 다른 영역으로 옮기기', /영역/.test(await ev(`(() => { const i = [...document.querySelectorAll('[data-item]')].find((e) => /빈 상자/.test(e.ariaLabel)).getBoundingClientRect(); return i.left > ${at(4.4, 1)[0]} ? '영역' : i.left; })()`)));
+  await ev(`(window.__t.click('되돌리기'), true)`);
+  await sleep(120);
+  has('격자: 되돌리기', await ev(`[...document.querySelectorAll('[data-item]')].find((e) => /빈 상자/.test(e.ariaLabel)).getBoundingClientRect().left < ${at(2, 1)[0]}`));
+  await b.drag(await ev(`(() => { const r = [...document.querySelectorAll('[data-item]')].find((e) => /아코디언/.test(e.ariaLabel)).querySelector('[data-handle]').getBoundingClientRect(); return [r.left + 14, r.top + 14]; })()`), at(10, 9));
+  has('격자: 모듈 크기 — 가로 · 세로 함께', (await ev(`[...document.querySelectorAll('[data-item]')].find((e) => /아코디언/.test(e.ariaLabel)).ariaLabel`)) === '아코디언 모듈 — 6 × 5칸', await ev(`[...document.querySelectorAll('[data-item]')].map((e) => e.ariaLabel).join()`));
+  await ev(`([...document.querySelectorAll('[data-item]')].find((e) => /아코디언/.test(e.ariaLabel)).focus(), true)`);
+  await b.key('ArrowRight', 'ArrowRight', 39);
+  has('격자: 화살표로 옮기기', await ev(`Math.abs([...document.querySelectorAll('[data-item]')].find((e) => /아코디언/.test(e.ariaLabel)).getBoundingClientRect().left - ${at(6, 1)[0] - cw / 24}) < 3`));
+  await saveShot('canvas');
+  // 그린 자리 = 미리 보기 자리
+  const drawn = await ev(`[...document.querySelectorAll('[data-item]')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round((r.left - ${cx}) / (${cw} / 12)) + 1, Math.round(r.width / (${cw} / 12)), Math.round((r.top - document.querySelector('[data-canvas]').getBoundingClientRect().top) / 44) + 1]; })`);
+  await ev(`(window.__t.click('출력'), true)`);
+  await waitFor(`!!document.querySelector('iframe[title="사이트 미리 보기"]') || [...document.querySelectorAll('[role=radio]')].some((e) => e.textContent.includes('미리 보기 (실제로'))`);
+  if (!(await ev(`!!document.querySelector('iframe')`))) await ev(`window.__t.chip('미리 보기 (실제로 그려 보기)')`);
+  await innerWait(`!!document.querySelector('main section')`);
+  for (const [chip, width] of [['PC 1280', 1280], ['태블릿 768', 768], ['모바일 390', 390]]) {
+    await ev(`window.__t.chip(${S(chip)})`);
+    await sleep(700);
+    has(`격자 ${chip}: 넘침 없음`, !(await inner(OVER)).length, await inner(OVER));
+    const real = await inner(`(() => { const g = document.querySelector('main .grid').getBoundingClientRect(); const step = (g.width + 16) / 12; return [...document.querySelectorAll('main :is(section, aside, header) > div')].filter((d) => d.parentElement.parentElement.classList.contains('grid') && d.parentElement.parentElement.parentElement.tagName === 'MAIN').map((d) => { const r = d.getBoundingClientRect(); return [Math.round((r.left - g.left) / step) + 1, Math.round((r.width + 16) / step), Math.round(r.top)]; }); })()`);
+    if (width >= 768) has(`격자 ${chip}: 그린 자리와 미리 보기 자리가 같음`, S(real.map((r) => r.slice(0, 2))) === S(drawn.map((r) => r.slice(0, 2))), { real, drawn });
+    else has(`격자 ${chip}: 한 줄로 쌓임`, real.every((r, i) => r[0] === 1 && r[1] === 12 && (!i || r[2] > real[i - 1][2])), real);
+    if (width === 1280) await saveShot('grid-1280');
+  }
+
   has('콘솔 오류 없음', !b.errors.length, b.errors.slice(0, 5));
 } catch (e) {
   fails.push(`멈춤: ${e.message}`);

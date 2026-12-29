@@ -112,6 +112,22 @@ export function blockJsx(b: PageBlock, u: BlockUses, sliderId: string): string[]
         '</SwiperSlider>',
       ]);
     }
+    case 'media': {
+      const image = b.items[0]?.image.trim();
+      const words = [...title(), `<p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">${text(b.text.trim())}</p>`];
+      if (!image) return ['<div className="flex min-w-0 flex-col gap-2">', ...ind(words, 2), '</div>'];
+      // 좁은 칸에서는 위아래로 — 화면 너비가 아니라 놓인 칸의 너비를 따른다 (flex-wrap + 최소 너비)
+      return [
+        `<div className="flex min-w-0 flex-wrap items-center gap-5${b.on ? ' flex-row-reverse' : ''}">`,
+        `  <img src=${attrText(image)} alt="" loading="lazy" className="aspect-[4/3] min-w-0 flex-1 basis-56 rounded-lg bg-gray-100 object-cover" />`,
+        '  <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">',
+        ...ind(words, 4),
+        '  </div>',
+        '</div>',
+      ];
+    }
+    case 'empty':
+      return ['<div className="flex min-h-24 items-center justify-center whitespace-pre-line rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-4 text-center text-sm text-gray-500">', `  {/* TODO: 여기를 채우세요 */}`, `  ${text(b.text.trim())}`, '</div>'];
   }
 }
 

@@ -1,17 +1,42 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { type History, pushHistory, redo, startHistory, undo } from '../lib/grid';
+import { pruneApis } from '../model/edit';
 import type { ModuleInput, ModuleSettings } from '../model/types';
 import { FrameSection } from './FrameSection';
+import { LayoutSection } from './LayoutSection';
 import { PageSection } from './PageSection';
+
+/** 이 시간(ms) 안에 이어진 변경은 한 번으로 — 글자를 하나씩 되돌리지 않게 */
+const MERGE_MS = 700;
 
 /** 모듈 조립 입력 화면 — ① 페이지 · ② 레이아웃과 모듈 · ③ 메뉴와 공통 틀 */
 export function ModuleForm({ value: v, onChange }: { value: ModuleInput; onChange: (n: ModuleInput) => void; settings: ModuleSettings }) {
   const [picked, setPicked] = useState('');
+  const history = useRef<History<ModuleInput>>(startHistory(v));
+  const last = useRef(0);
+  // 예시 · 프리셋을 불러오거나 초기화하면 되돌리기를 새로 시작한다
+  if (history.current.now !== v) history.current = startHistory(v);
+  const apply = (h: History<ModuleInput>) => {
+    history.current = h;
+    last.current = 0;
+    onChange(h.now);
+  };
+  /** step: 격자에서 놓은 것 — 늘 한 번으로 센다 */
+  const change = (raw: ModuleInput, step = false) => {
+    const next = pruneApis(raw);
+    const now = Date.now();
+    history.current = !step && now - last.current < MERGE_MS ? { ...history.current, now: next, future: [] } : pushHistory(history.current, next);
+    last.current = step ? 0 : now;
+    onChange(next);
+  };
+  const h = history.current;
   // 예시 · 프리셋을 불러오면 페이지 id 가 바뀐다 — 없으면 첫 페이지
   const page = v.pages.find((p) => p.id === picked) ?? v.pages[0];
   return (
     <>
-      <PageSection value={v} onChange={onChange} current={page?.id ?? ''} onCurrent={setPicked} />
-      <FrameSection value={v} onChange={onChange} />
+      <PageSection value={v} onChange={change} current={page?.id ?? ''} onCurrent={setPicked} />
+      {page && <LayoutSection key={page.id} value={v} page={page} onChange={change} onUndo={h.past.length ? () => apply(undo(h)) : null} onRedo={h.future.length ? () => apply(redo(h)) : null} />}
+      <FrameSection value={v} onChange={change} />
     </>
   );
 }

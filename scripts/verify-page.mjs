@@ -393,7 +393,7 @@ for (const rule of m.STRUCTURES)
         if (popup) has(`${name}: 팝업 높이 제한 · 제목과 닫기는 고정 · 본문만 스크롤`, /max-h-\[min\(80dvh,560px\)\] landscape:max-h-\[min\(80dvh,560px\)\]/.test(code) && /<LayerPopup\.Header[\s\S]*<CloseButton[\s\S]*<\/LayerPopup\.Header>\s*<LayerPopup\.Body addClass="min-h-0/.test(code));
         else has(`${name}: 팝업은 골랐을 때만`, !/LayerPopup/.test(code));
         // 블록은 키트와 상관없이 sharedUI 공통 컴포넌트로
-        for (const [s, bs] of Object.entries(input.blocks ?? {})) if (input[s]) for (const b of bs) has(`${name}: ${b.kind} 는 sharedUI`, new RegExp(`import .*\\b${{ heading: 'Title', notice: 'Notice', accordion: b.on ? 'AccordionOne' : 'Accordion', toggle: 'ToggleBox', slider: 'SwiperSlider' }[b.kind]}\\b.* from '@/shared/ui/sharedUI/`).test(code));
+        for (const [s, bs] of Object.entries(input.blocks ?? {})) if (input[s]) for (const b of bs) if (b.kind !== 'empty') has(`${name}: ${b.kind} 는 sharedUI`, new RegExp(`import .*\\b${{ heading: 'Title', notice: 'Notice', accordion: b.on ? 'AccordionOne' : 'Accordion', toggle: 'ToggleBox', slider: 'SwiperSlider', media: 'Title' }[b.kind]}\\b.* from '@/shared/ui/sharedUI/`).test(code));
         if (Object.values(input.tips ?? {}).some(Boolean)) has(`${name}: 툴팁은 sharedUI`, /import \{ ToolTip \} from '@\/shared\/ui\/sharedUI/.test(code));
         has(`${name}: 기본 태그로 대신하지 않음`, !/<details|snap-x|<dialog/.test(code));
         const ids = [...code.matchAll(/^\s+id="([^"]+)"/gm)].map((x) => x[1]);

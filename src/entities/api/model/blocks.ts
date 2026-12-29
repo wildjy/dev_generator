@@ -11,6 +11,8 @@ export interface BlockInfo {
   textLabel?: string;
   /** 여러 줄 항목 */
   items?: { label: string; image?: boolean };
+  /** 이미지 하나 */
+  image?: boolean;
   /** 켜고 끄는 선택 하나 */
   on?: string;
   start: Partial<PageBlock>;
@@ -42,6 +44,8 @@ export const BLOCKS: BlockInfo[] = [
     on: '자동으로 넘기기',
     start: { items: [item('신상품 모음', '이번 달에 들어온 상품을 만나 보세요.'), item('무료 배송', '3만원 이상 주문하면 배송비가 없습니다.')] },
   },
+  { kind: 'media', label: '글과 이미지', hint: '이미지 옆에 제목 · 글', title: 'required', text: 'required', image: true, on: '이미지를 오른쪽에', start: { title: '우리가 하는 일', text: '좋은 상품을 골라 빠르게 전합니다.', items: [item('', '', { image: '/images/sample.png' })] } },
+  { kind: 'empty', label: '빈 상자', hint: '직접 채울 자리 (지도 · 결제 등)', title: null, text: 'required', textLabel: '무엇을 넣을 자리인지', start: { text: '지도를 넣을 자리' } },
 ];
 export const blockInfo = (kind: BlockKind) => BLOCKS.find((b) => b.kind === kind)!;
 
@@ -78,12 +82,14 @@ export function blockErrors(b: PageBlock): string[] {
   const errs: string[] = [];
   if (info.title === 'required' && !b.title.trim()) errs.push('제목을 적어 주세요.');
   if (info.text === 'required' && !b.text.trim()) errs.push('내용을 적어 주세요.');
+  const okUrl = (u: string) => !u.trim() || /^(\/(?!\/)|https?:\/\/)\S*$/i.test(u.trim());
+  if (info.image && !okUrl(b.items[0]?.image ?? '')) errs.push('이미지 주소는 / 또는 http(s):// 로 시작해야 합니다.');
   if (info.items) {
     if (!b.items.length) errs.push(`${info.items.label}을(를) 하나 이상 넣어 주세요.`);
     if (b.items.some((x) => !x.title.trim() || (b.kind === 'accordion' && !x.text.trim()))) errs.push(b.kind === 'accordion' ? '항목마다 제목 · 내용을 적어 주세요.' : '슬라이드마다 제목을 적어 주세요 (이미지의 설명 글로도 씁니다).');
     const names = b.items.map((x) => x.title.trim()).filter(Boolean);
     if (new Set(names).size < names.length) errs.push(`${info.items.label} 제목이 서로 달라야 합니다.`);
-    if (b.kind === 'slider' && b.items.some((x) => [x.image, x.href].some((u) => u.trim() && !/^(\/(?!\/)|https?:\/\/)\S*$/i.test(u.trim())))) errs.push('이미지 · 이동 주소는 / 또는 http(s):// 로 시작해야 합니다.');
+    if (b.kind === 'slider' && b.items.some((x) => [x.image, x.href].some((u) => !okUrl(u)))) errs.push('이미지 · 이동 주소는 / 또는 http(s):// 로 시작해야 합니다.');
   }
   return errs;
 }
