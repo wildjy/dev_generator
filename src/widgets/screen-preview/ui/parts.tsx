@@ -50,7 +50,7 @@ export class Boundary extends Component<{ children: ReactNode }, { error: Error 
 }
 
 /** 요청 기록 — 메서드 · 주소 · 상태 · 걸린 시간 · 보낸 본문 */
-export function ExchangeList({ exchanges, empty }: { exchanges: Runtime['exchanges']; empty: string }) {
+export function ExchangeList({ exchanges, empty }: { exchanges: Pick<Runtime['exchanges'][number], 'method' | 'url' | 'ms' | 'status' | 'statusText' | 'failed' | 'reqBody'>[]; empty: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs font-semi text-gray-700">요청 기록 ({exchanges.length})</span>
@@ -77,7 +77,7 @@ export function ExchangeList({ exchanges, empty }: { exchanges: Runtime['exchang
 }
 
 /** 주소 막대 — 미리 보기 안의 주소를 보고 · 바꾸고 · 뒤로. "처음부터" 로 새로 만들면 key 를 바꿔 준다 */
-export function AddressBar({ nav, url }: { nav: PreviewNavigation; url: string }) {
+export function AddressBar({ nav, url }: { nav: Pick<PreviewNavigation, 'go' | 'back' | 'canBack'>; url: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const go = () => {
     if (draft === null) return;

@@ -30,6 +30,7 @@ export function SplitPanes({
   showLeftKey = 0,
   rightClass,
   rightFooter,
+  wide,
 }: {
   left: ReactNode;
   right: ReactNode;
@@ -42,6 +43,8 @@ export function SplitPanes({
   rightClass?: string;
   /** 결과 쪽 아래 고정 줄 — 좁은 화면만 (실행하면 결과로 넘어가 입력 쪽 버튼이 가려지므로, 예: 다음 단계 버튼) */
   rightFooter?: ReactNode;
+  /** 넓은 화면에서도 위(입력) · 아래(결과)로 — 격자처럼 너비가 필요한 입력 화면 */
+  wide?: boolean;
 }) {
   const stacked = useMediaQuery(STACKED_QUERY);
   const [pane, setPane] = useState<'left' | 'right'>('left');
@@ -98,9 +101,9 @@ export function SplitPanes({
           </div>
         </div>
       )}
-      <div className={cn('split', stacked && 'overflow-x-clip')}>
+      <div className={cn('split', stacked && 'overflow-x-clip', wide && 'split-wide')}>
         <div className={cn('min-w-0', stacked && (pane === 'left' ? anim : 'hidden'))}>{left}</div>
-        <div className={cn('min-w-0', rightClass, stacked && (pane === 'right' ? anim : 'hidden'))}>
+        <div className={cn('min-w-0', !wide && rightClass, stacked && (pane === 'right' ? anim : 'hidden'))}>
           {right}
           {stacked && rightFooter && <StickyActions>{rightFooter}</StickyActions>}
         </div>

@@ -98,7 +98,7 @@ src/                         # FSD — 위 계층만 아래 계층을 가져온�
 | `tool` | 헤더 도구 (팝업) | `'icons'` |
 | `status: 'planned'` | "준비 중" 페이지 | (지금은 없음) |
 
-현재 그룹: **페이지 생성 단계**(1 API 연동 · 2 상태 · 폼(`state-form`) · 3 UI 컴포넌트(`component`) · 4 페이지 조립(`page`) · 5 목 데이터 · 테스트(`mock-test`)) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
+현재 그룹: **페이지 생성 단계**(1 API 연동 · 2 상태 · 폼(`state-form`) · 3 UI 컴포넌트(`component`) · 4 페이지 조립(`page`) · 5 목 데이터 · 테스트(`mock-test`)) · **사이트 만들기**(모듈 조립(`module`)) · **연결**(Swagger 연결) · **검증**(API 테스트) · **도구**(아이콘 목록).
 
 페이지 이동:
 - **이동만 하는 버튼은 링크** — `<a href={menuHref('<메뉴 id>')}>` (`#/<메뉴 id>`, `shared/config/storage.ts`). sharedUI `ButtonLink`(`tag="a"`)로 만들고, 보조 버튼 모양은 래퍼 `ToolLink`. `App` 이 `hashchange` 로 해시를 읽어 `goTo` 하고 해시는 바로 지운다(`history.replaceState` — 같은 링크를 다시 눌러도 동작, 새로 고침은 저장된 메뉴로). 시작할 때 해시가 있으면 그 메뉴로 열어 Ctrl+클릭 · 새 탭도 된다. 쓰는 곳: 헤더 제목(API 연동) · 설명서, 메뉴 서랍 항목(도구 팝업은 버튼), 문서 화면의 "… 열기 ▶", 작업 화면의 단계 줄 · 다음 단계 버튼(아래), 문서 화면의 "← 이전 화면"(기본 주소는 API 연동, 그냥 누르면 아래 뒤로 이벤트).
@@ -268,6 +268,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 영어 설명 → 한국어 라벨 `koLabel` · `isEnglish` | `entities/api/lib/koLabel.ts` | 입력칸 · 설계표 열 |
 | 폼 바탕 — 입력 모델 `FormInput` · `formFromApi` · 입력칸 정보 `fieldInfos` · 문맥 `makeFormCtx` · 화면 코드 `formViewParts`(Tailwind / sharedUI) · 입력 검증 `validateForm` · `FLAVORS` · `STORES` · `CONTROL_OPTIONS` | `entities/api/model/form.*.ts` · `entities/api/lib/form/` | 상태 · 폼(2단계, 안에서는 `lib/core.ts` 의 짧은 이름) · UI 컴포넌트 입력 · 검색 화면 |
 | 생성기 id `API_QUERY_ID` · `STATE_FORM_ID` · `COMPONENT_ID` · `PAGE_ID` · 저장 키 `workspaceKeys` | `shared/config/storage.ts` | 단계 사이 이어받기 (3단계가 2단계 입력 · 출력 방식을 읽음) |
+| 꾸밈 블록 `PageBlock` · `BLOCKS` · `blockJsx` · `BlockFields` | `entities/api/model/blocks` · `lib/blocks` · `ui/BlockFields` | 페이지 조립 · 모듈 조립 |
 | 3단계 화면 입력 · props `ComponentInput` · `componentFromApi` · `screenCall` · `screenInputOf` · 예시 `SCREEN_SAMPLES` | `entities/api/lib/screen` · `model/screen.types.ts` | UI 컴포넌트 · 페이지 조립 |
 | 목록 기능 설정 `ListControls` (탭 · 정렬 · 일괄 처리 · 페이지 번호) | `entities/api/ui` | UI 컴포넌트 · 페이지 조립 |
 | 미리 보기 부품 `AddressBar` · `RowCountPicker` · `ExchangeList` | `widgets/screen-preview/ui/parts.tsx` | 2 · 3 · 4단계 미리 보기 |

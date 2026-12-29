@@ -1,6 +1,7 @@
 import type { AnyGenerator } from '@/shared/lib/generator';
 import { Field, IconLabel, Input, Modal, NextStepLink, Notice, PageToolbar, PrevStepLink, PrimaryButton, SplitPanes, StepNav, StickyActions, TOAST_ABOVE_ACTIONS, ToolButton } from '@/shared/ui';
 import { MENU_ITEMS } from '@/shared/config/menu';
+import { WORK_STEPS } from '@/shared/config/steps';
 import { STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { OutputPanel } from '@/widgets/output-panel';
@@ -16,8 +17,8 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
   const menuId = MENU_ITEMS.find((m) => m.generatorId === gen.id)?.id ?? gen.id;
   const stacked = useMediaQuery(STACKED_QUERY);
   const prevStep = <PrevStepLink current={menuId} apiKey={stepApiKey} />;
-  /** 출력한 뒤에만 — 넓은 화면은 출력 버튼 오른쪽, 좁은 화면은 (출력하면 넘어가는) 결과 쪽 아래 */
-  const nextStep = outputDone && <NextStepLink current={menuId} apiKey={stepApiKey} addClass={stacked ? 'grow md:w-auto' : undefined} />;
+  /** 출력한 뒤에만 (단계 줄에 없는 화면은 다음 단계가 없다) — 넓은 화면은 출력 버튼 오른쪽, 좁은 화면은 (출력하면 넘어가는) 결과 쪽 아래 */
+  const nextStep = outputDone && WORK_STEPS.some((s) => s.id === menuId) && <NextStepLink current={menuId} apiKey={stepApiKey} addClass={stacked ? 'grow md:w-auto' : undefined} />;
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -50,6 +51,7 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
 
       {/* 입력 | 결과 — 좁은 화면(1100px 이하)은 한 쪽씩, 출력 하면 결과가 밀려 들어오며 맨 위로 */}
       <SplitPanes
+        wide={gen.wide}
         showRightKey={outputSeq}
         showLeftKey={loadSeq}
         rightFooter={nextStep && <>{prevStep}{nextStep}</>}

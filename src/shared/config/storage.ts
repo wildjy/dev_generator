@@ -35,6 +35,9 @@ export const PAGE_ID = 'page';
 /** "목 데이터 · 테스트" 생성기 id · 메뉴 id */
 export const MOCK_TEST_ID = 'mock-test';
 
+/** "모듈 조립" 생성기 id · 메뉴 id */
+export const MODULE_ID = 'module';
+
 export const STORAGE_KEY = {
   theme: 'theme',
   /** 프레임 공통 설정 — 모든 단계가 같이 따른다 (shared/lib/project) */

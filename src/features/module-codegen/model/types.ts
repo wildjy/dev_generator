@@ -1,0 +1,182 @@
+/** 모듈 조립 입력 모델 — 입력 하나 = 사이트 하나 (공통 틀 + 페이지 여러 개) */
+import type { ApiInput } from '@/entities/api';
+
+/** 격자 자리 — 1부터 센다. w · h 는 칸 수 */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** 가로 12칸, 세로도 12칸까지 — Tailwind 기본 클래스(row-start · row-span)가 거기까지 */
+export const COLS = 12;
+export const ROWS = 12;
+
+/** 직접 적는 내용 한 줄 — 슬라이드 · 질문 · 약관 · 공지 */
+export interface ContentItem {
+  title: string;
+  text: string;
+  /** 작은 글 (슬라이드) · 분류 (자주 묻는 질문) */
+  tag: string;
+  image: string;
+  /** 모바일 이미지 (비우면 image) */
+  imageMobile: string;
+  /** 버튼 글자 · 갈 페이지 id */
+  button: string;
+  page: string;
+}
+
+export type ModuleId =
+  | 'block'
+  | 'list'
+  | 'detail'
+  | 'hero'
+  | 'login'
+  | 'cards'
+  | 'form'
+  | 'faq'
+  | 'popup'
+  | 'chips'
+  | 'reviews'
+  | 'steps'
+  | 'profile'
+  | 'summary'
+  | 'tabs'
+  | 'phone'
+  | 'signup'
+  | 'password'
+  | 'cart';
+
+/** 끝난 뒤 · 누른 뒤 갈 곳 — page: 만든 페이지로, item: 같은 페이지의 상세에 보이기 */
+export interface AfterAction {
+  go: 'none' | 'page' | 'item';
+  /** 페이지 id 또는 같은 페이지의 모듈 id */
+  to: string;
+}
+
+/** 조건 칩의 선택지 하나 — when: 앞 조건의 값이 이것일 때만 (조건 id → 값) */
+export interface ChipOption {
+  value: string;
+  label: string;
+  when?: Record<string, string>;
+}
+/** 조건 칩의 조건 하나 */
+export interface ChipStep {
+  id: string;
+  label: string;
+  /** 결과 API 로 보낼 요청 값 이름 */
+  param: string;
+  multi: boolean;
+  required: boolean;
+  look: 'chip' | 'select';
+  /** 선택지 — api 가 비면 직접 적은 options */
+  options: ChipOption[];
+  api: string;
+  valueKey: string;
+  labelKey: string;
+  /** 기대는 앞 조건 → 선택지 API 의 요청 값 이름 (직접 적은 선택지는 param 을 쓰지 않는다) */
+  parents: { step: string; param: string }[];
+}
+
+/** 세밀 조정 — 비면 기본값 */
+export interface ItemStyle {
+  /** 안쪽 여백 */
+  pad?: 'none' | 'sm' | 'md' | 'lg';
+  /** 바탕 */
+  tone?: 'none' | 'card' | 'gray';
+  /** 세로 자리 — 내용이 칸보다 짧을 때 */
+  align?: 'start' | 'center' | 'end' | 'stretch';
+  /** 그린 높이에 고정하고 넘치면 안에서 스크롤 (md 이상) */
+  fixed?: boolean;
+}
+
+/** 놓은 모듈 — at 은 영역 안 자리. 같은 모듈을 여러 번 놓을 수 있어 id 를 따로 둔다 */
+export interface ModuleItem {
+  id: string;
+  def: ModuleId;
+  /** 화면에 보일 제목 (비우면 없음) */
+  title: string;
+  at: Rect;
+  /** API 자리 → API 키 (apiItemKey). 비면 쓰지 않음 */
+  apis: Record<string, string>;
+  options: Record<string, string | boolean>;
+  after: AfterAction;
+  content: ContentItem[];
+  /** 꾸밈 블록만 — 4단계 블록과 같은 모델 */
+  block?: import('@/entities/api').PageBlock;
+  /** 모바일 — 쌓는 순서 · 숨김 (비면 위 → 아래) */
+  mobile?: { order?: number; hide?: boolean };
+  /** 내용 탭만 — 탭마다 안에 든 모듈 (탭 안에 탭은 넣지 않는다) */
+  tabs?: { id: string; label: string; items: ModuleItem[] }[];
+  /** 조건 칩만 */
+  steps?: ChipStep[];
+  style?: ItemStyle;
+}
+
+export interface Area {
+  id: string;
+  name: string;
+  tag: 'section' | 'aside' | 'header';
+  at: Rect;
+  items: ModuleItem[];
+}
+
+/** 공통 틀 조각 — 페이지마다 끌 수 있는 것 */
+export type FramePart = 'lnb' | 'bottom' | 'crumb' | 'footer';
+
+export interface SitePage {
+  id: string;
+  /** /products · /products/[productId] (주소 값은 하나까지) */
+  url: string;
+  title: string;
+  areas: Area[];
+  needLogin: boolean;
+  /** 제목(h1)을 화면에 보인다 — 끄면 화면 낭독기만 읽는다 */
+  showTitle: boolean;
+  /** 격자를 시작하는 너비 — 비면 자동 */
+  gridFrom?: 'md' | 'lg';
+  /** 격자 사이 간격 */
+  gap?: 'sm' | 'md' | 'lg';
+  hide: FramePart[];
+}
+
+export interface MenuNode {
+  id: string;
+  label: string;
+  /** 페이지 id */
+  page: string;
+  children: MenuNode[];
+}
+export type FrameIcon = 'home' | 'search' | 'heart' | 'user' | 'cart' | 'list' | 'bell' | 'chat';
+export interface BottomLink {
+  id: string;
+  label: string;
+  page: string;
+  icon: FrameIcon;
+}
+export interface SiteFrame {
+  name: string;
+  menu: MenuNode[];
+  header: { on: boolean; scroll: 'fixed' | 'hide' | 'static'; drawer: 'left' | 'right'; logo: 'left' | 'center'; /** 오른쪽 위 로그인 링크 — 페이지 id (비면 없음) */ login: string };
+  footer: { on: boolean; groups: { id: string; title: string; links: { label: string; page: string }[] }[]; text: string };
+  lnb: { on: boolean; side: 'left' | 'right' };
+  /** 비면 없음 */
+  bottom: { mobile: BottomLink[]; pc: BottomLink[] };
+  crumb: boolean;
+  toTop: boolean;
+  strip: { on: boolean; text: string; page: string };
+  /** React Query 준비(QueryClientProvider)를 틀에 넣는다 — 프로젝트에 이미 있으면 끈다 */
+  provider: boolean;
+}
+
+export interface ModuleInput {
+  frame: SiteFrame;
+  pages: SitePage[];
+  /** 모듈이 가리키는 API — 사이트에 한 번만 둔다 (키 = apiItemKey) */
+  apis: Record<string, ApiInput>;
+}
+
+export interface ModuleSettings {
+  /** sharedUI 폴더 경로 */
+  sharedUiPath: string;
+}

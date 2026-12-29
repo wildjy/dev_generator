@@ -2,7 +2,7 @@
  * 우상단 메뉴 구성.
  * 페이지 하나를 만드는 순서대로 단계(step)를 나열한다. 생성기가 준비된 단계는 generatorId 로 연결하고,
  * 아직 없는 단계는 status: 'planned' 로 두면 메뉴에 "준비 중"으로 보인다.
- * id · generatorId 는 글자 그대로 적는다 (설명서 대조 검사가 읽음) — 'state' · 'state-form' · 'component' · 'page' · 'mock-test' 는 storage.ts 의 STATE_FORM_MENU_ID · STATE_FORM_ID · COMPONENT_ID · PAGE_ID · MOCK_TEST_ID 와 같아야 한다.
+ * id · generatorId 는 글자 그대로 적는다 (설명서 대조 검사가 읽음) — 'state' · 'state-form' · 'component' · 'page' · 'mock-test' · 'module' 은 storage.ts 의 STATE_FORM_MENU_ID · STATE_FORM_ID · COMPONENT_ID · PAGE_ID · MOCK_TEST_ID · MODULE_ID 와 같아야 한다.
  * 새 단계 추가: src/features/<이름> 에 Generator 구현 → registry 등록 → 여기 generatorId 연결.
  */
 export interface MenuItem {
@@ -44,6 +44,11 @@ export const MENU: MenuGroup[] = [
       { id: 'page', step: 4, title: '페이지 조립', desc: '목록 · 상세 · 등록 · 수정 화면을 주소에 놓고 잇기 (Next.js App Router)', generatorId: 'page', status: 'ready' },
       { id: 'mock-test', step: 5, title: '목 데이터 · 테스트', desc: 'API 함수 · 훅을 서버 없이 시험하기 (MSW · fetch 대역, Vitest · Jest)', generatorId: 'mock-test', status: 'ready' },
     ],
+  },
+  {
+    title: '사이트 만들기',
+    desc: '완성된 모듈을 골라 여러 페이지를 한 번에 만듭니다.',
+    items: [{ id: 'module', title: '모듈 조립', desc: '격자에 레이아웃을 그리고 모듈을 끌어다 놓아 사이트 초안 만들기', generatorId: 'module', status: 'ready' }],
   },
   {
     title: '연결',

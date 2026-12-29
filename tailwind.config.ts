@@ -8,6 +8,8 @@ const config: Config = {
     // storybook 폴더(스토리)의 클래스는 스토리북에서만 — 앱 빌드(dist) CSS 에 섞이지 않게
     ...(process.env.STORYBOOK ? [] : ["!./src/**/storybook/**"]),
   ],
+  // 모듈 조립이 만드는 격자 자리 — 칸 번호가 조합으로 나와 코드에 통째로 적을 수 없다
+  safelist: [{ pattern: /^(col-start|col-span|row-start|row-span|grid-cols)-(1[0-2]|[1-9])$/, variants: ['md', 'lg'] }],
   // important: true,
   theme: {
     extend: {

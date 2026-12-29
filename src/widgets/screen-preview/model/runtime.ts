@@ -71,10 +71,10 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
   // 1단계 코드는 "API 연동" 의 프로젝트 설정(apiClient · prefix · 폴더 구조)으로 — 쌓은 그대로.
   // 2 · 3단계 코드(o.files)도 같은 폴더 구조로 만들어져 있다 (생성기가 같은 설정을 읽음)
   const apiSettings: ApiSettings = loadApiSettings();
-  const apiFiles = o.apis.length === 1 ? generateApi(o.apis[0], apiSettings, o.level).files : generateApiStack(o.apis, apiSettings, o.level).files;
+  const apiFiles = !o.apis.length ? [] : o.apis.length === 1 ? generateApi(o.apis[0], apiSettings, o.level).files : generateApiStack(o.apis, apiSettings, o.level).files;
   const nav = createNavigation(o.navigation);
   const auto = new Set(o.autoValues ?? []);
-  const filters = describeRules(filterRules(o.apis[0], buildSpec(o.apis[0], apiSettings, o.level)).filter((r) => !auto.has(r.name)));
+  const filters = describeRules(!o.apis.length ? [] : filterRules(o.apis[0], buildSpec(o.apis[0], apiSettings, o.level)).filter((r) => !auto.has(r.name)));
   const env = createEnv({
     settings: apiSettings,
     all: o.apis.map((input) => ({ input, spec: buildSpec(input, apiSettings, o.level) })),

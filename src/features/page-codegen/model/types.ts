@@ -1,5 +1,5 @@
 /** 페이지 조립(4단계) 입력 모델 — 화면은 3단계 입력(ComponentInput)을 그대로 복사해 둔다 */
-import type { ComponentInput } from '@/entities/api';
+import type { ComponentInput, PageBlock, PageTip } from '@/entities/api';
 
 /** 화면 자리 — main: 첫 화면(목록 · 요약), detail: 상세, form: 등록, edit: 수정, remove: 삭제(상세 · 수정에 놓는 버튼 — 페이지가 없다) */
 export type Slot = 'main' | 'detail' | 'form' | 'edit' | 'remove';
@@ -7,34 +7,7 @@ export const SLOTS: Slot[] = ['main', 'detail', 'form', 'edit', 'remove'];
 /** 제목 · 블록을 적는 자리 (삭제는 버튼이라 없다) */
 export const PAGE_SLOTS = SLOTS.filter((s) => s !== 'remove');
 
-/** 꾸밈 블록 종류 — API 없이 적은 내용만으로 그리는 sharedUI 부품 */
-export type BlockKind = 'heading' | 'notice' | 'accordion' | 'toggle' | 'slider';
-export interface BlockItem {
-  title: string;
-  text: string;
-  /** 슬라이드 이미지 주소 · 누르면 갈 주소 (비워 두면 없음) */
-  image: string;
-  href: string;
-}
-export interface PageBlock {
-  id: string;
-  kind: BlockKind;
-  /** 3단계 화면의 위 · 아래 */
-  at: 'top' | 'bottom';
-  title: string;
-  /** 내용 — 안내 상자는 줄마다 한 항목 */
-  text: string;
-  /** 아코디언 항목 · 슬라이드 */
-  items: BlockItem[];
-  /** 안내 상자 색 */
-  tone: 'info' | 'warn' | 'error';
-  /** 종류마다 하나 있는 선택 — 아코디언: 하나만 열기 · 접는 상자: 처음부터 열기 · 슬라이더: 자동으로 넘기기 */
-  on: boolean;
-}
-export interface PageTip {
-  title: string;
-  text: string;
-}
+export type { BlockItem, BlockKind, PageBlock, PageTip } from '@/entities/api';
 
 export interface PageInput {
   /** 첫 화면 — 목록, 또는 경로 값이 없는 상세(대시보드 요약) */
