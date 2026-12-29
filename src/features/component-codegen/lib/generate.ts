@@ -56,6 +56,7 @@ import {
   enabledArgs,
   enabledSample,
   inlineQueryOptions,
+  screenKey,
 } from '@/entities/api';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { pathOf, screenPathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
@@ -771,7 +772,7 @@ function listL1(c: Ctx): OutputFile[] {
   const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? '표' : '카드'}${controlDoc(c)})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
   const bulkLines = bulkDecl(c, k, 'Row');
-  const qk = [quote(s.fnName), ...call.args.map((x) => x)].join(', ');
+  const qk = screenKey(s, call.args);
   const code = [
     ...(call.page || c.client || c.tabs || c.sort || c.bulk ? ["import { useState } from 'react';"] : []),
     "import { useQuery } from '@tanstack/react-query';",
@@ -788,7 +789,7 @@ function listL1(c: Ctx): OutputFile[] {
     `${innerOf(c).exp}function ${innerOf(c).comp}(${pr.sig}) {`,
     ...pageState(c, call),
     ...bulkState(c),
-    `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
+    `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ${qk}, queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
     '',
     `  if (isLoading) return ${k.loading()};`,
     ...errorGuard(c, k),
@@ -1114,7 +1115,7 @@ function detailFiles(c: Ctx): OutputFile[] {
         ? [`        <tr className="${DETAIL_TR}">`, `          <th scope="row" className="${DETAIL_TH}">${jsxText(col.label)}</th>`, `          <td className="${DETAIL_TD}">`, ...ind(jsxChild(lines), 12), '          </td>', '        </tr>']
         : [`      <dt className="${DETAIL_DT}">${jsxText(col.label)}</dt>`, `      <dd className="${DD}">`, ...ind(jsxChild(lines), 8), '      </dd>'];
     });
-    const qk = [quote(s.fnName), ...call.args].join(', ');
+    const qk = screenKey(s, call.args);
     return [
       fixSharedImports(c, k, c.files.view, [
         ...(c.rules.length ? ["import type { ReactNode } from 'react';"] : []),
@@ -1126,7 +1127,7 @@ function detailFiles(c: Ctx): OutputFile[] {
         ...pr.decl,
         ...doc,
         `export function ${c.n.comp}(${pr.sig}) {`,
-        `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
+        `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ${qk}, queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
         ...guards,
         '  return (',
         ...withTop(layout(
@@ -1249,10 +1250,10 @@ function fileFiles(c: Ctx): OutputFile[] {
   const pr = propsOf(c, call, backProp(c));
   // 대체 글자는 설명의 첫 부분만 (요약 — 긴 설명 앞)
   const alt = (c.input.description.trim() || s.desc || '응답 이미지').split(' — ')[0];
-  const qk = [quote(s.fnName), ...call.args].join(', ');
+  const qk = screenKey(s, call.args);
   const query =
     c.level === 1
-      ? `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: [${qk}], queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`
+      ? `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ${qk}, queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`
       : `  const { data, isLoading, isError, error, refetch } = ${s.hookName}(${call.args.join(', ')});`;
   return [
     fixSharedImports(c, k, c.files.view, [

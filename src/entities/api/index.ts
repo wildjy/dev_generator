@@ -18,6 +18,7 @@ export * from './lib/args';
 export * from './lib/callArgs';
 export * from './lib/queryOptions';
 export * from './lib/naming';
+export * from './lib/queryKey';
 export * from './lib/inferType';
 export * from './lib/printType';
 export * from './lib/parseUrl';

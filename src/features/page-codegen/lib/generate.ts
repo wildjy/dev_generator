@@ -4,7 +4,7 @@
  *   L4 주소 값 해석(잘못된 값이면 안내) · L5 error.tsx · 주소 값 점검
  * Next.js App Router. 주소 값은 useParams 로 읽는다 (서버 쪽 params 는 버전마다 모양이 다름).
  */
-import { type ActiveRule, type ComponentInput, defaultFormSettings, hasBack, ind, itemRules, jsxText, kebab, pascalCase, makeFormCtx, propKey, screenCall, screenComponent, sharedUiImports, submitLabel, viewButton } from '@/entities/api';
+import { type ActiveRule, buildSpec, type ComponentInput, defaultApiSettings, defaultFormSettings, prefixKeyLit, hasBack, ind, itemRules, jsxText, kebab, pascalCase, makeFormCtx, propKey, screenCall, screenComponent, sharedUiImports, submitLabel, viewButton } from '@/entities/api';
 import { pagePathOf, screenPathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
@@ -199,7 +199,7 @@ function popupJsx(c: Ctx, u: BlockUses, id: string, ui: Parameters<typeof viewBu
       ? removeJsx(c, (num) => (num === c.popup!.num ? 'selected' : `${num ? 'Number' : 'String'}(selected)`), [
           'setSelected(null)',
           // L3 부터는 1단계의 "무효화할 조회 함수명" 이 목록을 다시 불러온다
-          ...(c.level <= 2 ? [`queryClient.invalidateQueries({ queryKey: [${quote(c.v.main!.api!.fnName)}] })`] : []),
+          ...(c.level <= 2 ? [`queryClient.invalidateQueries({ queryKey: ${prefixKeyLit(buildSpec(c.v.main!.api!, defaultApiSettings(), c.level))} })`] : []),
         ])
       : []),
   ];

@@ -4,6 +4,7 @@
  */
 import * as HookformZod from '@hookform/resolvers/zod';
 import * as RTK from '@reduxjs/toolkit';
+import * as keyFactory from '@lukemorales/query-key-factory';
 import * as ReactQuery from '@tanstack/react-query';
 import { QueryClient } from '@tanstack/react-query';
 import ky from 'ky';
@@ -97,6 +98,7 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     {
       ky: esm({ default: ky, ...ky }),
       '@tanstack/react-query': esm(ReactQuery),
+      '@lukemorales/query-key-factory': esm(keyFactory),
       react: esm({ default: React, ...React }),
       'react/jsx-runtime': jsxRuntime,
       zod: esm(Zod),

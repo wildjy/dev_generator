@@ -26,7 +26,7 @@
 - 목 · 준비 파일: `shared/config/structure.ts` 의 `mocks` (`src/mocks`, 평면은 `mocks`). 여러 도메인을 모으므로 FSD 계층 밖에 둔다.
 - 테스트: 1단계 요청 함수 · 훅 파일 옆 (`testPathOf` — `product.api.test.ts` · `product.hooks.test.tsx`).
 - `server.ts` 는 두 목 방식이 같은 함수(`startMock` · `resetMock` · `stopMock` · `lastRequest` · `mockError`)를 내보낸다 — 테스트 코드는 목 방식과 무관하게 같다.
-- 응답 타입은 `Awaited<ReturnType<typeof productApi.getProducts>>` — 1단계가 타입 이름을 바꿔도 맞는다.
+- 응답 타입은 `Awaited<ReturnType<typeof productApi.fetchProducts>>` — 1단계가 타입 이름을 바꿔도 맞는다.
 
 ## 규칙
 

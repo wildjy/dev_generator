@@ -61,6 +61,8 @@ export interface Spec {
   enabledByType: 'string' | 'boolean';
   invalidate: string[];
   keyStyle: ApiInput['keyStyle'];
+  /** createQueryKeys 의 항목 이름 — 겹치면 쌓을 때 바뀐다 (settleKeyNames) */
+  keyName: string;
   /** hierarchical 키의 범위 — 경로 파라미터가 있으면 detail(하나), 없으면 list(목록) */
   keyScope: 'list' | 'detail';
   /** 무한 스크롤 훅 (없으면 만들지 않음) */

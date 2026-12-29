@@ -1,7 +1,7 @@
 /** useQuery 쪽 코드 (레벨별 조회 훅 · queryKeys · queryOptions) */
-import { argsFor, enabledArgs, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
+import { argsFor, enabledArgs, factoryKeyRef, KEY_FACTORY_PACKAGE, keyArray, keyElems, keyRef, keyTypeOf, namesOf, positionalArgs, sigOf, type Spec, usesRoot } from '@/entities/api';
 import { jsdoc } from '../codeUtil';
-import { apiCall, componentName, enabledExpr, keepLines, keyArray, lines, optionLines, propsSig, usesRoot } from './helpers';
+import { apiCall, componentName, enabledExpr, keepLines, lines, optionLines, propsSig } from './helpers';
 import { infiniteHook23, infiniteHook45, infiniteKey3, infiniteKey45, infiniteOption45 } from './infinite';
 
 /**
@@ -15,6 +15,22 @@ function scopeEntries(specs: Spec[], root: string, allExpr: string): string[] {
     `  all: ${allExpr},`,
     ...scopes.map((sc) => `  ${sc}s: () => [${root}, '${sc}'] as const, // ${sc === 'list' ? '목록 조회 전체' : '상세 조회 전체'}`),
   ];
+}
+
+const isFactory = (s: Spec) => s.keyStyle === 'factory';
+
+/** createQueryKeys 로 만든 키 모음 — 실제 키는 [도메인, 항목, 값…] 순서 */
+function keyFactory(specs: Spec[]): string {
+  const f = specs[0];
+  return [
+    `/** queryKey 모음 — 키는 여기서만 만든다. 도메인 전체 무효화: ${f.keysObj}._def (패키지: ${KEY_FACTORY_PACKAGE}) */`,
+    `export const ${f.keysObj} = createQueryKeys('${f.domain}', {`,
+    ...specs.map((s) => {
+      const args = s.level >= 4 ? argsFor(s) : positionalArgs(s);
+      return `  ${s.keyName}: ${args.length ? `(${sigOf(args)}) => [${keyElems(s).join(', ')}]` : 'null'},`;
+    }),
+    '});',
+  ].join('\n');
 }
 
 export function query1(s: Spec): string {
@@ -63,10 +79,10 @@ export function parts3(s: Spec) {
   const names = namesOf(pArgs);
   const inf = s.infinite ? infiniteKey3(s) : undefined;
   return {
-    key: [`  ${s.fnName}: (${sigOf(pArgs)}) => ${keyArray(s)} as const,`, ...(inf ? [inf.entry] : [])].join('\n'),
+    key: isFactory(s) ? '' : [`  ${s.fnName}: (${sigOf(pArgs)}) => ${keyArray(s)} as const,`, ...(inf ? [inf.entry] : [])].join('\n'),
     option: [
       `  ${s.fnName}: (${sigOf(pArgs)}) => ({`,
-      `    queryKey: queryKeys.${s.fnName}(${names}),`,
+      `    queryKey: ${isFactory(s) ? factoryKeyRef(s, names) : `queryKeys.${s.fnName}(${names})`},`,
       `    queryFn: () => ${apiCall(s, names)},`,
       ...(en ? [`    enabled: ${en}, // 필수 값이 있을 때만 실행`] : []),
       ...lines('    ', [...optionLines(s, true), ...keepLines(s, pArgs.length > 0)]),
@@ -89,9 +105,12 @@ export function parts3(s: Spec) {
 
 export function query3(specs: Spec[]): string {
   const ps = specs.map(parts3);
+  const made = specs.filter(isFactory);
+  const plain = made.length < specs.length;
   return [
-    '// ※ 기존 파일에 추가할 때는 queryKeys / queryOptions 객체에 항목만 추가하세요.',
-    ['const queryKeys = {', ...scopeEntries(specs, `'${specs[0].domain}'`, `['${specs[0].domain}'] as const`), ...ps.map((p) => p.key), '};'].join('\n'),
+    `// ※ 기존 파일에 추가할 때는 ${[...(made.length ? [made[0].keysObj] : []), ...(plain ? ['queryKeys'] : []), 'queryOptions'].join(' / ')} 객체에 항목만 추가하세요.`,
+    ...(made.length ? [keyFactory(made)] : []),
+    ...(plain ? [['const queryKeys = {', ...scopeEntries(specs, `'${specs[0].domain}'`, `['${specs[0].domain}'] as const`), ...ps.flatMap((p) => p.key || []), '};'].join('\n')] : []),
     ['const queryOptions = {', ...ps.map((p) => p.option), '};'].join('\n'),
     ...ps.map((p) => p.hook),
     'export default queryOptions;',
@@ -103,10 +122,12 @@ const customError = (s: Spec) => s.errorType !== 'Error' && s.errorType !== 'Def
 
 /** L4/L5 공통: key factory + queryOptions (같은 도메인의 API 가 쌓이면 항목이 추가된다) */
 export function keysAndOptions(specs: Spec[]): string {
+  const made = specs.filter(isFactory);
+  const plain = specs.filter((s) => !isFactory(s));
   const f = specs[0];
-  const root = `${f.keysObj}Root`;
+  const root = `${plain[0]?.keysObj}Root`;
   const hasDomain = specs.some(usesRoot);
-  const keyEntries = specs.map((s) => {
+  const keyEntries = plain.map((s) => {
     const spread = usesRoot(s) ? `...${root}` : undefined;
     const line = `  ${s.fnName}: (${sigOf(argsFor(s))}) => ${keyArray(s, undefined, spread)} as const,`;
     return s.infinite ? `${line}\n${infiniteKey45(s, spread)}` : line;
@@ -116,8 +137,8 @@ export function keysAndOptions(specs: Spec[]): string {
     const opt = [...optionLines(s, true), ...keepLines(s, !!s.paramsArgType)];
     return [
       `  ${s.fnName}: (${sigOf(argsFor(s))}) =>`,
-      customError(s) ? `    queryOptions<${s.respExpr}, ${s.errorType}, ${s.respExpr}, ReturnType<typeof ${s.keysObj}.${s.fnName}>>({` : '    queryOptions({',
-      `      queryKey: ${s.keysObj}.${s.fnName}(${names}),`,
+      customError(s) ? `    queryOptions<${s.respExpr}, ${s.errorType}, ${s.respExpr}, ${keyTypeOf(s)}>({` : '    queryOptions({',
+      `      queryKey: ${keyRef(s, names)},`,
       `      queryFn: ({ signal }) => ${s.apiObj}.${s.fnName}(${[names, 'signal'].filter(Boolean).join(', ')}),`,
       ...lines('      ', opt),
       '    }),',
@@ -126,16 +147,17 @@ export function keysAndOptions(specs: Spec[]): string {
   });
 
   return [
-    [
+    ...(made.length ? [keyFactory(made)] : []),
+    ...(plain.length ? [[
       hasDomain ? `const ${root} = ['${f.domain}'] as const;\n` : '',
       jsdoc(['queryKey 팩토리 — 키는 반드시 여기서만 만든다 (무효화/프리페치 시 재사용)']).trimEnd(),
-      `export const ${f.keysObj} = {`,
+      `export const ${plain[0].keysObj} = {`,
       ...(hasDomain ? (specs.some((s) => s.keyStyle === 'hierarchical') ? scopeEntries(specs, `...${root}`, root) : [`  all: ${root},`]) : []),
       ...keyEntries,
       '};',
     ]
       .filter(Boolean)
-      .join('\n'),
+      .join('\n')] : []),
     [
       jsdoc(['queryOptions 모음 — useQuery / useSuspenseQuery / prefetchQuery / getQueryData 에서 공통 사용']).trimEnd(),
       `export const ${f.queriesObj} = {`,
@@ -149,7 +171,7 @@ export function queryHook45(s: Spec): string {
   const args = argsFor(s, enabledArgs(s));
   const qArgs = namesOf(argsFor(s));
   const en = enabledExpr(s, true);
-  const keyType = `ReturnType<typeof ${s.keysObj}.${s.fnName}>`;
+  const keyType = keyTypeOf(s);
   const optType = `Omit<UseQueryOptions<${s.respExpr}, ${s.errorType}, TData, ${keyType}>, 'queryKey' | 'queryFn'>`;
   return [
     jsdoc([
@@ -186,12 +208,13 @@ export function query5Extras(s: Spec): string {
   const names = namesOf(args);
   const base = s.hookName.replace(/^use/, '');
   const prefixKey =
-    s.keyStyle === 'domainPrefix' ? `[...${s.keysObj}.all, '${s.fnName}']`
+    s.keyStyle === 'factory' ? `${s.keysObj}.${s.keyName}._def`
+    : s.keyStyle === 'domainPrefix' ? `[...${s.keysObj}.all, '${s.fnName}']`
     : s.keyStyle === 'hierarchical' ? `[...${s.keysObj}.${s.keyScope}s(), '${s.fnName}']`
     : `['${s.fnName}']`;
   const invalidateKey = s.paramsArgType
-    ? `params ? ${s.keysObj}.${s.fnName}(params) : ${prefixKey}`
-    : `${s.keysObj}.${s.fnName}()`;
+    ? `params ? ${keyRef(s, 'params')} : ${prefixKey}`
+    : keyRef(s, '');
   return [
     queryHook45(s),
     [

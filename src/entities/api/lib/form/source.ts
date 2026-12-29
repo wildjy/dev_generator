@@ -9,6 +9,7 @@ import type { Spec } from '../../model/spec.types';
 import type { ApiInput } from '../../model/types';
 import type { Level } from '@/shared/lib/generator';
 import { positionalArgs } from '../args';
+import { screenKey } from '../queryKey';
 import { inlineQueryOptions } from '../queryOptions';
 import { listOf, unwrap } from '../respView';
 import type { Ctx } from './ctx';
@@ -113,7 +114,7 @@ export function sourcePlan(c: Ctx, source: ApiInput, level: Level): SourcePlan |
   const object = `{ ${[...args].map(([k, v]) => (k === v ? k : `${propKey(k)}: ${v}`)).join(', ')} }`;
   const query =
     level === 1
-      ? `  ${picked} useQuery({ queryKey: ['${spec.fnName}', ${list.join(', ')}], queryFn: () => ${spec.fnName}(${list.join(', ')})${inlineQueryOptions(spec)} });`
+      ? `  ${picked} useQuery({ queryKey: ${screenKey(spec, list)}, queryFn: () => ${spec.fnName}(${list.join(', ')})${inlineQueryOptions(spec)} });`
       : `  ${picked} ${spec.hookName}(${level >= 4 ? object : list.join(', ')});`;
   const root = spec.respModel?.root;
   // 고르지 않은 선택 파일은 요청에서 빠져 서버 값이 그대로다

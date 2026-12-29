@@ -44,7 +44,7 @@ export const startsWithVerb = (name: string) => {
   return VERBS.includes(first);
 };
 
-/** getProducts → useProducts, checkStock → useCheckStock */
+/** fetchProducts → useProducts, checkStock → useCheckStock */
 export const toHookName = (fnName: string, isMutation: boolean): string => {
   if (isMutation) return `use${pascalCase(fnName)}Mutation`;
   const stripped = fnName.replace(/^(get|fetch)(?=[A-Z])/, '');

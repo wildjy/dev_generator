@@ -8,6 +8,7 @@
  */
 import * as queryCore from '@tanstack/query-core';
 import { QueryClient } from '@tanstack/query-core';
+import * as keyFactory from '@lukemorales/query-key-factory';
 import ky from 'ky';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
@@ -84,6 +85,7 @@ export async function runTest(o: RunOptions): Promise<RunResult> {
       o.settings,
       {
         ky: { __esModule: true, default: ky, ...ky },
+        '@lukemorales/query-key-factory': keyFactory,
         '@tanstack/react-query': rqShim,
         react: { __esModule: true, default: React, ...React },
         'react/jsx-runtime': jsxRuntime,

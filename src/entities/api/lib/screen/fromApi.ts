@@ -34,7 +34,7 @@ export const defaultComponentSettings = (): ComponentSettings => ({
   sharedUiPath: '@/shared/ui/sharedUI',
 });
 
-/** 이름 바탕 — getProducts → ProductList, getProduct → ProductDetail, getOrderList → OrderList, createProduct → CreateProductForm */
+/** 이름 바탕 — fetchProducts → ProductList, fetchProduct → ProductDetail, fetchOrderList → OrderList, createProduct → CreateProductForm */
 export function screenName(api: ApiInput, kind: 'list' | 'detail' | 'form' | 'file'): string {
   if (kind === 'form') return `${formBaseName(api, 'form')}Form`;
   const fn = pascalCase(api.fnName) || pascalCase(api.domain) || 'Api';
@@ -42,7 +42,7 @@ export function screenName(api: ApiInput, kind: 'list' | 'detail' | 'form' | 'fi
   return `${singular(rest)}${kind === 'list' ? 'List' : kind === 'file' ? 'Viewer' : 'Detail'}`;
 }
 
-/** 요약 카드 화면 이름 — getDashboardSummary → DashboardSummary, getSalesStats → SalesStats, getTodayOrders → TodayOrderSummary */
+/** 요약 카드 화면 이름 — fetchDashboardSummary → DashboardSummary, getSalesStats → SalesStats, fetchTodayOrders → TodayOrderSummary */
 export function summaryName(api: ApiInput): string {
   const fn = pascalCase(api.fnName).replace(/^(Get|Fetch|Find|Query|Load)(?=[A-Z])/, '');
   return /(Summary|Stats|Statistics|Dashboard|Overview)$/.test(fn) ? fn : `${screenName(api, 'detail').replace(/Detail$/, '')}Summary`;

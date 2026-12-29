@@ -12,7 +12,7 @@ export const API_LEVELS: Record<Level, LevelInfo> = {
   },
   3: {
     title: '팀 표준',
-    summary: '도메인 API 객체(xxxApi) · JSDoc/예시 주석 · queryKeys + queryOptions 객체 + 훅',
+    summary: '도메인 API 객체(xxxApi) · JSDoc/예시 주석 · createQueryKeys + queryOptions 객체 + 훅',
   },
   4: {
     title: '타입 안전',

@@ -44,7 +44,7 @@ function matchSample(samples: AnyGenerator['samples'], current: unknown): number
 }
 
 /**
- * 툴바 "예시 불러오기" — 펼치면 예시마다 [필수] (빨강) · 메서드 · 이름 · 함수명(login · getOrder …) · 설명.
+ * 툴바 "예시 불러오기" — 펼치면 예시마다 [필수] (빨강) · 메서드 · 이름 · 함수명(login · fetchOrder …) · 설명.
  * 쌓인 API 가 필요로 하는 예시는 ⚠ 필요 / ⚠ 권장 으로 맨 위에.
  * 넓이: 모바일은 한 줄 전체, md 이상은 고른 API 에 맞춰 (최소 200px · 최대 36rem).
  * 닫힌 상자는 설명 없이 한 줄(툴바 버튼과 같은 높이), 지금 입력창의 API 를 보여 준다 — 예시를 고르거나 쌓인 API 칩을 누르면 그 API 로 (예시에 없는 API 면 "예시 불러오기…").

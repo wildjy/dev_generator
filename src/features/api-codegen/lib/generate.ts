@@ -1,4 +1,4 @@
-import { type ApiInput, type ApiSettings, buildSpec, pascalCase, type Spec } from '@/entities/api';
+import { type ApiInput, type ApiSettings, buildSpec, pascalCase, settleKeyNames, type Spec } from '@/entities/api';
 import type { GenerateResult, Level, OutputFile } from '@/shared/lib/generator';
 import { declaredGuardNames, declaredTypeNames, genTypes } from './genTypes';
 import { assembleQuery } from './genQuery';
@@ -73,6 +73,7 @@ export function generateApiStack(inputs: ApiInput[], settings: ApiSettings, leve
     specs.push(spec);
     typeCodes.push(types);
   }
+  settleKeyNames(specs);
 
   /** 명세 → 쌓기 항목 키 (출력 패널이 API 별로 파일을 거른다) */
   const keyOfSpec = new Map(specs.map((s, i) => [s, apiItemKey(inputs[i])]));

@@ -31,7 +31,7 @@ export const PATTERNS: DocChapter[] = [
         rows: [
           ['타입', '`model/product.types.ts`', '요청 파라미터(`GetProductsParams`) · 응답(`ProductList`) 타입', '전부'],
           ['API 함수', '`api/index.ts` → `productApi`', 'ky 로 요청 · 공통 래퍼(`data`) 벗기기 · 취소 시그널', '훅 · 테스트 · 서버 컴포넌트'],
-          ['queryKey · queryOptions', '`queries/product.queries.ts` → `productKeys` · `productQueries`', '캐시 주소(키)와 조회 방법을 **한곳에서** 정의', '훅 · 무효화 · prefetch · getQueryData'],
+          ['queryKey · queryOptions', '`queries/product.queries.ts` → `productQueries`(키) · `productOptions`', '캐시 주소(키)와 조회 방법을 **한곳에서** 정의', '훅 · 무효화 · prefetch · getQueryData'],
           ['훅', '`useProducts` · `useProductsInfinite` · `useUpdateProductStockMutation`', '컴포넌트가 부르는 입구 (enabled · select · 캐시 갱신 포함)', '화면'],
         ],
       },
@@ -61,7 +61,7 @@ export const PATTERNS: DocChapter[] = [
         rows: [
           ['L1 기본', '`fetch` 직접 호출 + 예시 컴포넌트 안의 `useQuery`', '처음 배울 때 · 프로토타입', '실무에서 그대로 쓰지 않음'],
           ['L2 분리', '공통 `apiClient`(ky) + 함수 + 커스텀 훅', '작은 화면 · 혼자 쓰는 코드', '작은 프로젝트에서 흔함'],
-          ['L3 팀 표준', '도메인 객체 `productApi` + `queryKeys` · `queryOptions` 객체 + 훅', '팀 표준을 그대로 따를 때', '국내 팀에서 가장 흔한 모양'],
+          ['L3 팀 표준', '도메인 객체 `productApi` + `createQueryKeys` 키 · `queryOptions` 객체 + 훅', '팀 표준을 그대로 따를 때', '국내 팀에서 가장 흔한 모양'],
           ['L4 타입 안전', '`Params` 객체 하나 · v5 `queryOptions()` · key factory · `select` 제네릭 · `mutationOptions()`', '**새 프로젝트 기본값으로 권장**', 'TanStack 공식 문서 · 커뮤니티 권장 모양'],
           ['L5 고급', 'L4 + 런타임 응답 검사 · Suspense 훅 · prefetch · invalidate 헬퍼 · `keepPreviousData`', '응답 구조가 자주 바뀌는 API · SSR · 큰 팀', '프로젝트마다 쓰임이 갈림'],
         ],
@@ -69,8 +69,8 @@ export const PATTERNS: DocChapter[] = [
       { type: 'h', text: '같은 API(상품 목록)를 레벨별로' },
       { type: 'p', text: 'L2 는 인자를 하나씩 받고, L3 는 키 · 옵션을 객체로 모으고, L4 는 파라미터를 객체 하나로 받아 v5 `queryOptions()` 로 타입을 이어 줍니다.' },
       { type: 'code', title: 'L2 — 커스텀 훅', code: gen([plainList()], 2, 'queries.ts', { pick: ['useProducts'] }) },
-      { type: 'code', title: 'L3 — queryKeys · queryOptions 객체 + 훅 (팀 표준)', code: gen([plainList()], 3, 'queries.ts', { pick: ['queryKeys', 'queryOptions', 'export const useProducts '] }) },
-      { type: 'code', title: 'L4 — key factory + v5 queryOptions() + select 제네릭', code: gen([plainList()], 4, 'queries.ts', { pick: ['export const productKeys', 'export const productQueries', 'export const useProducts '] }) },
+      { type: 'code', title: 'L3 — createQueryKeys · queryOptions 객체 + 훅 (팀 표준)', code: gen([plainList()], 3, 'queries.ts', { pick: ['export const productQueries', 'queryOptions', 'export const useProducts '] }) },
+      { type: 'code', title: 'L4 — createQueryKeys + v5 queryOptions() + select 제네릭', code: gen([plainList()], 4, 'queries.ts', { pick: ['export const productQueries', 'export const productOptions', 'export const useProducts '] }) },
       { type: 'h', text: '팀 레벨 정하기' },
       {
         type: 'list',
@@ -94,7 +94,7 @@ export const PATTERNS: DocChapter[] = [
     blocks: [
       {
         type: 'p',
-        text: '생성 결과는 도메인마다 파일 하나씩 나옵니다. API 를 여러 개 **쌓으면**(출력할 때마다 목록에 추가) 같은 도메인의 API 는 같은 파일의 객체(`productApi` · `productKeys` · `productQueries`)에 항목으로 들어갑니다.',
+        text: '생성 결과는 도메인마다 파일 하나씩 나옵니다. API 를 여러 개 **쌓으면**(출력할 때마다 목록에 추가) 같은 도메인의 API 는 같은 파일의 객체(`productApi` · `productQueries` · `productOptions`)에 항목으로 들어갑니다.',
       },
       {
         type: 'code',
@@ -103,12 +103,12 @@ export const PATTERNS: DocChapter[] = [
           'src/entities/product/',
           '├─ model/product.types.ts        ← 타입 (생성)',
           '├─ api/index.ts                  ← productApi (생성)',
-          '├─ queries/product.queries.ts    ← productKeys · productQueries · 조회 훅 (생성)',
+          '├─ queries/product.queries.ts    ← productQueries(키) · productOptions · 조회 훅 (생성)',
           '├─ queries/product.mutations.ts  ← productMutations · 변경 훅 (생성)',
           '└─ index.ts                      ← 밖에 보여 줄 것만 export',
           '',
           '// index.ts',
-          "export { useProducts, useProductsInfinite, useProduct, productKeys, productQueries } from './queries/product.queries';",
+          "export { useProducts, useProductsInfinite, useProduct, productQueries, productOptions } from './queries/product.queries';",
           "export { useUpdateProductStockMutation } from './queries/product.mutations';",
           "export type { ProductList, ProductDetail } from './model/product.types';",
         ].join('\n'),
@@ -127,21 +127,22 @@ export const PATTERNS: DocChapter[] = [
   {
     id: 'keys',
     title: 'queryKey 설계',
-    summary: '키 방식 5가지, 계층형 키로 범위별 무효화',
+    summary: '키 방식 6가지, 계층형 키로 범위별 무효화',
     blocks: [
       {
         type: 'p',
-        text: 'queryKey 는 **캐시의 주소**입니다. 규칙은 두 가지뿐입니다. ① 요청에 영향을 주는 값(파라미터)은 **전부** 키에 들어가야 하고, ② 키는 **손으로 만들지 않고** key factory(`productKeys`)로만 만듭니다. 그래야 무효화 · prefetch · 캐시 갱신이 훅과 같은 키를 가리킵니다.',
+        text: 'queryKey 는 **캐시의 주소**입니다. 규칙은 두 가지뿐입니다. ① 요청에 영향을 주는 값(파라미터)은 **전부** 키에 들어가야 하고, ② 키는 **손으로 만들지 않고** 키 모음(`productQueries` — `createQueryKeys`)으로만 만듭니다. 그래야 무효화 · prefetch · 캐시 갱신이 훅과 같은 키를 가리킵니다.',
       },
       {
         type: 'table',
         head: ['방식 (⑤ queryKey)', '키 모양', '장점', '쓰는 때'],
         rows: [
-          ['함수명 기반 (기본)', "`['getProducts', categoryId, page]`", '단순하다', '도메인 묶음 무효화가 필요 없을 때'],
-          ['도메인 prefix', "`['product', 'getProducts', …]`", "`['product']` 로 도메인 전체 무효화", '저장 후 도메인 전체를 새로 불러올 때'],
-          ['파라미터 객체', "`['getProducts', { categoryId, page }]`", '인자 순서와 무관 · 선택 파라미터에 강함', '검색 조건이 많은 목록'],
-          ['고정 키', "`['getProducts']`", '—', '**파라미터가 없는 API 만** (있으면 경고)'],
-          ['**계층형 (권장)**', "`['product', 'list', 'getProducts', params]`", '도메인 › 목록/상세 › 함수 단위로 **범위를 골라** 무효화', '목록 · 상세가 함께 있는 도메인'],
+          ['createQueryKeys (기본)', "`['product', 'products', categoryId, page]`", '도메인 · 항목 단위로 무효화 (`productQueries._def` · `productQueries.products._def`)', '대부분. `@lukemorales/query-key-factory` 설치 필요 (L3 이상)'],
+          ['함수명 기반', "`['fetchProducts', categoryId, page]`", '단순하다', '도메인 묶음 무효화가 필요 없을 때'],
+          ['도메인 prefix', "`['product', 'fetchProducts', …]`", "`['product']` 로 도메인 전체 무효화", '저장 후 도메인 전체를 새로 불러올 때'],
+          ['파라미터 객체', "`['fetchProducts', { categoryId, page }]`", '인자 순서와 무관 · 선택 파라미터에 강함', '검색 조건이 많은 목록'],
+          ['고정 키', "`['fetchProducts']`", '—', '**파라미터가 없는 API 만** (있으면 경고)'],
+          ['**계층형 (권장)**', "`['product', 'list', 'fetchProducts', params]`", '도메인 › 목록/상세 › 함수 단위로 **범위를 골라** 무효화', '목록 · 상세가 함께 있는 도메인'],
         ],
       },
       { type: 'h', text: '계층형 키' },
@@ -162,16 +163,16 @@ export const PATTERNS: DocChapter[] = [
           'queryClient.invalidateQueries({ queryKey: productKeys.all });       // 상품 도메인 전부',
           'queryClient.invalidateQueries({ queryKey: productKeys.lists() });   // 목록 전부 (검색 조건 · 페이지 · 무한 스크롤 모두)',
           'queryClient.invalidateQueries({ queryKey: productKeys.details() }); // 상세 전부',
-          'queryClient.invalidateQueries({ queryKey: productKeys.getProduct({ productId: 101 }) }); // 상세 하나',
+          'queryClient.invalidateQueries({ queryKey: productKeys.fetchProduct({ productId: 101 }) }); // 상세 하나',
           '',
-          '// 접두 키로 지운다: [\'product\', \'list\'] 는 [\'product\', \'list\', \'getProducts\', { … }] 를 모두 포함',
+          '// 접두 키로 지운다: [\'product\', \'list\'] 는 [\'product\', \'list\', \'fetchProducts\', { … }] 를 모두 포함',
         ].join('\n'),
       },
       {
         type: 'tip',
         tone: 'warn',
         items: [
-          '무한 스크롤 키는 일반 키 뒤에 `\'infinite\'` 가 붙습니다(`[…, \'getProducts\', \'infinite\', params]`). 같은 API 의 일반 · 무한 스크롤 캐시는 서로 다른 데이터 모양이라 키가 달라야 하고, 접두 키 무효화에는 둘 다 걸립니다.',
+          '무한 스크롤 키는 일반 키 뒤에 `\'infinite\'` 가 붙습니다(`[…, \'fetchProducts\', \'infinite\', params]`). 같은 API 의 일반 · 무한 스크롤 캐시는 서로 다른 데이터 모양이라 키가 달라야 하고, 접두 키 무효화에는 둘 다 걸립니다.',
           '한 도메인 안에서는 **키 방식을 하나로** 통일하세요. 섞어도 동작하지만 무효화 범위를 헷갈리기 쉽습니다.',
         ],
       },
@@ -245,7 +246,7 @@ export const PATTERNS: DocChapter[] = [
           '<Link to={`/products/${p.id}`} onMouseEnter={() => prefetchProduct(queryClient, { productId: p.id })}>',
           '',
           '// 캐시에서 바로 읽기 (타입이 붙는다 — queryOptions 의 키에 응답 타입이 실려 있음)',
-          'const cached = queryClient.getQueryData(productQueries.getProduct({ productId: 101 }).queryKey); // ProductDetail | undefined',
+          'const cached = queryClient.getQueryData(productOptions.fetchProduct({ productId: 101 }).queryKey); // ProductDetail | undefined',
         ].join('\n'),
       },
     ],
@@ -286,8 +287,8 @@ export const PATTERNS: DocChapter[] = [
           ['목록 필드(`items` · `content` · `list` …)만', '`lastPage.items.length > 0 ? lastPageParam + 1 : undefined` (빈 페이지를 한 번 더 요청)'],
         ],
       },
-      { type: 'code', title: '생성 결과 (L4 · 페이지 번호 · 상품 목록)', code: gen([list()], 4, 'queries.ts', { pick: ['getProductsInfinite: (params', 'export const useProductsInfinite'] }) },
-      { type: 'code', title: '생성 결과 (L4 · 커서 · 상품 리뷰)', code: gen([reviews()], 4, 'queries.ts', { pick: ['getProductReviewsInfinite: (params', 'export const useProductReviewsInfinite'] }) },
+      { type: 'code', title: '생성 결과 (L4 · 페이지 번호 · 상품 목록)', code: gen([list()], 4, 'queries.ts', { pick: ['fetchProductsInfinite: (params', 'export const useProductsInfinite'] }) },
+      { type: 'code', title: '생성 결과 (L4 · 커서 · 상품 리뷰)', code: gen([reviews()], 4, 'queries.ts', { pick: ['fetchProductReviewsInfinite: (params', 'export const useProductReviewsInfinite'] }) },
       {
         type: 'code',
         title: '화면에서 쓰기 — 스크롤 끝에서 자동으로 / 더보기 버튼',
@@ -371,7 +372,7 @@ export const PATTERNS: DocChapter[] = [
       {
         type: 'code',
         title: '생성 결과 (L4 · 상세를 쌓고, 수정 API 가 같은 상세 객체를 돌려줄 때)',
-        code: gen([detail(), update({ responseExample: detail().responseExample, cacheMode: 'setData', cacheTarget: 'getProduct', invalidateKeys: 'getProducts' }), list()], 4, 'mutations', { pick: ['export const useUpdateProductMutation'] }),
+        code: gen([detail(), update({ responseExample: detail().responseExample, cacheMode: 'setData', cacheTarget: 'fetchProduct', invalidateKeys: 'fetchProducts' }), list()], 4, 'mutations', { pick: ['export const useUpdateProductMutation'] }),
       },
       { type: 'h', text: '낙관적 업데이트 (optimistic)' },
       { type: 'code', title: '생성 결과 (L4 · 재고 수정 → 상품 상세 캐시)', code: gen([detail(), stock()], 4, 'mutations', { pick: ['export const useUpdateProductStockMutation'] }) },
@@ -528,7 +529,7 @@ export const PATTERNS: DocChapter[] = [
       {
         type: 'steps',
         items: [
-          '패키지: `npm install @tanstack/react-query ky` (개발 중 캐시 확인은 `@tanstack/react-query-devtools`).',
+          '패키지: `npm install @tanstack/react-query ky @lukemorales/query-key-factory` (개발 중 캐시 확인은 `@tanstack/react-query-devtools`).',
           '공통 apiClient 를 만듭니다 — 위 **8장 2)** 의 코드를 `src/shared/api/index.ts` 에. 생성 코드는 `apiClient()` 를 불러 ky 인스턴스를 받습니다.',
           'QueryClient 와 Provider — 8장 3) 의 `queryClient` 를 앱 최상단에서 `<QueryClientProvider client={queryClient}>` 로 감쌉니다.',
           '전역 오류 타입 — 8장 1) 의 `Register` 를 추가하고, 생성기 ⚙ **프로젝트 설정 › 훅 오류 타입**을 `DefaultError` 로 바꿉니다.',
@@ -557,7 +558,7 @@ export const PATTERNS: DocChapter[] = [
         type: 'tip',
         tone: 'info',
         items: [
-          'Next.js(App Router)에서 서버 컴포넌트가 미리 불러온 데이터를 넘길 때는 `queryClient.prefetchQuery(productQueries.getProduct(params))` → `dehydrate` → `<HydrationBoundary>` 순서입니다. 생성된 `productQueries` 를 서버 · 클라이언트가 함께 쓰므로 키가 어긋나지 않습니다.',
+          'Next.js(App Router)에서 서버 컴포넌트가 미리 불러온 데이터를 넘길 때는 `queryClient.prefetchQuery(productOptions.fetchProduct(params))` → `dehydrate` → `<HydrationBoundary>` 순서입니다. 생성된 `productOptions` 를 서버 · 클라이언트가 함께 쓰므로 키가 어긋나지 않습니다.',
         ],
       },
     ],
@@ -572,7 +573,7 @@ export const PATTERNS: DocChapter[] = [
         type: 'list',
         items: [
           '요청에 쓰는 값이 **모두 queryKey 에 들어 있는가** (페이지 · 정렬 · 필터 · 로그인 사용자 구분 값).',
-          'queryKey 를 **문자열 배열로 직접 쓰지 않고** key factory(`productKeys`)로 만들었는가.',
+          'queryKey 를 **문자열 배열로 직접 쓰지 않고** 키 모음(`productQueries`)으로 만들었는가.',
           '저장 · 삭제 뒤 **어떤 화면이 바뀌어야 하는지** 정하고, 그 조회를 무효화 / 캐시 갱신하는가.',
           '`enabled` 없이 `undefined` 파라미터로 요청이 나가지 않는가 (`/products/undefined`).',
           '목록 · 검색은 `staleTime` 을 정했는가 — 기본값 0 이면 화면에 돌아올 때마다 다시 요청한다.',

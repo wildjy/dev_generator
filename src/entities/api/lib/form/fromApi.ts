@@ -85,7 +85,7 @@ const fieldFrom = (name: string, s: Shape, required: boolean, nullable: boolean,
 /** 예시 JSON 에서 키의 값 (없으면 undefined) */
 const pick = (obj: unknown, key: string): unknown => (obj && typeof obj === 'object' && !Array.isArray(obj) ? (obj as Record<string, unknown>)[key] : undefined);
 
-/** 이름 바탕 — createProduct → CreateProduct, getProducts → ProductsSearch */
+/** 이름 바탕 — createProduct → CreateProduct, fetchProducts → ProductsSearch */
 export function formBaseName(api: ApiInput, kind: FormKind): string {
   const fn = pascalCase(api.fnName) || 'Api';
   if (kind !== 'search') return fn;

@@ -513,7 +513,7 @@ export async function runRuntime({ root, out, cases, settings, helpers }) {
           if (queryOpts.has(k)) {
             const st = client.getQueryState(queryOpts.get(k).queryKey);
             check(tag, !!st?.isInvalidated, `저장 후 ${k} 캐시가 무효화되지 않음 (보낸 키 ${show(invalidated)}, 대상 키 ${show(queryOpts.get(k).queryKey)})`);
-          } else check(tag, invalidated.some((key) => Array.isArray(key) && key.includes(k)), `${k} 무효화 호출이 없음`);
+          } else check(tag, invalidated.some((key) => Array.isArray(key) && (key.includes(k) || (s.keyStyle === 'factory' && isDeepStrictEqual(key, [s.domain])))), `${k} 무효화 호출이 없음`);
         }
       }
     }

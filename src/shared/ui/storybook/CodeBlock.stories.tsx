@@ -14,7 +14,7 @@ export interface Product {
   name: string;
 }
 
-export const getProducts = async (page = 1) => {
+export const fetchProducts = async (page = 1) => {
   return apiClient.get('products', { searchParams: { page } }).json<Product[]>();
 };`,
   },

@@ -5,25 +5,25 @@ import { type ApiInput, defaultApiInput, defaultFormInput, emptyParam, type Form
 import { componentFromApi, defaultComponentInput } from './defaults';
 import type { ComponentInput } from './types';
 
-const { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, orderConditions, productForm, productEditForm } = SCREEN_SAMPLES;
+const { fetchOrders, fetchProducts, fetchProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, fetchOrdersByStatus, fetchSortedProducts, fetchAdminOrders, fetchReviews, fetchOrderDetail, login, uploadProductImages, createReview, fetchNotice, fetchNotices, fetchDashboardSummary, withStatusLabels, statusTabs, orderConditions, productForm, productEditForm } = SCREEN_SAMPLES;
 
 export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; variants?: Record<string, string> }[] = [
   {
     name: '목록 │ 주문 목록 (Swagger 선택지 → 상태 배지 · 날짜 · 메일 · 페이지 번호, 위에 검색 조건)',
-    input: () => from(getOrders, [getOrders], tuned(getOrders, { keyword: { label: '검색어', rules: { maxLength: 50 } } })),
+    input: () => from(fetchOrders, [fetchOrders], tuned(fetchOrders, { keyword: { label: '검색어', rules: { maxLength: 50 } } })),
   },
   {
     name: '목록 │ 상태별 주문 목록 (탭 + 페이지 번호)',
-    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderStatusList', tabs: statusTabs, withSearch: false, pageSize: 3 }),
+    input: () => ({ ...withStatusLabels(from(fetchOrdersByStatus, [fetchOrdersByStatus])), name: 'OrderStatusList', tabs: statusTabs, withSearch: false, pageSize: 3 }),
   },
   {
     name: '목록 │ 정렬되는 상품 목록 (최신순 · 가격순 + 페이지 번호)',
-    input: () => ({ ...from(getSortedProducts, [getSortedProducts]), name: 'SortedProductList', sort: { param: 'sort', options: Object.entries(SORT_LABEL).map(([value, label]) => ({ value, label })) }, pageSize: 3 }),
+    input: () => ({ ...from(fetchSortedProducts, [fetchSortedProducts]), name: 'SortedProductList', sort: { param: 'sort', options: Object.entries(SORT_LABEL).map(([value, label]) => ({ value, label })) }, pageSize: 3 }),
   },
   {
     name: '목록 │ 관리자 주문 목록 (탭 + 기간 · 검색어 + 정렬 + 페이지 번호)',
     input: () => ({
-      ...withStatusLabels(from(getAdminOrders, [getAdminOrders])),
+      ...withStatusLabels(from(fetchAdminOrders, [fetchAdminOrders])),
       name: 'AdminOrderList',
       tabs: statusTabs,
       sort: { param: 'sort', options: [{ value: 'orderedAt,desc', label: '최신 주문순' }, { value: 'totalPrice,desc', label: '높은 금액순' }, { value: 'totalPrice,asc', label: '낮은 금액순' }] },
@@ -33,7 +33,7 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
   {
     name: '목록 │ 상품 리뷰 목록 (카드 + 더 보기 — 커서, L2 부터)',
     input: () => {
-      const v = from(getReviews, [getReviews]);
+      const v = from(fetchReviews, [fetchReviews]);
       // 상품 상세 안에 놓는 목록 — 상품 ID 는 검색 조건이 아니라 props 로 받는다
       return { ...v, name: 'ReviewList', withSearch: false, columns: v.columns.map((c) => (c.key === 'comment' ? { ...c, show: true } : c)) };
     },
@@ -41,31 +41,31 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
   },
   {
     name: '목록 │ 상품 관리 (체크박스 → 선택 삭제)',
-    input: () => ({ ...from(getProducts, [getProducts, getProduct]), name: 'ProductManageList', withSearch: false, bulk: deleteProduct, pageSize: 3 }),
+    input: () => ({ ...from(fetchProducts, [fetchProducts, fetchProduct]), name: 'ProductManageList', withSearch: false, bulk: deleteProduct, pageSize: 3 }),
   },
   {
     name: '목록 │ 주문 관리 (체크박스 → 선택한 주문 상태 변경 + 탭)',
-    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderManageList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3 }),
+    input: () => ({ ...withStatusLabels(from(fetchOrdersByStatus, [fetchOrdersByStatus])), name: 'OrderManageList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3 }),
   },
   {
     name: '목록 │ 주문 관리 + 조건 (배송이 시작된 주문은 체크할 수 없음)',
-    input: () => ({ ...withStatusLabels(from(getOrdersByStatus, [getOrdersByStatus])), name: 'OrderShippingList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3, rules: { bulk: { field: 'status', values: 'SHIPPING, DELIVERED, CANCELLED', reason: '배송이 시작됐거나 취소된 주문은 상태를 바꿀 수 없습니다.' } } }),
+    input: () => ({ ...withStatusLabels(from(fetchOrdersByStatus, [fetchOrdersByStatus])), name: 'OrderShippingList', tabs: statusTabs, withSearch: false, bulk: updateOrdersStatus, pageSize: 3, rules: { bulk: { field: 'status', values: 'SHIPPING, DELIVERED, CANCELLED', reason: '배송이 시작됐거나 취소된 주문은 상태를 바꿀 수 없습니다.' } } }),
   },
-  { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(getProducts, [getProducts, getProduct]) },
+  { name: '목록 │ 상품 목록 (예시 JSON → 썸네일 · 금액 · 품절 · 개수 ÷ 크기 페이지, 상세로 이어짐)', input: () => from(fetchProducts, [fetchProducts, fetchProduct]) },
   {
     name: '목록 │ 공지사항 목록 (제목 검색 + 페이지 번호, 상세로 이어짐)',
-    input: () => ({ ...from(getNotices, [getNotices, getNotice]), name: 'NoticeList', pageSize: 5 }),
+    input: () => ({ ...from(fetchNotices, [fetchNotices, fetchNotice]), name: 'NoticeList', pageSize: 5 }),
   },
   {
     name: '상세 │ 주문 상세 (상태 배지 · 배송 정보 묶음 · 주문 상품 목록)',
-    input: () => withStatusLabels(from(getOrderDetail, [getOrderDetail])),
+    input: () => withStatusLabels(from(fetchOrderDetail, [fetchOrderDetail])),
   },
   {
     name: '상세 │ 주문 상세 + 조건 (상태별 안내 · 버튼 막기 · 오류 번호별 안내)',
-    input: () => ({ ...withStatusLabels(from(getOrderDetail, [getOrderDetail])), name: 'OrderStatusDetail', ...orderConditions }),
+    input: () => ({ ...withStatusLabels(from(fetchOrderDetail, [fetchOrderDetail])), name: 'OrderStatusDetail', ...orderConditions }),
   },
-  { name: '상세 │ 상품 상세 (경로 파라미터 → 항목 : 값 · 묶음 · 옵션 목록 · 긴 글)', input: () => from(getProduct, [getProducts, getProduct]) },
-  { name: '상세 │ 대시보드 요약 (숫자 카드 + 나머지 항목)', input: () => from(getDashboardSummary, [getDashboardSummary]) },
+  { name: '상세 │ 상품 상세 (경로 파라미터 → 항목 : 값 · 묶음 · 옵션 목록 · 긴 글)', input: () => from(fetchProduct, [fetchProducts, fetchProduct]) },
+  { name: '상세 │ 대시보드 요약 (숫자 카드 + 나머지 항목)', input: () => from(fetchDashboardSummary, [fetchDashboardSummary]) },
   {
     name: '입력 │ 상품 등록 (2단계 입력칸 → 글자 · 숫자 · 선택 · 라디오 · 체크 · 날짜 · 여러 줄)',
     input: () =>
@@ -80,7 +80,7 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
     input: () =>
       from(
         updateProduct,
-        [getProduct, updateProduct],
+        [fetchProduct, updateProduct],
         productEditForm(),
       ),
   },
@@ -102,4 +102,4 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
 ];
 
 /** 검사 · 예시용 API 묶음 (verify-component) */
-export const COMPONENT_SAMPLE_APIS = { getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, getOrdersByStatus, updateOrdersStatus };
+export const COMPONENT_SAMPLE_APIS = { fetchOrders, fetchProducts, fetchProduct, createProduct, updateProduct, deleteProduct, fetchOrdersByStatus, updateOrdersStatus };

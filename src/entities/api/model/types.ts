@@ -27,13 +27,14 @@ export interface ParamRow {
 
 /**
  * queryKey 구성 방식
- * - fnName       : ['getProducts', categoryId]              (기본)
- * - domainPrefix : ['product', 'getProducts', categoryId]   (도메인 단위 일괄 무효화 가능)
- * - paramsObject : ['getProducts', { categoryId }]          (파라미터 순서 무관)
- * - static       : ['getProducts']                          (파라미터 없는 API 전용)
- * - hierarchical : ['product', 'list', 'getProducts', params] (도메인 › 목록/상세 › 함수 — 범위별 무효화)
+ * - factory      : createQueryKeys('product', { products: … }) → ['product', 'products', categoryId]   (기본)
+ * - fnName       : ['fetchProducts', categoryId]
+ * - domainPrefix : ['product', 'fetchProducts', categoryId]   (도메인 단위 일괄 무효화 가능)
+ * - paramsObject : ['fetchProducts', { categoryId }]          (파라미터 순서 무관)
+ * - static       : ['fetchProducts']                          (파라미터 없는 API 전용)
+ * - hierarchical : ['product', 'list', 'fetchProducts', params] (도메인 › 목록/상세 › 함수 — 범위별 무효화)
  */
-export type KeyStyle = 'fnName' | 'domainPrefix' | 'paramsObject' | 'static' | 'hierarchical';
+export type KeyStyle = 'factory' | 'fnName' | 'domainPrefix' | 'paramsObject' | 'static' | 'hierarchical';
 
 /** 무한 스크롤 방식 — page: 페이지 번호, cursor: 다음 커서 값. '' = 만들지 않음 */
 export type InfiniteMode = '' | 'page' | 'cursor';
@@ -83,7 +84,7 @@ export interface ApiInput {
   infiniteNext?: string;
   /** 변경 후 캐시 직접 갱신 방식 (L4+) */
   cacheMode?: CacheMode;
-  /** 직접 갱신할 조회 함수명 (예: getProduct) — 함께 쌓여 있어야 키 · 타입을 맞출 수 있다 */
+  /** 직접 갱신할 조회 함수명 (예: fetchProduct) — 함께 쌓여 있어야 키 · 타입을 맞출 수 있다 */
   cacheTarget?: string;
   typeName: string;
   responseKind: ResponseKind;

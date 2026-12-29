@@ -11,7 +11,7 @@
  *  - curl -d 의 JSON 본문 → 요청 본문 예시 (비어 있을 때만)
  * 지우지 않는 것: 주소에 없는 path/query 행은 보고만 하고(stale) 사용자가 "정리"로 지운다.
  */
-import { type ApiInput, camelCase, emptyParam, fitPurpose, type HttpMethod, type ParamIn, type ParamRow, type ParamType, parseExample, parseUrl, type Purpose, suggestFnName, suggestPurpose, toRelativePath } from '@/entities/api';
+import { type ApiInput, camelCase, emptyParam, fitPurpose, type HttpMethod, type ParamIn, type ParamRow, type ParamType, parseExample, parseUrl, type Purpose, oldFnName, suggestFnName, suggestPurpose, toRelativePath } from '@/entities/api';
 
 export interface AnalyzeReport {
   /** curl 명령을 해석해 "METHOD url" 한 줄로 바꿨는지 */
@@ -43,13 +43,14 @@ export function suggestDomain(path: string, stripPrefix = ''): string {
 }
 
 /** 주소에서 자동으로 만든 함수명인지 — 용도 · 메서드를 바꾸기 전에 만든 get… 이름도 자동으로 본다 */
-const isAutoFnName = (fnName: string, path: string, method: HttpMethod) => [true, false].some((m) => suggestFnName(path, method, m) === fnName) || suggestFnName(path, 'GET', false) === fnName;
+const isAutoFnName = (fnName: string, path: string, method: HttpMethod, stripPrefix = '') =>
+  [method, 'GET' as const].some((x) => [true, false].some((m) => [suggestFnName(path, x, m, stripPrefix), suggestFnName(path, x, m), oldFnName(path, x, m)].includes(fnName)));
 
 /** ② 에서 메서드를 바꿨을 때 — 용도를 새 메서드에 맞춘다 (같은 메서드를 다시 누르면 그대로) */
 export function changeMethod(v: ApiInput, method: HttpMethod): ApiInput {
   if (method === v.method) return v;
   const { path } = parseUrl(v.url);
-  // 자동으로 만든 이름(getOrders 등)은 이전 메서드를 따른 것이라 단서로 쓰지 않는다
+  // 자동으로 만든 이름(fetchOrders 등)은 이전 메서드를 따른 것이라 단서로 쓰지 않는다
   const fnName = isAutoFnName(v.fnName, path, v.method) ? '' : v.fnName;
   return { ...v, method, purpose: suggestPurpose(method, { path, fnName, description: v.description }) };
 }
@@ -133,8 +134,8 @@ export function analyzeApiUrl(
 
   // 함수명 · 도메인: 비어 있거나 이전 주소에서 자동으로 만든 값이면 새로 제안
   let fnName = base.fnName;
-  if (p.path && (!fnName.trim() || prevPaths.some((path) => isAutoFnName(fnName, path, base.method)))) {
-    const to = suggestFnName(p.path, method, purpose === 'mutation');
+  if (p.path && (!fnName.trim() || prevPaths.some((path) => isAutoFnName(fnName, path, base.method, stripPrefix)))) {
+    const to = suggestFnName(p.path, method, purpose === 'mutation', stripPrefix);
     if (to !== fnName) report.fnName = { from: fnName, to };
     fnName = to;
   }

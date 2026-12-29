@@ -21,7 +21,8 @@
 | 사내 코드 | 넣지 않는다. 사내 주소 · 회사명 · 업무 전용 컴포넌트 · 사내 도메인 예시 금지. 예시는 상품 · 주문, 주소는 `example.com` |
 | UI | `src/shared/ui/sharedUI` 공통 컴포넌트를 **그대로** 사용. 사내 전용 부분만 대체 |
 | sharedUI · kit 나누기 (2026-12-22) | 범용 컴포넌트는 `shared/ui/sharedUI` 에 두고 우리가 만든 것도 여기에 더한다. `shared/ui/kit` 에는 이 도구 전용(API 표시 · 화면 틀)과 이 도구 크기로 맞춘 얇은 래퍼만. sharedUI → kit import 금지 (`check:fsd`) |
-| 레벨 3 | 팀 표준: `import apiClient from '@/shared/api'`, 도메인 `xxxApi` 객체, `queryKeys` / `queryOptions` 객체 + 훅 |
+| 레벨 3 | 팀 표준: `import apiClient from '@/shared/api'`, 도메인 `xxxApi` 객체, 키 모음(`createQueryKeys`) / `queryOptions` 객체 + 훅 |
+| 함수명 · 쿼리 키 (2026-12-29) | 조회 함수는 `fetch` 로 시작하고 주소의 바로 앞 조각 + 마지막 조각을 붙인다. queryKey 기본은 `@lukemorales/query-key-factory` 의 `createQueryKeys`(`{도메인}Queries`), 패키지를 못 쓰는 곳을 위해 다른 다섯 방식은 선택지로 남긴다 |
 | 메서드 · 용도 (2026-12-23) | GET 은 조회용만, PUT · PATCH · DELETE 는 변경용만, POST 만 조회용(useQuery) / 변경용(useMutation) 선택. POST 의 처음 값은 변경용, 이름 · 설명 · 주소가 검색 · 조회면 조회용 |
 | 생성 코드 대상 버전 | ky 1.14.3, @tanstack/react-query 5.90.20 |
 | 쌓기 | 출력할 때마다 누적, 도메인별 한 파일, queryKey · 타입도 같이 늘어난다 |

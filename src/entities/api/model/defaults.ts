@@ -24,7 +24,7 @@ export const defaultApiInput = (): ApiInput => ({
   hookName: '',
   description: '',
   params: [],
-  keyStyle: 'fnName',
+  keyStyle: 'factory',
   staleTime: '',
   refetchOnWindowFocus: 'default',
   enabledBy: '',

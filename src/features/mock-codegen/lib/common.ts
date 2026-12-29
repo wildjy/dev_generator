@@ -55,7 +55,7 @@ export async function checkRequired(request: Request, required: { query?: string
 export const SCENARIO_FILE = `/**
  * 개발 화면에서 상황 만들기 — 값을 바꾸면 다음 요청부터 적용된다.
  *   scenario.delayMs = 2000;             모든 응답을 2초 늦게 (불러오는 중 화면)
- *   scenario.fail.getProducts = 500;     그 API 만 오류로 (함수 이름 → HTTP 상태)
+ *   scenario.fail.fetchProducts = 500;     그 API 만 오류로 (함수 이름 → HTTP 상태)
  */
 export const scenario: { delayMs: number; fail: Record<string, number> } = { delayMs: 0, fail: {} };
 

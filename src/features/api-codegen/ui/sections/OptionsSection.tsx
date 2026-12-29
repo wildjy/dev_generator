@@ -117,13 +117,13 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
       ) : (
         <Section step={5} tone="rose" title="useMutation 옵션" desc="저장 후 다시 불러와야 하는 조회 API 를 적으면 성공 시 캐시를 무효화합니다. (L3 이상)">
           <Field label="무효화할 조회 함수명 (쉼표 구분)">
-            <Input mono value={v.invalidateKeys} onChange={(e) => set('invalidateKeys', e.target.value)} placeholder={h.invalidate || 'getProducts, getProduct'} />
+            <Input mono value={v.invalidateKeys} onChange={(e) => set('invalidateKeys', e.target.value)} placeholder={h.invalidate || 'fetchProducts, fetchProduct'} />
           </Field>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-2xs text-gray-500">무효화 키 방식</span>
             <ChipGroup
-              options={KEY_STYLES.filter((k) => k.value === 'fnName' || k.value === 'domainPrefix' || k.value === 'hierarchical').map((k) => ({ value: k.value, label: k.label }))}
-              value={v.keyStyle === 'domainPrefix' || v.keyStyle === 'hierarchical' ? v.keyStyle : 'fnName'}
+              options={KEY_STYLES.filter((k) => k.value === 'factory' || k.value === 'fnName' || k.value === 'domainPrefix' || k.value === 'hierarchical').map((k) => ({ value: k.value, label: k.label }))}
+              value={v.keyStyle === 'factory' || v.keyStyle === 'domainPrefix' || v.keyStyle === 'hierarchical' ? v.keyStyle : 'fnName'}
               onChange={(k) => set('keyStyle', k)}
             />
           </div>
@@ -138,7 +138,7 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
                 label="갱신할 조회 함수명"
                 hint={v.cacheMode === 'setData' ? '서버가 돌려준 변경 후 결과(응답)를 그 조회 캐시에 그대로 넣습니다 — 응답 타입이 그 조회와 같아야 합니다 (예: 수정 → 상세 조회). 조회 API 를 먼저 쌓아 두세요.' : '응답을 기다리지 않고 보낸 요청 값을 그 조회 캐시에 먼저 합치고, 실패하면 되돌립니다. 조회 API 를 먼저 쌓아 두세요.'}
               >
-                <Input mono value={v.cacheTarget ?? ''} onChange={(e) => set('cacheTarget', e.target.value)} placeholder="getProduct" />
+                <Input mono value={v.cacheTarget ?? ''} onChange={(e) => set('cacheTarget', e.target.value)} placeholder="fetchProduct" />
               </Field>
             )}
           </div>

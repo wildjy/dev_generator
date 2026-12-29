@@ -61,7 +61,8 @@ export const queryPresetOf = (v: ApiInput) => QUERY_PRESETS.find((p) => (Object.
 
 /** queryKey 구성 방식 선택지 */
 export const KEY_STYLES: { value: KeyStyle; label: string; hint: string }[] = [
-  { value: 'fnName', label: '함수명 기반', hint: '기본' },
+  { value: 'factory', label: 'createQueryKeys', hint: '기본 · L3 이상은 @lukemorales/query-key-factory 설치 필요' },
+  { value: 'fnName', label: '함수명 기반', hint: '패키지 없이 가장 단순' },
   { value: 'domainPrefix', label: '도메인 prefix', hint: '도메인 단위 일괄 무효화' },
   { value: 'paramsObject', label: '파라미터 객체', hint: '인자 순서 무관' },
   { value: 'static', label: '고정 키', hint: '파라미터 없는 API 전용' },

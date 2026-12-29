@@ -1,6 +1,6 @@
 import { METHOD_PATTERN, METHODS } from '../model/constants';
 import type { HttpMethod, ParamType } from '../model/types';
-import { camelCase, startsWithVerb } from './naming';
+import { camelCase, singular, startsWithVerb, words } from './naming';
 
 export interface ParsedUrl {
   method?: HttpMethod;
@@ -193,8 +193,32 @@ export function toRelativePath(path: string, stripPrefix: string): string {
   return p.replace(/^\/+/, '');
 }
 
-/** 경로 → 함수명 제안. GET /products/{productId}/reviews → getReviews */
-export function suggestFnName(path: string, method: HttpMethod, isMutation: boolean): string {
+const isParamSeg = (s: string) => /^\{.*\}$/.test(s) || s.startsWith(':');
+const isPrefixSeg = (s: string) => /^(api|v\d+)$/i.test(s);
+
+/**
+ * 경로 → 함수명 제안.
+ *   조회 : fetch + 바로 앞 조각 + 마지막 조각 — GET /order-report/distribution → fetchOrderReportDistribution
+ *          앞이 {경로 값} · api · v1 이거나 마지막 조각이 이미 앞 조각을 담으면 마지막만 — GET /products/{productId}/reviews → fetchReviews
+ *   변경 : save · update · delete + 마지막 조각
+ * @param stripPrefix 공통 prefix — 이름에 섞이지 않게 뺀다
+ */
+export function suggestFnName(path: string, method: HttpMethod, isMutation: boolean, stripPrefix = ''): string {
+  if (isMutation && method !== 'GET') return oldFnName(path, method, isMutation);
+  const segs = toRelativePath(path, stripPrefix).split('/').filter(Boolean);
+  let i = segs.length - 1;
+  while (i >= 0 && (isParamSeg(segs[i]) || isPrefixSeg(segs[i]))) i--;
+  const bare = (s: string) => words(s).filter((w, k) => k > 0 || !/^(get|fetch)$/i.test(w));
+  const last = i >= 0 ? bare(segs[i]) : ['data'];
+  const before = i > 0 && !isParamSeg(segs[i - 1]) && !isPrefixSeg(segs[i - 1]) ? bare(segs[i - 1]) : [];
+  const flat = (w: string[]) => singular(w.join('').toLowerCase());
+  const parent = before.length && last.join('').toLowerCase().startsWith(flat(before)) ? [] : before;
+  const name = [...parent, ...last];
+  return camelCase(['fetch', ...(name.length ? name : ['data'])].join(' '));
+}
+
+/** 변경 함수명 제안 — 예전 버전이 조회에 붙이던 get… 이름을 알아보는 데도 쓴다 */
+export function oldFnName(path: string, method: HttpMethod, isMutation: boolean): string {
   const segs = path
     .split('/')
     .filter((s) => s && !/^\{.*\}$/.test(s) && !s.startsWith(':'))

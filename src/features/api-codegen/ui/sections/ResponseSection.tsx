@@ -41,7 +41,7 @@ export function ResponseSection({ f, shapes = [] }: { f: ApiFormModel; shapes?: 
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Field label="타입 이름 (비우면 함수명 기반)">
-            <Input mono value={v.typeName} onChange={(e) => set('typeName', e.target.value)} placeholder={h.type || `${(v.fnName || 'getProducts').replace(/^\w/, (c) => c.toUpperCase())}Response`} />
+            <Input mono value={v.typeName} onChange={(e) => set('typeName', e.target.value)} placeholder={h.type || `${(v.fnName || 'fetchProducts').replace(/^\w/, (c) => c.toUpperCase())}Response`} />
           </Field>
           <Field label="응답 처리">
             <SelectBox

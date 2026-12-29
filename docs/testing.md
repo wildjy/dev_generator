@@ -16,7 +16,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
 1. **주소 해석 검사** — curl · 배열 쿼리 · `{x}` · `ids[]` · `:id` · `--request=` · `-d` 만 있는 POST, "URL 분석" 규칙(새 행 · 배열 승격 · path 이동 · 주소에 없는 행 · 이름 재제안 · 사용자 이름 유지 · 본문 채움 · 도메인 제안), 메서드 ↔ 용도 규칙(선택지 · 저장값 바로잡기 · POST 제안 · Swagger 2.0/3.x) 등 104개 (`parseCases`).
 1-1. **사용 가이드 검사** — 예시 API · 예시 Swagger 26개로 `buildApiGuide`: 파라미터가 꼭 넣을 값 / 선택 값에 맞게 들어갔는지, 예시 값 62개가 자기 규칙을 지키는지(`checkGuideValue`), 요청 주소에 `{}` 가 남지 않는지, 채우기 값(파라미터 · 본문 · enabled 조건). 단위 점검 13개(규칙 문장 · 설명에 적힌 값 · 빈 값 · 범위 · 정수 · 선택지 · 개수 · 이메일 · 패턴, 덮어쓰기로 필수 · 규칙 · 라벨 바꾸기).
 2. **케이스 생성** — `.verify-out/cases/cNNN/` 에 파일로 쓴다. 목록은 `.verify-out/index.txt`.
-   - 예시 8종 × (조회/변경 반전 · keyStyle 5종) + 무한 스크롤 변형 9 (페이지 · 커서 × 판단식 자동 경우들) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST)
+   - 예시 8종 × (조회/변경 반전 · keyStyle 6종) + 무한 스크롤 변형 9 (페이지 · 커서 × 판단식 자동 경우들) + 엣지(파라미터 없음 · text · boolean · body 배열 · curl 배열 쿼리 · curl POST)
    - 쌓기 (예시 전부 · 도메인 prefix 무효화 · 같은 모양 공유 · keyStyle 혼합 · 계층형 · setData · 낙관적 · 다른 도메인 낙관적 · 대상 없음(TODO)) + 훅 오류 타입 3종(`DefaultError` · `HTTPError` · 직접 만든 `ApiError`, 케이스별 `settings`) + 래퍼 키가 다른 API(구조 4가지 · 순서 반대)
    - 예시 Swagger 문서: 전체 쌓기 + API 하나씩
    - `--openapi`: 그 문서 전체 쌓기 (+ `--singles` 면 하나씩)
@@ -36,7 +36,7 @@ npm run verify -- --openapi <문서.json> [--unwrap data] [--singles]
      - 캐시 직접 갱신: setData 는 응답이 대상 캐시에 들어가는지 (verify 는 수정 응답을 상세와 다른 값으로 둬 확인), 낙관적은 요청 값 병합 · 무효화 · 500 응답(`failStatus`) 시 되돌림
    - Swagger 문서 케이스는 문서마다 prefix 설정이 달라 `runRuntime` 을 따로 돌린다.
 
-결과 예 (문서 기준 커밋): 570 케이스(단일 80 + 쌓기 22, 실사용 화면 코드 2,352개 포함), 실행 검사 18,823개 통과. 예시는 필수 · 기본 17개가 모두 케이스가 되고, 위치로 고르는 변형 · 쌓기 케이스는 `BASIC_SAMPLES`, 필수 쌓기(로그인 → 내 정보 · 주문 목록 · 상세 · 품목 + 상태 변경 · 필수 전부 · 필수 + 기본 전부)는 함수명으로 찾는다. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
+결과 예 (문서 기준 커밋): 725 케이스(단일 106 + 쌓기 27, 실사용 화면 코드 3,008개 포함), 실행 검사 31,898개 통과. 예시는 필수 · 기본 17개가 모두 케이스가 되고, 위치로 고르는 변형 · 쌓기 케이스는 `BASIC_SAMPLES`, 필수 쌓기(로그인 → 내 정보 · 주문 목록 · 상세 · 품목 + 상태 변경 · 필수 전부 · 필수 + 기본 전부)는 함수명으로 찾는다. 마지막에 `docs/api-patterns.md` 가 지금 생성 결과로 만든 것과 같은지 확인한다(다르면 `npm run docs:patterns`). 대형 실제 문서(API 343개)도 `--openapi` 로 전부 통과(25,076개).
 
    - 게이트 중계: 원래 서버가 캐시를 허용해도(`cache-control` · `expires` 등 4가지) 응답은 `no-store`
 5. **상태 · 폼** (`scripts/verify-form.mjs` · `verify-form-runtime.mjs`, `npm run verify:form` 로 따로도) — 입력 38개(`FORM_SAMPLES` · 경로 값 → 화면 props 의 경우 5 · 거꾸로 된 기간의 경우 7 · 입력칸 조건의 경우 8 · 예시 Swagger 문서) × L1~5 × 폼 방식 · 화면 상태 · UI 키트 × 폴더 구조 4 = **3,990 조합**을 1단계 생성 코드와 같은 폴더(`.verify-out/form/cases/fNNNN/`)에 써서 tsc + FSD 계층 규칙 · 경로 겹침 검사 (react-hook-form · zod · @hookform/resolvers · @reduxjs/toolkit · react-redux · zustand 실제 타입, `next/navigation` 은 stub). 이어서 FSD 케이스의 모델 · store 파일을 묶어 **실행 검사 16,510개** — 규칙 위반은 그 칸에만 오류 문구, 올바른 값 통과 · 타입 변환, 비운 선택 칸, 요청 값에 모든 값, toValues · URL 쿼리 왕복, 서버 오류 → 입력칸 오류, createSlice · zustand, 목록 모드(폼 파일 없음 · select · reset). 자세한 내용 form-generator.md.

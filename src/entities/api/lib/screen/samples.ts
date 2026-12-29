@@ -30,17 +30,17 @@ function withSchema(a: ApiInput, patch: Record<string, { enum?: string[]; format
   return { ...a, schema: { response: { example: a.responseExample, shape: walk(shape, '') }, from: '예시 (Swagger 처럼)' } };
 }
 
-const getOrders = withSchema(
+const fetchOrders = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/orders?keyword={keyword}&page={page}&size={size}',
     method: 'GET',
     purpose: 'query',
     domain: 'order',
-    fnName: 'getOrders',
+    fnName: 'fetchOrders',
     description: '주문 목록',
     typeName: 'OrderPage',
     unwrapKey: 'data',
-    keyStyle: 'paramsObject',
+    keyStyle: 'factory',
     params: [
       emptyParam({ name: 'keyword', in: 'query', required: false, desc: '주문번호 · 주문자 검색어' }),
       emptyParam({ name: 'page', type: 'number', in: 'query', required: false, desc: '페이지 (1부터)' }),
@@ -71,16 +71,16 @@ const getOrders = withSchema(
   },
 );
 
-const getProducts = api({
+const fetchProducts = api({
   url: 'GET https://api.example.com/api/v1/products?categoryId={categoryId}&page=1&size=20',
   method: 'GET',
   purpose: 'query',
   domain: 'product',
-  fnName: 'getProducts',
+  fnName: 'fetchProducts',
   description: '카테고리별 상품 목록',
   typeName: 'ProductList',
   unwrapKey: 'data',
-  keyStyle: 'paramsObject',
+  keyStyle: 'factory',
   params: [
     emptyParam({ name: 'categoryId', type: 'number', in: 'query', desc: '카테고리 ID' }),
     emptyParam({ name: 'page', type: 'number', in: 'query', required: false, desc: '페이지 (1부터)' }),
@@ -99,12 +99,12 @@ const getProducts = api({
   }),
 });
 
-const getProduct = api({
+const fetchProduct = api({
   url: 'GET https://api.example.com/api/v1/products/{productId}',
   method: 'GET',
   purpose: 'query',
   domain: 'product',
-  fnName: 'getProduct',
+  fnName: 'fetchProduct',
   description: '상품 상세',
   typeName: 'ProductDetail',
   params: [emptyParam({ name: 'productId', type: 'number', in: 'path', desc: '상품 ID' })],
@@ -205,34 +205,34 @@ const updateOrdersStatus = api({
   responseExample: json({ updatedCount: 2 }),
 });
 
-const getOrdersByStatus = withSchema(
+const fetchOrdersByStatus = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/orders/by-status?status={status}&page={page}&size={size}',
     method: 'GET',
     purpose: 'query',
     domain: 'order',
-    fnName: 'getOrdersByStatus',
+    fnName: 'fetchOrdersByStatus',
     description: '상태별 주문 목록',
     typeName: 'OrderStatusPage',
     unwrapKey: 'data',
-    keyStyle: 'paramsObject',
+    keyStyle: 'factory',
     params: [statusParam, ...pageParams],
     responseExample: orderPage,
   }),
   orderSchema,
 );
 
-const getSortedProducts = withSchema(
+const fetchSortedProducts = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/products/sorted?sort={sort}&page={page}&size={size}',
     method: 'GET',
     purpose: 'query',
     domain: 'product',
-    fnName: 'getSortedProducts',
+    fnName: 'fetchSortedProducts',
     description: '정렬되는 상품 목록',
     typeName: 'SortedProductPage',
     unwrapKey: 'data',
-    keyStyle: 'paramsObject',
+    keyStyle: 'factory',
     params: [emptyParam({ name: 'sort', in: 'query', required: false, desc: '정렬', enum: Object.keys(SORT_LABEL) }), ...pageParams],
     responseExample: json({
       code: 200,
@@ -246,17 +246,17 @@ const getSortedProducts = withSchema(
   { 'data.items[].name': { desc: '상품명' }, 'data.items[].price': { desc: '가격' }, 'data.items[].soldOut': { desc: '품절' }, 'data.items[].createdAt': { format: 'date-time', desc: '등록일' } },
 );
 
-const getAdminOrders = withSchema(
+const fetchAdminOrders = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/admin/orders?status={status}&from={from}&to={to}&keyword={keyword}&sort={sort}&page={page}&size={size}',
     method: 'GET',
     purpose: 'query',
     domain: 'order',
-    fnName: 'getAdminOrders',
+    fnName: 'fetchAdminOrders',
     description: '관리자 주문 목록',
     typeName: 'AdminOrderPage',
     unwrapKey: 'data',
-    keyStyle: 'paramsObject',
+    keyStyle: 'factory',
     params: [
       statusParam,
       emptyParam({ name: 'from', in: 'query', required: false, desc: '시작일', rules: { format: 'date' } }),
@@ -270,13 +270,13 @@ const getAdminOrders = withSchema(
   orderSchema,
 );
 
-const getReviews = withSchema(
+const fetchReviews = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/products/{productId}/reviews?cursor={cursor}&size={size}',
     method: 'GET',
     purpose: 'query',
     domain: 'review',
-    fnName: 'getReviews',
+    fnName: 'fetchReviews',
     description: '상품 리뷰 목록',
     typeName: 'ReviewPage',
     params: [
@@ -300,13 +300,13 @@ const getReviews = withSchema(
 
 /* ───────── 상세 안의 목록 · 로그인 · 공지사항 ───────── */
 
-const getOrderDetail = withSchema(
+const fetchOrderDetail = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/orders/{orderId}/detail',
     method: 'GET',
     purpose: 'query',
     domain: 'order',
-    fnName: 'getOrderDetail',
+    fnName: 'fetchOrderDetail',
     description: '주문 상세',
     typeName: 'OrderDetailResult',
     unwrapKey: 'data',
@@ -392,28 +392,28 @@ const createReview = api({
   responseExample: json({ reviewId: 4 }),
 });
 
-const getNotice = api({
+const fetchNotice = api({
   url: 'GET https://api.example.com/api/v1/notices/{noticeId}',
   method: 'GET',
   purpose: 'query',
   domain: 'notice',
-  fnName: 'getNotice',
+  fnName: 'fetchNotice',
   description: '공지사항 상세',
   typeName: 'NoticeDetail',
   params: [emptyParam({ name: 'noticeId', type: 'number', in: 'path', desc: '공지 ID' })],
   responseExample: json({ noticeId: 12, title: '연말 배송 안내', content: '12월 31일 주문은 1월 2일에 발송합니다.', pinned: true, viewCount: 1280, createdAt: '2026-12-20T09:00:00' }),
 });
 
-const getNotices = withSchema(
+const fetchNotices = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/notices?keyword={keyword}&page={page}&size={size}',
     method: 'GET',
     purpose: 'query',
     domain: 'notice',
-    fnName: 'getNotices',
+    fnName: 'fetchNotices',
     description: '공지사항 목록',
     typeName: 'NoticePage',
-    keyStyle: 'paramsObject',
+    keyStyle: 'factory',
     params: [emptyParam({ name: 'keyword', in: 'query', required: false, desc: '검색어 (제목)' }), ...pageParams],
     responseExample: json({
       totalCount: 7,
@@ -423,13 +423,13 @@ const getNotices = withSchema(
   { 'items[].pinned': { desc: '고정' }, 'items[].title': { desc: '제목' }, 'items[].viewCount': { desc: '조회수' }, 'items[].createdAt': { format: 'date-time', desc: '등록일' } },
 );
 
-const getDashboardSummary = withSchema(
+const fetchDashboardSummary = withSchema(
   api({
     url: 'GET https://api.example.com/api/v1/dashboard/summary',
     method: 'GET',
     purpose: 'query',
     domain: 'dashboard',
-    fnName: 'getDashboardSummary',
+    fnName: 'fetchDashboardSummary',
     description: '오늘의 판매 현황',
     typeName: 'DashboardSummary',
     responseExample: json({ orderCount: 128, salesAmount: 4520000, cancelCount: 3, newMemberCount: 37, waitingShipment: 12, soldOutCount: 0, bestProduct: '무선 키보드', updatedAt: '2026-12-27T09:30:00' }),
@@ -492,4 +492,4 @@ const orderConditions: Pick<ComponentInput, 'rules' | 'notice' | 'errors'> = {
     { status: 422, text: '지금은 주문을 볼 수 없습니다.', server: true, act: 'none' },
   ],
 };
-export const SCREEN_SAMPLES = { orderConditions, api, json, getOrders, getProducts, getProduct, createProduct, updateProduct, deleteProduct, tuned, from, STATUS_LABEL, STATUSES, SORT_LABEL, pageParams, statusParam, orderRows, orderSchema, orderPage, updateOrdersStatus, getOrdersByStatus, getSortedProducts, getAdminOrders, getReviews, getOrderDetail, login, uploadProductImages, createReview, getNotice, getNotices, getDashboardSummary, withStatusLabels, statusTabs, withSchema, productForm, productEditForm };
+export const SCREEN_SAMPLES = { orderConditions, api, json, fetchOrders, fetchProducts, fetchProduct, createProduct, updateProduct, deleteProduct, tuned, from, STATUS_LABEL, STATUSES, SORT_LABEL, pageParams, statusParam, orderRows, orderSchema, orderPage, updateOrdersStatus, fetchOrdersByStatus, fetchSortedProducts, fetchAdminOrders, fetchReviews, fetchOrderDetail, login, uploadProductImages, createReview, fetchNotice, fetchNotices, fetchDashboardSummary, withStatusLabels, statusTabs, withSchema, productForm, productEditForm };

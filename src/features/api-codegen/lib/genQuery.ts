@@ -1,4 +1,4 @@
-import type { Spec } from '@/entities/api';
+import { KEY_FACTORY_PACKAGE, type Spec } from '@/entities/api';
 import { importLine, joinBlocks } from './codeUtil';
 import { query1, query2, query3, query4, query5 } from './query/queries';
 import { generateMutations } from './query/mutations';
@@ -43,6 +43,7 @@ export function assembleQuery(specs: Spec[], typeNames: string[], allQueries: Sp
     if (body.includes('keepPreviousData')) rq.add('keepPreviousData');
     if (body.includes('useInfiniteQuery(')) rq.add('useInfiniteQuery');
     if (body.includes('infiniteQueryOptions(')) rq.add('infiniteQueryOptions');
+    if (body.includes('= createQueryKeys(')) extraImports.push(`import { createQueryKeys } from '${KEY_FACTORY_PACKAGE}';`);
   } else {
     const m = generateMutations(specs, L, allQueries);
     body = m.code;

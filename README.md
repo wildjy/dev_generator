@@ -44,7 +44,7 @@
 - 같은 도메인의 API 는 한 파일로 합쳐집니다.
   - types: 도메인별 한 파일에 타입이 차례로 쌓입니다. 똑같은 선언은 한 번만 남고, 이름이 같은데 모양이 다르면 나중 API 의 타입을 다른 이름(예: `ProductDetail2`)으로 만들고 경고를 띄웁니다.
   - api: `xxxApi` 객체(L5 는 엔드포인트 상수도)에 함수가 추가됩니다.
-  - queries: `queryKeys` · `queryOptions`(L4+ 는 Key Factory · `xxxQueries`) 객체에 항목이 추가되고 훅이 늘어납니다.
+  - queries: `xxxQueries`(`createQueryKeys` 키) · `queryOptions`(L4+ 는 `xxxOptions`) 객체에 항목이 추가되고 훅이 늘어납니다.
   - mutations: 훅이 추가되고, 무효화 키는 **함께 쌓인 조회 API 의 queryKey 방식(도메인 prefix 등)** 을 따라 자동으로 맞춰집니다.
 - 도메인과 함수명이 같은 입력을 다시 출력하면 새로 쌓지 않고 그 항목을 갱신합니다.
 - 목록의 항목을 누르면 입력창에 불러오고, ✕ 로 뺄 수 있습니다. 목록은 브라우저에 저장됩니다.
@@ -140,7 +140,7 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
    - 같은 쿼리 키가 여러 번 나오면(`years=2026&years=2025`, `ids[]=1`) `number[]` / `string[]` 배열 파라미터로 잡고, 생성 코드는 값마다 `append` 해서 같은 형태로 보냅니다.
 2. 메서드와 용도를 고릅니다. GET 은 조회용(useQuery)만, PUT · PATCH · DELETE 는 변경용(useMutation)만 되고, POST 는 **조회용** 과 **변경용** 중에서 고릅니다 (처음에는 변경용, 검색 · 조회 API 로 보이면 조회용). 고른 메서드 · 용도에 맞춰 입력칸의 예시(placeholder)가 바뀝니다.
 3. 파라미터를 추가하거나 수정합니다. 각 행에 이름, 타입, 위치(path/query/body), 필수 여부, 설명을 입력합니다.
-4. queryKey 방식을 고릅니다: 함수명 기반 / 도메인 prefix / 파라미터 객체 / 고정 키. 선택지마다 미리보기가 표시됩니다.
+4. queryKey 방식을 고릅니다: createQueryKeys(기본 — 프로젝트에 `@lukemorales/query-key-factory` 필요) / 함수명 기반 / 도메인 prefix / 파라미터 객체 / 고정 키 / 계층형. 선택지마다 미리보기가 표시됩니다.
 5. 응답 Example Value 를 붙여넣고 타입 이름을 정합니다. 공통 래퍼가 있으면 래퍼 해제 키(예: `data`)를 입력합니다.
 6. **출력**을 누른 뒤 L1~L5 를 바꿔 보며 필요한 탭(types / api / queries)을 복사하거나 저장합니다.
 
@@ -185,7 +185,7 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 |---|---|---|---|
 | 1 기본 | 인라인 `type` 하나 | `fetch` 직접 호출 | 컴포넌트 안에서 바로 사용하는 예시 |
 | 2 분리 | 중첩 객체를 `interface` 로 분리 | 공통 `apiClient()`(ky) | 커스텀 훅 + `enabled` |
-| 3 팀 표준 | 예시값 JSDoc, 같은 구조 중복 제거 | 도메인 객체 `xxxApi` | `queryKeys` + `queryOptions` 객체 + 훅, mutation options |
+| 3 팀 표준 | 예시값 JSDoc, 같은 구조 중복 제거 | 도메인 객체 `xxxApi` | `createQueryKeys` 키 + `queryOptions` 객체 + 훅, mutation options |
 | 4 타입 안전 | `Params` 단일 객체, `ApiResponse<T>` | `searchParams`, `AbortSignal` | Key Factory + v5 `queryOptions()`, `select` 제네릭, `UseMutationOptions` + invalidate |
 | 5 고급 | 런타임 타입 가드 `isXxx()` | 엔드포인트 상수, 응답 구조 경고 | Suspense / prefetch / invalidate 헬퍼, `keepPreviousData`, `mutationKey` + `onSettled` |
 

@@ -110,7 +110,7 @@ for (const s of FORM_SAMPLES.filter((x) => x.input().kind === 'search' && x.inpu
       ['이름에 밑줄', [day('start_date'), day('end_date')], [['start_date', 'end_date']]],
       ['서로 다른 날짜', [day('createdFrom'), day('paidTo')], []],
       ['글자 칸', [day('startYmd', { rules: undefined }), day('endYmd', { rules: undefined })], []],
-    ].map(([n, params, periods]) => ({ name: `기간 │ ${n}`, periods, input: form({ ...mk('getOrders', 'GET', '/api/v1/orders', params), purpose: 'query' }) })),
+    ].map(([n, params, periods]) => ({ name: `기간 │ ${n}`, periods, input: form({ ...mk('fetchOrders', 'GET', '/api/v1/orders', params), purpose: 'query' }) })),
     { name: '기간 │ 본문 안쪽', periods: [['period.from', 'period.to']], input: nested(form({ ...mk('searchOrders', 'POST', '/api/v1/orders/search', [], '{"period":{"from":"2026-12-01","to":"2026-12-31"}}'), purpose: 'query' })) },
     { name: '경로 값 │ 선택지', input: form(mk('updateSetting', 'PUT', '/api/v1/settings/{kind}', [path('kind', 'string', { enum: ['MAIL', 'SMS'] })], '{"enabled":true,"memo":"a"}')) },
   );

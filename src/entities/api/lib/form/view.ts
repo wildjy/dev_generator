@@ -5,6 +5,7 @@
 import type { FormInput } from '../../model/form.types';
 import { at, fieldInfos, type FieldInfo, isIdent } from './fields';
 import { acceptTokens } from '../params';
+import { screenKey } from '../queryKey';
 import { inlineQueryOptions } from '../queryOptions';
 import { ind, jsxText, responseView } from '../respView';
 import { FILE_VIEW, fileViewDecl, type UsageFlavor } from '../viewKit';
@@ -275,8 +276,8 @@ function resultLines(c: Ctx): string[] {
       ? [
           `  const args = ${n.toArgs}(data);`,
           g
-            ? `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args), enabled: !!${g}${inlineQueryOptions(c.spec)} });`
-            : `  const query = useQuery({ queryKey: [${q(c.spec.fnName)}, ...args], queryFn: () => ${c.spec.fnName}(...args)${inlineQueryOptions(c.spec)} });`,
+            ? `  const query = useQuery({ queryKey: ${screenKey(c.spec, ['...args'])}, queryFn: () => ${c.spec.fnName}(...args), enabled: !!${g}${inlineQueryOptions(c.spec)} });`
+            : `  const query = useQuery({ queryKey: ${screenKey(c.spec, ['...args'])}, queryFn: () => ${c.spec.fnName}(...args)${inlineQueryOptions(c.spec)} });`,
         ]
       : c.level >= 4
         ? [`  const query = ${c.spec.hookName}(${n.toArgs}(data)${g ? `, ${g}` : ''});`]

@@ -5,16 +5,16 @@ import { pageFromMain } from './defaults';
 import type { PageBlock, PageInput } from './types';
 
 /** 등록한 뒤 목록을 다시 불러오게 (1단계 무효화) */
-const createProduct: ApiInput = { ...S.createProduct, invalidateKeys: 'getProducts' };
+const createProduct: ApiInput = { ...S.createProduct, invalidateKeys: 'fetchProducts' };
 /** 수정하면 목록 · 상세를, 삭제하면 목록만 다시 불러오게 (지운 상세를 다시 부르면 404) */
-const updateProduct: ApiInput = { ...S.updateProduct, invalidateKeys: 'getProducts, getProduct' };
-const deleteProduct: ApiInput = { ...S.deleteProduct, invalidateKeys: 'getProducts' };
+const updateProduct: ApiInput = { ...S.updateProduct, invalidateKeys: 'fetchProducts, fetchProduct' };
+const deleteProduct: ApiInput = { ...S.deleteProduct, invalidateKeys: 'fetchProducts' };
 /** 카테고리를 고르지 않아도 처음부터 보이는 상품 목록 */
-const getProducts: ApiInput = { ...S.getProducts, params: S.getProducts.params.map((p) => (p.name === 'categoryId' ? { ...p, required: false } : p)) };
+const fetchProducts: ApiInput = { ...S.fetchProducts, params: S.fetchProducts.params.map((p) => (p.name === 'categoryId' ? { ...p, required: false } : p)) };
 
 /** 탭(카테고리)과 검색어를 함께 받는 상품 목록 */
 const boardProducts: ApiInput = {
-  ...getProducts,
+  ...fetchProducts,
   url: 'GET https://api.example.com/api/v1/products?categoryId={categoryId}&keyword={keyword}&page=1&size=20',
   responseExample: S.json({
     code: 200,
@@ -29,7 +29,7 @@ const boardProducts: ApiInput = {
       ],
     },
   }),
-  params: [...getProducts.params, { ...getProducts.params[0], id: 'p-keyword', name: 'keyword', type: 'string', desc: '상품명', required: false }],
+  params: [...fetchProducts.params, { ...fetchProducts.params[0], id: 'p-keyword', name: 'keyword', type: 'string', desc: '상품명', required: false }],
 };
 
 /** 저장된 3단계 입력을 읽지 않고 예시 API 로만 만든다. 검색 조건은 주소(URL)에 — 상세에서 뒤로 와도 조건이 남는다 */
@@ -43,7 +43,7 @@ const page = (stack: ApiInput[]) => (): PageInput => {
 
 /** 블록 조립 — 슬라이더 + 탭 · 검색 목록 + 팝업 상세 + 자주 묻는 질문 */
 const board = (): PageInput => {
-  const v = page([boardProducts, S.getProduct])();
+  const v = page([boardProducts, S.fetchProduct])();
   const slider: PageBlock = { ...newBlock('slider', 'top'), on: true };
   return {
     ...v,
@@ -64,19 +64,19 @@ const board = (): PageInput => {
 };
 
 /** 주문 관리 — 상태에 따라 수정 · 삭제 버튼을 막고, 상태 · 오류마다 다른 안내 */
-const updateOrder: ApiInput = { ...S.updateProduct, url: 'PUT https://api.example.com/api/v1/orders/{orderId}', domain: 'order', fnName: 'updateOrder', description: '주문 수정', typeName: 'OrderUpdated', params: [{ ...S.updateProduct.params[0], id: 'p-order', name: 'orderId', type: 'string', desc: '주문번호' }], bodyExample: S.json({ ordererName: '홍길동', ordererPhone: '010-0000-0000' }), responseExample: S.json({ orderId: 'O-20261220-0001' }), invalidateKeys: 'getOrders, getOrderDetail' };
-const deleteOrder: ApiInput = { ...updateOrder, url: 'DELETE https://api.example.com/api/v1/orders/{orderId}', method: 'DELETE', fnName: 'deleteOrder', description: '주문 삭제', typeName: 'OrderDeleted', bodyExample: '', invalidateKeys: 'getOrders' };
+const updateOrder: ApiInput = { ...S.updateProduct, url: 'PUT https://api.example.com/api/v1/orders/{orderId}', domain: 'order', fnName: 'updateOrder', description: '주문 수정', typeName: 'OrderUpdated', params: [{ ...S.updateProduct.params[0], id: 'p-order', name: 'orderId', type: 'string', desc: '주문번호' }], bodyExample: S.json({ ordererName: '홍길동', ordererPhone: '010-0000-0000' }), responseExample: S.json({ orderId: 'O-20261220-0001' }), invalidateKeys: 'fetchOrders, fetchOrderDetail' };
+const deleteOrder: ApiInput = { ...updateOrder, url: 'DELETE https://api.example.com/api/v1/orders/{orderId}', method: 'DELETE', fnName: 'deleteOrder', description: '주문 삭제', typeName: 'OrderDeleted', bodyExample: '', invalidateKeys: 'fetchOrders' };
 const guarded = (): PageInput => {
-  const v = page([S.getOrders, S.getOrderDetail, updateOrder, deleteOrder])();
+  const v = page([S.fetchOrders, S.fetchOrderDetail, updateOrder, deleteOrder])();
   return { ...v, detail: { ...S.withStatusLabels(v.detail!), ...S.orderConditions } };
 };
 
 export const PAGE_SAMPLES: { name: string; input: () => PageInput }[] = [
-  { name: '묶음 │ 상품 목록 + 상세 + 등록 (행 → 상세, 등록한 뒤 목록으로)', input: page([getProducts, S.getProduct, createProduct]) },
-  { name: '묶음 │ 상품 관리 (목록 · 상세 · 등록 · 수정 · 삭제)', input: page([getProducts, S.getProduct, createProduct, updateProduct, deleteProduct]) },
+  { name: '묶음 │ 상품 목록 + 상세 + 등록 (행 → 상세, 등록한 뒤 목록으로)', input: page([fetchProducts, S.fetchProduct, createProduct]) },
+  { name: '묶음 │ 상품 관리 (목록 · 상세 · 등록 · 수정 · 삭제)', input: page([fetchProducts, S.fetchProduct, createProduct, updateProduct, deleteProduct]) },
   { name: '블록 │ 상품 목록 조립 (슬라이더 · 탭 · 검색 · 팝업 상세 · 자주 묻는 질문)', input: board },
-  { name: '묶음 │ 주문 목록 + 상세 (주문번호가 글자인 주소)', input: page([S.getOrders, S.getOrderDetail]) },
+  { name: '묶음 │ 주문 목록 + 상세 (주문번호가 글자인 주소)', input: page([S.fetchOrders, S.fetchOrderDetail]) },
   { name: '묶음 │ 주문 관리 + 조건 (배송이 시작되면 수정 · 삭제 막기 · 오류 번호별 안내)', input: guarded },
-  { name: '묶음 │ 공지사항 목록 + 상세 (제목 검색)', input: page([S.getNotices, S.getNotice]) },
-  { name: '한 장 │ 대시보드 요약 (숫자 카드)', input: page([S.getDashboardSummary]) },
+  { name: '묶음 │ 공지사항 목록 + 상세 (제목 검색)', input: page([S.fetchNotices, S.fetchNotice]) },
+  { name: '한 장 │ 대시보드 요약 (숫자 카드)', input: page([S.fetchDashboardSummary]) },
 ];

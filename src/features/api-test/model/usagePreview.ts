@@ -6,6 +6,7 @@
  */
 import * as ReactQuery from '@tanstack/react-query';
 import { QueryClient } from '@tanstack/react-query';
+import * as keyFactory from '@lukemorales/query-key-factory';
 import ky from 'ky';
 import * as React from 'react';
 import type { ComponentType } from 'react';
@@ -145,6 +146,7 @@ export function buildPreview(o: PreviewOptions): Preview {
     o.settings,
     {
       ky: { __esModule: true, default: ky, ...ky },
+      '@lukemorales/query-key-factory': keyFactory,
       '@tanstack/react-query': { __esModule: true, ...ReactQuery },
       react: { __esModule: true, default: React, ...React },
       'react/jsx-runtime': jsxRuntime,

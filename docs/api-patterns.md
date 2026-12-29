@@ -8,7 +8,7 @@
 1. [한눈에 보기](#1-한눈에-보기) — 생성 코드의 4개 층과 이 가이드를 읽는 순서
 2. [레벨 고르기 (L1~L5)](#2-레벨-고르기-l1l5) — 같은 API 를 레벨마다 어떻게 만드는지, 팀은 무엇을 쓰면 되는지
 3. [파일 구조와 쌓기](#3-파일-구조와-쌓기) — 생성 파일을 프로젝트 어디에 두고, 여러 API 를 어떻게 한 파일로 모으는지
-4. [queryKey 설계](#4-querykey-설계) — 키 방식 5가지, 계층형 키로 범위별 무효화
+4. [queryKey 설계](#4-querykey-설계) — 키 방식 6가지, 계층형 키로 범위별 무효화
 5. [조회 훅 쓰기](#5-조회-훅-쓰기) — enabled · select · staleTime · 이전 데이터 유지 · Suspense · prefetch
 6. [무한 스크롤 · 더보기](#6-무한-스크롤-더보기) — useInfiniteQuery — 페이지 번호 / 커서 방식, 다음 페이지 판단식
 7. [변경 훅과 캐시 갱신](#7-변경-훅과-캐시-갱신) — mutationOptions · 무효화 / 응답으로 덮어쓰기 / 낙관적 업데이트 고르기
@@ -27,7 +27,7 @@ _생성 코드의 4개 층과 이 가이드를 읽는 순서_
 | --- | --- | --- | --- |
 | 타입 | `model/product.types.ts` | 요청 파라미터(`GetProductsParams`) · 응답(`ProductList`) 타입 | 전부 |
 | API 함수 | `api/index.ts` → `productApi` | ky 로 요청 · 공통 래퍼(`data`) 벗기기 · 취소 시그널 | 훅 · 테스트 · 서버 컴포넌트 |
-| queryKey · queryOptions | `queries/product.queries.ts` → `productKeys` · `productQueries` | 캐시 주소(키)와 조회 방법을 **한곳에서** 정의 | 훅 · 무효화 · prefetch · getQueryData |
+| queryKey · queryOptions | `queries/product.queries.ts` → `productQueries`(키) · `productOptions` | 캐시 주소(키)와 조회 방법을 **한곳에서** 정의 | 훅 · 무효화 · prefetch · getQueryData |
 | 훅 | `useProducts` · `useProductsInfinite` · `useUpdateProductStockMutation` | 컴포넌트가 부르는 입구 (enabled · select · 캐시 갱신 포함) | 화면 |
 
 - 처음이라면 **2장(레벨 고르기)** 에서 팀 레벨을 정하고, **4장(queryKey 설계)** 까지 읽으면 생성 코드를 그대로 붙여 쓸 수 있습니다.
@@ -44,7 +44,7 @@ _같은 API 를 레벨마다 어떻게 만드는지, 팀은 무엇을 쓰면 되
 | --- | --- | --- | --- |
 | L1 기본 | `fetch` 직접 호출 + 예시 컴포넌트 안의 `useQuery` | 처음 배울 때 · 프로토타입 | 실무에서 그대로 쓰지 않음 |
 | L2 분리 | 공통 `apiClient`(ky) + 함수 + 커스텀 훅 | 작은 화면 · 혼자 쓰는 코드 | 작은 프로젝트에서 흔함 |
-| L3 팀 표준 | 도메인 객체 `productApi` + `queryKeys` · `queryOptions` 객체 + 훅 | 팀 표준을 그대로 따를 때 | 국내 팀에서 가장 흔한 모양 |
+| L3 팀 표준 | 도메인 객체 `productApi` + `createQueryKeys` 키 · `queryOptions` 객체 + 훅 | 팀 표준을 그대로 따를 때 | 국내 팀에서 가장 흔한 모양 |
 | L4 타입 안전 | `Params` 객체 하나 · v5 `queryOptions()` · key factory · `select` 제네릭 · `mutationOptions()` | **새 프로젝트 기본값으로 권장** | TanStack 공식 문서 · 커뮤니티 권장 모양 |
 | L5 고급 | L4 + 런타임 응답 검사 · Suspense 훅 · prefetch · invalidate 헬퍼 · `keepPreviousData` | 응답 구조가 자주 바뀌는 API · SSR · 큰 팀 | 프로젝트마다 쓰임이 갈림 |
 
@@ -58,27 +58,28 @@ L2 는 인자를 하나씩 받고, L3 는 키 · 옵션을 객체로 모으고, 
 /** 카테고리별 상품 목록 조회 */
 export const useProducts = (categoryId: number, page?: number, size?: number, sort?: string) => {
   return useQuery({
-    queryKey: ['getProducts', { categoryId, page, size, sort }],
-    queryFn: () => getProducts(categoryId, page, size, sort),
+    queryKey: ['product', 'products', categoryId, page, size, sort],
+    queryFn: () => fetchProducts(categoryId, page, size, sort),
     enabled: categoryId != null, // 필수 값이 있을 때만 요청
     staleTime: 1000 * 60, // 1분 동안 fresh
   });
 };
 ```
 
-**L3 — queryKeys · queryOptions 객체 + 훅 (팀 표준)**
+**L3 — createQueryKeys · queryOptions 객체 + 훅 (팀 표준)**
 
 ```tsx
-// ※ 기존 파일에 추가할 때는 queryKeys / queryOptions 객체에 항목만 추가하세요.
+// ※ 기존 파일에 추가할 때는 productQueries / queryOptions 객체에 항목만 추가하세요.
 
-const queryKeys = {
-  getProducts: (categoryId: number, page?: number, size?: number, sort?: string) => ['getProducts', { categoryId, page, size, sort }] as const,
-};
+/** queryKey 모음 — 키는 여기서만 만든다. 도메인 전체 무효화: productQueries._def (패키지: @lukemorales/query-key-factory) */
+export const productQueries = createQueryKeys('product', {
+  products: (categoryId: number, page?: number, size?: number, sort?: string) => [categoryId, page, size, sort],
+});
 
 const queryOptions = {
-  getProducts: (categoryId: number, page?: number, size?: number, sort?: string) => ({
-    queryKey: queryKeys.getProducts(categoryId, page, size, sort),
-    queryFn: () => productApi.getProducts(categoryId, page, size, sort),
+  fetchProducts: (categoryId: number, page?: number, size?: number, sort?: string) => ({
+    queryKey: productQueries.products(categoryId, page, size, sort).queryKey,
+    queryFn: () => productApi.fetchProducts(categoryId, page, size, sort),
     enabled: categoryId != null, // 필수 값이 있을 때만 실행
     staleTime: 1000 * 60, // 1분 동안 fresh
   }),
@@ -87,27 +88,27 @@ const queryOptions = {
 // 카테고리별 상품 목록 조회
 export const useProducts = (categoryId: number, page?: number, size?: number, sort?: string) => {
   return useQuery({
-    ...queryOptions.getProducts(categoryId, page, size, sort),
+    ...queryOptions.fetchProducts(categoryId, page, size, sort),
   });
 };
 
 export default queryOptions;
 ```
 
-**L4 — key factory + v5 queryOptions() + select 제네릭**
+**L4 — createQueryKeys + v5 queryOptions() + select 제네릭**
 
 ```tsx
-/** queryKey 팩토리 — 키는 반드시 여기서만 만든다 (무효화/프리페치 시 재사용) */
-export const productKeys = {
-  getProducts: (params: GetProductsParams) => ['getProducts', params] as const,
-};
+/** queryKey 모음 — 키는 여기서만 만든다. 도메인 전체 무효화: productQueries._def (패키지: @lukemorales/query-key-factory) */
+export const productQueries = createQueryKeys('product', {
+  products: (params: FetchProductsParams) => [params],
+});
 
 /** queryOptions 모음 — useQuery / useSuspenseQuery / prefetchQuery / getQueryData 에서 공통 사용 */
-export const productQueries = {
-  getProducts: (params: GetProductsParams) =>
+export const productOptions = {
+  fetchProducts: (params: FetchProductsParams) =>
     queryOptions({
-      queryKey: productKeys.getProducts(params),
-      queryFn: ({ signal }) => productApi.getProducts(params, signal),
+      queryKey: productQueries.products(params).queryKey,
+      queryFn: ({ signal }) => productApi.fetchProducts(params, signal),
       staleTime: 1000 * 60, // 1분 동안 fresh
     }),
 };
@@ -117,11 +118,11 @@ export const productQueries = {
  * select 로 필요한 형태만 골라 쓸 수 있다: useX(params, { select: (d) => d.length })
  */
 export const useProducts = <TData = ProductList>(
-  params: GetProductsParams,
-  options?: Omit<UseQueryOptions<ProductList, Error, TData, ReturnType<typeof productKeys.getProducts>>, 'queryKey' | 'queryFn'>,
+  params: FetchProductsParams,
+  options?: Omit<UseQueryOptions<ProductList, Error, TData, ReturnType<typeof productQueries.products>['queryKey']>, 'queryKey' | 'queryFn'>,
 ) =>
   useQuery({
-    ...productQueries.getProducts(params),
+    ...productOptions.fetchProducts(params),
     ...options,
     select: options?.select, // select 제네릭(TData) 을 살리기 위해 명시
     enabled: params.categoryId != null && (options?.enabled ?? true),
@@ -140,7 +141,7 @@ export const useProducts = <TData = ProductList>(
 
 _생성 파일을 프로젝트 어디에 두고, 여러 API 를 어떻게 한 파일로 모으는지_
 
-생성 결과는 도메인마다 파일 하나씩 나옵니다. API 를 여러 개 **쌓으면**(출력할 때마다 목록에 추가) 같은 도메인의 API 는 같은 파일의 객체(`productApi` · `productKeys` · `productQueries`)에 항목으로 들어갑니다.
+생성 결과는 도메인마다 파일 하나씩 나옵니다. API 를 여러 개 **쌓으면**(출력할 때마다 목록에 추가) 같은 도메인의 API 는 같은 파일의 객체(`productApi` · `productQueries` · `productOptions`)에 항목으로 들어갑니다.
 
 **FSD 프로젝트에 붙일 때 (예: entities/product)**
 
@@ -148,12 +149,12 @@ _생성 파일을 프로젝트 어디에 두고, 여러 API 를 어떻게 한 �
 src/entities/product/
 ├─ model/product.types.ts        ← 타입 (생성)
 ├─ api/index.ts                  ← productApi (생성)
-├─ queries/product.queries.ts    ← productKeys · productQueries · 조회 훅 (생성)
+├─ queries/product.queries.ts    ← productQueries(키) · productOptions · 조회 훅 (생성)
 ├─ queries/product.mutations.ts  ← productMutations · 변경 훅 (생성)
 └─ index.ts                      ← 밖에 보여 줄 것만 export
 
 // index.ts
-export { useProducts, useProductsInfinite, useProduct, productKeys, productQueries } from './queries/product.queries';
+export { useProducts, useProductsInfinite, useProduct, productQueries, productOptions } from './queries/product.queries';
 export { useUpdateProductStockMutation } from './queries/product.mutations';
 export type { ProductList, ProductDetail } from './model/product.types';
 ```
@@ -165,17 +166,18 @@ export type { ProductList, ProductDetail } from './model/product.types';
 
 ## 4. queryKey 설계
 
-_키 방식 5가지, 계층형 키로 범위별 무효화_
+_키 방식 6가지, 계층형 키로 범위별 무효화_
 
-queryKey 는 **캐시의 주소**입니다. 규칙은 두 가지뿐입니다. ① 요청에 영향을 주는 값(파라미터)은 **전부** 키에 들어가야 하고, ② 키는 **손으로 만들지 않고** key factory(`productKeys`)로만 만듭니다. 그래야 무효화 · prefetch · 캐시 갱신이 훅과 같은 키를 가리킵니다.
+queryKey 는 **캐시의 주소**입니다. 규칙은 두 가지뿐입니다. ① 요청에 영향을 주는 값(파라미터)은 **전부** 키에 들어가야 하고, ② 키는 **손으로 만들지 않고** 키 모음(`productQueries` — `createQueryKeys`)으로만 만듭니다. 그래야 무효화 · prefetch · 캐시 갱신이 훅과 같은 키를 가리킵니다.
 
 | 방식 (⑤ queryKey) | 키 모양 | 장점 | 쓰는 때 |
 | --- | --- | --- | --- |
-| 함수명 기반 (기본) | `['getProducts', categoryId, page]` | 단순하다 | 도메인 묶음 무효화가 필요 없을 때 |
-| 도메인 prefix | `['product', 'getProducts', …]` | `['product']` 로 도메인 전체 무효화 | 저장 후 도메인 전체를 새로 불러올 때 |
-| 파라미터 객체 | `['getProducts', { categoryId, page }]` | 인자 순서와 무관 · 선택 파라미터에 강함 | 검색 조건이 많은 목록 |
-| 고정 키 | `['getProducts']` | — | **파라미터가 없는 API 만** (있으면 경고) |
-| **계층형 (권장)** | `['product', 'list', 'getProducts', params]` | 도메인 › 목록/상세 › 함수 단위로 **범위를 골라** 무효화 | 목록 · 상세가 함께 있는 도메인 |
+| createQueryKeys (기본) | `['product', 'products', categoryId, page]` | 도메인 · 항목 단위로 무효화 (`productQueries._def` · `productQueries.products._def`) | 대부분. `@lukemorales/query-key-factory` 설치 필요 (L3 이상) |
+| 함수명 기반 | `['fetchProducts', categoryId, page]` | 단순하다 | 도메인 묶음 무효화가 필요 없을 때 |
+| 도메인 prefix | `['product', 'fetchProducts', …]` | `['product']` 로 도메인 전체 무효화 | 저장 후 도메인 전체를 새로 불러올 때 |
+| 파라미터 객체 | `['fetchProducts', { categoryId, page }]` | 인자 순서와 무관 · 선택 파라미터에 강함 | 검색 조건이 많은 목록 |
+| 고정 키 | `['fetchProducts']` | — | **파라미터가 없는 API 만** (있으면 경고) |
+| **계층형 (권장)** | `['product', 'list', 'fetchProducts', params]` | 도메인 › 목록/상세 › 함수 단위로 **범위를 골라** 무효화 | 목록 · 상세가 함께 있는 도메인 |
 
 ### 계층형 키
 
@@ -191,10 +193,10 @@ export const productKeys = {
   all: productKeysRoot,
   details: () => [...productKeysRoot, 'detail'] as const, // 상세 조회 전체
   lists: () => [...productKeysRoot, 'list'] as const, // 목록 조회 전체
-  getProducts: (params: GetProductsParams) => [...productKeysRoot, 'list', 'getProducts', params] as const,
-  getProduct: (params: GetProductParams) => [...productKeysRoot, 'detail', 'getProduct', params] as const,
-  getProductReviews: (params: GetProductReviewsParams) => [...productKeysRoot, 'list', 'getProductReviews', params] as const,
-  getProductReviewsInfinite: (params: Omit<GetProductReviewsParams, 'cursor'>) => [...productKeysRoot, 'list', 'getProductReviews', 'infinite', params] as const,
+  fetchProducts: (params: FetchProductsParams) => [...productKeysRoot, 'list', 'fetchProducts', params] as const,
+  fetchProduct: (params: FetchProductParams) => [...productKeysRoot, 'detail', 'fetchProduct', params] as const,
+  fetchProductReviews: (params: FetchProductReviewsParams) => [...productKeysRoot, 'list', 'fetchProductReviews', params] as const,
+  fetchProductReviewsInfinite: (params: Omit<FetchProductReviewsParams, 'cursor'>) => [...productKeysRoot, 'list', 'fetchProductReviews', 'infinite', params] as const,
 };
 ```
 
@@ -209,12 +211,12 @@ const queryClient = useQueryClient();
 queryClient.invalidateQueries({ queryKey: productKeys.all });       // 상품 도메인 전부
 queryClient.invalidateQueries({ queryKey: productKeys.lists() });   // 목록 전부 (검색 조건 · 페이지 · 무한 스크롤 모두)
 queryClient.invalidateQueries({ queryKey: productKeys.details() }); // 상세 전부
-queryClient.invalidateQueries({ queryKey: productKeys.getProduct({ productId: 101 }) }); // 상세 하나
+queryClient.invalidateQueries({ queryKey: productKeys.fetchProduct({ productId: 101 }) }); // 상세 하나
 
-// 접두 키로 지운다: ['product', 'list'] 는 ['product', 'list', 'getProducts', { … }] 를 모두 포함
+// 접두 키로 지운다: ['product', 'list'] 는 ['product', 'list', 'fetchProducts', { … }] 를 모두 포함
 ```
 
-> ⚠️ 무한 스크롤 키는 일반 키 뒤에 `'infinite'` 가 붙습니다(`[…, 'getProducts', 'infinite', params]`). 같은 API 의 일반 · 무한 스크롤 캐시는 서로 다른 데이터 모양이라 키가 달라야 하고, 접두 키 무효화에는 둘 다 걸립니다.
+> ⚠️ 무한 스크롤 키는 일반 키 뒤에 `'infinite'` 가 붙습니다(`[…, 'fetchProducts', 'infinite', params]`). 같은 API 의 일반 · 무한 스크롤 캐시는 서로 다른 데이터 모양이라 키가 달라야 하고, 접두 키 무효화에는 둘 다 걸립니다.
 >
 > ⚠️ 한 도메인 안에서는 **키 방식을 하나로** 통일하세요. 섞어도 동작하지만 무효화 범위를 헷갈리기 쉽습니다.
 
@@ -230,11 +232,11 @@ _enabled · select · staleTime · 이전 데이터 유지 · Suspense · prefet
  * select 로 필요한 형태만 골라 쓸 수 있다: useX(params, { select: (d) => d.length })
  */
 export const useProduct = <TData = ProductDetail>(
-  params: GetProductParams,
-  options?: Omit<UseQueryOptions<ProductDetail, Error, TData, ReturnType<typeof productKeys.getProduct>>, 'queryKey' | 'queryFn'>,
+  params: FetchProductParams,
+  options?: Omit<UseQueryOptions<ProductDetail, Error, TData, ReturnType<typeof productQueries.product>['queryKey']>, 'queryKey' | 'queryFn'>,
 ) =>
   useQuery({
-    ...productQueries.getProduct(params),
+    ...productOptions.fetchProduct(params),
     ...options,
     select: options?.select, // select 제네릭(TData) 을 살리기 위해 명시
     enabled: params.productId != null && (options?.enabled ?? true),
@@ -281,16 +283,16 @@ const { data: names } = useProducts(
 
 ```tsx
 /** Suspense 버전 — <Suspense> 경계 안에서 사용. data 가 항상 정의되어 있다. */
-export const useProductSuspense = (params: GetProductParams) =>
-  useSuspenseQuery(productQueries.getProduct(params));
+export const useProductSuspense = (params: FetchProductParams) =>
+  useSuspenseQuery(productOptions.fetchProduct(params));
 
 /** 페이지 진입 전 미리 불러오기 (라우트 로더, 서버 컴포넌트, 마우스 hover 등) */
-export const prefetchProduct = (queryClient: QueryClient, params: GetProductParams) =>
-  queryClient.prefetchQuery(productQueries.getProduct(params));
+export const prefetchProduct = (queryClient: QueryClient, params: FetchProductParams) =>
+  queryClient.prefetchQuery(productOptions.fetchProduct(params));
 
 /** 캐시 무효화 — 파라미터 없이 호출하면 이 API 의 모든 캐시를 무효화 */
-export const invalidateProduct = (queryClient: QueryClient, params?: GetProductParams) =>
-  queryClient.invalidateQueries({ queryKey: params ? productKeys.getProduct(params) : [...productKeys.all, 'getProduct'] });
+export const invalidateProduct = (queryClient: QueryClient, params?: FetchProductParams) =>
+  queryClient.invalidateQueries({ queryKey: params ? productQueries.product(params).queryKey : productQueries.product._def });
 ```
 
 **화면에서 쓰기**
@@ -313,7 +315,7 @@ const queryClient = useQueryClient();
 <Link to={`/products/${p.id}`} onMouseEnter={() => prefetchProduct(queryClient, { productId: p.id })}>
 
 // 캐시에서 바로 읽기 (타입이 붙는다 — queryOptions 의 키에 응답 타입이 실려 있음)
-const cached = queryClient.getQueryData(productQueries.getProduct({ productId: 101 }).queryKey); // ProductDetail | undefined
+const cached = queryClient.getQueryData(productOptions.fetchProduct({ productId: 101 }).queryKey); // ProductDetail | undefined
 ```
 
 ## 6. 무한 스크롤 · 더보기
@@ -344,24 +346,18 @@ _useInfiniteQuery — 페이지 번호 / 커서 방식, 다음 페이지 판단�
 **생성 결과 (L4 · 페이지 번호 · 상품 목록)**
 
 ```tsx
-/** queryKey 팩토리 — 키는 반드시 여기서만 만든다 (무효화/프리페치 시 재사용) */
-export const productKeys = {
-  getProducts: (params: GetProductsParams) => ['getProducts', params] as const,
-  getProductsInfinite: (params: Omit<GetProductsParams, 'page'>) => ['getProducts', 'infinite', params] as const,
-};
-
 /** queryOptions 모음 — useQuery / useSuspenseQuery / prefetchQuery / getQueryData 에서 공통 사용 */
-export const productQueries = {
-  getProducts: (params: GetProductsParams) =>
+export const productOptions = {
+  fetchProducts: (params: FetchProductsParams) =>
     queryOptions({
-      queryKey: productKeys.getProducts(params),
-      queryFn: ({ signal }) => productApi.getProducts(params, signal),
+      queryKey: productQueries.products(params).queryKey,
+      queryFn: ({ signal }) => productApi.fetchProducts(params, signal),
       staleTime: 1000 * 60, // 1분 동안 fresh
     }),
-  getProductsInfinite: (params: Omit<GetProductsParams, 'page'>) =>
+  fetchProductsInfinite: (params: Omit<FetchProductsParams, 'page'>) =>
     infiniteQueryOptions({
-      queryKey: productKeys.getProductsInfinite(params),
-      queryFn: ({ pageParam, signal }) => productApi.getProducts({ ...params, page: pageParam }, signal),
+      queryKey: [...productQueries.products._def, 'infinite', params],
+      queryFn: ({ pageParam, signal }) => productApi.fetchProducts({ ...params, page: pageParam }, signal),
       initialPageParam: 1,
       getNextPageParam: (lastPage, allPages, lastPageParam) => allPages.reduce((n, p) => n + p.items.length, 0) < lastPage.totalCount ? lastPageParam + 1 : undefined,
       staleTime: 1000 * 60, // 1분 동안 fresh
@@ -373,9 +369,9 @@ export const productQueries = {
  * 화면: const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useProductsInfinite(params);
  *       data?.pages 에 페이지별 응답이 차례로 쌓인다 → data?.pages.flatMap((page) => …)
  */
-export const useProductsInfinite = (params: Omit<GetProductsParams, 'page'>) =>
+export const useProductsInfinite = (params: Omit<FetchProductsParams, 'page'>) =>
   useInfiniteQuery({
-    ...productQueries.getProductsInfinite(params),
+    ...productOptions.fetchProductsInfinite(params),
     enabled: params.categoryId != null,
   });
 ```
@@ -387,21 +383,21 @@ export const useProductsInfinite = (params: Omit<GetProductsParams, 'page'>) =>
 export const productKeys = {
   all: productKeysRoot,
   lists: () => [...productKeysRoot, 'list'] as const, // 목록 조회 전체
-  getProductReviews: (params: GetProductReviewsParams) => [...productKeysRoot, 'list', 'getProductReviews', params] as const,
-  getProductReviewsInfinite: (params: Omit<GetProductReviewsParams, 'cursor'>) => [...productKeysRoot, 'list', 'getProductReviews', 'infinite', params] as const,
+  fetchProductReviews: (params: FetchProductReviewsParams) => [...productKeysRoot, 'list', 'fetchProductReviews', params] as const,
+  fetchProductReviewsInfinite: (params: Omit<FetchProductReviewsParams, 'cursor'>) => [...productKeysRoot, 'list', 'fetchProductReviews', 'infinite', params] as const,
 };
 
 /** queryOptions 모음 — useQuery / useSuspenseQuery / prefetchQuery / getQueryData 에서 공통 사용 */
 export const productQueries = {
-  getProductReviews: (params: GetProductReviewsParams) =>
+  fetchProductReviews: (params: FetchProductReviewsParams) =>
     queryOptions({
-      queryKey: productKeys.getProductReviews(params),
-      queryFn: ({ signal }) => productApi.getProductReviews(params, signal),
+      queryKey: productKeys.fetchProductReviews(params),
+      queryFn: ({ signal }) => productApi.fetchProductReviews(params, signal),
     }),
-  getProductReviewsInfinite: (params: Omit<GetProductReviewsParams, 'cursor'>) =>
+  fetchProductReviewsInfinite: (params: Omit<FetchProductReviewsParams, 'cursor'>) =>
     infiniteQueryOptions({
-      queryKey: productKeys.getProductReviewsInfinite(params),
-      queryFn: ({ pageParam, signal }) => productApi.getProductReviews({ ...params, cursor: pageParam }, signal),
+      queryKey: productKeys.fetchProductReviewsInfinite(params),
+      queryFn: ({ pageParam, signal }) => productApi.fetchProductReviews({ ...params, cursor: pageParam }, signal),
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
     }),
@@ -412,9 +408,9 @@ export const productQueries = {
  * 화면: const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useProductReviewsInfinite(params);
  *       data?.pages 에 페이지별 응답이 차례로 쌓인다 → data?.pages.flatMap((page) => …)
  */
-export const useProductReviewsInfinite = (params: Omit<GetProductReviewsParams, 'cursor'>) =>
+export const useProductReviewsInfinite = (params: Omit<FetchProductReviewsParams, 'cursor'>) =>
   useInfiniteQuery({
-    ...productQueries.getProductReviewsInfinite(params),
+    ...productQueries.fetchProductReviewsInfinite(params),
     enabled: params.productId != null,
   });
 ```
@@ -508,7 +504,7 @@ export const useDeleteProductMutation = (
     onSuccess: async (...args) => {
       // 변경된 데이터를 보여주는 조회 캐시 무효화 → 자동 재요청
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['getProducts'] }),
+        queryClient.invalidateQueries({ queryKey: ['product', 'products'] }),
       ]);
       await options?.onSuccess?.(...args);
     },
@@ -523,7 +519,7 @@ export const useDeleteProductMutation = (
 ```tsx
 /**
  * 상품 정보 전체 수정
- * 성공하면 응답으로 getProduct 캐시를 바로 바꾼다 (setQueryData)
+ * 성공하면 응답으로 fetchProduct 캐시를 바로 바꾼다 (setQueryData)
  */
 export const useUpdateProductMutation = (
   options?: Omit<UseMutationOptions<ProductDetail, Error, UpdateProductParams>, 'mutationFn' | 'mutationKey'>,
@@ -534,10 +530,10 @@ export const useUpdateProductMutation = (
     ...options,
     onSuccess: async (...args) => {
       const [data, params] = args;
-      // 응답으로 getProduct 캐시를 바로 바꾼다 — 다시 요청하지 않아도 화면이 바뀐다
-      queryClient.setQueryData(productKeys.getProduct({ productId: params.productId }), data);
+      // 응답으로 fetchProduct 캐시를 바로 바꾼다 — 다시 요청하지 않아도 화면이 바뀐다
+      queryClient.setQueryData(productQueries.product({ productId: params.productId }).queryKey, data);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['getProducts'] }),
+        queryClient.invalidateQueries({ queryKey: ['product', 'products'] }),
       ]);
       await options?.onSuccess?.(...args);
     },
@@ -552,7 +548,7 @@ export const useUpdateProductMutation = (
 ```tsx
 /**
  * 재고 수량만 수정
- * 낙관적 업데이트: 요청과 동시에 getProduct 캐시를 바꾸고, 실패하면 되돌린다
+ * 낙관적 업데이트: 요청과 동시에 fetchProduct 캐시를 바꾸고, 실패하면 되돌린다
  */
 export const useUpdateProductStockMutation = (
   options?: Omit<UseMutationOptions<void, Error, UpdateProductStockParams>, 'mutationFn' | 'mutationKey'>,
@@ -562,7 +558,7 @@ export const useUpdateProductStockMutation = (
     ...productMutations.updateProductStock(),
     ...options,
     onMutate: async (params, context) => {
-      const key = productKeys.getProduct({ productId: params.productId });
+      const key = productQueries.product({ productId: params.productId }).queryKey;
       // 진행 중인 조회가 끝나면서 낙관적 값을 덮어쓰지 않게 멈춘다
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData(key);
@@ -574,13 +570,13 @@ export const useUpdateProductStockMutation = (
     onError: async (...args) => {
       const [, params, onMutateResult] = args;
       // 실패하면 바꾸기 전 값으로 되돌린다
-      if (onMutateResult?.previous !== undefined) queryClient.setQueryData(productKeys.getProduct({ productId: params.productId }), onMutateResult.previous);
+      if (onMutateResult?.previous !== undefined) queryClient.setQueryData(productQueries.product({ productId: params.productId }).queryKey, onMutateResult.previous);
       await options?.onError?.(...args);
     },
     onSettled: async (...args) => {
       // 성공/실패와 관계없이 서버 상태와 다시 맞춘다
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['product', 'getProduct'] }),
+        queryClient.invalidateQueries({ queryKey: ['product', 'product'] }),
       ]);
       await options?.onSettled?.(...args);
     },
@@ -714,7 +710,7 @@ export const queryClient = new QueryClient({
 
 _Provider · 공통 apiClient · 생성기 설정을 한 번에_
 
-1. 패키지: `npm install @tanstack/react-query ky` (개발 중 캐시 확인은 `@tanstack/react-query-devtools`).
+1. 패키지: `npm install @tanstack/react-query ky @lukemorales/query-key-factory` (개발 중 캐시 확인은 `@tanstack/react-query-devtools`).
 2. 공통 apiClient 를 만듭니다 — 위 **8장 2)** 의 코드를 `src/shared/api/index.ts` 에. 생성 코드는 `apiClient()` 를 불러 ky 인스턴스를 받습니다.
 3. QueryClient 와 Provider — 8장 3) 의 `queryClient` 를 앱 최상단에서 `<QueryClientProvider client={queryClient}>` 로 감쌉니다.
 4. 전역 오류 타입 — 8장 1) 의 `Register` 를 추가하고, 생성기 ⚙ **프로젝트 설정 › 훅 오류 타입**을 `DefaultError` 로 바꿉니다.
@@ -737,7 +733,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 }
 ```
 
-> 💡 Next.js(App Router)에서 서버 컴포넌트가 미리 불러온 데이터를 넘길 때는 `queryClient.prefetchQuery(productQueries.getProduct(params))` → `dehydrate` → `<HydrationBoundary>` 순서입니다. 생성된 `productQueries` 를 서버 · 클라이언트가 함께 쓰므로 키가 어긋나지 않습니다.
+> 💡 Next.js(App Router)에서 서버 컴포넌트가 미리 불러온 데이터를 넘길 때는 `queryClient.prefetchQuery(productOptions.fetchProduct(params))` → `dehydrate` → `<HydrationBoundary>` 순서입니다. 생성된 `productOptions` 를 서버 · 클라이언트가 함께 쓰므로 키가 어긋나지 않습니다.
 
 ## 10. 실무 체크리스트 · 자주 하는 실수
 
@@ -746,7 +742,7 @@ _리뷰할 때 보는 것_
 ### 리뷰 체크리스트
 
 - 요청에 쓰는 값이 **모두 queryKey 에 들어 있는가** (페이지 · 정렬 · 필터 · 로그인 사용자 구분 값).
-- queryKey 를 **문자열 배열로 직접 쓰지 않고** key factory(`productKeys`)로 만들었는가.
+- queryKey 를 **문자열 배열로 직접 쓰지 않고** 키 모음(`productQueries`)으로 만들었는가.
 - 저장 · 삭제 뒤 **어떤 화면이 바뀌어야 하는지** 정하고, 그 조회를 무효화 / 캐시 갱신하는가.
 - `enabled` 없이 `undefined` 파라미터로 요청이 나가지 않는가 (`/products/undefined`).
 - 목록 · 검색은 `staleTime` 을 정했는가 — 기본값 0 이면 화면에 돌아올 때마다 다시 요청한다.

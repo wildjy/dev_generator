@@ -4,9 +4,9 @@
  *   L3   : queryKeys 객체에 xxxInfinite 키 + 훅
  *   L4/5 : key factory · queryOptions 객체에 xxxInfinite 항목 (infiniteQueryOptions) + 훅, L5 는 prefetch 도
  */
-import { type Arg, enabledArgs, infiniteHook, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
+import { type Arg, enabledArgs, infiniteHook, keyArray, namesOf, positionalArgs, sigOf, type Spec } from '@/entities/api';
 import { jsdoc } from '../codeUtil';
-import { apiCall, enabledExpr, keepLines, keyArray, lines, optionLines } from './helpers';
+import { apiCall, enabledExpr, keepLines, lines, optionLines } from './helpers';
 
 const NEXT_ARGS = ['lastPage', 'allPages', 'lastPageParam'];
 
@@ -59,9 +59,16 @@ export function infiniteHook23(s: Spec, keyExpr?: string): string {
   ].join('\n');
 }
 
+/**
+ * createQueryKeys 방식의 무한 스크롤 키 — 일반 조회 항목의 키 뒤에 'infinite' 를 붙인다.
+ * 따로 항목을 만들지 않아 그 조회를 무효화하면 무한 스크롤도 함께 새로 고쳐진다.
+ */
+const factoryInfinite = (s: Spec, elems: string[]) => `[...${s.keysObj}.${s.keyName}${positionalArgs(s).length ? '._def' : '.queryKey'}, ${["'infinite'", ...elems].join(', ')}]`;
+
 /** L3: queryKeys 객체의 한 줄 */
 export function infiniteKey3(s: Spec): { entry: string; call: string } {
   const rest = restPositional(s);
+  if (s.keyStyle === 'factory') return { entry: '', call: factoryInfinite(s, rest.map((a) => a.name)) };
   return {
     entry: `  ${infiniteName(s)}: (${sigOf(rest)}) => ${keyArray(s, rest.map((a) => a.name), undefined, ["'infinite'"])} as const,`,
     call: `queryKeys.${infiniteName(s)}(${namesOf(rest)})`,
@@ -82,7 +89,7 @@ export function infiniteOption45(s: Spec): string {
   return [
     `  ${infiniteName(s)}: (${t ? `params: ${t}` : ''}) =>`,
     '    infiniteQueryOptions({',
-    `      queryKey: ${s.keysObj}.${infiniteName(s)}(${t ? 'params' : ''}),`,
+    `      queryKey: ${s.keyStyle === 'factory' ? factoryInfinite(s, t ? ['params'] : []) : `${s.keysObj}.${infiniteName(s)}(${t ? 'params' : ''})`},`,
     `      queryFn: ({ pageParam, signal }) => ${s.apiObj}.${s.fnName}(${arg}, signal),`,
     `      initialPageParam: ${inf.initial},`,
     `      getNextPageParam: ${nextFn(inf.next)},`,

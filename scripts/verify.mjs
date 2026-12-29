@@ -89,14 +89,14 @@ for (const sample of API_SAMPLES) {
   variants.push({ name: sample.name, input: base });
   // 둘 다 고를 수 있는 메서드(POST)만 반전
   if (allowedPurposes(base.method).length > 1) variants.push({ name: `${sample.name} [purpose 반전]`, input: { ...base, purpose: base.purpose === 'query' ? 'mutation' : 'query' } });
-  for (const keyStyle of ['fnName', 'domainPrefix', 'paramsObject', 'static', 'hierarchical'])
+  for (const keyStyle of ['factory', 'fnName', 'domainPrefix', 'paramsObject', 'static', 'hierarchical'])
     if (keyStyle !== base.keyStyle && base.method === 'GET') variants.push({ name: `${sample.name} [${keyStyle}]`, input: { ...base, keyStyle } });
 }
 // 엣지: 파라미터/응답 없음, text · boolean 응답, body 배열
 const GET = () => BASIC_SAMPLES.find((x) => x.input().method === 'GET').input();
 const json = (v) => JSON.stringify(v, null, 2);
 const POST_Q = () => BASIC_SAMPLES.find((x) => { const i = x.input(); return i.method === 'POST' && i.purpose === 'query'; }).input();
-variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...GET(), url: 'GET /api/v1/categories', fnName: 'getCategories', params: [], responseExample: '', typeName: '', unwrapKey: '' } });
+variants.push({ name: '파라미터 없음 + 응답 비어있음', input: { ...GET(), url: 'GET /api/v1/categories', fnName: 'fetchCategories', params: [], responseExample: '', typeName: '', unwrapKey: '' } });
 // 파일 · 이미지 응답 (Blob) — 조회(이미지 · path + query) · 변경(내보내기 파일)
 variants.push({ name: '파일 · 이미지 응답 (조회)', input: { ...GET(), url: 'GET /api/v1/products/{productId}/image', fnName: 'getProductImage', params: [{ id: 'p', name: 'productId', type: 'number', in: 'path', required: true, desc: '' }, { id: 'w', name: 'width', type: 'number', in: 'query', required: false, desc: '' }], responseKind: 'blob', responseExample: '', typeName: '', unwrapKey: '' } });
 variants.push({ name: '파일 · 이미지 응답 (변경)', input: { ...GET(), url: 'POST /api/v1/orders/export', method: 'POST', purpose: 'mutation', fnName: 'exportOrders', params: [], bodyExample: '{"from":"2026-01-01"}', responseKind: 'blob', responseExample: '', typeName: '', unwrapKey: '' } });
@@ -111,7 +111,7 @@ const NESTED = {
   extra: { level1: { level2: { level3: { level4: { value: 1 } } } } },
 };
 variants.push({ name: '실사용 화면: 중첩 응답 전부 표시', input: { ...GET(), url: 'GET /api/v1/products/summary', fnName: 'getProductSummary', params: [], responseExample: JSON.stringify(NESTED), typeName: '', unwrapKey: '' } });
-variants.push({ name: '실사용 화면: 목록 + 함께 온 값 + 중첩 행', input: { ...GET(), url: 'GET /api/v1/orders', fnName: 'getOrders', params: [], responseExample: JSON.stringify({ items: [{ orderId: 1, lines: [{ productName: '모자', qty: 2 }], memo: null }], totalCount: 1, page: 1, notice: '안내' }), typeName: '', unwrapKey: '' } });
+variants.push({ name: '실사용 화면: 목록 + 함께 온 값 + 중첩 행', input: { ...GET(), url: 'GET /api/v1/orders', fnName: 'fetchOrders', params: [], responseExample: JSON.stringify({ items: [{ orderId: 1, lines: [{ productName: '모자', qty: 2 }], memo: null }], totalCount: 1, page: 1, notice: '안내' }), typeName: '', unwrapKey: '' } });
 variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POST /api/v1/carts/{cartId}/items', fnName: 'addCartItems', purpose: 'mutation', params: [{ id: 'z', name: 'cartId', type: 'string', in: 'path', required: true, desc: '' }], bodyExample: '[{"productId":1,"option":null},{"productId":2}]', responseExample: '{"added":2}' } });
 
 // 무한 스크롤: 응답 모양별 자동 판단식 · 직접 입력 · 문자열 페이지 · 페이지 파라미터뿐인 API
@@ -127,7 +127,7 @@ variants.push({ name: 'POST body 배열 + path', input: { ...POST_Q(), url: 'POS
   inf('판단식 직접 입력', { responseExample: pageOf({ items: [item], totalCount: 10 }), infiniteNext: 'lastPageParam < 3 ? lastPageParam + 1 : undefined', keyStyle: 'domainPrefix' });
   inf('판단 불가 (경고)', { responseExample: pageOf({ ok: true }) });
   inf('문자열 페이지 · enabledBy', { params: list.params.map((p) => (p.name === 'page' ? { ...p, type: 'string' } : p)), enabledBy: 'userId', responseExample: pageOf({ items: [item], hasNext: false }) });
-  inf('페이지 파라미터뿐', { url: 'GET /api/v1/notices?page=1', fnName: 'getNotices', params: [{ id: 'n', name: 'page', type: 'number', in: 'query', required: true, desc: '' }], responseExample: pageOf({ items: [item], hasNext: true }), keyStyle: 'static' });
+  inf('페이지 파라미터뿐', { url: 'GET /api/v1/notices?page=1', fnName: 'fetchNotices', params: [{ id: 'n', name: 'page', type: 'number', in: 'query', required: true, desc: '' }], responseExample: pageOf({ items: [item], hasNext: true }), keyStyle: 'static' });
   inf('커서 · 필수 → 선택', { url: 'GET /api/v1/feeds?after={after}', fnName: 'getFeeds', infinite: 'cursor', infiniteParam: 'after', params: [{ id: 'a', name: 'after', type: 'number', in: 'query', required: true, desc: '' }], responseExample: pageOf({ items: [item], nextCursor: 77 }), keyStyle: 'hierarchical' });
 }
 
@@ -187,16 +187,16 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
 {
   const a1 = analyzeApiUrl(defaultApiInput(), 'GET /api/v1/shops/{shopId}/products?page=1&tags=a');
   parseCases.push(['분석: 새 행', a1.report.added.map((x) => `${x.in}:${x.name}:${x.type}`).join(' '), 'path:shopId:string query:page:number query:tags:string']);
-  parseCases.push(['분석: 함수명 · 도메인 제안', `${a1.next.fnName} ${a1.next.domain}`, 'getProducts shops']);
+  parseCases.push(['분석: 함수명 · 도메인 제안', `${a1.next.fnName} ${a1.next.domain}`, 'fetchProducts shops']);
   // 주소를 바꿔 다시 분석: 자동 이름은 따라가고, 반복 키는 배열로, 빠진 행은 stale 로 보고만
   const a2 = analyzeApiUrl(a1.next, 'GET /api/v1/orders?tags=a&tags=b&status=paid');
-  parseCases.push(['분석: 다시 분석 시 자동 이름 갱신', `${a2.next.fnName} ${a2.next.domain}`, 'getOrders orders']);
+  parseCases.push(['분석: 다시 분석 시 자동 이름 갱신', `${a2.next.fnName} ${a2.next.domain}`, 'fetchOrders orders']);
   parseCases.push(['분석: 단일 → 배열', a2.report.typeChanged.map((c) => `${c.name}:${c.from}>${c.to}`).join(), 'tags:string>string[]']);
   parseCases.push(['분석: 주소에 없는 행 보고', a2.report.stale.map((s) => s.name).join(), 'shopId,page']);
   parseCases.push(['분석: 행은 지우지 않음', a2.next.params.map((r) => r.name).join(), 'shopId,page,tags,status']);
   // 주소 칸을 먼저 고친 뒤 분석 (화면 흐름): 이전 주소를 따로 넘긴다
   const a2b = analyzeApiUrl({ ...a1.next, url: 'GET /api/v1/orders' }, 'GET /api/v1/orders', '', [a1.next.url, 'GET /api/v1/orders']);
-  parseCases.push(['분석: 주소 고친 뒤 분석해도 이름 갱신', `${a2b.next.fnName} ${a2b.next.domain}`, 'getOrders orders']);
+  parseCases.push(['분석: 주소 고친 뒤 분석해도 이름 갱신', `${a2b.next.fnName} ${a2b.next.domain}`, 'fetchOrders orders']);
   // 사용자가 고친 이름은 유지
   const a3 = analyzeApiUrl({ ...a1.next, fnName: 'fetchShopItems', domain: 'shop' }, 'GET /api/v1/orders');
   parseCases.push(['분석: 사용자가 고친 이름 유지', `${a3.next.fnName} ${a3.next.domain}`, 'fetchShopItems shop']);
@@ -204,6 +204,37 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
   const a4 = analyzeApiUrl({ ...defaultApiInput(), params: [{ id: 'x', name: 'id', type: 'number', in: 'query', required: false, desc: '' }] }, 'DELETE /api/v1/items/{id}');
   parseCases.push(['분석: query → path 이동', `${a4.report.movedToPath.join()} ${a4.next.params[0].in} ${a4.next.params[0].required} ${a4.next.purpose}`, 'id path true mutation']);
   parseCases.push(['분석: curl 본문 채움', String(analyzeApiUrl(defaultApiInput(), CURL_POST).report.bodyFilled), 'true']);
+  // 조회 함수명: fetch + 바로 앞 조각 + 마지막 조각
+  const N = (url, exp, prefix = '', base = {}) => parseCases.push([`함수명 제안: ${url}`, analyzeApiUrl({ ...defaultApiInput(), ...base }, url, prefix).next.fnName, exp]);
+  N('GET /shop/api/order/order-report/distribution?orderId={orderId}&page={page}', 'fetchOrderReportDistribution', '/shop/api');
+  N('GET /shop/notices', 'fetchNotices', '/shop');
+  N('GET /api/v1/notices', 'fetchNotices');
+  N('GET /api/v1/products/{productId}/reviews', 'fetchReviews');
+  N('GET /api/v1/products/product-categories', 'fetchProductCategories');
+  N('GET /api/v1/orders/getSummary', 'fetchOrdersSummary');
+  N('GET /api/v1/orders/get', 'fetchOrders');
+  N('GET /api/v1/{id}', 'fetchData');
+  N('POST /api/v1/products/search', 'fetchProductsSearch');
+  N('POST /api/v1/orders', 'saveOrders');
+  N('DELETE /api/v1/orders/{id}', 'deleteOrders');
+  // 예전 버전이 만든 get… 이름은 자동 이름으로 알아보고, 직접 고친 이름은 그대로
+  N('GET /api/v1/orders', 'fetchOrders', '', { fnName: 'getNotices', url: 'GET /api/v1/notices' });
+  N('GET /api/v1/orders', 'loadNotices', '', { fnName: 'loadNotices', url: 'GET /api/v1/notices' });
+  // Swagger operationId
+  for (const [id, exp] of [['ProductController_getList', 'fetchList'], ['ProductController_get', 'fetchProducts'], ['listProducts', 'listProducts']]) {
+    const d = readOpenApi({ openapi: '3.0.1', info: { title: 't', version: '1' }, paths: { '/products': { get: { operationId: id, responses: { 200: { description: 'ok' } } } } } });
+    parseCases.push([`Swagger 함수명: ${id}`, toApiInput(d, d.ops[0]).input.fnName, exp]);
+  }
+  // createQueryKeys: 항목 이름 · 겹침 · 인자 없음 · 무한 스크롤 · 무효화
+  const K = (list, level) => generateApiStack(list.map(([url, o = {}]) => { const n = analyzeApiUrl(defaultApiInput(), url).next; return { ...n, domain: 'shop', responseExample: '{"items":[{"id":1}],"hasNext":true}', ...o }; }), settings, level).files.filter((f) => /queries|mutations/.test(f.path)).map((f) => f.code).join('\n');
+  const two = [['GET /api/v1/order-report/distribution?orderId=1&page=1'], ['GET /api/v1/sales-report/distribution?page=1', { infinite: 'page' }], ['GET /api/v1/me'], ['PUT /api/v1/me', { fnName: 'updateMe', invalidateKeys: 'fetchSalesReportDistribution, fetchMe', bodyExample: '{"name":"a"}' }]];
+  const C = (name, level, list, want, not = []) => { const code = K(list, level); parseCases.push([`createQueryKeys L${level}: ${name}`, [...want.filter((x) => !code.includes(x)).map((x) => `없음 ${x}`), ...not.filter((x) => code.includes(x)).map((x) => `있음 ${x}`)].join(' / '), '']); };
+  C('위치 인자', 3, two, ["import { createQueryKeys } from '@lukemorales/query-key-factory';", "export const shopQueries = createQueryKeys('shop', {", '  distribution: (orderId: number, page: number) => [orderId, page],', '  salesReportDistribution: (page: number) => [page],', '  me: null,', 'queryKey: shopQueries.distribution(orderId, page).queryKey', 'queryKey: shopQueries.me.queryKey', "[...shopQueries.salesReportDistribution._def, 'infinite']", "['shop', 'salesReportDistribution']", "['shop', 'me']"], ['const queryKeys = {']);
+  for (const l of [4, 5]) C('객체 인자', l, two, ['  distribution: (params: FetchOrderReportDistributionParams) => [params],', 'export const shopOptions = {', "ReturnType<typeof shopQueries.distribution>['queryKey']", 'typeof shopQueries.me.queryKey'], ['shopKeys']);
+  C('예전 방식과 섞임', 4, [two[0], [two[1][0], { keyStyle: 'fnName' }]], ['export const shopQueries = createQueryKeys', 'export const shopKeys = {', 'export const shopOptions = {'], ['export const shopQueries = {']);
+  C('패키지 없는 방식', 4, [[two[0][0], { keyStyle: 'fnName' }]], ['export const shopQueries = {'], ['query-key-factory']);
+  C('키 객체 없는 레벨은 배열로', 2, [two[0]], ["queryKey: ['shop', 'orderReportDistribution', orderId, page]"], ['query-key-factory']);
+  C('함께 쌓지 않은 조회', 3, [['DELETE /api/v1/orders/{id}', { invalidateKeys: 'fetchOrders, fetchProduct' }]], ["invalidateQueries({ queryKey: ['shop'] }); // fetchOrders · fetchProduct: 함께 쌓지 않아"]);
   parseCases.push(['도메인 제안: prefix 제거', suggestDomain('/shop/api/v2/carts/{id}', '/shop'), 'carts']);
 }
 // allOf 에 제약만 적은 조각이 섞인 본문 · 응답 (본문이 {} 로 비던 문제)
@@ -276,14 +307,14 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
   // POST 제안: 주소 · 함수명 · 설명 (단서가 없으면 변경)
   for (const [path, exp] of [['/orders', 'mutation'], ['', 'mutation'], ['/products/search', 'query'], ['/products/search/{type}', 'query'], ['/orders/list', 'query'], ['/selectOrderList.do', 'query'], ['/orders/saveList.do', 'mutation'], ['/wishlist', 'mutation'], ['/wish-list', 'mutation'], ['/research', 'mutation'], ['/search-history', 'query']])
     P(`POST 주소 ${path || '(없음)'}`, suggestPurpose('POST', { path }), exp);
-  for (const [fnName, exp] of [['searchProducts', 'query'], ['getMyOrders', 'query'], ['createUsersWithListInput', 'mutation'], ['saveSearchHistory', 'mutation'], ['login', 'mutation']])
+  for (const [fnName, exp] of [['searchProducts', 'query'], ['fetchMyOrders', 'query'], ['createUsersWithListInput', 'mutation'], ['saveSearchHistory', 'mutation'], ['login', 'mutation']])
     P(`POST 함수명 ${fnName}`, suggestPurpose('POST', { path: '/x', fnName }), exp);
   for (const [description, exp] of [['상품 검색 (조회)', 'query'], ['변경 이력 조회', 'query'], ['등록일 기준 목록', 'query'], ['상품 목록 조회, 등록일순', 'query'], ['검색어 저장', 'mutation'], ['주문 등록 (목록에서)', 'mutation'], ['Finds products', 'query'], ['Creates list of users', 'mutation']])
     P(`POST 설명 ${description}`, suggestPurpose('POST', { path: '/x', description }), exp);
   for (const s of API_SAMPLES.map((x) => x.input())) P(`예시 ${s.fnName}`, suggestPurpose(s.method, { path: parseUrl(s.url).path, fnName: s.fnName, description: s.description }), s.purpose);
   // ② 메서드 칩
-  const getOrders = analyzeApiUrl(defaultApiInput(), 'GET /api/v1/orders').next;
-  P('GET → POST 누르면 변경', changeMethod(getOrders, 'POST').purpose, 'mutation');
+  const fetchOrders = analyzeApiUrl(defaultApiInput(), 'GET /api/v1/orders').next;
+  P('GET → POST 누르면 변경', changeMethod(fetchOrders, 'POST').purpose, 'mutation');
   P('GET → POST 검색 주소면 조회', changeMethod(api({ url: '/api/v1/products/search' }), 'POST').purpose, 'query');
   P('POST 다시 눌러도 고른 용도 유지', changeMethod(api({ url: '/api/v1/orders', method: 'POST', purpose: 'query' }), 'POST').purpose, 'query');
   P('POST 조회 → PUT → GET', ['PUT', 'GET'].map((m) => changeMethod(api({ method: 'POST', purpose: 'query' }), m).purpose).join(), 'mutation,query');
@@ -297,7 +328,7 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
   const s1 = analyzeApiUrl(defaultApiInput(), 'POST /api/v1/products/search').next;
   P('분석: 주소 칸을 고친 뒤 (검색 → 생성)', analyzeApiUrl({ ...s1, url: 'POST /api/v1/orders' }, 'POST /api/v1/orders', '', [s1.url, 'POST /api/v1/orders']).next.purpose, 'mutation');
   P('분석: PUT 주소', analyzeApiUrl(api({ purpose: 'query' }), 'PUT /api/v1/products/{id}').next.purpose, 'mutation');
-  P('분석: 메서드 칩을 바꾼 뒤 자동 이름 갱신', analyzeApiUrl(changeMethod(getOrders, 'POST'), getOrders.url.replace('GET', 'POST')).next.fnName, 'saveOrders');
+  P('분석: 메서드 칩을 바꾼 뒤 자동 이름 갱신', analyzeApiUrl(changeMethod(fetchOrders, 'POST'), fetchOrders.url.replace('GET', 'POST')).next.fnName, 'saveOrders');
   // Swagger 변환 (3.x · 2.0 모두 같은 규칙)
   for (const ver of [{ openapi: '3.0.1' }, { swagger: '2.0' }])
     for (const [path, method, operationId, summary, exp] of [['/orders', 'post', 'OrderController_create', '주문 등록', 'mutation'], ['/users', 'post', 'createUsersWithListInput', 'Creates list of users', 'mutation'], ['/orders/search', 'post', undefined, '', 'query'], ['/orders/{id}', 'put', 'searchOrder', '주문 조회', 'mutation']]) {
@@ -326,7 +357,7 @@ if (parseFails.length) process.exitCode = 1;
 const all = BASIC_SAMPLES.map((x) => x.input());
 /** 필수 예시 — 함수명으로 찾는다 */
 const ess = (fn) => API_SAMPLES.map((x) => x.input()).find((i) => i.fnName === fn);
-const getOrder = { ...ess('getOrderItems'), url: 'GET /api/v1/orders/{orderId}', fnName: 'getOrder', description: '주문 상세', enabledBy: '', typeName: 'OrderDetail', responseExample: ess('updateOrderStatus').responseExample.replace('CANCELED', 'PAID') };
+const fetchOrder = { ...ess('fetchOrderItems'), url: 'GET /api/v1/orders/{orderId}', fnName: 'fetchOrder', description: '주문 상세', enabledBy: '', typeName: 'OrderDetail', responseExample: ess('updateOrderStatus').responseExample.replace('CANCELED', 'PAID') };
 /** 래퍼 키가 서로 다른 API — 키마다 공통 래퍼 타입이 따로 나와야 한다 (L4+) */
 const wrapped = (key, fnName, over = {}) => ({ ...all[1], fnName, url: `GET /api/v1/${fnName}/{productId}`, typeName: '', unwrapKey: key, responseExample: JSON.stringify({ code: 'OK', [key]: { id: 1, name: '가' } }), ...over });
 const WRAPS = [
@@ -345,10 +376,10 @@ const stacks = [
   { name: '쌓기: 래퍼 키가 다른 API (순서 반대)', inputs: [...WRAPS].reverse() },
   { name: '쌓기: 예시 전부', inputs: all },
   { name: '쌓기: 필수 예시 전부', inputs: API_SAMPLES.filter((x) => x.name.startsWith('필수')).map((x) => x.input()) },
-  { name: '쌓기: 로그인 → 내 정보 (setData)', inputs: [ess('getMe'), ess('login')] },
-  { name: '쌓기: 주문 목록 · 상세 · 품목 + 상태 변경 (setData + 무효화)', inputs: [ess('getOrders'), getOrder, ess('getOrderItems'), ess('updateOrderStatus')] },
+  { name: '쌓기: 로그인 → 내 정보 (setData)', inputs: [ess('fetchMe'), ess('login')] },
+  { name: '쌓기: 주문 목록 · 상세 · 품목 + 상태 변경 (setData + 무효화)', inputs: [ess('fetchOrders'), fetchOrder, ess('fetchOrderItems'), ess('updateOrderStatus')] },
   { name: '쌓기: 필수 + 기본 예시 전부', inputs: API_SAMPLES.map((x) => x.input()) },
-  { name: '쌓기: 상품 조회 2 + 수정 (도메인 prefix 무효화)', inputs: [all[0], all[1], { ...all[4], invalidateKeys: 'getProducts, getProduct' }] },
+  { name: '쌓기: 상품 조회 2 + 수정 (도메인 prefix 무효화)', inputs: [all[0], all[1], { ...all[4], invalidateKeys: 'fetchProducts, fetchProduct' }] },
   { name: '쌓기: 같은 응답 모양 공유', inputs: [all[1], { ...all[1], fnName: 'getProductPreview', url: 'GET /api/v1/products/{productId}/preview' }] },
   { name: '쌓기: 같은 도메인 조회 키 방식 혼합', inputs: [{ ...all[0], keyStyle: 'fnName' }, { ...all[1], keyStyle: 'domainPrefix' }, { ...all[2], keyStyle: 'paramsObject' }] },
   {
@@ -357,16 +388,16 @@ const stacks = [
   },
   {
     name: '쌓기: 응답으로 캐시 갱신 (setData)',
-    inputs: [all[1], { ...all[4], responseExample: all[1].responseExample.replace('"무선 키보드"', '"무선 키보드 v2"').replace('39000', '42000'), cacheMode: 'setData', cacheTarget: 'getProduct', invalidateKeys: 'getProducts' }, all[0]],
+    inputs: [all[1], { ...all[4], responseExample: all[1].responseExample.replace('"무선 키보드"', '"무선 키보드 v2"').replace('39000', '42000'), cacheMode: 'setData', cacheTarget: 'fetchProduct', invalidateKeys: 'fetchProducts' }, all[0]],
   },
   { name: '쌓기: 낙관적 업데이트 (재고 → 상세)', inputs: [all[1], all[5]] },
-  { name: '쌓기: 낙관적 업데이트 (다른 도메인 대상 · 계층형)', inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'getProduct', invalidateKeys: '' }] },
-  { name: '쌓기: 캐시 갱신 대상 없음 (TODO 주석)', inputs: [{ ...all[4], cacheMode: 'setData', cacheTarget: 'getProduct' }] },
+  { name: '쌓기: 낙관적 업데이트 (다른 도메인 대상 · 계층형)', inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'fetchProduct', invalidateKeys: '' }] },
+  { name: '쌓기: 캐시 갱신 대상 없음 (TODO 주석)', inputs: [{ ...all[4], cacheMode: 'setData', cacheTarget: 'fetchProduct' }] },
   // 폴더 구조 (기본 FSD 는 위 전부) — 나머지 세 구조는 대표 쌓기로: 예시 전부 + 다른 도메인 대상 캐시 갱신(도메인 폴더 밖 import)
   ...[['domain', '도메인 폴더형'], ['layer', '레이어형'], ['flat', '평면']].flatMap(([id, label]) => [
     { name: `구조 ${label}: 필수 + 기본 예시 전부`, inputs: API_SAMPLES.map((x) => x.input()), settings: { ...settings, structure: id } },
     { name: `구조 ${label}: 래퍼 키가 다른 API`, inputs: WRAPS, settings: { ...settings, structure: id } },
-    { name: `구조 ${label}: 낙관적 업데이트 (다른 도메인 대상)`, inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'getProduct', invalidateKeys: '' }], settings: { ...settings, structure: id } },
+    { name: `구조 ${label}: 낙관적 업데이트 (다른 도메인 대상)`, inputs: [{ ...all[1], keyStyle: 'hierarchical' }, { ...all[3], cacheMode: 'optimistic', cacheTarget: 'fetchProduct', invalidateKeys: '' }], settings: { ...settings, structure: id } },
   ]),
   { name: '설정: 오류 타입 DefaultError', inputs: all, settings: { ...settings, errorType: 'DefaultError' } },
   { name: '설정: 오류 타입 HTTPError (ky)', inputs: all, settings: { ...settings, errorType: 'HTTPError', errorImport: "import type { HTTPError } from 'ky';" } },
@@ -520,7 +551,7 @@ addOpenApi('예시 Swagger', join(root, 'scripts/fixtures/openapi-sample.json'),
   // 목 서버: 쌓인 순서와 상관없이 고정 조각이 많은 경로 (/user/login 이 /user/{username} 보다 먼저)
   const routes = apis.slice(0, 4).map((a) => { const sp = buildSpec(a, { ...settings, stripPrefix: '' }, 3); return { method: 'GET', re: routeRegExp(sp, ''), params: (sp.rawPath.match(/\{[^}]+\}/g) ?? []).length, fn: a.fnName }; });
   for (const order of [routes, [...routes].reverse()])
-    for (const [path, want] of [['/user/login', 'loginUser'], ['/user/kim', 'getUserByName'], ['/user/me/posts/3', 'getMyPost'], ['/user/kim/posts/3', 'getPost']])
+    for (const [path, want] of [['/user/login', 'loginUser'], ['/user/kim', 'fetchUserByName'], ['/user/me/posts/3', 'fetchMyPost'], ['/user/kim/posts/3', 'fetchPost']])
       ok(`목 서버 경로 ${path} (${order === routes ? '쌓인 순서' : '거꾸로'})`, findRoute(order, 'GET', path)?.fn === want, findRoute(order, 'GET', path)?.fn);
   // 모르는 구조(재귀 · 빈 객체) 값 배열은 항목마다 JSON 글자, 원시 값 배열은 그대로 join
   const run = (expr, v) => Function('v', `return ${expr}`)(v);
@@ -754,24 +785,24 @@ if (argOf('--openapi')) addOpenApi(`Swagger ${argOf('--openapi')}`, resolve(argO
     const all2 = stackNeeds([s, ...samples.filter((x) => one.includes(x.fnName))]);
     if (all2.length) fails.push(`${s.fnName}: 필요한 예시를 함께 쌓아도 남음 ${all2.map((n) => n.name).join(', ')}`);
   }
-  const ug = generateApiStack([ess('updateOrderStatus'), ess('getOrder')], { ...settings }, 4);
-  if (ug.warnings.some((w) => /getOrder/.test(w) && /(쌓여 있지 않|덮어쓸 수 없)/.test(w))) fails.push(`상태 변경 + 주문 상세: 캐시 갱신 경고 — ${ug.warnings.join(' | ')}`);
+  const ug = generateApiStack([ess('updateOrderStatus'), ess('fetchOrder')], { ...settings }, 4);
+  if (ug.warnings.some((w) => /fetchOrder/.test(w) && /(쌓여 있지 않|덮어쓸 수 없)/.test(w))) fails.push(`상태 변경 + 주문 상세: 캐시 갱신 경고 — ${ug.warnings.join(' | ')}`);
   if (!/setQueryData\([^\n]*, data\)/.test(ug.files.find((f) => f.path.includes('order.mutations'))?.code ?? '')) fails.push('상태 변경 + 주문 상세: 응답으로 주문 상세 캐시를 바꾸지 않음');
   const login = ess('login');
-  const me = ess('getMe');
+  const me = ess('fetchMe');
   const n1 = stackNeeds([login]);
   if (!(n1.length === 1 && n1[0].name === me.fnName && n1[0].required)) fails.push(`login 만 쌓으면 필수 ${me.fnName} 이(가) 나와야 함: ${JSON.stringify(n1)}`);
-  if (stackNeeds([login, me]).length) fails.push('login + getMe 를 쌓으면 함께 쌓을 API 가 없어야 함');
-  const upd = { ...all[4], invalidateKeys: 'getProducts, getProduct' };
+  if (stackNeeds([login, me]).length) fails.push('login + fetchMe 를 쌓으면 함께 쌓을 API 가 없어야 함');
+  const upd = { ...all[4], invalidateKeys: 'fetchProducts, fetchProduct' };
   const n2 = stackNeeds([upd, all[0]]);
-  if (!(n2.length === 1 && n2[0].name === 'getProduct' && !n2[0].required)) fails.push(`무효화 대상 getProduct 가 권장으로 나와야 함: ${JSON.stringify(n2)}`);
+  if (!(n2.length === 1 && n2[0].name === 'fetchProduct' && !n2[0].required)) fails.push(`무효화 대상 fetchProduct 가 권장으로 나와야 함: ${JSON.stringify(n2)}`);
   for (const level of [4, 5])
     for (const structure of ['fsd', 'flat']) {
       const st = { ...settings, structure };
       const a = generateApiStack([login, me], st, level);
       const b = generateApiStack([me, login], st, level);
       const mut = (r) => r.files.find((x) => x.path.includes('mutations'))?.code;
-      if (mut(a) !== mut(b)) fails.push(`L${level} ${structure}: login → getMe / getMe → login 의 변경 훅이 다름`);
+      if (mut(a) !== mut(b)) fails.push(`L${level} ${structure}: login → fetchMe / fetchMe → login 의 변경 훅이 다름`);
       for (const r of [a, b]) if (r.warnings.some((w) => w.includes('함께 쌓여 있지 않습니다'))) fails.push(`L${level} ${structure}: 둘 다 쌓았는데 대상 없음 경고`);
       if (!/setQueryData\([^\n]*data\.member\)/.test(mut(a) ?? '')) fails.push(`L${level} ${structure}: 로그인 응답의 member 로 내 정보 캐시를 채우지 않음`);
       if (a.warnings.some((w) => w.includes('덮어쓸 수 없습니다'))) fails.push(`L${level} ${structure}: 응답 모양 경고가 남음 — ${a.warnings.join(' | ')}`);
@@ -872,6 +903,7 @@ parts.forEach((include, k) => write(
           'next/link': [join(root, 'src/shared/lib/next-link.tsx')],
           ky: [join(root, 'node_modules/ky')],
           '@tanstack/react-query': [join(root, 'node_modules/@tanstack/react-query')],
+          '@lukemorales/query-key-factory': [join(root, 'node_modules/@lukemorales/query-key-factory')],
           react: [join(root, 'node_modules/@types/react')],
           'react/jsx-runtime': [join(root, 'node_modules/@types/react/jsx-runtime')],
         },
@@ -949,7 +981,7 @@ console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응�
   const exampleAlso = buildSpec({ ...up, bodyExample: '{"a":1}' }, settings, 3);
   ok('파일이 있으면 Body 예시를 쓰지 않고 알림', exampleAlso.multipart && exampleAlso.bodyMode === 'rows' && exampleAlso.warnings.some((w) => w.includes('FormData')), exampleAlso.bodyMode);
   ok('이름이 formData 인 값', generateApi({ ...up, params: [...up.params, { ...file, id: 'x', name: 'formData', type: 'string', rules: undefined }] }, settings, 3).files.some((x) => x.code.includes("multipartBody.append('formData', formData)")), 'x');
-  ok('낙관적 업데이트는 만들지 않음', typeof cachePlan(buildSpec({ ...up, cacheMode: 'optimistic', cacheTarget: 'getProduct' }, settings, 4), []) === 'string', 'x');
+  ok('낙관적 업데이트는 만들지 않음', typeof cachePlan(buildSpec({ ...up, cacheMode: 'optimistic', cacheTarget: 'fetchProduct' }, settings, 4), []) === 'string', 'x');
   // 목 서버 — 받은 FormData 를 읽어 필수 · 형식 · 크기 · 길이를 검사
   const spec = buildSpec(up, settings, 3);
   const send = async (o) => {
@@ -972,7 +1004,7 @@ console.log(`   ✔ 실행 검사 ${rt.checks}개 모두 통과 (요청 · 응�
   for (const [name, o, want] of cases) { const got = await send(o); ok(`목 서버: ${name}`, got === want, `${got || '(통과)'} (기대 ${want || '통과'})`); }
   // API 테스트의 L1 실사용 화면 — 모든 폴더 구조에서 예시 컴포넌트 파일을 찾는다
   for (const structure of ['fsd', 'domain', 'layer', 'flat'])
-    for (const [fn, example] of [['uploadProductImages', 'UploadProductImagesExample'], ['getProduct', 'ProductExample']]) {
+    for (const [fn, example] of [['uploadProductImages', 'UploadProductImagesExample'], ['fetchProduct', 'ProductExample']]) {
       const files = generateApi(API_SAMPLES.map((s) => s.input()).find((x) => x.fnName === fn), { ...settings, structure }, 1).files;
       ok(`L1 예시 파일 ${structure} ${fn}`, !!exampleFileOf(files, example), files.map((x) => x.path).join());
     }

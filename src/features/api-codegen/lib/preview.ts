@@ -6,6 +6,8 @@ export function keyPreview(v: ApiInput, style: KeyStyle): string {
   const names = v.params.filter((p) => p.name.trim() && p.in !== 'body').map((p) => (p.in === 'path' && renamed[p.name.trim()]) || p.name.trim());
   if (v.bodyExample.trim() || v.params.some((p) => p.in === 'body' && p.name.trim())) names.push('body');
   switch (style) {
+    case 'factory':
+      return `['${camelCase(v.domain) || 'common'}', ${[`'${buildSpec(v, defaultApiSettings(), 4).keyName}'`, ...names].join(', ')}]`;
     case 'domainPrefix':
       return `['${camelCase(v.domain) || 'common'}', ${[fn, ...names].join(', ')}]`;
     case 'paramsObject':

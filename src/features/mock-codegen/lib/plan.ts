@@ -11,7 +11,7 @@ type Group = Record<string, string | string[]>;
 export interface Plan {
   spec: Spec;
   title: string;
-  /** 요청 함수를 부르는 식 (productApi.getProducts · getProducts) */
+  /** 요청 함수를 부르는 식 (productApi.fetchProducts · fetchProducts) */
   call: string;
   callArgs: unknown[];
   /** 목 경로 — /api/v1/products/:productId, 글자로 적을 수 없으면 정규식 */

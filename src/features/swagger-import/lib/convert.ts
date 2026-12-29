@@ -165,8 +165,11 @@ export function toApiInput(doc: OpenApiDoc, op: Operation, base: ApiInput = defa
   const names = namesFromOperationId(op.operationId);
   const purpose = suggestPurpose(op.method, { path: op.path, fnName: names.fn, description: op.summary });
 
-  let fnName = names.fn ?? suggestFnName(op.path, op.method, purpose === 'mutation');
-  if (JS_RESERVED.has(fnName)) fnName = suggestFnName(op.path, op.method, purpose === 'mutation');
+  const suggested = suggestFnName(op.path, op.method, purpose === 'mutation', doc.commonPrefix);
+  let fnName = names.fn ?? suggested;
+  // 조회 함수는 fetch 로 시작한다 (getList → fetchList). 동사뿐이면(get) 경로로 짓는다
+  if (purpose === 'query') fnName = fnName.replace(/^get(?=[A-Z])/, 'fetch');
+  if (JS_RESERVED.has(fnName) || (purpose === 'query' && /^(get|fetch)$/.test(fnName))) fnName = suggested;
   const afterPrefix = op.path.slice(doc.commonPrefix.length).split('/').filter((s) => s && !s.startsWith('{'));
   const domain = names.domain ?? (camelCase(afterPrefix[0] ?? '') || 'common');
 

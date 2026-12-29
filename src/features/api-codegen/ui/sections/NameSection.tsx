@@ -9,13 +9,13 @@ export function NameSection({ f }: { f: ApiFormModel }) {
     <>
       <Section step={3} tone="gray" title="이름 · 설명">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Field label="도메인" hint={<>→ {camelCase(v.domain) || 'common'}Api · {camelCase(v.domain) || 'common'}Keys</>}>
+          <Field label="도메인" hint={<>→ {camelCase(v.domain) || 'common'}Api · {camelCase(v.domain) || 'common'}{!isMutation && v.keyStyle === 'factory' ? 'Queries' : 'Keys'}</>}>
             <Input value={v.domain} onChange={(e) => set('domain', e.target.value)} placeholder="common" />
           </Field>
           <Field label="API 함수명">
             <div className="flex gap-2">
               <Input value={v.fnName} onChange={(e) => set('fnName', e.target.value)} placeholder={h.fn} />
-              <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" onClick={() => set('fnName', suggestFnName(parsed.path, v.method, isMutation))}>
+              <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" onClick={() => set('fnName', suggestFnName(parsed.path, v.method, isMutation, f.settings.stripPrefix))}>
                 제안
               </ToolButton>
             </div>

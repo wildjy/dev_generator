@@ -82,7 +82,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 |---|---|
 | 지원 형식 | OpenAPI 3.x, Swagger 2.0 (`definitions`, `in: body`, `host + basePath`) |
 | 메서드 · 용도 | GET → 조회, PUT/PATCH/DELETE → 변경. POST 는 1단계와 같은 `suggestPurpose` — 함수명 → 요약 → 경로 순서로 조회 단서를 찾고 없으면 변경 (`createUsersWithListInput` · "검색어 저장" 은 변경) |
-| 함수명 | `operationId` 의 `_` 뒤 (`ProductController_getList` → `getList`). 없거나 JS 예약어(`delete` 등)면 경로로 제안 |
+| 함수명 | `operationId` 의 `_` 뒤 (`ProductController_updateStock` → `updateStock`). 조회의 `get…` 은 `fetch…` 로(`getList` → `fetchList`). 없거나 `get` 뿐이거나 JS 예약어(`delete` 등)면 경로로 제안 |
 | 도메인 | `operationId` 의 컨트롤러 이름 (`ProductController` → `product`), 없으면 prefix 뒤 첫 경로 |
 | 파라미터 | path-level + operation-level 병합. path/query 만 생성 대상 (header · cookie 는 안내). 타입: integer/number → `number`, boolean, 배열 → `number[]`/`string[]`, `oneOf` 는 함께 적힌 `type` 우선. 필수 · 설명 그대로 |
 | 주소 | `METHOD path?q={q}` |
@@ -113,7 +113,7 @@ npm run dev                        # 개발 서버(http://127.0.0.1:5181 고정,
 
 값 제약(`rulesOf` → `Shape` 원시 값 · 배열의 `rules`, 파라미터는 `ParamRow.rules` · `enum`): `minimum` · `maximum`(3.0 의 boolean `exclusiveMinimum` 과 3.1 의 숫자 둘 다) · `type: integer` · `minLength` · `maxLength` · `pattern` · `format` · `minItems` · `maxItems`. 타입 출력에는 쓰지 않고(`signature` 에도 없음 — 같은 모양이면 제약이 달라도 같은 타입), 상태 · 폼 단계의 검증 규칙이 쓴다. 파라미터 `enum` 은 `ParamRow.enum` 으로 보관(선택 상자용, API 함수 타입은 아직 `string` / `number`).
 
-함수명 충돌 (`uniqueFnNames(inputs, taken)`): L1/L2 는 api 파일에 함수가 나란히 export 되고 훅 이름도 겹치므로 **도메인이 달라도 전체에서 유일**해야 한다. 겹치면 도메인 이름을 붙이고(`getGrade` → `getGradeRegularTest`), 그래도 겹치면 번호.
+함수명 충돌 (`uniqueFnNames(inputs, taken)`): L1/L2 는 api 파일에 함수가 나란히 export 되고 훅 이름도 겹치므로 **도메인이 달라도 전체에서 유일**해야 한다. 겹치면 도메인 이름을 붙이고(`fetchGrade` → `fetchGradeRegularTest`), 그래도 겹치면 번호.
 
 ## 알려진 한계
 

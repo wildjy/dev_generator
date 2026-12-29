@@ -9,6 +9,7 @@ import { parseUrl, toRelativePath } from '../lib/parseUrl';
 import { fitPurpose } from '../lib/purpose';
 import { buildModel, type TypeModel } from '../lib/printType';
 import { buildInfinite, keyScopeOf } from '../lib/infinite';
+import { keyNameOf } from '../lib/queryKey';
 
 /** 본문(JSON) 필드 → 파라미터 줄 — 단순 값 · 단순 값 배열만 */
 function bodyRow(f: Field): ParamRow | undefined {
@@ -210,7 +211,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
   // ── 변경 후 캐시 직접 갱신
   const cacheMode = isMutation ? input.cacheMode || '' : '';
   const cacheTarget = camelCase(input.cacheTarget || '');
-  if (cacheMode && !cacheTarget) warnings.push('캐시 직접 갱신: 갱신할 조회 함수명(예: getProduct)을 적으세요.');
+  if (cacheMode && !cacheTarget) warnings.push('캐시 직접 갱신: 갱신할 조회 함수명(예: fetchProduct)을 적으세요.');
   else if (cacheMode && level < 4) warnings.push('캐시 직접 갱신(setQueryData · 낙관적 업데이트)은 L4 이상에서 만듭니다.');
 
   // ── L4+ 단일 인자 타입
@@ -232,8 +233,8 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     isMutation,
     domain,
     apiObj: `${domain}Api`,
-    keysObj: `${domain}Keys`,
-    queriesObj: `${domain}Queries`,
+    keysObj: `${domain}${!isMutation && input.keyStyle === 'factory' ? 'Queries' : 'Keys'}`,
+    queriesObj: `${domain}${!isMutation && input.keyStyle === 'factory' ? 'Options' : 'Queries'}`,
     fnName,
     hookName: camelCase(input.hookName) || toHookName(fnName, isMutation),
     desc: input.description.trim(),
@@ -263,6 +264,7 @@ export function buildSpec(input: ApiInput, settings: ApiSettings, level: Level, 
     enabledByType: input.enabledByType ?? 'string',
     invalidate: input.invalidateKeys.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
     keyStyle: input.keyStyle,
+    keyName: keyNameOf(fnName, parsed.path, level),
     keyScope: keyScopeOf(pathParams.length, respModel?.root, !!infinite),
     infinite: level >= 2 ? infinite : undefined,
     cacheMode: cacheMode && cacheTarget ? cacheMode : '',

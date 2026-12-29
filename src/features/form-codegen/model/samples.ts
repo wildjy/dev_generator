@@ -35,12 +35,12 @@ const createProduct = api({
   }),
 });
 
-const getProducts = api({
+const fetchProducts = api({
   url: 'GET https://api.example.com/api/v1/products?categoryId={categoryId}&keyword={keyword}&statuses={statuses}&inStock={inStock}&sort={sort}&page={page}&size={size}',
   method: 'GET',
   purpose: 'query',
   domain: 'product',
-  fnName: 'getProducts',
+  fnName: 'fetchProducts',
   description: '상품 검색',
   typeName: 'ProductList',
   responseExample: json({ items: [{ id: 1, name: '무선 키보드', price: 39000 }], totalCount: 1 }),
@@ -136,12 +136,12 @@ const updateCategory = api({
   bodyExample: json({ categoryCode: 'KEYBOARD', name: '키보드' }),
 });
 
-const getCategories = api({
+const fetchCategories = api({
   url: 'GET https://api.example.com/api/v1/categories',
   method: 'GET',
   purpose: 'query',
   domain: 'product',
-  fnName: 'getCategories',
+  fnName: 'fetchCategories',
   description: '카테고리 목록',
   typeName: 'Category',
   responseExample: json([
@@ -150,24 +150,24 @@ const getCategories = api({
   ]),
 });
 
-const getOrderStatuses = api({
+const fetchOrderStatuses = api({
   url: 'GET https://api.example.com/api/v1/orders/statuses',
   method: 'GET',
   purpose: 'query',
   domain: 'order',
-  fnName: 'getOrderStatuses',
+  fnName: 'fetchOrderStatuses',
   description: '주문 상태 목록',
   typeName: 'OrderStatusList',
   responseExample: json({ items: [{ code: 'PAID', label: '결제 완료' }, { code: 'SHIPPED', label: '배송 중' }], totalCount: 2 }),
 });
 
 /** 로그인했을 때만 조회 — enabled 조건(accessToken)은 화면 props 로 받는다. 필수(year) · 선택(status · page) 사이에 끼는 자리도 확인 */
-const getMyOrders = api({
+const fetchMyOrders = api({
   url: 'GET https://api.example.com/api/v1/orders/me?year={year}&status={status}&page={page}',
   method: 'GET',
   purpose: 'query',
   domain: 'order',
-  fnName: 'getMyOrders',
+  fnName: 'fetchMyOrders',
   description: '내 주문 검색',
   typeName: 'MyOrderList',
   enabledBy: 'accessToken',
@@ -210,7 +210,7 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
         'address.zipCode': { label: '우편번호', rules: { pattern: '^\\d{5}$' } },
       }),
   },
-  { name: '검색 조건 │ 상품 검색 (쿼리 · 여러 개 체크 · 체크박스 · 범위)', input: () => from(getProducts) },
+  { name: '검색 조건 │ 상품 검색 (쿼리 · 여러 개 체크 · 체크박스 · 범위)', input: () => from(fetchProducts) },
   { name: '입력 폼 │ 주문 생성 (body 행 · 정수 범위)', input: () => from(createOrder) },
   {
     name: '입력 폼 │ 주문 결제 (입력칸 조건 — 고른 값에 따라 보이기 · 필수)',
@@ -224,9 +224,9 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
       }),
   },
   { name: '입력 폼 │ 상품 이미지 등록 (파일 · 형식 · 크기 · 개수 → FormData)', input: () => from(uploadProductImages) },
-  { name: '목록 │ 카테고리 목록 (조건 없음 · 배열 응답 · 고르기)', input: () => from(getCategories) },
-  { name: '목록 │ 주문 상태 목록 (조건 없음 · 응답 안 items 배열)', input: () => from(getOrderStatuses) },
-  { name: '검색 조건 │ 내 주문 검색 (enabled 조건 accessToken → 화면 props)', input: () => from(getMyOrders) },
+  { name: '목록 │ 카테고리 목록 (조건 없음 · 배열 응답 · 고르기)', input: () => from(fetchCategories) },
+  { name: '목록 │ 주문 상태 목록 (조건 없음 · 응답 안 items 배열)', input: () => from(fetchOrderStatuses) },
+  { name: '검색 조건 │ 내 주문 검색 (enabled 조건 accessToken → 화면 props)', input: () => from(fetchMyOrders) },
   { name: '목록 │ 내 쿠폰 목록 (enabled 조건 accessToken → 화면 props)', input: () => from(getMyCoupons) },
   {
     name: '입력 폼 │ 상품 수정 (경로 + 본문 · 체크박스 · 중첩)',

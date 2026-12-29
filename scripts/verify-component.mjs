@@ -230,7 +230,7 @@ const SIZELESS = (() => {
   const paging = [P('page', { type: 'number' }), P('size', { type: 'number' })];
   const opts = (...v) => v.map((value) => ({ value, label: `이름 ${value}` }));
   const mk = (name, url, params, plan, api = {}) => {
-    const a = { ...COMPONENT_SAMPLE_APIS.getProducts, url: `GET https://api.example.com/api/v1${url}`, fnName: name, typeName: `${name[0].toUpperCase()}${name.slice(1)}Page`, responseExample: rowsOf(['id', 'name']), unwrapKey: '', params, ...api };
+    const a = { ...COMPONENT_SAMPLE_APIS.fetchProducts, url: `GET https://api.example.com/api/v1${url}`, fnName: name, typeName: `${name[0].toUpperCase()}${name.slice(1)}Page`, responseExample: rowsOf(['id', 'name']), unwrapKey: '', params, ...api };
     delete a.schema;
     const base = componentFromApi(a, [a]);
     const input = { ...defaultComponentInput(), ...base, ...plan };
@@ -286,7 +286,7 @@ const sourceCases = {};
   const A = COMPONENT_SAMPLE_APIS;
   const P = (name, type = 'number', o = {}) => ({ id: `s-${name}`, name, type, in: 'path', required: true, desc: name, ...o });
   const url = (m, u) => `${m} https://api.example.com/api/v1${u}`;
-  const get = (fnName, u, params, body, o = {}) => ({ ...A.getProduct, fnName, typeName: `${fnName[0].toUpperCase()}${fnName.slice(1)}Data`, url: url('GET', u), params, unwrapKey: '', schema: undefined, responseExample: JSON.stringify(body), ...o });
+  const get = (fnName, u, params, body, o = {}) => ({ ...A.fetchProduct, fnName, typeName: `${fnName[0].toUpperCase()}${fnName.slice(1)}Data`, url: url('GET', u), params, unwrapKey: '', schema: undefined, responseExample: JSON.stringify(body), ...o });
   const put = (fnName, u, params, body, method = 'PUT') => ({ ...A.updateProduct, fnName, typeName: `${fnName[0].toUpperCase()}${fnName.slice(1)}Done`, method, url: url(method, u), params, bodyExample: body ? JSON.stringify(body) : '' });
   const add = (name, api, stack, patch) => {
     const input = { ...defaultComponentInput(), ...componentFromApi(api, stack) };
@@ -326,7 +326,7 @@ const bulkCases = [];
   const url = (m, u) => `${m} https://api.example.com/api/v1${u}`;
   const P = (name, where, type = 'number', o = {}) => ({ id: `b-${name}`, name, type, in: where, required: true, desc: name, ...o });
   const act = (fnName, method, u, params, body, o = {}) => ({ ...A.deleteProduct, fnName, typeName: `${fnName[0].toUpperCase()}${fnName.slice(1)}Done`, method, url: url(method, u), params, bodyExample: body ? JSON.stringify(body) : '', ...o });
-  const plain = (row, o = {}) => ({ ...A.getProducts, fnName: 'getThings', typeName: 'ThingPage', url: url('GET', '/products'), params: [], unwrapKey: '', schema: undefined, responseExample: JSON.stringify([row]), ...o });
+  const plain = (row, o = {}) => ({ ...A.fetchProducts, fnName: 'getThings', typeName: 'ThingPage', url: url('GET', '/products'), params: [], unwrapKey: '', schema: undefined, responseExample: JSON.stringify([row]), ...o });
   const num = plain({ id: 1, name: 'a', status: 'ON' });
   const code = plain({ productId: 'P-1', name: 'a' });
   const maybe = { ...num, schema: { response: { example: num.responseExample, shape: { kind: 'array', item: { kind: 'object', fields: [{ key: 'id', optional: true, shape: { kind: 'prim', t: 'number' } }, { key: 'name', optional: false, shape: { kind: 'prim', t: 'string' } }] } } } } };
@@ -336,7 +336,7 @@ const bulkCases = [];
     if (want) inputs.push({ name: `일괄 │ ${name}`, input: { ...defaultComponentInput(), ...componentFromApi(list, [list]), withSearch: false, bulk: api, ...patch }, stack: [list, api] });
   };
   add('행마다 삭제', num, A.deleteProduct, 'each');
-  add('페이지 · 검색 조건 있는 목록', A.getProducts, A.deleteProduct, 'each', { withSearch: true });
+  add('페이지 · 검색 조건 있는 목록', A.fetchProducts, A.deleteProduct, 'each', { withSearch: true });
   add('쿼리 ids 로 삭제', num, act('deleteThings', 'DELETE', '/products?ids={ids}', [P('ids', 'query', 'number[]')]), 'many');
   add('본문 행 ids 로 삭제', num, act('deleteBulk', 'POST', '/products/bulk-delete', [P('ids', 'body', 'number[]')]), 'many');
   add('본문 예시 productIds', num, act('deleteByBody', 'POST', '/products/bulk-delete', [], { productIds: [1, 2] }), 'many');
@@ -353,7 +353,7 @@ const bulkCases = [];
   add('짝 없음: 모르는 필수 값', num, act('renameThings', 'PATCH', '/products/name', [P('ids', 'body', 'number[]'), P('name', 'body', 'string')]), null);
   add('짝 없음: 상품 수정', num, A.updateProduct, null);
   add('짝 없음: 등록', num, A.createProduct, null);
-  add('짝 없음: 조회', num, A.getProduct, null);
+  add('짝 없음: 조회', num, A.fetchProduct, null);
   add('짝 없음: 행 ID 가 없음', plain({ name: 'a' }), A.deleteProduct, null);
 }
 
@@ -363,7 +363,7 @@ const bulkCases = [];
   const P = (name, o = {}) => ({ id: `f-${name}`, name, type: 'string', in: 'body', required: true, desc: '', ...o });
   const url = 'https://api.example.com/api/v1/banners/{bannerId}';
   const id = P('bannerId', { in: 'path', type: 'number' });
-  const get = { ...A.getProduct, url: `GET ${url}`, fnName: 'getBanner', typeName: 'Banner', domain: 'banner', params: [id], responseExample: JSON.stringify({ bannerId: 1, title: '여름 할인', order: 2, imageUrl: 'https://example.com/a.png' }), unwrapKey: '' };
+  const get = { ...A.fetchProduct, url: `GET ${url}`, fnName: 'getBanner', typeName: 'Banner', domain: 'banner', params: [id], responseExample: JSON.stringify({ bannerId: 1, title: '여름 할인', order: 2, imageUrl: 'https://example.com/a.png' }), unwrapKey: '' };
   const put = { ...A.updateProduct, url: `PUT ${url}`, fnName: 'updateBanner', typeName: 'BannerSaved', domain: 'banner', invalidateKeys: '', bodyExample: '', params: [id, P('title'), P('order', { type: 'number' }), P('image', { type: 'File', required: false, rules: { accept: 'image/*' } }), P('attachments', { type: 'File[]', required: false })] };
   delete get.schema;
   delete put.schema;
@@ -384,8 +384,8 @@ const ERRORS = [
   const orNull = (sh) => ({ kind: 'union', options: [sh, { kind: 'null' }] });
   const example = { id: 1, status: 'ON', level: 2, locked: true, delivery: { state: 'READY' } };
   const obj = { kind: 'object', fields: [F('id', prim('number')), F('status', orNull(prim('string', { enum: ['ON', 'OFF'] })), true), F('level', prim('number')), F('locked', prim('boolean'), true), F('delivery', orNull({ kind: 'object', fields: [F('state', prim('string'))] }), true)] };
-  const one = { ...A.getProduct, fnName: 'getThing', typeName: 'Thing', responseExample: JSON.stringify(example), schema: { response: { example: JSON.stringify(example), shape: obj } } };
-  const many = (o) => ({ ...A.getProducts, fnName: 'getThings', typeName: 'ThingPage', url: 'GET https://api.example.com/api/v1/products', params: [], unwrapKey: '', responseExample: JSON.stringify([example]), schema: { response: { example: JSON.stringify([example]), shape: { kind: 'array', item: o } } } });
+  const one = { ...A.fetchProduct, fnName: 'getThing', typeName: 'Thing', responseExample: JSON.stringify(example), schema: { response: { example: JSON.stringify(example), shape: obj } } };
+  const many = (o) => ({ ...A.fetchProducts, fnName: 'getThings', typeName: 'ThingPage', url: 'GET https://api.example.com/api/v1/products', params: [], unwrapKey: '', responseExample: JSON.stringify([example]), schema: { response: { example: JSON.stringify([example]), shape: { kind: 'array', item: o } } } });
   const idMaybe = { ...obj, fields: obj.fields.map((f) => (f.key === 'id' ? { ...f, optional: true } : f)) };
   const add = (name, api, patch) => inputs.push({ name: `조건 │ ${name}`, input: { ...defaultComponentInput(), ...componentFromApi(api, [api]), withSearch: false, ...patch }, stack: [api, ...(patch.bulk ? [patch.bulk] : [])] });
   const rule = (field, values, o = {}) => ({ field, values, reason: '', ...o });
@@ -423,7 +423,7 @@ for (const it of inputs) {
   const A = COMPONENT_SAMPLE_APIS;
   const col = (a, key) => a.columns.find((c) => c.key === key);
   const expect = (name, ok, got) => ok || fails.push(`분석 │ ${name} — ${got}`);
-  const o = analyzeScreen(A.getOrders, [A.getOrders]);
+  const o = analyzeScreen(A.fetchOrders, [A.fetchOrders]);
   expect('주문 목록: 목록 · 페이지 번호(totalPages)', o.kind === 'list' && o.paging === 'pages' && o.totalPagesKey === 'totalPages' && o.pageParam?.name === 'page', `${o.kind} / ${o.paging}`);
   expect('주문 목록: status = 상태 · 선택지 4 · 색', col(o, 'status')?.role === 'status' && col(o, 'status').options.map((x) => x.tone).join() === 'amber,blue,blue,red', JSON.stringify(col(o, 'status')));
   expect('주문 목록: orderId 는 글자 식별자라 보임', col(o, 'orderId')?.role === 'id' && col(o, 'orderId').show, JSON.stringify(col(o, 'orderId')));
@@ -455,12 +455,12 @@ for (const it of inputs) {
   const optDoc = readOpenApi({ openapi: '3.0.1', info: { title: 'o', version: '1' }, paths: { '/o': { get: { operationId: 'getO', parameters: [{ name: 'page', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' } } } }, pageInfo: { type: 'object', properties: { totalCount: { type: 'integer' }, pageSize: { type: 'integer' } } } } } } } } } } } } });
   const opt = analyzeScreen(toApiInput(optDoc, optDoc.ops[0]).input);
   expect('선택 묶음 pageInfo', opt.metaKey === 'pageInfo' && opt.metaOptional && opt.totalOptional && opt.respSizeKey === 'pageSize', JSON.stringify([opt.metaKey, opt.metaOptional, opt.respSizeKey]));
-  const p = analyzeScreen(A.getProducts, [A.getProducts, A.getProduct]);
+  const p = analyzeScreen(A.fetchProducts, [A.fetchProducts, A.fetchProduct]);
   expect('상품 목록: 개수 ÷ 크기 페이지', p.paging === 'pages' && p.sizeParam?.name === 'size' && p.totalKey === 'totalCount', `${p.paging} ${p.sizeParam?.name}`);
   expect('상품 목록: 숫자 id 숨김 · 썸네일 이미지 · category.name 보임 · category 묶음 숨김', !col(p, 'id').show && col(p, 'thumbnailUrl')?.role === 'image' && col(p, 'category.name')?.show && !col(p, 'category')?.show, p.columns.map((c) => `${c.show ? '' : '-'}${c.key}:${c.role}`).join(' '));
-  expect('상품 목록: 상세 getProduct 로 id', p.detail?.fnName === 'getProduct' && p.detail.field === 'id', JSON.stringify(p.detail));
+  expect('상품 목록: 상세 fetchProduct 로 id', p.detail?.fnName === 'fetchProduct' && p.detail.field === 'id', JSON.stringify(p.detail));
   expect('상품 목록: 열 순서 이미지 → 제목', p.columns.filter((c) => c.show).map((c) => c.key).slice(0, 2).join() === 'thumbnailUrl,name', p.columns.map((c) => c.key).join());
-  const d = analyzeScreen(A.getProduct, [A.getProducts, A.getProduct]);
+  const d = analyzeScreen(A.fetchProduct, [A.fetchProducts, A.fetchProduct]);
   expect('상품 상세: 상세 · 응답 순서 · 묶음 · 하위 목록', d.kind === 'detail' && d.columns[0].key === 'id' && col(d, 'category')?.role === 'object' && col(d, 'options')?.role === 'list' && col(d, 'homepage')?.role === 'link', d.columns.map((c) => `${c.key}:${c.role}`).join(' '));
   const all = API_SAMPLES.map((s) => s.input());
   const byName = (re) => all.find((a) => re.test(a.fnName));
@@ -468,11 +468,11 @@ for (const it of inputs) {
   expect('종속 조회: 다른 도메인의 상세와 잇지 않음', !dep.detail || dep.detail.field !== 'productId', JSON.stringify(dep.detail));
   const mut = analyzeScreen(byName(/^create|^update|^delete|^login/));
   expect('변경 API: 입력 화면', mut.kind === 'form' && /입력 화면/.test(mut.why[0]), mut.why.join());
-  const os = componentFromApi(A.getOrders, [A.getOrders]);
+  const os = componentFromApi(A.fetchOrders, [A.fetchOrders]);
   expect('주문 목록: 검색 조건 켬 (keyword · 페이지 · 크기 중 keyword 만 입력칸)', os.withSearch && os.form?.kind === 'search', `${os.withSearch} ${os.form?.kind}`);
-  const ps = componentFromApi(A.getProducts, [A.getProducts]);
+  const ps = componentFromApi(A.fetchProducts, [A.fetchProducts]);
   expect('상품 목록: categoryId 가 조건 → 검색 조건 켬', ps.withSearch, String(ps.withSearch));
-  const onlyPaging = { ...A.getProducts, url: 'GET https://api.example.com/api/v1/products?page={page}&size={size}', params: A.getProducts.params.filter((p) => p.name !== 'categoryId') };
+  const onlyPaging = { ...A.fetchProducts, url: 'GET https://api.example.com/api/v1/products?page={page}&size={size}', params: A.fetchProducts.params.filter((p) => p.name !== 'categoryId') };
   expect('페이지 · 크기뿐인 목록 → 검색 조건 없음', !componentFromApi(onlyPaging, []).withSearch, 'true');
 }
 
@@ -711,7 +711,7 @@ let checks = 0;
   // 선택(optional) id — 행 key 는 비면 순번, 상세로 넘길 값은 있을 때만, 재귀 필드는 JSON 글자 ([object Object] 아님)
   const petIn = inputs.find((i) => /펫 목록/.test(i.name));
   const pa = analyzeScreen(petIn.input.api, petIn.stack);
-  has('펫 목록: 선택 id 도 행 key · 상세 getPetById(petId) 로 이어짐', pa.idKey === 'id' && pa.idOptional === true && pa.detail?.fnName === 'getPetById' && pa.detail.field === 'id');
+  has('펫 목록: 선택 id 도 행 key · 상세 fetchPetById(petId) 로 이어짐', pa.idKey === 'id' && pa.idOptional === true && pa.detail?.fnName === 'fetchPetById' && pa.detail.field === 'id');
   for (const level of [1, 2, 4]) {
     const pc = find(/펫 목록/, level, 'sharedui', /\.tsx$/);
     has(`펫 목록 L${level}: key={row.id ?? index} · onSelect 는 id 가 있을 때만`, /key=\{row\.id \?\? index\}/.test(pc) && /if \(row\.id != null\) onSelect\(row\.id\)/.test(pc));
@@ -720,7 +720,7 @@ let checks = 0;
   // required 없는 문서: 선택 목록 필드도 목록 (빈 배열 · 행 수로 대신), 자기 id 가 있는 객체는 상세
   for (const it of inputs.filter((i) => /required 없음/.test(i.name))) {
     const ra = analyzeScreen(it.input.api, it.stack);
-    if (/getAllProducts/.test(it.name)) {
+    if (/fetchAllProducts/.test(it.name)) {
       has(`${it.name}: 목록 · products · 전체 개수 total (선택)`, ra.kind === 'list' && ra.rowsKey === 'products' && ra.rowsOptional === true && ra.totalKey === 'total' && ra.totalOptional === true);
       const rc = find(new RegExp(it.name.split('│ ')[1]), 1, 'sharedui', /\.tsx$/);
       has(`${it.name} L1: (data.products ?? []) · 총 (data.total ?? rows.length)건`, rc.includes('(data.products ?? [])') && rc.includes('총 {(data.total ?? rows.length)}건'));
@@ -745,7 +745,7 @@ let checks = 0;
   }
   // 요약 카드 — 숫자는 카드 격자, 나머지는 고른 모양 그대로 · 모두 숫자면 카드만 · 경로 파라미터가 있는 상세(상품)는 추천하지 않음
   const dash = inputs.find((i) => /^상세 │ 대시보드 요약/.test(i.name)).input;
-  has('요약 추천: 대시보드 켬 · 이름 DashboardSummary, 상품 상세 끔', dash.summary === true && dash.name === 'DashboardSummary' && componentFromApi(COMPONENT_SAMPLE_APIS.getProduct, []).summary !== true);
+  has('요약 추천: 대시보드 켬 · 이름 DashboardSummary, 상품 상세 끔', dash.summary === true && dash.name === 'DashboardSummary' && componentFromApi(COMPONENT_SAMPLE_APIS.fetchProduct, []).summary !== true);
   for (const kit of ['sharedui', 'tailwind'])
     for (const shape of ['table', 'cards'])
       for (const level of [1, 2, 3, 4, 5]) {
@@ -877,7 +877,7 @@ let checks = 0;
   has('검증: 안내 — 모두 빔 · 값이 겹침', /하나 이상/.test(errs({ notice: { field: 'status', items: [{ value: 'ON', text: '', tone: 'info' }] } })) && /두 번/.test(errs({ notice: { field: 'status', items: [{ value: 'ON', text: 'a', tone: 'info' }, { value: 'ON', text: 'b', tone: 'info' }] } })));
   const e1 = { status: 404, text: 'x', server: false, act: 'none' };
   has('검증: 오류 번호 범위 · 겹침 · 빈 글', /400 ~ 599/.test(errs({ errors: [{ ...e1, status: 200 }] })) && /두 번/.test(errs({ errors: [e1, e1] })) && /문구를/.test(errs({ errors: [{ ...e1, text: ' ' }] })));
-  has('다른 API 를 가져오면 규칙이 비워짐', (() => { const n = { ...base, ...componentFromApi(COMPONENT_SAMPLE_APIS.getProduct, []) }; return !n.rules && !n.notice && !n.errors; })());
+  has('다른 API 를 가져오면 규칙이 비워짐', (() => { const n = { ...base, ...componentFromApi(COMPONENT_SAMPLE_APIS.fetchProduct, []) }; return !n.rules && !n.notice && !n.errors; })());
   const fields = m.matchFields(analyzeScreen(base.api), base.columns);
   has('조건 필드: 단순 값만 · 선택지 먼저 · 참거짓 선택지', fields[0].key === 'status' && !fields.some((f) => f.key === 'delivery') && fields.some((f) => f.key === 'delivery.state') && fields.find((f) => f.key === 'locked').options.map((o) => o.value).join() === 'true,false');
 }
@@ -1024,7 +1024,7 @@ let checks = 0;
     return sp1.wrapper ? j[sp1.wrapper.key] : j;
   };
   {
-    const cents = { ...COMPONENT_SAMPLE_APIS.getProducts, unwrapKey: '', params: [], responseExample: JSON.stringify({ items: [{ id: 1, name: 'a', price: 9.99 }], totalCount: 1 }) };
+    const cents = { ...COMPONENT_SAMPLE_APIS.fetchProducts, unwrapKey: '', params: [], responseExample: JSON.stringify({ items: [{ id: 1, name: 'a', price: 9.99 }], totalCount: 1 }) };
     delete cents.schema;
     const j = await call(cents, 30, 'page=1&size=30');
     has('데이터 개수: 소수 금액도 자리수 그대로', j.items.length === 30 && j.items.every((x) => String(x.price).length <= 5), JSON.stringify(j.items.map((x) => x.price)));
@@ -1043,7 +1043,7 @@ let checks = 0;
   has('예시 그대로: 8건', (await call(byStatus, null, 'page=1&size=3')).totalCount === 8);
   const cheap = await call(sampleApi(/정렬되는 상품/), 100, 'sort=priceAsc&page=1&size=100');
   has('개수 100 + 정렬: 가격 순서 · 숫자 key 모두 다름', cheap.items.every((x, i, l) => !i || l[i - 1].price <= x.price) && new Set(cheap.items.map((x) => x.id)).size === 100);
-  const noSize = await call(COMPONENT_SAMPLE_APIS.getOrders, 30, 'page=3');
+  const noSize = await call(COMPONENT_SAMPLE_APIS.fetchOrders, 30, 'page=3');
   has('개수 30 + 크기 없는 요청: 10개씩 · totalPages 3', noSize.items.length === 10 && noSize.totalPages === 3);
   const review = sampleApi(/상품 리뷰/);
   let cursor = '';
@@ -1058,7 +1058,7 @@ let checks = 0;
   const one = { ...byStatus, responseExample: JSON.stringify({ code: 200, message: 'OK', data: { totalCount: 1, items: [{ orderId: 'O-1', status: 'PAID', ordererName: '홍길동', totalPrice: 1000, orderedAt: '2026-12-20T10:00:00' }] } }) };
   one.schema = { ...byStatus.schema, response: { ...byStatus.schema.response, example: one.responseExample } };
   has('행 1개(Swagger 예시): 상태를 돌아가며 — 탭마다 데이터', new Set((await call(one, 30, 'page=1&size=30')).items.map((x) => x.status)).size === 4);
-  const arr = { ...COMPONENT_SAMPLE_APIS.getOrders, unwrapKey: '', schema: undefined, responseExample: '[{"id":1,"name":"가"},{"id":2,"name":"나"}]' };
+  const arr = { ...COMPONENT_SAMPLE_APIS.fetchOrders, unwrapKey: '', schema: undefined, responseExample: '[{"id":1,"name":"가"},{"id":2,"name":"나"}]' };
   const arrRows = await call(arr, 30, 'page=2&size=20');
   has('배열 응답: 2페이지 10개 · key 모두 다름', arrRows.length === 10 && new Set(arrRows.map((x) => x.id)).size === 10);
   const post = { ...byStatus, method: 'POST', url: 'POST https://api.example.com/api/v1/orders/search', params: [], bodyExample: '{"page":1,"size":4}', schema: undefined };
@@ -1134,7 +1134,7 @@ let checks = 0;
     ['공통 코드 묶음', 'list', { groupCode: 'ORDER_STATUS', items: rowsEx }],
     ['무한 스크롤로 설정한 API', 'list', { shopId: 3, shopName: '예시 상점', items: rowsEx }, { infinite: 'page', infiniteParam: 'page', params: [{ id: 'p', name: 'page', type: 'number', in: 'query', required: false, desc: '' }] }],
   ]) {
-    const api = { ...COMPONENT_SAMPLE_APIS.getProduct, unwrapKey: '', schema: undefined, params: [], url: 'GET https://api.example.com/api/v1/x', responseExample: JSON.stringify(body), ...o };
+    const api = { ...COMPONENT_SAMPLE_APIS.fetchProduct, unwrapKey: '', schema: undefined, params: [], url: 'GET https://api.example.com/api/v1/x', responseExample: JSON.stringify(body), ...o };
     const k = analyzeScreen(api, [api]).kind;
     has(`화면 종류: ${name} → ${want} (${k})`, k === want);
   }
@@ -1149,7 +1149,7 @@ let checks = 0;
     has(`일괄 │ ${c.name}: ${got} (기대 ${c.want})`, got === c.want);
     if (!c.want) has(`일괄 │ ${c.name}: 맞지 않는 API 를 고르면 알림`, validateComponent({ ...defaultComponentInput(), ...componentFromApi(c.list, []), withSearch: false, bulk: c.api }).some((e) => e.includes('일괄 처리 API')));
   }
-  has('일괄 처리는 저절로 켜지지 않음', componentFromApi(COMPONENT_SAMPLE_APIS.getProducts, [COMPONENT_SAMPLE_APIS.deleteProduct]).bulk === null);
+  has('일괄 처리는 저절로 켜지지 않음', componentFromApi(COMPONENT_SAMPLE_APIS.fetchProducts, [COMPONENT_SAMPLE_APIS.deleteProduct]).bulk === null);
   const bulkCode = (re, level, kit = 'tailwind', shape = 'table') => { const c = cases.find((x) => x.structure === 'fsd' && x.level === level && x.kit === kit && x.name.includes(`/ ${shape}`) && re.test(x.name)); return c ? main(c) : ''; };
   const sends = (re, level, want) => { const v = bulkCode(re, level); has(`일괄 │ ${re.source} L${level}: ${want}`, v.includes(want)); };
   sends(/일괄 │ 행마다 삭제/, 1, 'target.map((id) => deleteProduct(id))');
@@ -1168,7 +1168,7 @@ let checks = 0;
   {
     const spec = (api) => buildSpec(api, defaultApiSettings(), 3);
     const A = COMPONENT_SAMPLE_APIS;
-    const list = spec(A.getOrdersByStatus);
+    const list = spec(A.fetchOrdersByStatus);
     const body = JSON.stringify({ code: 200, message: 'OK', data: { totalCount: 9, items: [{ orderId: 'A', status: 'PAID' }, { orderId: 'B', status: 'PAID' }] } });
     const e = createRowEdits({ spec: spec(A.updateOrdersStatus), rowKey: 'orderId', idName: 'orderIds', field: 'status' });
     has('목 서버: 처리 전에는 그대로', e.apply(list, body) === body);

@@ -1,10 +1,11 @@
 # 다음 작업 (이어서 할 일)
 
-> 기록: 2026-12-28 · 기준 커밋 `0fb9e20` 다음. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
+> 기록: 2026-12-29 · 기준 커밋 `634b266` 다음. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
 > 작업 규칙은 `CLAUDE.md` · `.claude/skills/dev-generator/SKILL.md` (한국어로만, push 는 승인 후, FSD, 작업 뒤 문서 갱신).
 
 ## 지금까지 (최근 마친 것)
 
+- **조회 함수명 fetch · createQueryKeys 완료** (1단계): 자세히 [api-generator.md](api-generator.md) "queryKey · 무효화".
 - **입력칸 조건 완료** (2단계): 다른 칸의 값에 따라 보이기 · 필수. 자세히 [form-generator.md](form-generator.md) "입력칸 조건".
 - **조건 규칙 완료** (3 · 4단계): 버튼 막기 · 상태별 안내 · 오류 번호별 안내. 자세히 [component-generator.md](component-generator.md) "조건 규칙".
 - **5단계 목 데이터 · 테스트 완료**: API 함수 · 훅 테스트. 자세히 [mock-test-generator.md](mock-test-generator.md).
@@ -13,7 +14,7 @@
 - **3단계 실무 목록 예시 4개**: 상태 탭 · 서버 정렬 · 탭 + 검색 + 정렬 · 더 보기. 다음 후보는 체크박스 선택 · 일괄 처리, 상품 수정 폼(4단계와 함께).
 - **3단계 UI 컴포넌트 3-B 완료** (`625b7f6`): 입력 화면(변경 API) · 목록 위 검색 조건 — 2단계 폼 바탕을 `entities/api/lib/form` 으로 내려 2 · 3단계가 같이 씀.
 - **3단계 UI 컴포넌트 3-A 완료** (`da42221`): API 응답 분석(`entities/api/lib/uiPlan.ts`) → 목록 · 상세 화면 생성기 `features/component-codegen`. 자세히 [component-generator.md](component-generator.md).
-- **설명서 반영** (2026-12-28): 조건 규칙 · 입력칸 조건까지. 대기 없음.
+- **설명서 반영** (2026-12-28): 조건 규칙 · 입력칸 조건까지. 대기: 조회 함수명 · 키 방식 (changelog 맨 위).
 - **D단계 완료** (`c0c8535`): 처음 열 때 폴더 구조 고르기 창, 헤더 "구조" 버튼 · 단계 칩 · 1단계 ⚙ 이 공통 값(`project:structure`, `shared/lib/project`)을 읽고 쓴다.
 - **C단계 완료** (`63d3259`): 상태 · 폼이 1단계 폴더 구조(FSD · 도메인 폴더형 · 레이어형 · 평면)를 따른다 — 경로 규칙 `shared/config/structure.ts` 의 `form`, 자세히 [form-generator.md](form-generator.md) "폴더 구조".
 - 개발 서버 `127.0.0.1:5181` 고정 (gate 5180 과 동시 실행).

@@ -41,7 +41,8 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `entities/api/model/shape.ts` · `spec.types.ts` | 구조 타입 `Shape` · `Field` · `ObjectShape` / 명세 타입 `Spec` · `Arg` · `BodyMode` |
 | `entities/api/model/constants.ts` · `defaults.ts` | `METHODS` / 기본값 `defaultApiInput` · `defaultApiSettings` · `emptyParam` · `newParamId` |
 | `entities/api/lib/params.ts` | `isArrayType`, `schemaShape` (스키마 구조 고르기) |
-| `entities/api/lib/parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 설정 prefix 가 주소에 없는지(`prefixMissing` → ① 경고 · "prefix 비우기"), 함수명 제안(`suggestFnName`) |
+| `entities/api/lib/parseUrl.ts` | 주소 · curl 해석, 상대경로(`toRelativePath`), 설정 prefix 가 주소에 없는지(`prefixMissing` → ① 경고 · "prefix 비우기"), 함수명 제안(`suggestFnName` — 조회는 `fetch` + 바로 앞 조각 + 마지막 조각, 변경은 `save` · `update` · `delete` + 마지막 조각) |
+| `entities/api/lib/queryKey.ts` | queryKey 만들기 — 1단계 훅과 2 ~ 4단계 화면(L1 의 `useQuery` · 무효화 `screenKey`)이 같이 쓴다. createQueryKeys 항목 이름 `keyNameOf` · 겹침 정리 `settleKeyNames` |
 | `features/api-codegen/model/analyze.ts` | "URL 분석" — 해석 결과로 입력값 채우기(`analyzeApiUrl`) + 결과 보고(`AnalyzeReport`), 도메인 제안(`suggestDomain`) |
 | `entities/api/lib/inferType.ts` | 예시 JSON → 구조(`Shape`) 추론 · 병합 · 서명, 예시 파싱(끝 쉼표 · 주석 보정) |
 | `entities/api/lib/printType.ts` | `Shape` → 이름 붙은 타입 모델(`buildModel`), interface · 타입식 · L5 가드 출력 |
@@ -50,10 +51,10 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `entities/api/lib/args.ts` | 인자 규칙(`positionalArgs` / `objectArgs` / `argsFor` · `sigOf` · `namesOf`), `wireRespExpr` |
 | `features/api-codegen/lib/genTypes.ts` · `codeUtil.ts` | 타입 파일 · 공통 코드 조각 |
 | `features/api-codegen/lib/genApi.ts` + `lib/api/` | API 파일 조립 / `helpers.ts`(쿼리스트링 · ky 반환식 · 주석) · `entries.ts`(레벨별 함수 본문) |
-| `features/api-codegen/lib/genQuery.ts` + `lib/query/` | 훅 파일 조립 / `helpers.ts`(queryKey · enabled · 옵션 줄) · `queries.ts`(useQuery L1~L5) · `mutations.ts`(useMutation · 무효화 키, `generateMutations`) |
+| `features/api-codegen/lib/genQuery.ts` + `lib/query/` | 훅 파일 조립 / `helpers.ts`(enabled · 옵션 줄) · `queries.ts`(useQuery L1~L5) · `mutations.ts`(useMutation · 무효화 키, `generateMutations`) |
 | `features/api-codegen/lib/generate.ts` · `typeStack.ts` | 쌓기(`generateApiStack`) · 도메인별 파일 합치기 / 타입 파일 쌓기(`parseTypes` · `printTypes`) |
 | `entities/api/lib/item.ts`(api-codegen 이 다시 내보냄) · `features/api-codegen/lib/validate.ts` | 쌓기 목록 키(`apiItemKey` · `apiItemLabel`) / 입력 검사(`validateApi`) |
-| `features/api-codegen/model/levels.ts` · `samples.ts` | 레벨 설명(`API_LEVELS`) / 예시 17종 `API_SAMPLES` = **필수 8**(`ESSENTIAL_SAMPLES` — 로그인 setData · 내 정보 고정 키 + enabledBy · 공통 코드 배열 응답 · 관리자 목록 배열 쿼리 · 종속 조회 · 상태 변경 enum body(Swagger 스키마 모양을 함께 둠) · 일괄 삭제 배열 body · 중복 확인 boolean) + **기본 9**(`BASIC_SAMPLES` — 상품 목록 페이지 번호 무한 스크롤, 재고 수정 낙관적 업데이트, 리뷰 커서 무한 스크롤 · 계층형 키, 주문 상세 `getOrder` = 상태 변경의 캐시 갱신 대상 …). 예시가 가리키는 캐시 갱신 · 무효화 대상은 모두 예시에 있어야 한다 (verify 의 "함께 쌓을 API" 가 검사 — 없으면 "예시 · Swagger 문서에 없음" 이 뜸) |
+| `features/api-codegen/model/levels.ts` · `samples.ts` | 레벨 설명(`API_LEVELS`) / 예시 17종 `API_SAMPLES` = **필수 8**(`ESSENTIAL_SAMPLES` — 로그인 setData · 내 정보 고정 키 + enabledBy · 공통 코드 배열 응답 · 관리자 목록 배열 쿼리 · 종속 조회 · 상태 변경 enum body(Swagger 스키마 모양을 함께 둠) · 일괄 삭제 배열 body · 중복 확인 boolean) + **기본 9**(`BASIC_SAMPLES` — 상품 목록 페이지 번호 무한 스크롤, 재고 수정 낙관적 업데이트, 리뷰 커서 무한 스크롤 · 계층형 키, 주문 상세 `fetchOrder` = 상태 변경의 캐시 갱신 대상 …). 예시가 가리키는 캐시 갱신 · 무효화 대상은 모두 예시에 있어야 한다 (verify 의 "함께 쌓을 API" 가 검사 — 없으면 "예시 · Swagger 문서에 없음" 이 뜸) |
 | `features/api-codegen/model/generator.ts` | 생성기 플러그인 `apiQueryGenerator` (`app/registry.ts` 에 등록) |
 | `features/api-codegen/model/useApiForm.ts` | 입력 화면 커스텀 훅 — 값 바꾸기 · URL 분석 · 파라미터 행 편집 · JSON 정렬 · 화면용 계산값 (`ApiFormModel`) |
 | `features/api-codegen/model/constants.ts` · `hints.ts` · `types.ts` | `STALE_PRESETS` · `KEY_STYLES` · `TYPE_OPTIONS` / 메서드 · 용도별 placeholder(`hintOf`) / `ApiFormProps` · `Hint` |
@@ -70,7 +71,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `domain` | 파일 · 객체 이름 단위 (`product` → `productApi`, `model/product.types.ts`) |
 | `fnName`, `hookName` | 훅 이름은 비우면 자동 (`useGetProducts`, `useUpdateProductMutation`) |
 | `params: ParamRow[]` | `name · type · in(path/query/body) · required · desc`. 타입: `string` `number` `boolean` `string[]` `number[]` |
-| `keyStyle` | `fnName` · `domainPrefix` · `paramsObject` · `static` |
+| `keyStyle` | `factory`(기본) · `fnName` · `domainPrefix` · `paramsObject` · `static` · `hierarchical` |
 | `staleTime`, `gcTime`, `refetchOnWindowFocus`, `refetchInterval`, `retry`, `keepPrevious` | 조회 옵션 → 아래 "조회 옵션" |
 | `enabledBy`, `enabledByType` | 추가 enabled 조건 인자. `string`(값이 있을 때, 예: userId) · `boolean`(참일 때, 예: 팝업이 열렸을 때 isOpen) |
 | `queryNote` | 옵션을 그렇게 정한 이유 — 생성 코드의 옵션 위 주석 |
@@ -148,7 +149,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 |---|---|---|
 | L1 기본 | 타입 · 요청 함수 · `{domain}.queries.tsx` 컴포넌트 (경로는 폴더 구조, 평면이면 `api/index.ts`, `model/*.types.ts`, `ui/{domain}.queries.tsx`) | `fetch` 직접 호출, 컴포넌트 안에서 바로 `useQuery`/`useMutation` (`XxxExample` 컴포넌트), 실패 시 `요청 실패: 404` |
 | L2 분리 | + `queries/*.ts` | 공통 `apiClient`(ky), 중첩 객체 interface 분리, 커스텀 훅 + enabled, 무한 스크롤이면 `useXxxInfinite` |
-| L3 팀 표준 | | 도메인 객체 `xxxApi`, JSDoc · 예시 주석, `queryKeys` + `queryOptions` 객체 + 훅, `export default queryOptions`, 훅 오류 타입(설정) |
+| L3 팀 표준 | | 도메인 객체 `xxxApi`, JSDoc · 예시 주석, 키 모음(`createQueryKeys`, 다른 방식은 `queryKeys`) + `queryOptions` 객체 + 훅, `export default queryOptions`, 훅 오류 타입(설정) |
 | L4 타입 안전 | | `Params` 단일 객체, `ApiResponse<T>`, `searchParams` · `AbortSignal`, Key Factory + v5 `queryOptions()` · `infiniteQueryOptions()`, `select` 제네릭, `xxxMutations` (`mutationOptions()` + `mutationKey`) + `UseMutationOptions`, 캐시 직접 갱신(setData · 낙관적) |
 | L5 고급 | | 엔드포인트 상수, 런타임 타입 가드 `isXxx()` + 구조 다르면 `warnShape`, Suspense · `prefetchXxx` · `invalidateXxx` 헬퍼, `keepPreviousData`, `prefetchXxxInfinite`, `onSettled` 무효화 |
 
@@ -164,16 +165,25 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 | keyStyle | 키 |
 |---|---|
-| `fnName` (기본) | `['getProducts', categoryId]` |
-| `domainPrefix` | `['product', 'getProducts', categoryId]` → 도메인 단위 일괄 무효화 가능 |
-| `paramsObject` | `['getProducts', { categoryId }]` (L4+ 는 params 객체) |
-| `static` | `['getProducts']` (파라미터 있으면 경고) |
-| `hierarchical` | `['product', 'list', 'getProducts', params]` / 상세는 `'detail'` — key factory 에 `all` · `lists()` · `details()` 가 생겨 범위별 무효화 |
+| `factory` (기본) | `['product', 'products', categoryId]` — L3 이상은 `productQueries = createQueryKeys('product', { products: (categoryId) => [categoryId] })` |
+| `fnName` | `['fetchProducts', categoryId]` |
+| `domainPrefix` | `['product', 'fetchProducts', categoryId]` → 도메인 단위 일괄 무효화 가능 |
+| `paramsObject` | `['fetchProducts', { categoryId }]` (L4+ 는 params 객체) |
+| `static` | `['fetchProducts']` (파라미터 있으면 경고) |
+| `hierarchical` | `['product', 'list', 'fetchProducts', params]` / 상세는 `'detail'` — key factory 에 `all` · `lists()` · `details()` 가 생겨 범위별 무효화 |
 
 - 목록 · 상세 구분(`keyScopeOf`, `entities/api/lib/infinite.ts`): 무한 스크롤이거나 응답이 배열 · 목록 필드(`items` · `content` · `list` …)를 가지면 `list`, 아니면 path 파라미터가 있을 때 `detail`, 그 밖은 `list`.
-- 무한 스크롤 키는 일반 키 뒤에 `'infinite'` 를 붙여(`[..., 'getProducts', 'infinite', params]`) 같은 함수의 일반 캐시와 섞이지 않게 하면서, 함수 접두어 무효화에는 함께 걸린다.
+- 무한 스크롤 키는 일반 키 뒤에 `'infinite'` 를 붙여(`[..., 'fetchProducts', 'infinite', params]`) 같은 함수의 일반 캐시와 섞이지 않게 하면서, 함수 접두어 무효화에는 함께 걸린다.
 
-변경 훅의 무효화: `invalidateKeys` 에 적은 조회마다 `invalidateQueries`. 키 모양은 **쌓여 있는 그 조회의 keyStyle · 도메인**을 따른다 (`prefixKeyLit` — 계층형이면 `[...productKeys.lists(), 'getProducts']` 처럼 범위 + 함수 접두어). 쌓여 있지 않으면 이름으로 목록/상세를 짐작한다(`guessScope`). 비어 있고 자신이 `domainPrefix` 면 도메인 전체(`['product']`).
+`factory` 방식 (패키지 `@lukemorales/query-key-factory`):
+
+- 키는 `productQueries.products(…).queryKey`, 인자가 없으면 항목이 `null` 이라 `productQueries.me.queryKey`. 접두는 `._def`.
+- 이름: 키 모음이 `{도메인}Queries` 라 L4+ 의 queryOptions 모음은 `{도메인}Options` (다른 방식만 쓰는 도메인은 예전처럼 `Keys` · `Queries`).
+- 항목 이름: 함수명이 주소 마지막 조각으로 끝나면 그 조각(`fetchOrderReportDistribution` → `distribution`), 아니면 함수명에서 `fetch` 를 뗀 것. 같은 도메인에서 겹치면 나중 것이 함수명 쪽. L1 · L2 는 키 객체가 없어 배열만, 이름은 늘 함수명에서.
+- 무한 스크롤: 항목을 따로 만들지 않고 `[...productQueries.products._def, 'infinite', …]` — 그 조회를 무효화하면 함께 걸린다.
+- 함께 쌓지 않은 조회의 무효화: 항목 이름을 알 수 없어 도메인 전체(`['product']`) + 안내 주석. 다른 도메인의 조회면 함께 쌓아야 맞는 키가 나온다.
+
+변경 훅의 무효화: `invalidateKeys` 에 적은 조회마다 `invalidateQueries`. 키 모양은 **쌓여 있는 그 조회의 keyStyle · 도메인**을 따른다 (`prefixKeyLit` — 계층형이면 `[...productKeys.lists(), 'fetchProducts']` 처럼 범위 + 함수 접두어). 쌓여 있지 않으면 이름으로 목록/상세를 짐작한다(`guessScope`). 비어 있고 자신이 `domainPrefix` 면 도메인 전체(`['product']`).
 
 ### 무한 스크롤 (`ApiInput.infinite` = `'page'` | `'cursor'`, GET 만)
 
@@ -183,8 +193,8 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 ### 캐시 직접 갱신 (`ApiInput.cacheMode` = `'setData'` | `'optimistic'`, 변경용 · L4+)
 
-- `cacheTarget` = 대상 조회 함수명 (예: `getProduct`). 대상 조회가 **같이 쌓여 있어야** 하고, 대상 키에 필요한 값이 변경 요청 값에 같은 이름 · 맞는 타입으로 있어야 한다 (`cachePlan`, `lib/query/mutations.ts`). 안 되면 출력 경고 + 코드에 `TODO` 주석 (무효화만 남음).
-- `setData`: `onSuccess` 에서 `setQueryData(대상 키, data)`. 응답 타입이 대상 조회와 다르면 응답 객체의 **꼭 있는 필드 중 대상 응답과 같은 모양인 것이 하나**면 그 필드로 채운다 (`CachePlan.field` — 로그인 응답 `{ accessToken, member }` 의 `member` → `getMe`, 모양 비교 `shapeKey` 는 이름 · 예시 · 제약 제외). 없거나 여럿이면 이유 + 대안(낙관적 업데이트 · 무효화)을 경고로.
+- `cacheTarget` = 대상 조회 함수명 (예: `fetchProduct`). 대상 조회가 **같이 쌓여 있어야** 하고, 대상 키에 필요한 값이 변경 요청 값에 같은 이름 · 맞는 타입으로 있어야 한다 (`cachePlan`, `lib/query/mutations.ts`). 안 되면 출력 경고 + 코드에 `TODO` 주석 (무효화만 남음).
+- `setData`: `onSuccess` 에서 `setQueryData(대상 키, data)`. 응답 타입이 대상 조회와 다르면 응답 객체의 **꼭 있는 필드 중 대상 응답과 같은 모양인 것이 하나**면 그 필드로 채운다 (`CachePlan.field` — 로그인 응답 `{ accessToken, member }` 의 `member` → `fetchMe`, 모양 비교 `shapeKey` 는 이름 · 예시 · 제약 제외). 없거나 여럿이면 이유 + 대안(낙관적 업데이트 · 무효화)을 경고로.
 - `optimistic`: `onMutate`(cancelQueries → 이전 값 저장 → 요청 값을 합쳐 `setQueryData`) · `onError`(되돌림) · `onSettled`(대상 접두어 무효화). 콜백 시그니처는 React Query 5.90 (`onMutate(variables, context)`, `onError(error, variables, onMutateResult, context)`).
 - 사용자가 넘긴 `options` 는 생성 옵션 뒤에 펼친다. 같은 콜백을 넘기면 생성 콜백을 덮으니 `mutate(vars, { onSuccess })` 를 쓰도록 안내한다 (패턴 가이드 7장).
 
@@ -199,7 +209,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 1. **예시 추론** (`inferType.infer`): 배열 요소를 모두 병합 → 일부 요소에만 있는 키는 `?`, `null` 은 `| null`, 빈 배열은 `unknown[]`, 예시가 `null` 뿐이면 `unknown` + TODO 주석.
 2. **Swagger 스키마** (`ApiInput.schema`): `{ example, shape }` 로 저장. **입력칸 예시가 `example` 과 같을 때만** `shape` 를 쓰고(`schemaShape`), 사용자가 예시를 고치면 예시 추론으로 돌아간다. 폼에 "◆ Swagger 스키마로 타입 생성" 표시.
    - `Shape` 확장: 객체 `name`(스키마 이름 → 중첩 타입 이름), 필드 `desc`(→ JSDoc), 원시 `enum`(→ `'A' | 'B'`).
-3. **이름** (`buildModel`): 루트 = `typeName` 또는 함수명 기반(`getProducts` → `Products`), 중첩 = 키 이름 Pascal(배열은 단수형), `Item`/`Data`/`Info` 같은 흔한 이름은 부모 이름을 붙임, L3+ 는 같은 구조 중복 제거.
+3. **이름** (`buildModel`): 루트 = `typeName` 또는 함수명 기반(`fetchProducts` → `Products`), 중첩 = 키 이름 Pascal(배열은 단수형), `Item`/`Data`/`Info` 같은 흔한 이름은 부모 이름을 붙임, L3+ 는 같은 구조 중복 제거.
 4. 필드 없는 객체는 `export type X = Record<string, never>;` (interface 로 쓰면 문법 오류).
 5. L5 가드: 객체마다 `isXxx`, 선택 필드는 `undefined` 허용, 유니온에 `unknown` 이 있으면 `true` (TS 좁히기 보호).
 

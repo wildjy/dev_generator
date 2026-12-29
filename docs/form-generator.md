@@ -103,7 +103,7 @@ L1 은 `ui/{Name}View.tsx` 한 파일 — 모델 · 훅 · 화면과 1단계 API
 - 화면 상태: `selectedKey: string | null` · `select(key)` · `reset()` — 5가지 방식 그대로(`genStore.ts` 의 `c.list` 분기). 폼 방식(useState / react-hook-form)은 쓰지 않는다(출력 경고로 알림).
 - 화면(`{Name}View`): 들어오면 1단계 조회 훅을 바로 부르고, 불러오는 중 · 오류 · 빈 목록 · 목록(행마다 버튼, `aria-pressed`), "고른 항목". L1 은 한 파일(`useQuery` + `useState`), L5 는 고른 키를 sessionStorage(`selected:{camel}`)에 보관 · 복원.
 - 응답 읽기(`listInfo`): 1단계 `respModel` 의 루트 배열, 아니면 객체 안 첫 배열 필드(`items` …). 행이 원시 값이면 그 값, 객체면 키 = `id` · `code` · `key` · `value` → `…Id` · `…Code` · `…Key` · `…Cd` → 첫 원시 필드, 라벨 = `name` · `title` · `label` · `text` → `…Name` · `…Title` · `…Label` · `…Nm` → 키. 배열을 못 찾으면 응답 JSON 을 그대로 보여 주고 경고(1단계 응답 예시를 넣으라고).
-- 이름(`listBaseName`): 동사를 떼고 단수형 + `List` — getCategories → CategoryList, getOrderStatuses → OrderStatusList, getRegions → RegionList (이미 `…List` 면 그대로).
+- 이름(`listBaseName`): 동사를 떼고 단수형 + `List` — fetchCategories → CategoryList, fetchOrderStatuses → OrderStatusList, getRegions → RegionList (이미 `…List` 면 그대로).
 - 입력 화면 ③ 은 목록 모드 안내, ② 이름 힌트는 `use{Name}Screen · {Name}View (목록)`. 미리 보기는 주소 막대를 숨긴다(쿼리가 없음).
 
 ## 바로 검색 (`autoSearch`, 검색 조건)
