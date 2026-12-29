@@ -1,5 +1,5 @@
 /** 모듈 조립 입력 모델 — 입력 하나 = 사이트 하나 (공통 틀 + 페이지 여러 개) */
-import type { ApiInput } from '@/entities/api';
+import type { ApiInput, ComponentInput } from '@/entities/api';
 
 /** 격자 자리 — 1부터 센다. w · h 는 칸 수 */
 export interface Rect {
@@ -90,6 +90,9 @@ export interface ItemStyle {
   fixed?: boolean;
 }
 
+/** 3단계 화면 설정에서 API 를 뺀 것 — 비면 API 에서 새로 만든다 */
+export type Tuned = Partial<Omit<ComponentInput, 'api' | 'source' | 'bulk' | 'detail' | 'linkDetail'>>;
+
 /** 놓은 모듈 — at 은 영역 안 자리. 같은 모듈을 여러 번 놓을 수 있어 id 를 따로 둔다 */
 export interface ModuleItem {
   id: string;
@@ -102,6 +105,8 @@ export interface ModuleItem {
   options: Record<string, string | boolean>;
   after: AfterAction;
   content: ContentItem[];
+  /** 화면형 모듈(목록 · 상세 · 폼)의 다듬은 설정 — 3단계에서 가져오거나 여기서 고친 것. API 는 넣지 않는다 (apis 가 가리킴) */
+  tuned?: Tuned;
   /** 꾸밈 블록만 — 4단계 블록과 같은 모델 */
   block?: import('@/entities/api').PageBlock;
   /** 모바일 — 쌓는 순서 · 숨김 (비면 위 → 아래) */

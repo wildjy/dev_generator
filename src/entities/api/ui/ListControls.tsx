@@ -106,6 +106,13 @@ export function ListControls({ value: v, api, stack, onChange }: { value: Compon
         )}
         {v.bulk && <ButtonRuleEditor on="bulk" value={v} onChange={onChange} />}
       </div>
+      {a.whole && (
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <Toggle size="sm" checked={!!v.clientSearch} onChange={(e) => change({ clientSearch: e.target.checked })} aria-label="받은 목록 안에서 찾기" />
+          받은 목록 안에서 찾기
+          <span className="text-2xs text-gray-500">이 API 는 목록을 전부 돌려주므로 화면에서 검색어 · 상태로 거릅니다. 요청은 다시 보내지 않습니다.</span>
+        </label>
+      )}
       <div className="flex flex-col gap-1.5">
         <span className="text-sm">목록 아래</span>
         {(can.pages || can.more) && (

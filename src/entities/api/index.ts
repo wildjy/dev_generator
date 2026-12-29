@@ -37,6 +37,7 @@ export { ListControls } from './ui/ListControls';
 export { BlockFields } from './ui/BlockFields';
 export { ButtonRuleEditor, ErrorEditor, MatchPicker, NoticeEditor } from './ui/ConditionEditors';
 export * from './lib/uiPlan';
+export * from './lib/rowExpr';
 export { exampleFromShape } from './lib/example';
 export * from './lib/form';
 export * from './lib/bulk';
@@ -46,5 +47,6 @@ export * from './lib/screen/call';
 export * from './lib/screen/fromApi';
 export * from './lib/screen/samples';
 export * from './lib/screen/saved';
+export * from './lib/screen/slots';
 // 화면
 export * from './ui/ApiGuideModal';

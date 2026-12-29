@@ -21,8 +21,13 @@ await build({
   stdin: { contents: [
     "export { zipFiles } from './shared/lib/zip';",
     "export * from './features/module-codegen/lib/grid';",
-    "export { generateSite } from './features/module-codegen/lib/site';",
-    "export { validateSite, urlError, pageErrors } from './features/module-codegen/lib/validate';",
+    "export { generateSite, buildSite } from './features/module-codegen/lib/site';",
+    "export { moduleFiles, siteApis } from './widgets/screen-preview/model/withModuleFiles';",
+    "export { SITE_SAMPLE_APIS, NOTICE_APIS } from './features/module-codegen/model/sampleApis';",
+    "export { addBundle, bundleOf } from './features/module-codegen/model/bundle';",
+    "export { apiReason } from './features/module-codegen/lib/pick';",
+    "export { apiItemKey, defaultApiSettings, SCREEN_SAMPLES } from './entities/api';",
+    "export { validateSite, itemErrors, urlError, pageErrors } from './features/module-codegen/lib/validate';",
     "export * from './features/module-codegen/model/defaults';",
     "export { removePage, moved } from './features/module-codegen/model/edit';",
     "export * from './features/module-codegen/lib/canvas';",
@@ -136,7 +141,7 @@ const has = (name, ok, got = '') => {
   has('주소 겹침', m.pageErrors(P('/a', '/a')).length === 1 && m.pageErrors(P('/a/[x]', '/a/[y]')).some((e) => /겹칩니다/.test(e)));
   has('같은 자리의 값 이름', m.pageErrors(P('/a/[x]', '/a/[y]/edit')).some((e) => /하나로 맞추세요/.test(e)) && !m.pageErrors(P('/a/[x]', '/a/[x]/edit', '/b/[y]')).length);
   has('기본 입력은 통과', !m.validateSite(m.defaultModuleInput()).length, m.validateSite(m.defaultModuleInput()).join());
-  const v = m.MODULE_SAMPLES[0].input();
+  const v = m.MODULE_SAMPLES.find((s) => /^공통 틀만/.test(s.name)).input();
   for (const s of m.MODULE_SAMPLES) has(`예시 "${s.name}" 통과`, !m.validateSite(s.input()).length, m.validateSite(s.input()).join(' / '));
   for (const p of v.pages) {
     const next = m.removePage(v, p.id);
@@ -154,7 +159,7 @@ const write = (path, text) => {
 };
 const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }));
 {
-  const v = m.MODULE_SAMPLES[0].input();
+  const v = m.MODULE_SAMPLES.find((s) => /^공통 틀만/.test(s.name)).input();
   const F = (frame) => ({ ...v, frame: { ...v.frame, ...frame } });
   inputs.push({ name: '기본 입력', input: m.defaultModuleInput() });
   inputs.push({ name: '블록 전부 · 간격 · 순서 · 낮은 격자', input: { ...m.defaultModuleInput(), ...(() => {
@@ -169,6 +174,88 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   inputs.push({ name: '헤더 고정 안 함 · PC 하단만 · 메뉴 많음 · 링크 없는 띠', input: F({ header: { ...v.frame.header, scroll: 'static' }, menu: Array.from({ length: 8 }, (_, i) => m.menuNode(`메뉴 ${i}`, v.pages[i % 4].id)), bottom: { mobile: [], pc: v.frame.bottom.pc }, strip: { on: true, text: "따옴표 ' 와 {중괄호} <태그>", page: '' }, footer: { on: true, groups: [], text: '여러 줄\n회사 "정보" {a}' } }) });
   inputs.push({ name: '로그인 필요 · 틀 끈 페이지 · 주소 값 페이지 · 특수 글자', input: { ...v, pages: [...v.pages.map((p, i) => ({ ...p, title: i ? p.title : "홈's <첫> {화면}", needLogin: i === 1, hide: i === 2 ? ['lnb', 'footer', 'bottom', 'crumb'] : [] })), m.newPage('/items/[item-id]'.replace('-', '_'), '항목', { showTitle: false }), m.newPage('/items/new', '새 항목')] } });
 }
+/* 모듈 M3 — 자리 · 잇기 · 레벨마다 인자 모양이 다른 경우 */
+{
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  const S = { ...m.SCREEN_SAMPLES, ...m.SITE_SAMPLE_APIS };
+  const site = (apis, pages) => {
+    const d = m.defaultModuleInput();
+    const home = m.newPage('/', '홈');
+    return { pages: [home, ...pages], apis: Object.fromEntries(apis.map((a) => [m.apiItemKey(a), a])), frame: { ...d.frame, menu: [m.menuNode('홈', home.id)] } };
+  };
+  const K = (o) => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, m.apiItemKey(a)]));
+  const page = (url, items, o) => m.newPage(url, url.replace(/\W+/g, ' ').trim() || '쪽', { areas: [{ ...m.newArea(R(1, 1, 12, 12)), items }], ...o });
+  const it = (def, at, apis, o) => m.newItem(def, { at, apis: K(apis), content: [], ...o });
+  const add = (name, apis, pages) => inputs.push({ name, input: site(apis, pages) });
+  const order = page('/orders/[orderId]', [it('detail', R(1, 1, 12, 6), { main: S.fetchOrderDetail })]);
+  add('목록 세트: 탭 · 정렬 · 일괄 처리 · 상세로', [S.fetchOrders, S.fetchOrdersByStatus, S.fetchAdminOrders, S.updateOrdersStatus, S.fetchOrderDetail], [
+    page('/orders', [it('list', R(1, 1, 12, 5), { main: S.fetchOrders }, { after: { go: 'page', to: order.id } }), it('list', R(1, 6, 5, 5), { main: S.fetchOrders }, { title: '좁은 목록' })]),
+    page('/admin', [it('list', R(1, 1, 12, 5), { main: S.fetchAdminOrders, bulk: S.updateOrdersStatus }), it('list', R(1, 6, 12, 5), { main: S.fetchOrdersByStatus }, { tuned: { withSearch: false, tabs: S.statusTabs } })]),
+    order,
+  ]);
+  const product = page('/products/[productId]', [it('detail', R(1, 1, 8, 5), { main: S.fetchProduct }), it('form', R(9, 1, 4, 5), { main: S.createReview }), it('list', R(1, 6, 12, 5), { main: S.fetchReviews }, { title: '리뷰' })]);
+  add('목록 세트: 전부 받는 목록 · 이어지는 목록 · 주소 값 목록', [S.fetchMemberPhones, S.fetchProducts, S.fetchSortedProducts, S.fetchProduct, S.createReview, S.fetchReviews], [
+    page('/phones', [it('list', R(1, 1, 12, 5), { main: S.fetchMemberPhones }), it('list', R(1, 6, 12, 5), { main: S.fetchMemberPhones }, { tuned: { clientPages: false, clientSearch: false } })]),
+    page('/products', [it('list', R(1, 1, 12, 5), { main: S.fetchProducts }, { after: { go: 'page', to: product.id } }), it('cards', R(1, 6, 12, 4), { main: S.fetchSortedProducts }, { after: { go: 'page', to: product.id } })]),
+    product,
+  ]);
+  const view = it('detail', R(8, 1, 5, 5), { main: S.fetchNotice, remove: S.deleteNotice });
+  const edit = it('form', R(8, 1, 5, 6), { main: S.updateNotice, source: S.fetchNotice });
+  const text = { ...S.fetchNotice, fnName: 'fetchNoticeByCode', params: S.fetchNotice.params.map((p) => ({ ...p, type: 'string' })) };
+  const coded = it('detail', R(8, 7, 5, 5), { main: text });
+  add('같은 페이지에서 고르기: 상세 · 수정 폼 · 글자 ID', [S.fetchNotices, S.fetchNotice, S.deleteNotice, S.updateNotice, text], [
+    page('/a', [it('list', R(1, 1, 7, 5), { main: S.fetchNotices }, { after: { go: 'item', to: view.id } }), view]),
+    page('/b', [it('list', R(1, 1, 7, 5), { main: S.fetchNotices }, { after: { go: 'item', to: edit.id } }), edit, it('list', R(1, 7, 7, 5), { main: S.fetchNotices }, { after: { go: 'item', to: coded.id } }), coded]),
+    page('/c/[noticeId]', [it('detail', R(1, 1, 6, 5), { main: S.fetchNotice, remove: S.deleteNotice }), it('detail', R(7, 1, 6, 5), { main: text })]),
+  ]);
+  const made = page('/products/[productId]', [it('detail', R(1, 1, 12, 5), { main: S.fetchProduct, remove: S.deleteProduct })]);
+  add('저장한 뒤 새 항목으로 · 파일 올리기 · 요약 · 로그인', [S.createProduct, S.fetchProduct, S.deleteProduct, S.updateProduct, S.uploadProductImages, S.fetchDashboardSummary, S.login], [
+    page('/new', [it('form', R(1, 1, 12, 5), { main: S.createProduct }, { after: { go: 'page', to: made.id } }), it('login', R(1, 6, 6, 5), { main: S.login })]),
+    made,
+    page('/products/[productId]/edit', [it('form', R(1, 1, 12, 5), { main: S.updateProduct, source: S.fetchProduct }, { after: { go: 'page', to: made.id }, options: { listPage: made.id } }), it('form', R(1, 6, 12, 5), { main: S.uploadProductImages })]),
+    page('/dash', [it('detail', R(1, 1, 12, 5), { main: S.fetchDashboardSummary })]),
+  ]);
+  const c = (o) => ({ title: "제목 '하나'", text: '여러 줄\n글 {a}', tag: '분류', image: '/images/a.png', imageMobile: '/images/b.png', button: '보기', page: '', ...o });
+  const flows = page('/flows', []);
+  flows.areas[0].items = [
+    it('hero', R(1, 1, 12, 3), {}, { content: [c({ page: flows.id }), c({ title: '둘' })], options: { auto: false, effect: 'fade', arrow: false, pager: 'number', align: 'center', ratio: 'high', full: true } }),
+    it('hero', R(1, 4, 12, 3), { main: S.fetchBanners }, { options: { count: '3', pager: 'none' } }),
+    it('faq', R(1, 7, 6, 2), {}, { content: [c(), c({ title: '둘', tag: '다른 분류' })] }),
+    it('faq', R(7, 7, 6, 2), { main: S.fetchFaqs }),
+    it('popup', R(1, 9, 3, 1), {}, { content: [c({ page: flows.id }), c()] }),
+    it('popup', R(4, 9, 3, 1), { main: S.fetchBanners }),
+    it('cards', R(1, 10, 6, 2), { main: S.fetchNotices }, { options: { count: '3', cols: '3' } }),
+    it('cards', R(7, 10, 3, 2), { main: S.fetchNotices }, { options: { count: '3', cols: '3' } }),
+  ];
+  add('흐름 모듈: 직접 적은 것 · API · 옵션', [S.fetchBanners, S.fetchFaqs, S.fetchNotices], [flows]);
+  add('저장 뒤 자기 주소로', [S.fetchNotice, S.updateNotice], [page('/n/[noticeId]', [it('form', R(1, 1, 12, 5), { main: S.updateNotice })])]);
+  for (const x of inputs) has(`경우 "${x.name}" 입력 검사 통과`, !m.validateSite(x.input).length, m.validateSite(x.input).join(' / '));
+
+  // 이을 수 없는 것은 이유와 함께 막는다
+  const errs = (apis, pages) => m.validateSite(site(apis, pages)).join(' / ');
+  const no = (name, re, apis, pages) => has(`막기: ${name}`, re.test(errs(apis, pages)), errs(apis, pages) || '통과함');
+  no('API 없음', /목록 API를 고르세요/, [], [page('/a', [it('list', R(1, 1, 12, 5), {})])]);
+  no('항목을 받을 곳 없음', /받을 곳이 없습니다/, [S.fetchNotice], [page('/a', [it('detail', R(1, 1, 12, 5), { main: S.fetchNotice })])]);
+  no('목록 자리에 상세', /목록을 돌려주는/, [S.fetchNotice], [page('/a', [it('list', R(1, 1, 12, 5), { main: S.fetchNotice })])]);
+  no('다른 항목을 지우는 API', /다른 항목/, [S.fetchNotice, S.deleteProduct], [page('/a/[noticeId]', [it('detail', R(1, 1, 12, 5), { main: S.fetchNotice, remove: S.deleteProduct })])]);
+  no('주소 값 없는 페이지로 행 열기', /항목 값/, [S.fetchNotices], (() => { const t = page('/b', []); return [page('/a', [it('list', R(1, 1, 12, 5), { main: S.fetchNotices }, { after: { go: 'page', to: t.id } })]), t]; })());
+  no('응답에 새 ID 가 없음', /저장 응답에/, [{ ...S.createNotice, responseExample: '{"ok":true}' }], (() => { const t = page('/b/[noticeId]', []); return [page('/a', [it('form', R(1, 1, 12, 5), { main: S.createNotice }, { after: { go: 'page', to: t.id } })]), t]; })());
+  no('내용 없음', /내용을 하나 이상/, [], [page('/a', [it('hero', R(1, 1, 12, 3), {})])]);
+  no('경로 값이 필요한 카드 목록', /경로 값/, [S.fetchReviews], [page('/a/[productId]', [it('cards', R(1, 1, 12, 3), { main: S.fetchReviews })])]);
+
+  // 페이지 묶음
+  const { value } = m.addBundle(m.defaultModuleInput(), m.bundleOf(S.fetchNotices, m.NOTICE_APIS), '공지');
+  has('페이지 묶음: 목록 · 등록 · 상세 · 수정', value.pages.slice(1).map((p) => p.url).join() === '/notices,/notices/new,/notices/[noticeId],/notices/[noticeId]/edit' && !m.validateSite(value).length, m.validateSite(value).join(' / '));
+  const twice = m.addBundle(value, m.bundleOf(S.fetchNotices, m.NOTICE_APIS), '공지 2').value;
+  has('페이지 묶음: 두 번 넣으면 주소를 바꿈', twice.pages.some((p) => p.url === '/notices-2') && !m.validateSite(twice).length, m.validateSite(twice).join(' / '));
+  has('페이지 묶음: 목록만 있어도', m.bundleOf(S.fetchOrders, [S.fetchOrders]).detail === null);
+
+  // 1단계 — 쌓아 둔 같은 도메인도 함께, 변경 뒤 다시 불러오기
+  const own = site([S.fetchNotices, S.updateNotice], []);
+  const all = m.siteApis(own, [...m.NOTICE_APIS, S.fetchProducts]);
+  has('함께 만드는 API: 같은 도메인만 더함', all.length === 5 && !all.some((a) => a.domain === 'product'));
+  has('변경 뒤 다시 불러오기 채움', all.find((a) => a.fnName === 'updateNotice').invalidateKeys === 'fetchNotices, fetchNotice', all.find((a) => a.fnName === 'updateNotice').invalidateKeys);
+}
 const RANK = { shared: 0, entities: 1, features: 2, widgets: 3, pages: 4, app: 5 };
 const cases = [];
 for (const rule of m.STRUCTURES)
@@ -176,20 +263,22 @@ for (const rule of m.STRUCTURES)
     for (const level of [1, 2, 3, 4, 5])
       for (const kit of ['sharedui', 'tailwind']) {
         const name = `${rule.id} │ ${it.name} / L${level} / ${kit}`;
-        const { files } = m.generateSite(it.input, m.defaultModuleSettings(), level, { kit }, rule.id);
+        const { files } = m.moduleFiles(it.input, m.defaultModuleSettings(), level, { kit }, rule.id, { stack: [], apiSettings: m.defaultApiSettings() });
         const paths = files.map((f) => f.path);
+        const mine = new Set(m.generateSite(it.input, m.defaultModuleSettings(), level, { kit }, rule.id).files.map((f) => f.path));
         has(`${name}: 경로가 겹치지 않음`, new Set(paths).size === paths.length);
         has(`${name}: 페이지마다 라우트 파일`, paths.filter((p) => /\(site\)\/.*page\.tsx$/.test(p)).length === it.input.pages.length);
         for (const f of files) {
-          if (/\b(use(State|Effect|Router|Params|Pathname|Ref))\(/.test(f.code) && !f.path.endsWith('.ts')) has(`${name} · ${f.path}: 'use client'`, f.code.startsWith("'use client';"));
+          // 3단계 화면은 페이지(클라이언트)가 불러 스스로 적지 않는다
+          if (/\b(use(State|Effect|Router|Params|Pathname|Ref))\(/.test(f.code) && !f.path.endsWith('.ts') && mine.has(f.path)) has(`${name} · ${f.path}: 'use client'`, f.code.startsWith("'use client';"));
           if (/export const metadata/.test(f.code)) has(`${name} · ${f.path}: metadata 는 서버 파일에만`, !/use client/.test(f.code));
           for (const [, a, b] of f.code.matchAll(/^import (?:\{ ([^}]+) \}|(\w+)) from/gm)) for (const x of (a ? a.split(',') : [b]).map((t) => t.trim().replace(/^type /, ''))) has(`${name} · ${f.path}: 쓰지 않는 import ${x}`, (f.code.match(new RegExp(`\\b${x}\\b`, 'g')) ?? []).length > 1);
           for (const [, spec] of f.code.matchAll(/from '((?:@\/|\.)[^']+)'/g)) {
             if (/^@\/shared\/(ui\/sharedUI|api$)/.test(spec)) continue;
             has(`${name} · ${f.path}: ${spec} 파일이 있음`, !!m.resolveSpec(f.path, spec, (p) => paths.includes(p)));
-            const mine = /^app\//.test(f.path) ? 'app' : /^src\/(\w+)\//.exec(f.path)?.[1];
+            const from = /^app\//.test(f.path) ? 'app' : /^src\/(\w+)\//.exec(f.path)?.[1];
             const [, layer, , deep] = /^@\/(\w+)\/([^/]+)(\/.+)?$/.exec(spec) ?? [];
-            if (rule.id === 'fsd' && layer) has(`${name} · ${f.path}: 아래 계층의 공개 API 만 (${spec})`, RANK[layer] < RANK[mine] && (layer === 'shared' || !deep));
+            if (rule.id === 'fsd' && layer) has(`${name} · ${f.path}: 아래 계층의 공개 API 만 (${spec})`, RANK[layer] < RANK[from] && (layer === 'shared' || !deep));
           }
         }
         if (level >= 3) for (const f of files) if (!/site\.(routes|menu)\.ts$|routes\.check/.test(f.path)) has(`${name} · ${f.path}: 주소 글자는 한 곳에만`, !/(href|push)[=({]+['"`]\/(?!['"`])/.test(f.code));

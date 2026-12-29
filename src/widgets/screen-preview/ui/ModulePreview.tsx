@@ -3,6 +3,7 @@ import { layoutPath, makeCtx, type ModuleInput, type ModuleSettings } from '@/fe
 import type { PreviewProps } from '@/shared/lib/generator';
 import { ChipGroup, Notice, ToolButton } from '@/shared/ui';
 import { type FramePayload, type FromFrame, isTrusted, PREVIEW_HASH, TARGET, type ToFrame } from '../model/frameMessage';
+import { mockPlan } from '../model/moduleMock';
 import { routeFileOf } from '../model/moduleRoutes';
 import type { PreviewScenario } from '../model/runtime';
 import { AddressBar, ExchangeList } from './parts';
@@ -41,7 +42,7 @@ export function ModulePreview({ input, settings, level, variants, result }: Prev
     // 미리 보기는 바깥에서 QueryClient 를 넣는다 (목 서버 오류를 다시 시도하지 않고 바로 보이게)
     const files = result.files.map((f) => (f.label === 'SiteProviders.tsx' ? { ...f, code: 'export function SiteProviders({ children }: { children: any }) {\n  return children;\n}\n' } : f));
     const start = pages.find((p) => !p.url.includes('['))?.url ?? pages[0].url.replace(/\[[^\]]+\]/, '1');
-    return { apis: Object.values(input.apis), level, files, sharedUiPath: settings.sharedUiPath, layout: layoutPath(c), pages, start, scenario };
+    return { ...mockPlan(input, level), level, files, sharedUiPath: settings.sharedUiPath, layout: layoutPath(c), pages, start, scenario };
   }, [input, settings, level, variants, result, scenario]);
 
   const post = (m: ToFrame) => frame.current?.contentWindow?.postMessage(m, TARGET());

@@ -79,6 +79,8 @@ export interface ComponentInput {
   noPages?: boolean;
   /** 페이지를 나눠 주지 않는 API — 받은 목록을 화면에서 pageSize 개씩 나눠 페이지 번호를 둔다 (예전 저장값은 비어 있음 = 전부 보임) */
   clientPages?: boolean;
+  /** 전부 돌려주는 API — 받은 목록 안에서 찾는다: 검색어(글자 열) + 상태 선택 상자 (예전 저장값은 비어 있음 = 없음) */
+  clientSearch?: boolean;
   /** 상세 화면의 숫자 항목(금액 · 숫자)을 요약 카드로 — 나머지 항목은 아래에 표 · 카드 그대로 */
   summary?: boolean;
   /** 상태 값에 따른 버튼 막기 (예전 저장값은 비어 있음 = 막지 않음) */

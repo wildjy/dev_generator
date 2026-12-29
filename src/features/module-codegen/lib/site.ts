@@ -4,16 +4,17 @@
  *   L4 주소 값 해석(잘못된 값이면 안내) · L5 error.tsx · 주소 점검
  * 자리(격자)는 페이지 파일의 감싸는 요소에만 둔다 — 화면 컴포넌트는 고치지 않아 나중에 손으로 옮기기 쉽다.
  */
-import { constLines, jsxText, viewButton } from '@/entities/api';
+import { constLines, isLoginApi, jsxText, viewButton } from '@/entities/api';
 import { pagePathOf, type StructureId } from '@/shared/config/structure';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
-import type { Area, ItemStyle, ModuleInput, ModuleItem, ModuleSettings, SitePage } from '../model/types';
-import { argName, type Ctx, file, ind, kebab, lit, makeCtx, type PageInfo, propKey, routePath, routesCheck, routesFile, routesPath, Uses } from './ctx';
-import { allItems, newEnv, type PageEnv } from './env';
+import type { Area, ItemStyle, ModuleInput, ModuleItem, ModuleSettings } from '../model/types';
+import { argName, type Ctx, file, ind, kebab, lit, makeCtx, type PageInfo, propKey, routePath, routesCheck, routesFile, routesPath, type SiteScreen, Uses } from './ctx';
+import { newEnv, type PageEnv } from './env';
 import { frameFiles } from './frame';
 import { byMobile, byPlace, gridFrom, placeClass } from './grid';
-import { numericParam, renderItem } from './render';
+import { partFiles } from './parts';
+import { pageParamNum, renderItem } from './render';
 
 const GAP = { sm: 'gap-2', md: 'gap-4', lg: 'gap-8' };
 const PAD = { none: '', sm: 'p-2', md: 'p-4', lg: 'p-6' };
@@ -54,7 +55,7 @@ function areaJsx(e: PageEnv, area: Area, bp: 'md' | 'lg', gap: string): string[]
 
 /** 페이지 컴포넌트 — path = 놓일 파일 (L1 은 라우트 파일) */
 function pageBody(c: Ctx, p: PageInfo, path: string, files: Map<string, OutputFile>, content: string | null): { code: string[]; env: PageEnv } {
-  const e = newEnv(c, p, path, files);
+  const e = newEnv(c, p, path, files, content);
   const { page } = p;
   const bp = gridFrom(page);
   const gap = GAP[page.gap ?? 'md'];
@@ -110,7 +111,6 @@ function pageBody(c: Ctx, p: PageInfo, path: string, files: Map<string, OutputFi
 
 /** 주소 값을 숫자로 쓰는 곳이 하나라도 있는지 — 있으면 숫자로 읽고, 글자로 받는 곳에는 바꿔 넘긴다 */
 const paramNum = (e: PageEnv) => pageParamNum(e.c, e.p.page);
-export const pageParamNum = (c: Ctx, page: SitePage): boolean => allItems(page.areas.flatMap((a) => a.items)).some((i) => numericParam(c, i));
 
 const pageView = (c: Ctx, p: PageInfo) => pagePathOf(c.rule, 'view', { f: kebab(p.comp.replace(/Page$/, '')), d: 'site', name: `${p.comp}.tsx` })!;
 
@@ -138,9 +138,10 @@ function errorFile(c: Ctx): OutputFile {
 
 const KEEP = ['# 이 폴더는 비워 둡니다', '', 'Next.js 가 `src/pages`(FSD 의 페이지 계층)를 예전 방식 라우터로 읽지 않게 하는 폴더입니다.', '지우면 `src/pages` 의 파일이 주소로 잡혀 빌드가 실패합니다. 라우트는 `app/` 에 둡니다.'];
 
-export function generateSite(v: ModuleInput, settings: ModuleSettings, level: Level, variants: Variants = {}, structure?: StructureId): GenerateResult {
+/** 사이트의 틀 · 페이지 · 조각. screens = 3단계 생성기로 마저 만들 화면 (위젯 withModuleFiles) */
+export function buildSite(v: ModuleInput, settings: ModuleSettings, level: Level, variants: Variants = {}, structure?: StructureId): GenerateResult & { screens: SiteScreen[] } {
   const c = makeCtx(v, settings, level, variants, structure);
-  if (!c.pages.length) return { files: [], warnings: ['페이지를 하나 이상 만드세요.'] };
+  if (!c.pages.length) return { files: [], warnings: ['페이지를 하나 이상 만드세요.'], screens: [] };
   const files = new Map<string, OutputFile>();
   const put = (f: OutputFile) => {
     const prev = files.get(f.path);
@@ -165,12 +166,13 @@ export function generateSite(v: ModuleInput, settings: ModuleSettings, level: Le
       const spec = c.rule.page.index ? importSpec(c.rule, route, view) : directSpec(route, view);
       put(file(route, [...(level >= 3 ? [`import type { Metadata } from 'next';`] : []), `import { ${p.comp} } from '${spec}';`, '', ...(level >= 3 ? [`export const metadata: Metadata = { title: ${lit(p.page.title.trim())} };`, ''] : []), `/** ${p.page.url} */`, 'export default function Page() {', `  return <${p.comp} />;`, '}']));
       put(file(view, code));
-      if (content && env.consts.consts.size) put(file(content, [`/** ${p.comp} 에 적은 글 · 이미지 — 내용만 바꿀 때는 이 파일만 */`, '', ...constLines(env.consts, true)]));
+      if (content && env.consts.consts.size) put(file(content, [...env.cu.lines(c.sharedUi), '', `/** ${p.comp} 에 적은 글 · 이미지 — 내용만 바꿀 때는 이 파일만 */`, '', ...constLines(env.consts, true)]));
       const index = pagePathOf(c.rule, 'index', { f: kebab(p.comp.replace(/Page$/, '')) });
       if (index) put(file(index, [`/** ${p.comp} 공개 API */`, `export { ${p.comp} } from './ui/${p.comp}';`]));
     }
     own.forEach(put);
   }
+  partFiles(c).forEach(put);
   if (level >= 5) {
     put(errorFile(c));
     put(routesCheck(c));
@@ -182,5 +184,10 @@ export function generateSite(v: ModuleInput, settings: ModuleSettings, level: Le
   if (v.frame.provider) warnings.push('React Query 준비(SiteProviders)를 함께 만들었습니다 — 프로젝트의 app/layout.tsx 에 이미 있으면 "공통 틀" 에서 끄세요.');
   if (v.pages.some((p) => p.needLogin)) warnings.push('로그인이 필요한 페이지는 표시만 합니다 — SiteLoginGate 의 useLoggedIn 을 프로젝트의 로그인 상태로 바꾸세요.');
   if (v.pages.some((p) => p.url === '/')) warnings.push('프로젝트에 app/page.tsx 가 이미 있으면 첫 화면(/)이 겹칩니다 — 하나만 두세요.');
-  return { files: [...files.values()], warnings };
+  if ([...c.screens.values()].some((s) => s.screen.api && isLoginApi(s.screen.api))) warnings.push('로그인 결과(토큰)를 저장하는 코드는 프로젝트마다 달라 넣지 않았습니다 — 로그인 페이지의 TODO 를 채우세요.');
+  return { files: [...files.values()], warnings, screens: [...c.screens.values()] };
 }
+export const generateSite = (...a: Parameters<typeof buildSite>): GenerateResult => {
+  const { files, warnings } = buildSite(...a);
+  return { files, warnings };
+};

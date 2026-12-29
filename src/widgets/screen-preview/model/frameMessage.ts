@@ -4,7 +4,7 @@
  */
 import type { ApiInput } from '@/entities/api';
 import type { Level, OutputFile } from '@/shared/lib/generator';
-import type { PreviewScenario } from './runtime';
+import type { PreviewScenario, RuntimeOptions } from './runtime';
 
 export const PREVIEW_HASH = '#/__module-preview';
 
@@ -18,6 +18,8 @@ export interface FramePayload {
   pages: { url: string; path: string }[];
   start: string;
   scenario: PreviewScenario;
+  lists: NonNullable<RuntimeOptions['lists']>;
+  rowEdits: NonNullable<RuntimeOptions['rowEdits']>;
 }
 export interface FrameExchange {
   method: string;

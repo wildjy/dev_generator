@@ -22,7 +22,8 @@ export interface BlockUses {
 }
 export const newBlockUses = (shared: Set<string>): BlockUses => ({ shared, consts: new Map(), swiper: false, link: false });
 
-function constant(u: BlockUses, base: string, doc: string, rows: string[]): string {
+/** 내용 상수 하나 — 이름이 겹치면 번호를 붙이고 정한 이름을 돌려준다. rows = 값 식 */
+export function contentConst(u: BlockUses, base: string, doc: string, rows: string[]): string {
   let name = base;
   for (let i = 2; u.consts.has(name); i++) name = `${base}_${i}`;
   u.consts.set(name, [`/** ${doc} */`, `const ${name} = [`, ...rows.map((r) => `  ${r},`), '];']);
@@ -50,12 +51,12 @@ export function blockJsx(b: PageBlock, u: BlockUses, sliderId: string): string[]
       use('Notice');
       const lines = b.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       if (lines.length < 2) return [`<Notice tone="${b.tone}">${text(lines[0] ?? '')}</Notice>`];
-      return [`<Notice tone="${b.tone}" items={${constant(u, 'NOTICE_LINES', '안내 상자', lines.map(lit))}} />`];
+      return [`<Notice tone="${b.tone}" items={${contentConst(u, 'NOTICE_LINES', '안내 상자', lines.map(lit))}} />`];
     }
     case 'accordion': {
       const C = b.on ? 'AccordionOne' : 'Accordion';
       use(C);
-      const name = constant(u, 'ACCORDION_ITEMS', b.title.trim() || '아코디언', b.items.map((x) => row({ title: x.title, text: x.text })));
+      const name = contentConst(u, 'ACCORDION_ITEMS', b.title.trim() || '아코디언', b.items.map((x) => row({ title: x.title, text: x.text })));
       return wrap([
         `<${C} motion>`,
         `  {${name}.map((item) => (`,
@@ -86,7 +87,7 @@ export function blockJsx(b: PageBlock, u: BlockUses, sliderId: string): string[]
       const when = (k: 'image' | 'text' | 'href', jsx: string) => (!any(k) ? [] : every(k) ? [jsx] : [`{slide.${k} && ${jsx}}`]);
       if (any('href')) u.link = true;
       const many = b.items.length > 1;
-      const name = constant(u, 'SLIDES', b.title.trim() || '슬라이드', b.items.map((x) => row({ title: x.title, text: x.text, image: x.image, href: x.href })));
+      const name = contentConst(u, 'SLIDES', b.title.trim() || '슬라이드', b.items.map((x) => row({ title: x.title, text: x.text, image: x.image, href: x.href })));
       return wrap([
         '<SwiperSlider',
         `  id="${sliderId}"`,

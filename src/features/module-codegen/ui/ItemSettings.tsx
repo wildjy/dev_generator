@@ -1,10 +1,153 @@
-import { BlockFields } from '@/entities/api';
+import { analyzeScreen, type ApiInput, apiItemKey, BlockFields, linkedSource, ListControls, loadApiStack, savedScreen } from '@/entities/api';
+import { COMPONENT_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
+import { save } from '@/shared/lib/io';
+import { Field, IconLabel, Input, NumberInput, SelectBox, ToolButton, ToolLink } from '@/shared/ui';
+import { fieldFor, plainFields } from '../lib/api';
+import { apiOf, itemKeys, pageItems } from '../lib/bind';
+import { paramOf } from '../lib/ctx';
+import { API_SLOTS, apiReason, CONTENT_MODULES } from '../lib/pick';
+import { baseScreen, isScreen } from '../lib/screens';
+import { itemName, PAGE_LINKS } from '../lib/validate';
 import { mapAreas, patchPage } from '../model/edit';
-import type { ModuleInput, ModuleItem, SitePage } from '../model/types';
+import { tunedOf, withScreen } from '../model/tuned';
+import type { AfterAction, ModuleInput, ModuleItem, SitePage } from '../model/types';
+import { ApiPick, apiChoices } from './ApiPick';
+import { Choice, ContentEditor } from './ContentEditor';
+import { Check } from './PageSection';
+
+/** API 로 채우는 모듈의 자리 → 응답 필드 */
+const SPOTS: Partial<Record<ModuleItem['def'], [string, string][]>> = {
+  cards: [['title', '제목'], ['image', '이미지'], ['text', '설명']],
+  hero: [['title', '제목'], ['text', '설명'], ['image', '이미지'], ['href', '이동 주소']],
+  faq: [['title', '질문'], ['text', '답변'], ['tag', '분류']],
+  popup: [['title', '제목'], ['text', '내용'], ['image', '이미지']],
+};
 
 /** 고른 모듈의 설정 — API 를 고르면 사이트의 apis 도 바뀌므로 입력 전체를 돌려준다 */
 export function ItemSettings({ item: m, value: v, page, onChange }: { item: ModuleItem; value: ModuleInput; page: SitePage; onChange: (n: ModuleInput) => void }) {
-  const set = (n: Partial<ModuleItem>) => onChange(patchPage(v, page.id, { areas: mapAreas(page, (i) => (i.id === m.id ? { ...i, ...n } : i)) }));
+  const put = (next: ModuleItem, apis: ApiInput[] = []) =>
+    onChange({ ...patchPage(v, page.id, { areas: mapAreas(page, (i) => (i.id === m.id ? next : i)) }), apis: { ...v.apis, ...Object.fromEntries(apis.map((a) => [apiItemKey(a), a])) } });
+  const set = (n: Partial<ModuleItem>) => put({ ...m, ...n });
+  const opt = (k: string, x: string | boolean) => set({ options: { ...m.options, [k]: x } });
   if (m.block) return <BlockFields block={m.block} onChange={(block) => set({ block })} />;
-  return null;
+
+  const main = apiOf(v, m);
+  const text = (k: string, basic = '') => String(m.options[k] ?? basic);
+  const pick = (slot: string, api: ApiInput) => {
+    const key = apiItemKey(api);
+    if (slot !== 'main') return put({ ...m, apis: { ...m.apis, [slot]: key } }, [api]);
+    // API 가 바뀌면 딸린 자리와 필드 고르기는 새로 — 수정 폼은 지금 값을 읽을 조회를 찾아 둔다
+    const source = m.def === 'form' ? linkedSource(api, apiChoices(v.apis).map((c) => c.api).filter((a) => a.domain === api.domain)) : null;
+    const options = Object.fromEntries(Object.entries(m.options).filter(([k]) => !k.startsWith('f_')));
+    const next: ModuleItem = { ...m, options, apis: { main: key, ...(source ? { source: apiItemKey(source) } : {}) } };
+    put(isScreen(m.def) ? withScreen(next, api) : next, [api, ...(source ? [source] : [])]);
+  };
+  const clear = (slot: string) => set({ apis: Object.fromEntries(Object.entries(m.apis).filter(([k]) => k !== slot)) });
+
+  const list = m.def === 'list' || m.def === 'cards';
+  const others = pageItems(page).filter((x) => x.id !== m.id && apiOf(v, x) && itemKeys(apiOf(v, x)!).length === 1 && (x.def === 'detail' || x.def === 'form'));
+  /** 갈 곳 하나로 — page:아이디 · item:아이디 */
+  const after = m.after.go === 'none' ? 'none' : `${m.after.go}:${m.after.to}`;
+  const name = (p: SitePage) => `${p.title.trim() || '제목 없음'} (${p.url})`;
+  const targets = v.pages.filter((p) => (list ? !!paramOf(p.url) : true));
+  const setAfter = (x: string) => {
+    const [go, to = ''] = x.split(':');
+    set({ after: { go: go as AfterAction['go'], to } });
+  };
+  const a = main && SPOTS[m.def] ? analyzeScreen(main) : null;
+  const stacked = !!main && loadApiStack().some((x) => apiItemKey(x) === apiItemKey(main));
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {m.def !== 'popup' && m.def !== 'hero' && (
+        <Field label="제목 (선택)">
+          <Input value={m.title} onChange={(e) => set({ title: e.target.value })} placeholder="비우면 제목 없이" aria-label="모듈 제목" />
+        </Field>
+      )}
+      {(API_SLOTS[m.def] ?? [])
+        // 목록의 일괄 처리는 아래 목록 기능에서 켠다
+        .filter((s) => s.key === 'main' || (main && s.key !== 'bulk' && (s.key !== 'source' || itemKeys(main).length === 1)))
+        .map((s) => (
+          <ApiPick key={s.key} label={s.label} hint={s.hint} value={m.apis[s.key] ?? ''} site={v.apis} reason={(api) => apiReason(v, m, s.key, api)} onPick={(api) => pick(s.key, api)} onClear={s.need ? undefined : () => clear(s.key)} />
+        ))}
+      {main && isScreen(m.def) && stacked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ToolLink href={menuHref(COMPONENT_ID)} onClick={() => save(STORAGE_KEY.component.pick, apiItemKey(main))}>
+            <IconLabel icon="arrow" size="sm">3단계에서 고치기</IconLabel>
+          </ToolLink>
+          {savedScreen(main) && (
+            <ToolButton mode="tertiary" onClick={() => put(withScreen(m, main))}>
+              3단계 설정 다시 가져오기
+            </ToolButton>
+          )}
+        </div>
+      )}
+      {CONTENT_MODULES.includes(m.def) && !main && <ContentEditor def={m.def} list={m.content} pages={v.pages} onChange={(content) => set({ content })} />}
+      {a &&
+        SPOTS[m.def]!.map(([spot, label]) => {
+          const auto = fieldFor(a, { options: {} }, spot);
+          return (
+            <Field key={spot} label={`${label} 필드`}>
+              <SelectBox
+                name={`${label} 필드`}
+                value={text(`f_${spot}`)}
+                options={[{ value: '', label: `자동 (${m.def === 'cards' && spot === 'text' ? '쓰지 않음' : (auto?.key ?? '없음')})` }, ...plainFields(a).map((f) => ({ value: f.key, label: f.key })), ...(spot === 'title' ? [] : [{ value: '-', label: '쓰지 않음' }])]}
+                onChange={(x) => opt(`f_${spot}`, x)}
+              />
+            </Field>
+          );
+        })}
+      {(m.def === 'cards' || (main && (m.def === 'hero' || m.def === 'popup'))) && (
+        <Field label="보일 개수">
+          <NumberInput value={Number(text('count')) || (m.def === 'cards' ? 4 : m.def === 'hero' ? 5 : 1)} onChange={(n) => opt('count', String(n))} aria-label="보일 개수" />
+        </Field>
+      )}
+      {m.def === 'cards' && <Choice label="한 줄에 (PC)" value={text('cols', '4')} options={[['2', '2개'], ['3', '3개'], ['4', '4개']]} onChange={(x) => opt('cols', x)} />}
+      {m.def === 'hero' && (
+        <>
+          <Check label="자동으로 넘기기" checked={m.options.auto !== false} onChange={(x) => opt('auto', x)} />
+          {m.options.auto !== false && (
+            <Field label="넘기는 간격 (초)" hint="2 ~ 30초. 멈춤 버튼이 함께 나옵니다.">
+              <NumberInput value={Number(text('seconds')) || 5} onChange={(n) => opt('seconds', String(n))} aria-label="넘기는 간격" />
+            </Field>
+          )}
+          <Choice label="높이" value={text('ratio', 'mid')} options={[['low', '낮게'], ['mid', '보통'], ['high', '높게']]} onChange={(x) => opt('ratio', x)} />
+          <Choice label="넘기는 모양" value={text('effect', 'slide')} options={[['slide', '옆으로'], ['fade', '겹쳐서']]} onChange={(x) => opt('effect', x)} />
+          <Choice label="위치 표시" value={text('pager', 'dots')} options={[['dots', '점'], ['number', '숫자'], ['none', '없음']]} onChange={(x) => opt('pager', x)} />
+          <Choice label="글 자리" value={text('align', 'left')} options={[['left', '왼쪽'], ['center', '가운데']]} onChange={(x) => opt('align', x)} />
+          <Check label="이전 · 다음 버튼" checked={m.options.arrow !== false} onChange={(x) => opt('arrow', x)} />
+          <Check label="화면 양 끝까지 넓히기" checked={m.options.full === true} onChange={(x) => opt('full', x)} />
+        </>
+      )}
+      {m.def === 'popup' && <p className="text-2xs text-gray-500">페이지에 들어오면 창으로 뜹니다. 화면에서 자리를 차지하지 않으니 맨 아래 줄에 두세요.</p>}
+      {m.def === 'list' && main && (
+        <>
+          <Choice label="모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
+          <ListControls
+            value={{ ...baseScreen(main, m, Object.values(v.apis)), bulk: apiOf(v, m, 'bulk') }}
+            api={main}
+            stack={apiChoices(v.apis).map((c) => c.api)}
+            onChange={(next) => {
+              const { bulk: _, ...apis } = m.apis;
+              put({ ...m, tuned: tunedOf(next), apis: next.bulk ? { ...apis, bulk: apiItemKey(next.bulk) } : apis }, next.bulk ? [next.bulk] : []);
+            }}
+          />
+        </>
+      )}
+      {main && (list || m.def === 'form' || m.def === 'login') && (
+        <Field label={list ? '항목을 누르면' : m.def === 'login' ? '로그인한 뒤' : '저장한 뒤'} hint={list && !targets.length ? '/products/[productId] 처럼 주소 값이 있는 페이지를 만들면 고를 수 있습니다.' : undefined}>
+          <SelectBox
+            name={list ? '항목을 누르면' : '끝난 뒤 갈 곳'}
+            value={after}
+            options={[{ value: 'none', label: list ? '아무 일도 하지 않기' : '그대로 있기' }, ...targets.map((p) => ({ value: `page:${p.id}`, label: `${name(p)} 로 이동` })), ...(m.def === 'list' ? others.map((x) => ({ value: `item:${x.id}`, label: `같은 페이지의 "${itemName(x)}" 에 보이기` })) : [])]}
+            onChange={setAfter}
+          />
+        </Field>
+      )}
+      {(PAGE_LINKS[m.def] ?? []).map(([k, label]) => (
+        <Field key={k} label={label}>
+          <SelectBox name={label} value={text(k)} options={[{ value: '', label: '없음' }, ...v.pages.filter((p) => p.id !== page.id && (!paramOf(p.url) || !!paramOf(page.url) || k === 'editPage')).map((p) => ({ value: p.id, label: name(p) }))]} onChange={(x) => opt(k, x)} />
+        </Field>
+      ))}
+    </div>
+  );
 }

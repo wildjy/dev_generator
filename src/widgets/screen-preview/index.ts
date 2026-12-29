@@ -6,3 +6,4 @@ export { ModulePreview } from './ui/ModulePreview';
 export { ModulePreviewFrame } from './ui/ModulePreviewFrame';
 export { PREVIEW_HASH } from './model/frameMessage';
 export { withScreenFiles } from './model/withScreenFiles';
+export { generateModuleSite } from './model/withModuleFiles';

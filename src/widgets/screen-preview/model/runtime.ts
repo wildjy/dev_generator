@@ -17,7 +17,7 @@ import * as Zod from 'zod';
 import * as Zustand from 'zustand';
 import { type ApiInput, type ApiSettings, buildSpec, loadApiSettings } from '@/entities/api';
 import { generateApi, generateApiStack } from '@/features/api-codegen';
-import { createEnv, createRowEdits, mergeRowEdits, type RowEditPlan, describeRules, filterRules, type GrowPlan, makeLoader, moduleOf, sharedUiExternals } from '@/features/api-test';
+import { createEnv, createRowEdits, mergeRowEdits, type RowEditPlan, describeRules, filterRules, type GrowPlan, type ListMock, makeLoader, moduleOf, sharedUiExternals } from '@/features/api-test';
 import type { Level, OutputFile } from '@/shared/lib/generator';
 import { dynamicModule } from './nextDynamic';
 import { createNavigation, type NavigationOptions, type PreviewNavigation } from './navigation';
@@ -40,6 +40,8 @@ export interface RuntimeOptions {
   store?: string;
   /** 목 서버의 목록 흉내 — 정렬 · 페이지 나누기, more 면 이어지는 페이지 (UI 컴포넌트 목록 화면) */
   list?: { pageStart: number; pageSize?: number; more: boolean; grow?: GrowPlan };
+  /** 목록이 여러 개인 사이트 — API(apis 의 순서)마다 */
+  lists?: (Omit<ListMock, 'only'> & { api: number })[];
   /** 일괄 처리 · 삭제 버튼 — 성공한 삭제 · 변경을 목록에 반영 */
   rowEdits?: (Omit<RowEditPlan, 'spec'> & { api: ApiInput })[];
   /** 화면이 임시로 채운 조건 (사용자가 넣은 값이 아님) — 목 서버가 거르지 않는다 */
@@ -87,7 +89,7 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     serverMessage: o.scenario.startsWith('status'),
     errorKeys: o.errorKeys,
     // 목록 흉내는 화면의 API(첫째)에만 — 함께 부르는 상세의 하위 목록을 늘리거나 자르지 않게
-    listMock: o.list && { ...o.list, only: o.apis[0] },
+    listMock: o.lists ? o.lists.map(({ api, ...x }) => ({ ...x, only: o.apis[api] })) : o.list && { ...o.list, only: o.apis[0] },
     pagedMock: o.list?.more,
     rowEdits: o.rowEdits?.length ? mergeRowEdits(o.rowEdits.map((x) => createRowEdits({ ...x, spec: buildSpec(x.api, apiSettings, o.level) }))) : undefined,
     searchMock: { ignore: [...auto] },

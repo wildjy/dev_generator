@@ -398,6 +398,8 @@ const ERRORS = [
   add('목록: 비어 있을 수 있는 ID', many(idMaybe), { bulk: A.deleteProduct, rules: { bulk: rule('status', 'OFF') } });
   add('목록: 일괄 처리를 끄면 조건도 없음', many(obj), { rules: { bulk: rule('status', 'OFF') } });
   add('목록: 전부 받아 화면에서 나누기', many(obj), { bulk: A.deleteProduct, clientPages: true, rules: { bulk: rule('status', 'OFF') } });
+  add('목록: 받은 목록 안에서 찾기 · 나누기 · 일괄 처리', { ...many({ ...obj, fields: [...obj.fields, F('name', prim('string')), F('memo', orNull(prim('string')), true)] }) }, { bulk: A.deleteProduct, clientPages: true, clientSearch: true });
+  add('목록: 받은 목록 안에서 찾기 (한 번에 보임 · 검색 인자와 함께)', { ...many({ ...obj, fields: [...obj.fields, F('name', prim('string'))] }), url: 'GET https://api.example.com/api/v1/products?keyword={keyword}', params: [{ name: 'keyword', type: 'string', in: 'query', required: false, desc: '' }] }, { clientPages: false, clientSearch: true });
   const file = inputs.find((i) => /이미지 · 파일/.test(i.name));
   inputs.push({ ...file, name: '조건 │ 파일: 오류', input: { ...file.input, errors: ERRORS } });
   const edit = inputs.find((i) => /^수정 │ 모든 값 모양$/.test(i.name));

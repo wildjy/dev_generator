@@ -1,8 +1,17 @@
 // 모듈 조립 화면 점검 — 실제 브라우저에서 편집 화면과 만든 사이트를 움직여 본다. (npm run build 뒤에)
-//   node scripts/check-module-browser.mjs [--shots 폴더]
+//   node scripts/check-module-browser.mjs [--shots 폴더] [--part base|sites]   (부분을 안 정하면 모두 — 브라우저를 따로 열어 동시에)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { openBrowser, sleep } from './browser.mjs';
+
+const PARTS = ['base', 'sites'];
+const part = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
+if (!part) {
+  const codes = await Promise.all(PARTS.map((p) => new Promise((done) => spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', p, ...process.argv.slice(2)], { stdio: 'inherit' }).on('exit', done))));
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
 
 const shotDir = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const b = await openBrowser();
@@ -57,6 +66,7 @@ try {
   await sleep(300);
   await ev(`(window.__t.btn('나중에')[0]?.click(), true)`);
 
+  if (part === 'base') {
   /* ───── M1 공통 틀 ───── */
   await open('공통 틀만');
   await inner(TOOLS);
@@ -138,6 +148,8 @@ try {
   has('격자: 빈 곳을 끌어 영역 둘 더', (await count('[data-area]')) === 3 && (await ev(`[...document.querySelectorAll('[data-area]')].map((e) => /(\\d+ × \\d+)칸/.exec(e.getAttribute('aria-label'))[1]).join()`)) === '12 × 4,4 × 6,8 × 6', await ev(`[...document.querySelectorAll('[data-area]')].map((e) => e.getAttribute('aria-label')).join()`));
   await b.drag(at(3, 11), at(6, 8));
   has('격자: 겹치면 놓이지 않고 까닭을 보임', (await count('[data-area]')) === 3 && (await ev(`document.body.innerText.includes('겹쳐 놓을 수 없습니다')`)));
+  await ev(`([...document.querySelectorAll('[role=radio]')].find((x) => x.offsetParent && x.textContent.trim() === '꾸밈').click(), true)`);
+  await sleep(150);
   const palette = async (text) => { const p = await ev(`(() => { const e = [...document.querySelectorAll('[role=radio]')].find((x) => x.offsetParent && x.textContent.trim() === '꾸밈'); e?.click(); const b = document.querySelector('[data-palette="block-${text}"]'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`); await sleep(120); return p; };
   await palette('slider');
   await b.drag(await palette('slider'), at(1, 1));
@@ -169,6 +181,107 @@ try {
     if (width >= 768) has(`격자 ${chip}: 그린 자리와 미리 보기 자리가 같음`, S(real.map((r) => r.slice(0, 2))) === S(drawn.map((r) => r.slice(0, 2))), { real, drawn });
     else has(`격자 ${chip}: 한 줄로 쌓임`, real.every((r, i) => r[0] === 1 && r[1] === 12 && (!i || r[2] > real[i - 1][2])), real);
     if (width === 1280) await saveShot('grid-1280');
+  }
+
+  }
+
+  /* ───── M3 화면형 · 흐름형 모듈 — 예시 사이트를 실제로 써 본다 ───── */
+  if (part === 'sites') {
+    const text = (sel = 'main') => inner(`document.querySelector(${S(sel)})?.innerText ?? ''`);
+    const press = (t) => inner(`window.__t.click(${S(t)})`);
+    const h1 = (t) => innerWait(`document.querySelector('h1')?.textContent === ${S(t)}`);
+    const type = (sel, value) => inner(`(() => { const i = document.querySelector(${S(sel)}); Object.getOwnPropertyDescriptor(i.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(i, ${S(value)}); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    const widths = async (name, urls) => {
+      for (const [chip, width] of [['PC 1280', 1280], ['태블릿 768', 768], ['모바일 390', 390]]) {
+        await ev(`window.__t.chip(${S(chip)})`);
+        for (const url of urls) {
+          await go(url);
+          await sleep(350);
+          has(`${name} ${chip} ${url}: 가로 넘침 없음`, !(await inner(OVER)).length, await inner(OVER));
+        }
+        if (width !== 768) { await go(urls[0]); await sleep(300); await saveShot(`${name}-${width}`); }
+      }
+    };
+    /* 회사 소개 */
+    await open('회사 소개');
+    await inner(TOOLS);
+    await innerWait(`!!document.querySelector('[role=dialog]')`);
+    has('공지 팝업: 들어오면 뜸', /연말 고객센터 안내/.test(await text('[role=dialog]')));
+    await saveShot('company-popup');
+    await press('오늘 하루 보지 않기');
+    await innerWait(`!document.querySelector('[role=dialog]')`);
+    has('공지 팝업: 오늘 하루 보지 않기를 기억', await inner(`localStorage.getItem('popup-hidden-home-popup') === new Date().toDateString()`));
+    await innerWait(`document.querySelectorAll('main ul li a').length === 4`);
+    has('비주얼 슬라이드: 자동으로 넘기는 중에는 멈춤 버튼', (await inner(`window.__t.btn('멈춤').length + window.__t.btn('재생').length`)) === 1);
+    const slide = () => inner(`document.querySelector('[aria-roledescription] [role=img]').getAttribute('aria-label')`);
+    if (await inner(`window.__t.btn('멈춤').length`)) await press('멈춤');
+    await sleep(500);
+    const before = await slide();
+    await sleep(5600);
+    has('비주얼 슬라이드: 멈추면 넘어가지 않음', (await slide()) === before, `${before} → ${await slide()}`);
+    await inner(`(document.querySelector('[aria-label="다음 슬라이드"]').click(), true)`);
+    await sleep(600);
+    has('비주얼 슬라이드: 다음 버튼', (await slide()) !== before, `${before} → ${await slide()}`);
+    await inner(`([...document.querySelectorAll('main .Accordion .Top')].find((e) => /방문 상담/.test(e.textContent)).click(), true)`);
+    await sleep(500);
+    has('자주 묻는 질문: 누르면 펼침', /예약하시면 가능합니다/.test(await text()));
+    await inner(`(document.querySelector('main ul li a').click(), true)`);
+    await h1('공지사항 상세');
+    await innerWait(`/12월 31일 주문은/.test(document.querySelector('main').innerText)`);
+    await press('목록으로');
+    await h1('공지사항');
+    await innerWait(`document.querySelectorAll('main tbody tr').length === 10`);
+    has('목록 세트: 페이지 번호', /1[\s\S]*2[\s\S]*3/.test(await text('main nav, main [aria-label*="페이지"]')) || (await inner(`window.__t.btn('2').length`)) > 0);
+    await press('2');
+    await sleep(400);
+    has('목록 세트: 2쪽으로', (await inner(`document.querySelectorAll('main tbody tr').length`)) === 10);
+    await inner(`(document.querySelector('main tbody tr button, main tbody tr a, main tbody tr').click(), true)`);
+    await h1('공지사항 상세');
+    await go('/support');
+    await innerWait(`/배송은 얼마나/.test(document.querySelector('main').innerText)`);
+    has('자주 묻는 질문: API 의 분류 탭', /전체[\s\S]*배송[\s\S]*반품/.test(await text()), await text());
+    await widths('company', ['/', '/support', '/notices', '/notices/12', '/about']);
+    /* 게시판 */
+    await ev(`(window.scrollTo({ top: 0, behavior: 'instant' }), true)`);
+    await ev(`window.__t.chip('PC 1280')`);
+    await open('게시판');
+    await inner(TOOLS);
+    await go('/notices');
+    await innerWait(`document.querySelectorAll('main tbody tr').length === 10`);
+    await press('등록');
+    await h1('공지사항 등록');
+    await inner(`(document.querySelector('main form button[type=submit], main button[type=submit]').click(), true)`);
+    await sleep(300);
+    has('등록 폼: 비우고 저장하면 옮기지 않음', (await text('h1')) === '공지사항 등록');
+    await type('main input[type=text], main input:not([type])', '새 공지');
+    await inner(`(() => { const t = document.querySelector('main textarea') ?? document.querySelectorAll('main input')[1]; t.id ||= 'body-x'; return true; })()`);
+    await type(await inner(`'#' + CSS.escape((document.querySelector('main textarea') ?? document.querySelectorAll('main input')[1]).id)`), '내용입니다');
+    await inner(`(document.querySelector('main button[type=submit]').click(), true)`);
+    await h1('공지사항');
+    has('등록 폼: 저장하면 목록으로', true);
+    await go('/notices/12');
+    await innerWait(`window.__t.btn('수정').length > 0`);
+    await press('수정');
+    await h1('공지사항 수정');
+    await innerWait(`[...document.querySelectorAll('main input, main textarea')].some((i) => i.value === '연말 배송 안내')`);
+    await inner(`(document.querySelector('main button[type=submit]').click(), true)`);
+    await h1('공지사항 상세');
+    has('수정 폼: 지금 값을 채우고, 저장하면 상세로', true);
+    await innerWait(`window.__t.btn('삭제').length > 0`);
+    await press('삭제');
+    await sleep(400);
+    await inner(`(window.__t.btn('삭제').pop().click(), true)`);
+    await h1('공지사항');
+    await innerWait(`document.querySelectorAll('main tbody tr').length > 0`);
+    await sleep(400);
+    has('삭제: 목록에서 빠짐', !(await inner(`[...document.querySelectorAll('main tbody tr td:first-child')].some((t) => t.textContent.trim() === '12')`)));
+    await go('/login');
+    await type('main input[type=text], main input:not([type])', 'tester');
+    await type('main input[type=password]', 'example-1234');
+    await inner(`(document.querySelector('main button[type=submit]').click(), true)`);
+    await h1('홈');
+    has('로그인: 성공하면 홈으로', true);
+    await widths('board', ['/notices', '/', '/notices/new', '/notices/12', '/notices/12/edit', '/login']);
   }
 
   has('콘솔 오류 없음', !b.errors.length, b.errors.slice(0, 5));

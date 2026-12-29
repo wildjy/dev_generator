@@ -1,4 +1,5 @@
 /** 입력 고치기 — 편집 화면이 쓰는 순수 함수 (페이지 · 메뉴 · 영역 · 모듈) */
+import { type ApiInput, apiItemKey } from '@/entities/api';
 import { allItems } from '../lib/env';
 import type { Area, MenuNode, ModuleInput, ModuleItem, SitePage } from './types';
 
@@ -47,6 +48,13 @@ export function pruneApis(v: ModuleInput): ModuleInput {
   const used = new Set(v.pages.flatMap((p) => allItems(p.areas.flatMap((a) => a.items))).flatMap((i) => [...Object.values(i.apis), ...(i.steps ?? []).map((s) => s.api)]));
   const apis = Object.fromEntries(Object.entries(v.apis).filter(([k]) => used.has(k)));
   return Object.keys(apis).length === Object.keys(v.apis).length ? v : { ...v, apis };
+}
+
+/** 쌓은 API 가 바뀌었으면 사이트의 것도 그 값으로 (예시처럼 쌓기 목록에 없는 것은 그대로) */
+export function freshApis(v: ModuleInput, stack: ApiInput[]): ModuleInput {
+  const now = new Map(stack.map((a) => [apiItemKey(a), a]));
+  const apis = Object.fromEntries(Object.entries(v.apis).map(([k, a]) => [k, now.get(k) ?? a]));
+  return JSON.stringify(apis) === JSON.stringify(v.apis) ? v : { ...v, apis };
 }
 
 /** 목록에서 한 칸 옮기기 */

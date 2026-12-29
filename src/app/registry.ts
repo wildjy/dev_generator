@@ -4,7 +4,7 @@ import { stateFormGenerator } from '@/features/form-codegen';
 import { mockGenerator } from '@/features/mock-codegen';
 import { moduleGenerator } from '@/features/module-codegen';
 import { pageGenerator } from '@/features/page-codegen';
-import { ComponentPreview, FormPreview, ModulePreview, PagePreview, withScreenFiles } from '@/widgets/screen-preview';
+import { ComponentPreview, FormPreview, generateModuleSite, ModulePreview, PagePreview, withScreenFiles } from '@/widgets/screen-preview';
 import { findSwaggerApi } from '@/widgets/swagger-api-picker';
 import type { AnyGenerator } from '@/shared/lib/generator';
 import { ApiFormWithSwagger } from './ApiFormWithSwagger';
@@ -33,5 +33,5 @@ export const GENERATORS: AnyGenerator[] = [
   // 목 데이터 · 테스트 (5단계) — 1단계 요청 함수 · 훅을 서버 없이 시험하는 코드
   mockGenerator,
   // 모듈 조립 — 공통 틀 + 페이지 여러 개. 미리 보기는 iframe (너비별 반응형 · 스크롤)
-  { ...moduleGenerator, Preview: ModulePreview },
+  { ...moduleGenerator, generate: generateModuleSite, Preview: ModulePreview },
 ];

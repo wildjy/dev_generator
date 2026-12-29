@@ -2,17 +2,9 @@
  * 열 하나의 값 식 — 접근식 · 타입 경로 · 레벨별 표시 (L1~2 그대로, L3+ 역할별 표기 · 배지 · 이미지 · 링크).
  * 모든 식은 JSX 안 { } 에 넣을 수 있는 "식 줄 목록"이다 (한 줄이 대부분, 묶음 · 하위 목록만 여러 줄).
  */
-import { type ColumnPlan, type FieldAccess, ind, isIdent, joinExpr, type Kit, nestedBlock, textOf, unwrap } from '@/entities/api';
+import { accessExpr, type ColumnPlan, type FieldAccess, ind, isIdent, joinExpr, type Kit, nestedBlock, textOf, unwrap } from '@/entities/api';
 
-/** 접근식 — 앞 조각이 비어 있을 수 있으면 ?. */
-export function accessExpr(base: string, acc: FieldAccess): string {
-  let e = base;
-  acc.path.forEach((p, i) => {
-    const opt = i > 0 && acc.path[i - 1].maybe;
-    e += isIdent(p.key) ? `${opt ? '?.' : '.'}${p.key}` : `${opt ? '?.' : ''}[${JSON.stringify(p.key)}]`;
-  });
-  return e;
-}
+export { accessExpr } from '@/entities/api';
 
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 

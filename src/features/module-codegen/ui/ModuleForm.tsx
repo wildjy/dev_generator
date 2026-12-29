@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { loadApiStack } from '@/entities/api';
+import { STORAGE_KEY } from '@/shared/config/storage';
+import { onSaved } from '@/shared/lib/io';
 import { type History, pushHistory, redo, startHistory, undo } from '../lib/grid';
-import { pruneApis } from '../model/edit';
+import { freshApis, pruneApis } from '../model/edit';
 import type { ModuleInput, ModuleSettings } from '../model/types';
 import { FrameSection } from './FrameSection';
 import { LayoutSection } from './LayoutSection';
@@ -29,6 +32,18 @@ export function ModuleForm({ value: v, onChange }: { value: ModuleInput; onChang
     last.current = step ? 0 : now;
     onChange(next);
   };
+  // 1단계에서 고쳐 다시 쌓은 API 를 따라간다
+  const latest = useRef({ v, change });
+  latest.current = { v, change };
+  useEffect(() => {
+    const refresh = () => {
+      const { v: cur, change: put } = latest.current;
+      const next = freshApis(cur, loadApiStack());
+      if (next !== cur) put(next);
+    };
+    refresh();
+    return onSaved(STORAGE_KEY.apiQuery.stack, refresh);
+  }, []);
   const h = history.current;
   // 예시 · 프리셋을 불러오면 페이지 id 가 바뀐다 — 없으면 첫 페이지
   const page = v.pages.find((p) => p.id === picked) ?? v.pages[0];

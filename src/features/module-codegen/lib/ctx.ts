@@ -1,5 +1,5 @@
 /** 생성 문맥 — 페이지 이름 · 주소 · 파일 자리 · import 모으기 */
-import { ind, kebab, lit, pascalCase, propKey, sharedUiImports } from '@/entities/api';
+import { type ComponentInput, ind, kebab, lit, pascalCase, propKey, sharedUiImports } from '@/entities/api';
 import { pagePathOf, screenPathOf, structureOf, type StructureId, type StructureRule } from '@/shared/config/structure';
 import type { Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
@@ -67,6 +67,23 @@ export interface Ctx {
   rule: StructureRule;
   sharedUi: string;
   pages: PageInfo[];
+  /** 함께 만드는 화면 조각 — 여러 페이지가 같이 쓴다 (lib/parts) */
+  parts: Part[];
+  /** 3단계 생성기로 만들 화면 — 이름 → 입력 (같은 설정이면 하나를 같이 쓴다, lib/screens) */
+  screens: Map<string, SiteScreen>;
+}
+
+export interface Part {
+  slice: string;
+  domain: string;
+  name: string;
+  /** 함께 내보낼 타입 */
+  types: string[];
+  file: OutputFile;
+}
+export interface SiteScreen {
+  screen: ComponentInput;
+  shape: 'table' | 'cards';
 }
 
 const segs = (url: string) => url.split('/').filter(Boolean);
@@ -88,7 +105,7 @@ export function pageInfos(pages: SitePage[]): PageInfo[] {
 }
 
 export function makeCtx(v: ModuleInput, settings: ModuleSettings, level: Level, variants: Variants, structure?: StructureId): Ctx {
-  return { v, level, kit: variants.kit === 'tailwind' ? 'tailwind' : 'sharedui', rule: structureOf(structure ?? loadStructure()), sharedUi: settings.sharedUiPath, pages: pageInfos(v.pages) };
+  return { v, level, kit: variants.kit === 'tailwind' ? 'tailwind' : 'sharedui', rule: structureOf(structure ?? loadStructure()), sharedUi: settings.sharedUiPath, pages: pageInfos(v.pages), parts: [], screens: new Map() };
 }
 
 export const pageById = (c: Ctx, id: string) => c.pages.find((p) => p.page.id === id);

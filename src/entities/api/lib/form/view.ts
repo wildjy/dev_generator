@@ -46,10 +46,10 @@ export interface Ui {
 }
 
 /** 버튼 — primary = 제출 (sharedUI Button 은 type="submit" 만 제출 버튼으로 그린다) */
-export function button(ui: Ui, label: string, o: { submit?: boolean; onClick?: string; disabled?: string; primary?: boolean }): string[] {
+export function button(ui: Ui, label: string, o: { submit?: boolean; onClick?: string; disabled?: string; primary?: boolean; /** 글자가 긴 버튼 — sharedUI 의 고정 너비를 넓힌다 */ wide?: boolean }): string[] {
   if (ui.kit === 'sharedui') {
     ui.used.add('Button');
-    const props = [o.submit ? 'type="submit"' : '', 'size="sm"', `mode="${o.primary ? 'primary' : 'tertiary'}"`, o.onClick ? `onClick={${o.onClick}}` : '', o.disabled ? `disabled={${o.disabled}}` : '']
+    const props = [o.submit ? 'type="submit"' : '', 'size="sm"', `mode="${o.primary ? 'primary' : 'tertiary'}"`, o.wide ? 'addClass="w-auto px-4"' : '', o.onClick ? `onClick={${o.onClick}}` : '', o.disabled ? `disabled={${o.disabled}}` : '']
       .filter(Boolean)
       .join(' ');
     return [`<Button ${props}>`, `  ${label}`, `</Button>`];

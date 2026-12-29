@@ -1,8 +1,8 @@
 /** 페이지 조립(4단계) 입력 모델 — 화면은 3단계 입력(ComponentInput)을 그대로 복사해 둔다 */
-import type { ComponentInput, PageBlock, PageTip } from '@/entities/api';
+import type { ComponentInput, PageBlock, PageTip, ScreenSlot } from '@/entities/api';
 
 /** 화면 자리 — main: 첫 화면(목록 · 요약), detail: 상세, form: 등록, edit: 수정, remove: 삭제(상세 · 수정에 놓는 버튼 — 페이지가 없다) */
-export type Slot = 'main' | 'detail' | 'form' | 'edit' | 'remove';
+export type Slot = ScreenSlot;
 export const SLOTS: Slot[] = ['main', 'detail', 'form', 'edit', 'remove'];
 /** 제목 · 블록을 적는 자리 (삭제는 버튼이라 없다) */
 export const PAGE_SLOTS = SLOTS.filter((s) => s !== 'remove');

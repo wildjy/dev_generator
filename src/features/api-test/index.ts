@@ -7,7 +7,7 @@ export { buildPreview, type Preview, type PreviewOptions, type PreviewView } fro
 export type { UsageFlavor } from './lib/usage';
 // 생성 코드를 화면에 그려 보는 다른 위젯(상태 · 폼 미리 보기)이 쓰는 실행 부품
 export { makeLoader, moduleOf } from './lib/loader';
-export { createEnv, type EnvOptions } from './model/env';
+export { createEnv, type EnvOptions, type ListMock } from './model/env';
 export { describeRules, filterRules } from './lib/filterRows';
 export { exampleRowCount, type GrowPlan, MAX_ROWS } from './lib/growRows';
 export { DEFAULT_SIZE } from './lib/listMock';

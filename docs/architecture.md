@@ -270,6 +270,8 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 생성기 id `API_QUERY_ID` · `STATE_FORM_ID` · `COMPONENT_ID` · `PAGE_ID` · 저장 키 `workspaceKeys` | `shared/config/storage.ts` | 단계 사이 이어받기 (3단계가 2단계 입력 · 출력 방식을 읽음) |
 | 꾸밈 블록 `PageBlock` · `BLOCKS` · `blockJsx` · `BlockFields` | `entities/api/model/blocks` · `lib/blocks` · `ui/BlockFields` | 페이지 조립 · 모듈 조립 |
 | 3단계 화면 입력 · props `ComponentInput` · `componentFromApi` · `screenCall` · `screenInputOf` · 예시 `SCREEN_SAMPLES` | `entities/api/lib/screen` · `model/screen.types.ts` | UI 컴포넌트 · 페이지 조립 |
+| 화면 자리 판단 `slotReason` · `linkTo` · `createsFor` · `sameItem` | `entities/api/lib/screen/slots.ts` | 페이지 조립 · 모듈 조립 |
+| 응답의 행 · 값 식 `accessExpr` · `listRowsExpr` · `listRowType` | `entities/api/lib/rowExpr.ts` | UI 컴포넌트 · 모듈 조립 |
 | 목록 기능 설정 `ListControls` (탭 · 정렬 · 일괄 처리 · 페이지 번호) | `entities/api/ui` | UI 컴포넌트 · 페이지 조립 |
 | 미리 보기 부품 `AddressBar` · `RowCountPicker` · `ExchangeList` | `widgets/screen-preview/ui/parts.tsx` | 2 · 3 · 4단계 미리 보기 |
 

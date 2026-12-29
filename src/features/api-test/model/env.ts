@@ -17,6 +17,18 @@ import { pagedBody } from '../lib/paged';
 import { MOCK_ORIGIN, timeoutsFor } from './constants';
 import type { Exchange, Scenario } from './types';
 
+export interface ListMock {
+  pageStart: number;
+  /** 요청 · 응답에 크기가 없을 때 한 페이지 개수 */
+  pageSize?: number;
+  /** 이 API 에만 (없으면 모두) */
+  only?: ApiInput;
+  /** 응답 예시의 행을 이 개수로 (미리 보기의 "데이터 개수") — 없으면 예시 그대로 */
+  grow?: GrowPlan;
+  /** 이 API 는 이어지는 페이지(더 보기)로 — 없으면 pagedMock 을 따른다 */
+  paged?: boolean;
+}
+
 export interface EnvOptions {
   settings: ApiSettings;
   all: { input: ApiInput; spec: Spec }[];
@@ -31,7 +43,7 @@ export interface EnvOptions {
   /** 무한 스크롤 API 는 목 서버가 페이지를 흉내 낸다 (lib/paged — 페이지마다 다른 id, 마지막 페이지에서 끝) */
   pagedMock?: boolean;
   /** 목록 API 는 목 서버가 정렬 · 페이지 나누기를 흉내 낸다 (lib/listMock — 응답 예시의 행 안에서). pageStart = 첫 페이지 번호 */
-  listMock?: { pageStart: number; /** 요청 · 응답에 크기가 없을 때 한 페이지 개수 */ pageSize?: number; /** 이 API 에만 (없으면 모두) */ only?: ApiInput; /** 응답 예시의 행을 이 개수로 (미리 보기의 "데이터 개수") — 없으면 예시 그대로 */ grow?: GrowPlan };
+  listMock?: ListMock | ListMock[];
   /** 성공한 일괄 처리를 목록 응답에 반영한다 (lib/editRows) */
   rowEdits?: RowEdits;
   /** 조회 조건으로 실제 서버처럼 거른다 — 기간 · 검색어 · 범위 (lib/filterRows). ignore = 화면이 임시로 채운 조건. 없으면 같은 값만 본다 */
@@ -60,8 +72,8 @@ export function createEnv(o: EnvOptions) {
     file: spec.respKind === 'blob',
     // 조회는 검색 조건으로 응답 목록을 거른 뒤 (맞는 항목이 없으면 빈 목록) 페이지를 흉내 낸다
     body: (sc: Scenario, url: URL, reqBody: string | null) => {
-      const lm = !o.listMock?.only || o.listMock.only === input ? o.listMock : undefined;
-      const paged = o.pagedMock && !!lm;
+      const lm = [o.listMock ?? []].flat().find((x) => !x.only || x.only === input);
+      const paged = !!lm && (lm.paged ?? !!o.pagedMock);
       const grow = sc === 'shape' ? undefined : lm?.grow;
       const edit = (b: string) => (o.rowEdits && sc !== 'shape' ? o.rowEdits.apply(spec, b) : b);
       // 이어지는 페이지(더 보기)는 행 ID 를 새로 만들므로 만든 뒤에, 나머지는 거르고 자르기 전에 반영한다

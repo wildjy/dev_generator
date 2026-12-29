@@ -49,6 +49,8 @@ import {
   pascalCase,
   positionalArgs,
   prop,
+  listRowsExpr,
+  listRowType,
   type ScreenAnalysis,
   sharedUiImports,
   type Spec,
@@ -119,6 +121,8 @@ interface Ctx {
   noPages: boolean;
   /** 전부 받은 목록을 화면에서 나눠 보인다 */
   client: boolean;
+  /** 전부 받은 목록 안에서 찾기 — 검색어를 볼 열 · 선택 상자로 거를 상태 열 */
+  find: { words: Col[]; status: Col | null } | null;
   /** 1단계 조회 훅 이름 (더 보기면 무한 스크롤 훅) */
   hook: string;
   /** 상태 값에 따른 규칙 — 상세의 수정 · 삭제, 목록의 체크박스, 안내 문구, 오류 번호별 안내 */
@@ -168,6 +172,9 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
   const more = !!input.more && a.kind === 'list' && !!spec.infinite && level >= 2;
   const noPages = !!input.noPages && a.kind === 'list' && a.paging === 'pages' && !more;
   if (noPages) warnings.push('페이지 번호를 끄면 첫 페이지만 보입니다 — 나머지 항목으로 갈 방법이 없으니 짧은 목록에만 쓰세요.');
+  const words = cols.filter((x) => ['title', 'text', 'longText', 'email', 'phone', 'id'].includes(x.role) && x.acc.shape.kind === 'prim');
+  const state = cols.find((x) => x.role === 'status' && x.acc.shape.kind === 'prim' && x.plan.options.length > 1) ?? null;
+  const find = input.clientSearch && a.kind === 'list' && a.whole && !more && (words.length || state) ? { words, status: state } : null;
   const action = input.bulk && a.kind === 'list' ? bulkActions(api, [input.bulk])[0] : undefined;
   return {
     bulk: action ? makeBulk(action, settings, level, rule.id) : null,
@@ -177,6 +184,7 @@ function makeCtx(input: ComponentInput, settings: ComponentSettings, level: Leve
     autoMore: more && !!input.autoMore,
     noPages,
     client: !!input.clientPages && a.kind === 'list' && !!a.whole && !more,
+    find,
     hook: more ? infiniteHook(spec) : spec.hookName,
     rules: itemRules(input, a),
     lock: action ? bulkRule(input, a) : null,
@@ -243,10 +251,8 @@ const goPage = (c: Ctx) => (to: string) => `setPage(${PAGE_START(c) === 1 ? to :
 // 키가 자유로운 객체(Record) 응답은 키 · 값 쌍을 행으로
 // 목록 필드가 선택(?)이면 없을 때 빈 배열 · 타입은 NonNullable
 const rowsExpr = (c: Ctx, data: string): string => (c.more ? `${data}.pages.flatMap((p) => ${pageRows(c, 'p')})` : pageRows(c, data));
-const pageRows = (c: Ctx, data: string) =>
-  c.a.entries ? `Object.entries(${data}).map(([key, value]) => ({ key, value }))` : c.a.rowsKey ? (c.a.rowsOptional ? `(${prop(data, c.a.rowsKey)} ?? [])` : prop(data, c.a.rowsKey)) : data;
-const rowsType = (c: Ctx, data: string) =>
-  c.a.entries ? `{ key: string; value: ${data}[string] }` : c.a.rowsKey ? (c.a.rowsOptional ? `NonNullable<${data}[${quote(c.a.rowsKey)}]>[number]` : `${data}[${quote(c.a.rowsKey)}][number]`) : `${data}[number]`;
+const pageRows = (c: Ctx, data: string) => listRowsExpr(c.a, data);
+const rowsType = (c: Ctx, data: string) => listRowType(c.a, data);
 /** 전체 개수 · 전체 페이지 수 식 — 선택 필드면 대신 쓸 값 */
 /** 페이지 정보 필드 식 — 묶음 객체(pagination 등) 안이면 그 안에서 */
 const metaExpr = (c: Ctx, data: string, key: string) => {
@@ -557,6 +563,31 @@ const selectClick = (sel: FieldAccess) =>
     : ` onClick={onSelect ? () => onSelect(${prop('row', sel.key)}) : undefined}`;
 
 /** 페이지 상태 + 조건이 바뀌면 첫 페이지로 (3페이지에서 조건을 좁히면 없는 페이지를 부르게 된다) */
+/** 받은 목록 안에서 찾기 — 규칙 함수 · 선택지 (컴포넌트 밖) */
+function findDecl(c: Ctx, Row: string): string[] {
+  if (!c.find) return [];
+  const { words, status } = c.find;
+  const word = `[${words.map((x) => accessExpr('row', x.acc)).join(', ')}].some((v) => String(v ?? '').toLowerCase().includes(word.trim().toLowerCase()))`;
+  const state = status && `(!status || String(${accessExpr('row', status.acc)}) === status)`;
+  return [
+    ...(status ? [`/** ${status.label} 선택지 ('' = 전체) */`, 'const STATUS_FILTER: { value: string; label: string }[] = [', "  { value: '', label: '전체' },", ...status.plan.options.map((o) => `  { value: ${quote(String(o.value))}, label: ${quote(o.label || String(o.value))} },`), '];', ''] : []),
+    '/** 조건에 맞는 행인지 — API 에 검색 파라미터가 없어 전부 받은 목록 안에서 거른다 */',
+    `const matches = (row: ${Row}${words.length ? ', word: string' : ''}${status ? ', status: string' : ''}) =>`,
+    `  ${[...(words.length ? [word] : []), ...(state ? [state] : [])].join(' &&\n  ')};`,
+    '',
+  ];
+}
+const findArgs = (c: Ctx) => [...(c.find!.words.length ? ['findWord'] : []), ...(c.find!.status ? ['findStatus'] : [])];
+const found = (c: Ctx, rows: string) => (c.find ? `${rows}.filter((row) => matches(row, ${findArgs(c).join(', ')}))` : rows);
+/** 찾는 값 상태 — 바꾸면 첫 페이지로 */
+const findState = (c: Ctx): string[] =>
+  c.find ? findArgs(c).flatMap((n) => { const set = `set${n[0].toUpperCase()}${n.slice(1)}`; return [`  const [${n}, ${set}] = useState('');`, ...(c.client ? [`  const change${set.slice(3)} = (v: string) => {`, `    ${set}(v);`, '    setPage(1);', '  };'] : [])]; }) : [];
+const findBar = (c: Ctx, k: Kit): string[] => {
+  if (!c.find) return [];
+  const to = (n: string) => `${c.client ? 'change' : 'set'}${n}`;
+  return ['<div className="flex flex-wrap items-end gap-3">', ...(c.find.words.length ? ind(k.input('검색어', 'text', 'findWord', `${to('FindWord')}(e.target.value)`), 2) : []), ...(c.find.status ? ind(k.sortSelect('STATUS_FILTER', 'findStatus', to('FindStatus'), c.find.status.label.replace(/["<>{}]/g, '') || '상태'), 2) : []), '</div>'];
+};
+
 function pageState(c: Ctx, call: Call): string[] {
   if (!call.page && !c.client) return [];
   const start = c.client ? 1 : PAGE_START(c);
@@ -734,7 +765,7 @@ function listL1(c: Ctx): OutputFile[] {
   const pr = propsOf(c, call, extra);
   const key = rowKey(c);
   const click = sel ? selectClick(sel) : '';
-  const total = c.a.totalKey ? `총 {${totalExpr(c, 'rows.length')}}건` : '{rows.length}건';
+  const total = c.a.totalKey && !c.find ? `총 {${totalExpr(c, 'rows.length')}}건` : '{rows.length}건';
   const body =
     c.shape === 'table'
       ? [
@@ -774,20 +805,22 @@ function listL1(c: Ctx): OutputFile[] {
   const bulkLines = bulkDecl(c, k, 'Row');
   const qk = screenKey(s, call.args);
   const code = [
-    ...(call.page || c.client || c.tabs || c.sort || c.bulk ? ["import { useState } from 'react';"] : []),
+    ...(call.page || c.client || c.find || c.tabs || c.sort || c.bulk ? ["import { useState } from 'react';"] : []),
     "import { useQuery } from '@tanstack/react-query';",
     ...withBulkImport(c, s.fnName, c.apiFrom(c.files.view)),
     '@@SHARED@@',
     '',
-    ...(sel || c.bulk ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
+    ...(sel || c.bulk || c.find ? [`type Row = ${rowsType(c, rowT)};`, ''] : []),
     ...(needsSize(c, call) ? [...(c.client || c.a.manualSize ? [`/** ${pageSizeDoc(c)} */`] : []), `const PAGE_SIZE = ${c.input.pageSize || 20};`, ''] : []),
     ...localConditions(c),
+    ...findDecl(c, 'Row'),
     ...bulkLines,
     ...pr.decl,
     ...shell,
     ...(shell.length ? ['/** 고른 조건의 목록 — 로딩 · 오류 · 표시 */'] : doc),
     `${innerOf(c).exp}function ${innerOf(c).comp}(${pr.sig}) {`,
     ...pageState(c, call),
+    ...findState(c),
     ...bulkState(c),
     `  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ${qk}, queryFn: () => ${s.fnName}(${call.args.join(', ')})${call.gate ? `, enabled: !!${call.gate}` : ''}${inlineQueryOptions(s)} });`,
     '',
@@ -795,16 +828,17 @@ function listL1(c: Ctx): OutputFile[] {
     ...errorGuard(c, k),
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다.')};`,
     '',
-    `  const rows = ${rowsExpr(c, 'data')};`,
+    `  const rows = ${found(c, rowsExpr(c, 'data'))};`,
     ...(call.page ? [...(c.a.openEnd ? ['  // 전체 개수가 없는 응답 — 다음 페이지가 있을 때만 한 쪽 더 연다'] : []), `  const totalPages = ${totalPagesExpr(c, 'rows')};`] : []),
     ...clientRows(c, 'rows'),
     ...bulkPicked(c, call, c.client ? 'pageRows' : 'rows'),
     '  return (',
     '    <section className="flex flex-col gap-3">',
+    ...ind(findBar(c, k), 6),
     `      ${k.count(total)}`,
     ...ind(bulkRow(c, k, c.shape === 'cards' ? 'always' : null), 6),
     '      {rows.length === 0 ? (',
-    `        ${k.message('데이터가 없습니다.')}`,
+    `        ${k.message(c.find ? '조건에 맞는 항목이 없습니다.' : '데이터가 없습니다.')}`,
     '      ) : (',
     ...ind(body, 8),
     '      )}',
@@ -926,27 +960,28 @@ function listL2(c: Ctx): OutputFile[] {
   const body = c.shape === 'cards' ? cards('flex flex-col gap-2') : L5 ? ['<div className="hidden md:block">', ...ind(table, 2), '</div>', ...cards('flex flex-col gap-2 md:hidden')] : table;
   const useCards = c.shape === 'cards' || L5;
 
-  const total = c.a.totalKey ? `총 {${totalExpr(c, `${rowsVar}.length`)}}건` : `{${rowsVar}.length}건`;
+  const total = c.a.totalKey && !c.find ? `총 {${totalExpr(c, `${rowsVar}.length`)}}건` : `{${rowsVar}.length}건`;
   const multi = (L5 && c.shape === 'table') || c.more;
   const screen = [
     `  const { data, isLoading, isError, error, refetch${c.more ? `, fetchNextPage, hasNextPage, isFetchingNextPage${c.autoMore ? ', isFetching' : ''}` : ''} } = ${c.hook}(${call.args.join(', ')});`,
-    ...(colSort ? [`  const sorted = useMemo(() => sortRows(data ? ${rowsExpr(c, 'data')} : [], sort), [data, sort]);`] : []),
+    ...(colSort ? [`  const sorted = useMemo(() => sortRows(data ? ${found(c, rowsExpr(c, 'data'))} : [], sort), [data, sort${c.find ? `, ${findArgs(c).join(', ')}` : ''}]);`] : []),
     '',
     `  if (isLoading) return ${k.loading()};`,
     // 더 보기가 실패해도 이미 받은 목록은 남긴다
     ...errorGuard(c, k, c.more ? 'isError && !data' : 'isError'),
     `  if (data === undefined) return ${k.message('아직 불러온 데이터가 없습니다 (조회 조건이 비었거나 요청 전).')};`,
     '',
-    ...(colSort ? [] : [`  const rows = ${rowsExpr(c, 'data')};`]),
+    ...(colSort ? [] : [`  const rows = ${found(c, rowsExpr(c, 'data'))};`]),
     ...(call.page ? [...(c.a.openEnd ? ['  // 전체 개수가 없는 응답 — 다음 페이지가 있을 때만 한 쪽 더 연다'] : []), `  const totalPages = ${totalPagesExpr(c, rowsVar)};`] : []),
     ...clientRows(c, rowsVar),
     ...bulkPicked(c, call, drawVar),
     '  return (',
     '    <section className="flex flex-col gap-3">',
+    ...ind(findBar(c, k), 6),
     `      ${k.count(total)}`,
     ...ind(bulkRow(c, k, c.shape === 'cards' ? 'always' : L5 ? 'mobile' : null), 6),
     `      {${rowsVar}.length === 0 ? (`,
-    `        ${k.message('데이터가 없습니다.')}`,
+    `        ${k.message(c.find ? '조건에 맞는 항목이 없습니다.' : '데이터가 없습니다.')}`,
     '      ) : (',
     ...(multi ? ['        <>', ...ind([...body, ...(c.more ? ['{isError && <p role="alert" className="text-center text-sm text-red-600">더 불러오지 못했습니다. ({error.message})</p>}', ...(c.autoMore ? [AUTO_MORE] : []), ...k.more()] : [])], 10), '        </>'] : ind(body, 8)),
     '      )}',
@@ -962,7 +997,7 @@ function listL2(c: Ctx): OutputFile[] {
   }
   if (u.toneClass) fromModel.push('TONE_CLASS');
   if (c.level >= 3) fromModel.push(...conditionNames(c));
-  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || c.client || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : []), ...(c.autoMore ? ['useEffect', 'useRef'] : [])];
+  const reactNames = [...(useCards ? ['Fragment'] : []), 'type ReactNode', ...(call.page || c.client || c.find || colSort || c.tabs || c.sort || c.bulk ? ['useState'] : []), ...(colSort ? ['useMemo'] : []), ...(c.autoMore ? ['useEffect', 'useRef'] : [])];
   const doc = docLines(c, `목록 화면 (${c.shape === 'table' ? (L5 ? '표 · 모바일은 카드' : '표') : '카드'} · 로딩 · 오류 · 빈 화면${call.page || c.client ? ' · 페이지 번호' : ''}${c.more ? (c.autoMore ? ' · 자동 더 보기' : ' · 더 보기') : ''}${controlDoc(c)}${colSort ? ' · 정렬' : ''})`, usageOf(c, [...screenProps(c, ownNames(c), call), ...extra]));
   const shell = controlsShell(c, call, k, doc);
   const bulkLines = bulkDecl(c, k, Row);
@@ -1013,17 +1048,22 @@ function listL2(c: Ctx): OutputFile[] {
     ...sortBlock,
     ...(c.autoMore ? [...autoMoreDecl(), ''] : []),
     ...localConditions(c),
+    ...findDecl(c, Row),
     ...bulkLines,
     ...pr.decl,
     ...shell,
     ...(shell.length ? ['/** 고른 조건의 목록 — 로딩 · 오류 · 빈 화면 · 표시 */'] : doc),
     `${innerOf(c).exp}function ${innerOf(c).comp}(${pr.sig}) {`,
     ...pageState(c, call),
+    ...findState(c),
     ...bulkState(c),
     ...(colSort ? ['  const [sort, setSort] = useState<Sort>(null);', '  const toggleSort = (key: string) => setSort((s) => (s?.key !== key ? { key, desc: false } : s.desc ? null : { key, desc: true }));'] : []),
     ...screen,
     '}',
   ];
+  // 행 타입은 정렬 · 찾기 · 행 누르기가 있을 때만 쓴다
+  const at = L4 ? code.findIndex((l) => l.startsWith(`import { type ${Row},`)) : -1;
+  if (at >= 0 && !code.some((l, i) => i !== at && new RegExp(`\\b${Row}\\b`).test(l))) code[at] = code[at].replace(`type ${Row}, `, '');
   const out = [fixSharedImports(c, k, c.files.view, code)];
   if (c.level === 3 && modelFile) out.push(displayFile(c, k, u));
   if (L4 && modelFile) out.push(viewModelFile(c, k, u, vfields));

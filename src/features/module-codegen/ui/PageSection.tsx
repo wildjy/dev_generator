@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { ChipChecks, ChipGroup, Field, Input, RowActions, Section, Toggle, ToolButton } from '@/shared/ui';
 import { urlError } from '../lib/validate';
 import { newPage } from '../model/defaults';
 import { freeUrl, moved, patchPage, removePage } from '../model/edit';
 import type { FramePart, ModuleInput } from '../model/types';
+import { BundleAdd } from './BundleAdd';
 
 export const PART_LABEL: Record<FramePart, string> = { lnb: '옆 메뉴', bottom: '하단 메뉴', crumb: '이동 경로', footer: '푸터' };
 
@@ -18,6 +20,7 @@ export function Check({ label, checked, onChange }: { label: string; checked: bo
 
 /** ① 페이지 — 고르기 · 더하기 · 주소와 제목 */
 export function PageSection({ value: v, onChange, current, onCurrent }: { value: ModuleInput; onChange: (n: ModuleInput) => void; current: string; onCurrent: (id: string) => void }) {
+  const [bundle, setBundle] = useState(false);
   const i = v.pages.findIndex((p) => p.id === current);
   const p = v.pages[i];
   const add = () => {
@@ -27,7 +30,18 @@ export function PageSection({ value: v, onChange, current, onCurrent }: { value:
   };
   const error = p && urlError(p.url);
   return (
-    <Section step={1} title="페이지" desc="사이트의 페이지를 만들고 고칠 페이지를 고릅니다." aside={<ToolButton onClick={add}>페이지 추가</ToolButton>}>
+    <Section step={1} title="페이지" desc="사이트의 페이지를 만들고 고칠 페이지를 고릅니다." aside={<div className="flex gap-2"><ToolButton mode="tertiary" onClick={() => setBundle(!bundle)}>게시판 묶음</ToolButton><ToolButton onClick={add}>페이지 추가</ToolButton></div>}>
+      {bundle && (
+        <BundleAdd
+          value={v}
+          onClose={() => setBundle(false)}
+          onAdd={(n, first) => {
+            onChange(n);
+            onCurrent(first);
+            setBundle(false);
+          }}
+        />
+      )}
       <ChipGroup options={v.pages.map((x) => ({ value: x.id, label: x.title.trim() || x.url }))} value={current} onChange={onCurrent} />
       {p && (
         <>
