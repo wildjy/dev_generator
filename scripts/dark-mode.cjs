@@ -17,6 +17,8 @@ const COLOR_RE = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|rgba?\([
 const ICON_RE = /url\((["']?)icons\/(?!dark\/)([\w-]+\.svg)\1\)/g;
 const SKIP_SELECTOR = /\.dark\b|\.code\b|\.code-|\.c-(?:com|str|kw|num|type)\b/;
 
+const ONE_SIDE = /^border-(?:left|right|top|bottom)-color$/;
+
 const kindOf = (prop) => {
   if (prop === 'background-color' || prop.startsWith('--tw-gradient')) return 'bg';
   if (prop === 'color' || prop === 'fill' || prop === 'stroke' || prop === 'caret-color' || prop === 'text-decoration-color') return 'fg';
@@ -190,7 +192,8 @@ function darkModePostcss() {
         const decls = [];
         rule.each((node) => {
           if (node.type !== 'decl') return;
-          const v = convertValue(node.prop, node.value);
+          // 한 변의 색은 그대로여도 적는다 — 안 적으면 `.dark` 가 붙은 네 변 테두리 색에 덮인다 (섹션 왼쪽 색 띠)
+          const v = convertValue(node.prop, node.value) ?? (ONE_SIDE.test(node.prop) ? node.value : null);
           if (v) decls.push(node.clone({ value: v }));
         });
         if (!decls.length) return;

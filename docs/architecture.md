@@ -249,6 +249,8 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 경로 → 폴더 트리 `buildPathTree` · `compactPathTree` · `baseName` | `shared/lib/pathTree.ts` | 출력 패널 `FileTree` · 폴더 구조 고르기 창 폴더 모양 |
 | 폴더 구조 칩 `StructurePicker` · `StructurePickerCompact` (공통 값 읽기 · 쓰기) · 공통 설정 `useStructure` | `shared/ui/StructurePicker.tsx` · `shared/lib/project.ts` | 1 · 2단계 출력 패널 · 1단계 ⚙ · 헤더 창 |
 | 단계 화면 `SlideStage` · `SlidePane` · 전환 줄 `PaneTabs` | `shared/ui/kit/SlidePanes.tsx` | 모듈 조립 (`Generator.steps`), 전환 줄은 `SplitPanes` 도 |
+| 빈 곳 없는 두 칸 `PackedGrid` | `shared/ui/kit/PackedGrid.tsx` | 모듈 조립 공통 틀 |
+| 색 카드 `ToneCard` · 안쪽 묶음 `SubBox` | `shared/ui/sharedUI/Layout/Section.tsx` | 모듈 조립 공통 틀 |
 | 화면 나누기 `SplitPanes` | `shared/ui/kit/SplitPanes.tsx` | 각 작업 화면 |
 | 섹션 `Section` · 알림 `Notice` · 라벨 묶음 `Field` · 여러 줄 입력 `TextArea` · 칩 `ChipGroup` · `ChipSwiper` | `shared/ui/sharedUI/` 의 `Layout` · `Info` · `Input` · `Chip` · `Swiper` | 각 작업 화면 |
 | 아래 고정 실행 줄 `StickyActions` (notice = 위 안내) + 버튼 `scale="lg"` (`buttonScaleVariants` — 모바일 40px · text-md, PC 는 sharedUI 크기) | `shared/ui/kit/layout.tsx` · `buttons.tsx` | 생성기 출력 ▶ · API 테스트 실행 ▶ |

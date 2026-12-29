@@ -148,6 +148,7 @@ try {
   const again = async () => { await pane(1); await ev(`window.__t.click('출력')`); await sleep(700); if (!(await ev(`!!document.querySelector('iframe')?.offsetParent`))) await ev(`window.__t.chip('미리 보기 (실제로 그려 보기)')`); await innerWait(`!!document.querySelector('main')`); await sleep(500);  await toScreen(); };
   if (part === 'base') {
   await pane(0);
+  has('공통 틀: 두 칸의 끝 선이 맞고 사이가 비지 않음', await ev(`(() => { const g = document.querySelector('[data-packed] > .grid'); if (innerWidth < 1280 || g?.children.length !== 2) return false; const c = [...g.children].map((x) => [...x.children].map((y) => y.firstElementChild.getBoundingClientRect())); return Math.abs(c[0].at(-1).bottom - c[1].at(-1).bottom) < 1 && c.every((l) => l.every((r, i) => !i || Math.abs(r.top - l[i - 1].bottom - 12) < 1)); })()`), await ev(`innerWidth + 'px'`));
   has('공통 틀: 켠 것의 설정이 함께 보임', await ev(`['헤더', '푸터', '하단 메뉴'].every((x) => document.querySelector('[aria-label="' + x + ' 설정"]')?.getClientRects().length)`));
   for (const [name, footer, bottom] of [['고정', '늘 아래에 고정', '늘 아래에 고정'], ['숨김', '내리면 숨고 올리면 보임', '내리면 숨고 올리면 보임'], ['고정 안 함', '고정하지 않음', '고정하지 않음']]) {
     await pane(0);

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChipChecks, ChipGroup, Field, Input, Notice, RowActions, Section, SelectBox, TextArea, ToolButton } from '@/shared/ui';
+import { ChipChecks, ChipGroup, Field, Input, Notice, PackedGrid, RowActions, Section, type SectionTone, SelectBox, SubBox, TextArea, ToneCard, ToolButton } from '@/shared/ui';
 import { paramOf } from '../lib/ctx';
 import { bottomScroll, footerScroll, FRAME_ICONS, PLACES, stripScroll, stripsOf } from '../lib/frame';
 import { bottomLink, menuNode, uid } from '../model/defaults';
@@ -50,16 +50,23 @@ function MenuEditor({ list, pages, onChange, depth = 0 }: { list: MenuNode[]; pa
 function BottomEditor<T extends BottomLink>({ list, pages, onChange, add = '바로 가기 추가', extra }: { list: T[]; pages: SitePage[]; onChange: (n: T[]) => void; add?: string; extra?: (l: T, patch: (n: Partial<T>) => void) => ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      {list.map((b, i) => (
-        <div key={b.id} className="flex flex-col gap-2">
-        <LinkRow label={b.label} page={b.page} pages={pages} first={i === 0} last={i === list.length - 1} onChange={(x) => onChange(replaced(list, i, { ...b, ...x }))} onMove={(d) => onChange(moved(list, i, d))} onRemove={() => onChange(without(list, i))}>
-          <div className="w-28 shrink-0">
-            <SelectBox<FrameIcon> name={`${b.label} 아이콘`} value={b.icon} options={Object.entries(FRAME_ICONS).map(([value, x]) => ({ value: value as FrameIcon, label: x.label }))} onChange={(icon) => onChange(replaced(list, i, { ...b, icon }))} />
-          </div>
-        </LinkRow>
-        {extra?.(b, (n) => onChange(replaced(list, i, { ...b, ...n })))}
-        </div>
-      ))}
+      {list.map((b, i) => {
+        const row = (
+          <LinkRow key={b.id} label={b.label} page={b.page} pages={pages} first={i === 0} last={i === list.length - 1} onChange={(x) => onChange(replaced(list, i, { ...b, ...x }))} onMove={(d) => onChange(moved(list, i, d))} onRemove={() => onChange(without(list, i))}>
+            <div className="w-28 shrink-0">
+              <SelectBox<FrameIcon> name={`${b.label} 아이콘`} value={b.icon} options={Object.entries(FRAME_ICONS).map(([value, x]) => ({ value: value as FrameIcon, label: x.label }))} onChange={(icon) => onChange(replaced(list, i, { ...b, icon }))} />
+            </div>
+          </LinkRow>
+        );
+        return extra ? (
+          <SubBox key={b.id}>
+            {row}
+            {extra(b, (n) => onChange(replaced(list, i, { ...b, ...n })))}
+          </SubBox>
+        ) : (
+          row
+        );
+      })}
       <ToolButton mode="tertiary" addClass="self-start" disabled={list.length >= 5} onClick={() => onChange([...list, bottomLink('', '', 'home') as T])}>
         {list.length >= 5 ? '다섯 개까지' : add}
       </ToolButton>
@@ -83,13 +90,23 @@ function togglePart(v: ModuleInput, k: Part): ModuleInput {
   return { ...v, frame: { ...f, [k]: k === 'crumb' || k === 'toTop' || k === 'provider' ? on : { ...f[k], on } } };
 }
 
+/** 거의 모든 사이트가 쓰는 틀은 진하게 */
+const BASIC = { strong: true, badge: '기본 틀' };
+/** 설정이 있는 틀 — 색과 나오는 자리로 구분한다 */
+const PANELS: Partial<Record<Part, { tone: SectionTone; desc: string; strong?: boolean; badge?: string }>> = {
+  header: { tone: 'blue', desc: '화면 맨 위', ...BASIC },
+  bottom: { tone: 'teal', desc: '화면 아래에 떠 있는 바로 가기', ...BASIC },
+  footer: { tone: 'gray', desc: '페이지 맨 끝', ...BASIC },
+  lnb: { tone: 'green', desc: '본문 옆' },
+  float: { tone: 'amber', desc: '화면 모서리의 둥근 버튼' },
+  strip: { tone: 'rose', desc: '한 줄 알림' },
+};
 /** 켠 틀 하나의 설정 묶음 */
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ part, children }: { part: Part; children: ReactNode }) {
   return (
-    <section aria-label={`${title} 설정`} className="flex min-w-0 flex-col gap-3 rounded-lg border border-grayBlue-200 p-3">
-      <h4 className="text-sm font-semi text-gray-900">{title}</h4>
+    <ToneCard title={PARTS[part]} label={`${PARTS[part]} 설정`} {...PANELS[part]}>
       {children}
-    </section>
+    </ToneCard>
   );
 }
 /** 스크롤할 때 — 헤더 · 푸터 · 하단 메뉴 · 띠 공지가 같은 선택지를 쓴다 */
@@ -132,9 +149,9 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
   return (
     <Section step={3} tone="violet" title="공통 틀" desc="모든 페이지에 나오는 것입니다. 쓸 것을 모두 고르면 고른 것의 설정이 아래에 나옵니다.">
       <ChipChecks label="쓸 공통 틀" options={keys.map((k) => ({ value: k, label: PARTS[k] }))} values={on} onChange={(next) => onChange(togglePart(v, keys.find((k) => next.includes(k) !== has(k))!))} />
-      <div className="grid items-start gap-3 xl:grid-cols-2">
+      <PackedGrid>
         {has('header') && (
-          <Panel title="헤더">
+          <Panel part="header">
             <ScrollField at="위" value={f.header.scroll} onChange={(scroll) => set({ header: { ...f.header, scroll } })} />
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="햄버거 메뉴가 나오는 쪽 (모바일)">
@@ -150,7 +167,7 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
           </Panel>
         )}
         {has('bottom') && (
-          <Panel title="하단 메뉴">
+          <Panel part="bottom">
             <ScrollField at="아래" value={bottomScroll(f)} onChange={(scroll) => set({ bottom: { ...f.bottom, scroll } })} />
             {!f.bottom.pc.length !== !f.bottom.mobile.length && (
               <div className="flex flex-col items-start gap-2">
@@ -158,9 +175,12 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
                 <ToolButton onClick={() => set({ bottom: { ...f.bottom, [f.bottom.pc.length ? 'mobile' : 'pc']: (f.bottom.pc.length ? f.bottom.pc : f.bottom.mobile).map((x) => bottomLink(x.label, x.page, x.icon)) } })}>{f.bottom.pc.length ? 'PC 와 같게 채우기' : '모바일과 같게 채우기'}</ToolButton>
               </div>
             )}
+            <SubBox>
             <Field label="모바일 — 화면 아래 탭 막대" hint="비워 두면 모바일에는 만들지 않습니다.">
               <BottomEditor list={f.bottom.mobile} pages={pages} onChange={(mobile) => set({ bottom: { ...f.bottom, mobile } })} />
             </Field>
+            </SubBox>
+            <SubBox>
             {f.bottom.pc.length > 0 && (
               <Field label="PC · 태블릿 막대의 위치" hint="모바일은 화면 너비 전체를 쓰는 막대라 위치가 없습니다.">
                 <ChipGroup options={[{ value: 'left' as const, label: '왼쪽 아래' }, { value: 'center' as const, label: '가운데 아래' }, { value: 'right' as const, label: '오른쪽 아래' }]} value={f.bottom.place ?? 'center'} onChange={(place) => set({ bottom: { ...f.bottom, place } })} />
@@ -169,15 +189,16 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
             <Field label="PC · 태블릿 — 화면 아래에 뜬 막대" hint="비워 두면 PC 에는 만들지 않습니다.">
               <BottomEditor list={f.bottom.pc} pages={pages} onChange={(pc) => set({ bottom: { ...f.bottom, pc } })} />
             </Field>
+            </SubBox>
           </Panel>
         )}
         {has('footer') && (
-          <Panel title="푸터">
+          <Panel part="footer">
             <ScrollField at="아래" value={footerScroll(f)} hint={footerScroll(f) === 'static' ? undefined : '화면의 절반보다 길면 푸터 안에서 넘겨 봅니다.'} onChange={(scroll) => set({ footer: { ...f.footer, scroll } })} />
             {f.footer.groups.map((g, i) => {
               const setGroup = (n: Partial<typeof g>) => set({ footer: { ...f.footer, groups: replaced(f.footer.groups, i, { ...g, ...n }) } });
               return (
-                <div key={g.id} className="flex flex-col gap-2 rounded-lg border border-grayBlue-200 p-3">
+                <SubBox key={g.id}>
                   <div className="flex items-center gap-2">
                     <Input value={g.title} onChange={(e) => setGroup({ title: e.target.value })} placeholder="묶음 제목 (예: 고객 지원)" aria-label={`푸터 묶음 ${i + 1} 제목`} />
                     <RowActions first={i === 0} last={i === f.footer.groups.length - 1} name={g.title || '묶음'} onMove={(d) => set({ footer: { ...f.footer, groups: moved(f.footer.groups, i, d) } })} onRemove={() => set({ footer: { ...f.footer, groups: without(f.footer.groups, i) } })} />
@@ -188,7 +209,7 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
                   <ToolButton mode="tertiary" addClass="self-start" onClick={() => setGroup({ links: [...g.links, { label: '', page: '' }] })}>
                     링크 추가
                   </ToolButton>
-                </div>
+                </SubBox>
               );
             })}
             <ToolButton mode="tertiary" addClass="self-start" onClick={() => set({ footer: { ...f.footer, groups: [...f.footer.groups, { id: uid('g'), title: '', links: [{ label: '', page: '' }] }] } })}>
@@ -200,14 +221,14 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
           </Panel>
         )}
         {has('lnb') && (
-          <Panel title="옆 메뉴(LNB)">
+          <Panel part="lnb">
             <Field label="놓는 쪽" hint="하위 메뉴가 있는 페이지에만 나옵니다.">
               <ChipGroup options={[{ value: 'left' as const, label: '왼쪽에' }, { value: 'right' as const, label: '오른쪽에' }]} value={f.lnb.side} onChange={(side) => set({ lnb: { ...f.lnb, side } })} />
             </Field>
           </Panel>
         )}
         {has('float') && f.float && (
-          <Panel title="플로팅 버튼">
+          <Panel part="float">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="위치">
                 <ChipGroup options={[{ value: 'right' as const, label: '오른쪽 아래' }, { value: 'left' as const, label: '왼쪽 아래' }]} value={f.float.side} onChange={(side) => setFloat({ side })} />
@@ -234,19 +255,19 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
           </Panel>
         )}
         {has('strip') && (
-          <Panel title="띠 공지">
+          <Panel part="strip">
             {strips.map((s, i) => {
               const patch = (n: Partial<StripItem>) => setStrips(replaced(strips, i, { ...s, ...n }));
               const no = strips.length > 1 ? `띠 공지 ${i + 1}` : '띠 공지';
               return (
-                <div key={s.id} data-strip className="flex flex-col gap-2 rounded-lg border border-grayBlue-200 p-3">
+                <SubBox key={s.id} data-strip>
                   <div className="flex items-center gap-2">
                     <Input value={s.text} onChange={(e) => patch({ text: e.target.value })} placeholder="한 줄로 알릴 내용" aria-label={`${no} 글`} />
                     <RowActions first={i === 0} last={i === strips.length - 1} name={no} onMove={(d) => setStrips(moved(strips, i, d))} onRemove={() => setStrips(without(strips, i))} />
                   </div>
                   <ChipGroup<StripPlace> options={PLACES.map((value) => ({ value, label: PLACE_LABEL[value] }))} value={s.place} onChange={(place) => patch({ place })} />
                   <PageSelect pages={pages} value={s.page} placeholder="누르면 갈 페이지 (없음)" label={`${no} 페이지`} onChange={(page) => patch({ page })} />
-                </div>
+                </SubBox>
               );
             })}
             <ToolButton mode="tertiary" addClass="self-start" onClick={() => setStrips([...strips, { id: uid('s'), text: '', page: '', place: PLACES.find((p) => !strips.some((s) => s.place === p)) ?? 'top' }])}>
@@ -257,7 +278,7 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
             ))}
           </Panel>
         )}
-      </div>
+      </PackedGrid>
       {has('provider') && <p className="text-2xs text-gray-500">React Query 준비: QueryClientProvider 를 틀에 함께 만듭니다. 프로젝트에 이미 있으면 끄세요.</p>}
     </Section>
   );
