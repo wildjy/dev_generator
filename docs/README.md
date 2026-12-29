@@ -13,6 +13,7 @@
 | [component-generator.md](component-generator.md) | UI 컴포넌트 생성기(3단계): API 응답 분석 규칙 · 필드 역할, 화면 설계표, 레벨별 출력, 폴더 경로, verify-component |
 | [ui-component-stage3.md](ui-component-stage3.md) | 3단계 전체 설명 (3-A · 3-B · 3-C): 흐름 · 분석기 · 레벨 · 입력 · 검색 · 미리 보기 · L5 경계값 점검 · 파일 지도 · 한계와 수정 후보 |
 | [page-generator.md](page-generator.md) | 페이지 조립 생성기(4단계): 화면 고르기 · 추천 · 주소 · 연결 · 수정 · 삭제 · 블록 · 레이어 팝업, 레벨별 출력, 파일 위치, verify-page |
+| [module-plan.md](module-plan.md) | **계획 (구현 전)** — 모듈 조립: 격자에 레이아웃을 그리고 완성 모듈 25종을 끌어다 놓아 여러 페이지의 사이트 초안 만들기 |
 | [mock-test-generator.md](mock-test-generator.md) | 목 데이터 · 테스트 생성기(5단계): MSW · fetch 대역, Vitest · Jest, 레벨별 출력, 경로 순서 규칙, verify-mock |
 | [api-patterns.md](api-patterns.md) | **팀용 API 코드 패턴 가이드** — 레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리 예제 (앱 메뉴 › 안내와 같은 내용, `npm run docs:patterns` 로 생성) |
 | [swagger-gate.md](swagger-gate.md) | 게이트(로컬 중계 서버)와 Swagger → 입력값 변환 규칙 |
