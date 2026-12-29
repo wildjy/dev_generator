@@ -1,6 +1,6 @@
 import { cn } from "../common/cn";
 import { cva, cx, VariantProps } from 'class-variance-authority';
-import React, { createContext, HTMLAttributes, useContext, useEffect, forwardRef, useRef, useState } from 'react';
+import React, { createContext, HTMLAttributes, useContext, useEffect, useLayoutEffect, forwardRef, useRef, useState } from 'react';
 import { useOutHandler } from "../Stepbar/useOutHandler";
 
 export type typeMode = 'base' | 'shadow' | 'ghost' | 'ghostShadow' | 'check';
@@ -286,13 +286,21 @@ export const DropDown: React.FC<DropDownProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if(!isOpen) return;
+    // 처음 누른 방향키는 고른 항목에서 시작한다 (없으면 처음 · 끝)
+    const selectedIndex = options.findIndex((o) => o.value === selectValue);
 
     if(e.key === 'ArrowDown') {
       e.preventDefault();
-      setFocusIndex((prev) => (prev === null || prev === options.length - 1 ? 0 : prev + 1));
+      setFocusIndex((prev) => {
+        const cur = prev ?? selectedIndex;
+        return cur >= options.length - 1 ? 0 : cur + 1;
+      });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setFocusIndex((prev) => (prev === null || prev === 0 ? options.length - 1 : prev - 1));
+      setFocusIndex((prev) => {
+        const cur = prev ?? selectedIndex;
+        return cur <= 0 ? options.length - 1 : cur - 1;
+      });
     } else if (e.key === 'Escape') {
       CloseEvent();
     }
@@ -303,6 +311,18 @@ export const DropDown: React.FC<DropDownProps> = ({
   useEffect(() => {
     setSelectValue(value ?? null);
   }, [value]);
+
+  // 펼치면 고른 항목이 목록 가운데 보이게 — scrollIntoView 는 페이지까지 움직이므로 목록 상자만 옮긴다
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    setFocusIndex(null);
+    const box = targetRef.current;
+    const item = box?.querySelector<HTMLElement>('[role=option][aria-selected=true]');
+    if (!box || !item) return;
+    const b = box.getBoundingClientRect();
+    const i = item.getBoundingClientRect();
+    box.scrollTop += i.top - b.top - (b.height - i.height) / 2;
+  }, [isOpen]);
 
   // 방향키로 이동한 옵션에 포커스를 옮긴다
   useEffect(() => {
