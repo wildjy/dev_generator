@@ -1,4 +1,5 @@
 /** 입력 검사 — 비면 통과. 어느 페이지 · 모듈인지 앞에 적는다 */
+import { PLACES, stripsOf } from './frame';
 import { analyzeScreen, type ApiInput, blockErrors, blockInfo, buildSpec, defaultApiSettings, screenCall } from '@/entities/api';
 import { isDialog, moduleInfo } from '../model/modules';
 import type { MenuNode, ModuleInput, ModuleItem, SitePage } from '../model/types';
@@ -80,8 +81,29 @@ export function validateSite(v: ModuleInput): string[] {
     list.forEach((l) => (l.label.trim() ? link(`${name} "${l.label}"`, l.page) : out.push(`${name}: 이름을 적어 주세요.`)));
     if (new Set(list.map((l) => l.label.trim())).size < list.length) out.push(`${name}: 이름이 서로 달라야 합니다.`);
   }
-  if (f.strip.on && !f.strip.text.trim()) out.push('띠 공지: 글을 적어 주세요.');
-  if (f.strip.on && f.strip.page) link('띠 공지', f.strip.page);
+  if (f.strip.on) {
+    const strips = stripsOf(f);
+    strips.forEach((s, i) => {
+      const name = strips.length > 1 ? `띠 공지 ${i + 1}` : '띠 공지';
+      if (!s.text.trim()) out.push(`${name}: 글을 적어 주세요.`);
+      else if (strips.findIndex((x) => x.text.trim() === s.text.trim()) !== i) out.push(`${name}: 앞의 띠와 글이 같습니다 (닫은 것을 글로 기억해 함께 사라집니다).`);
+      if (s.page) link(name, s.page);
+    });
+    if (PLACES.some((p) => strips.filter((s) => s.place === p).length > 3)) out.push('띠 공지: 같은 자리에는 세 개까지 넣을 수 있습니다.');
+  }
+  if (f.float?.on) {
+    const { links, expand, title } = f.float;
+    if (!links.length) out.push('플로팅 버튼: 버튼을 하나 이상 넣거나 끄세요.');
+    if (links.length > 5) out.push('플로팅 버튼: 다섯 개까지 넣을 수 있습니다.');
+    if (expand && !title.trim()) out.push('플로팅 버튼: 펼치는 버튼의 이름을 적어 주세요.');
+    if (new Set(links.map((l) => l.label.trim())).size < links.length) out.push('플로팅 버튼: 이름이 서로 달라야 합니다.');
+    for (const l of links) {
+      const href = l.href?.trim();
+      if (!l.label.trim()) out.push('플로팅 버튼: 이름을 적어 주세요.');
+      else if (!href) link(`플로팅 버튼 "${l.label}"`, l.page);
+      else if (!/^(https?:\/\/|tel:|mailto:|\/)\S+$/i.test(href)) out.push(`플로팅 버튼 "${l.label}": 주소는 https:// · tel: · mailto: 로 시작해야 합니다.`);
+    }
+  }
 
   for (const p of v.pages) {
     const at = (what: string) => `${p.title.trim() || p.url} › ${what}`;

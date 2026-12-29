@@ -10,6 +10,8 @@ function listCode(c: Ctx, name: string): string[] {
   const u = new Uses().react('useState');
   const k = kitOf(c.kit);
   const tabs = k.tabs('tabs', 'tag', 'setTag');
+  const none = k.message('찾는 질문이 없습니다.');
+  const find = k.input('질문 찾기', 'text', 'word', 'setWord(e.target.value)');
   k.used.forEach((x) => u.shared.add(x));
   u.shared.add('AccordionOne');
   return [
@@ -24,14 +26,27 @@ function listCode(c: Ctx, name: string): string[] {
     '  tag?: string;',
     '}',
     '',
+    `export interface ${name}Props {`,
+    '  items: FaqItem[];',
+    '  /** 분류 탭을 둔다 */',
+    '  hasTabs?: boolean;',
+    '  /** 질문 · 답변에서 찾는 입력칸을 둔다 */',
+    '  hasFind?: boolean;',
+    '}',
     '/** 자주 묻는 질문 — 하나를 열면 앞에 연 것은 닫힌다 */',
-    `export function ${name}({ items }: { items: FaqItem[] }) {`,
+    `export function ${name}({ items, hasTabs = true, hasFind = false }: ${name}Props) {`,
     "  const [tag, setTag] = useState('');",
+    "  const [word, setWord] = useState('');",
     "  const tabs = [{ value: '', label: '전체' }, ...[...new Set(items.flatMap((x) => x.tag || []))].map((x) => ({ value: x, label: x }))];",
-    '  const shown = tag ? items.filter((x) => x.tag === tag) : items;',
+    "  const shown = items.filter((x) => (!tag || x.tag === tag) && `${x.title} ${x.text ?? ''}`.toLowerCase().includes(word.trim().toLowerCase()));",
     '  return (',
     '    <div className="flex min-w-0 flex-col gap-3">',
-    '      {tabs.length > 2 && (',
+    '      {hasFind && (',
+    '        <div className="md:max-w-sm">',
+    ...ind(find, 10),
+    '        </div>',
+    '      )}',
+    '      {hasTabs && tabs.length > 2 && (',
     '        <div className="scrollbar-thin overflow-x-auto">',
     ...ind(tabs, 10),
     '        </div>',
@@ -47,6 +62,7 @@ function listCode(c: Ctx, name: string): string[] {
     '          </AccordionOne.Item>',
     '        ))}',
     '      </AccordionOne>',
+    `      {!shown.length && ${none}}`,
     '    </div>',
     '  );',
     '}',
@@ -56,8 +72,9 @@ function listCode(c: Ctx, name: string): string[] {
 export const faq: Flow = (e, m) => {
   const { c } = e;
   const slice = 'faq-list';
-  const inner = addPart(c, { base: 'FaqList', slice, types: ['FaqItem'] }, (n) => listCode(c, n));
+  const inner = addPart(c, { base: 'FaqList', slice, types: ['FaqItem', '{N}Props'] }, (n) => listCode(c, n));
+  const attrs = `${m.options.tabs === false ? ' hasTabs={false}' : ''}${m.options.find === true ? ' hasFind' : ''}`;
   const api = apiOf(c.v, m);
-  if (!api) return [`<${usePart(e, inner)} items={${contentRows(e, 'FAQ_ITEMS', m.title.trim() || '자주 묻는 질문', m.content, ['tag', 'title', 'text'])}} />`];
-  return [`<${usePart(e, addPart(c, { base: feedName(api, 'Faq'), slice }, (name, path) => feedPart(c, name, path, { api, item: m, inner: inner.name, innerFile: inner.name, prop: 'items', spots: ['title', 'text', 'tag'], count: Math.min(Number(m.options.count) || 50, 100), doc: '자주 묻는 질문' })))} />`];
+  if (!api) return [`<${usePart(e, inner)}${attrs} items={${contentRows(e, 'FAQ_ITEMS', m.title.trim() || '자주 묻는 질문', m.content, ['tag', 'title', 'text'])}} />`];
+  return [`<${usePart(e, addPart(c, { base: feedName(api, 'Faq'), slice }, (name, path) => feedPart(c, name, path, { api, item: m, inner: inner.name, innerFile: inner.name, prop: 'items', spots: ['title', 'text', 'tag'], count: Math.min(Number(m.options.count) || 50, 100), doc: '자주 묻는 질문' }).map((l) => l.replace(`<${inner.name} `, `<${inner.name}${attrs} `))))} />`];
 };

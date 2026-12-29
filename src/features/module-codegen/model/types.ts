@@ -134,7 +134,7 @@ export interface Area {
 }
 
 /** 공통 틀 조각 — 페이지마다 끌 수 있는 것 */
-export type FramePart = 'lnb' | 'bottom' | 'crumb' | 'footer';
+export type FramePart = 'lnb' | 'bottom' | 'crumb' | 'footer' | 'float';
 
 export interface SitePage {
   id: string;
@@ -165,15 +165,38 @@ export interface MenuNode {
   page: string;
   children: MenuNode[];
 }
-export type FrameIcon = 'home' | 'search' | 'heart' | 'user' | 'cart' | 'list' | 'bell' | 'chat';
+export type FrameIcon = 'home' | 'search' | 'heart' | 'user' | 'cart' | 'list' | 'bell' | 'chat' | 'phone' | 'mail';
 export interface BottomLink {
   id: string;
   label: string;
   page: string;
   icon: FrameIcon;
 }
-/** 스크롤할 때 — hide: 내리면 숨고 올리면 보임, fixed: 늘 붙어 있음, static: 제자리 */
-export type ScrollMode = 'hide' | 'fixed' | 'static';
+/** 스크롤할 때 — hide: 내리면 숨고 올리면 보임, show: 내리면 보이고 올리면 숨음, fixed: 늘 붙어 있음, static: 제자리 */
+export type ScrollMode = 'hide' | 'show' | 'fixed' | 'static';
+/** 띠 공지 자리 — top: 헤더 위, under: 헤더 아래, bottom: 화면 아래 */
+export type StripPlace = 'top' | 'under' | 'bottom';
+export interface StripItem {
+  id: string;
+  text: string;
+  /** 누르면 갈 페이지 id (비면 없음) */
+  page: string;
+  place: StripPlace;
+}
+/** 플로팅 버튼 하나 — href(외부 주소 · tel: · mailto:)를 적으면 page 대신 그리로 간다 */
+export interface FloatLink extends BottomLink {
+  href?: string;
+}
+export interface FloatMenu {
+  on: boolean;
+  /** right 는 "맨 위로" 버튼 위 */
+  side: 'right' | 'left';
+  /** 버튼 하나로 접어 두고 누르면 펼친다 */
+  expand: boolean;
+  /** 펼치는 버튼의 이름 */
+  title: string;
+  links: FloatLink[];
+}
 export interface SiteFrame {
   name: string;
   menu: MenuNode[];
@@ -182,10 +205,13 @@ export interface SiteFrame {
   footer: { on: boolean; scroll?: ScrollMode; groups: { id: string; title: string; links: { label: string; page: string }[] }[]; text: string };
   lnb: { on: boolean; side: 'left' | 'right' };
   /** 둘 다 비면 없음. on 이 false 면 적어 둔 채로 끈다. scroll — 비면 hide */
-  bottom: { on?: boolean; scroll?: ScrollMode; mobile: BottomLink[]; pc: BottomLink[] };
+  bottom: { on?: boolean; scroll?: ScrollMode; /** PC 막대의 자리 — 비면 가운데 */ place?: 'left' | 'center' | 'right'; mobile: BottomLink[]; pc: BottomLink[] };
   crumb: boolean;
   toTop: boolean;
-  strip: { on: boolean; text: string; page: string };
+  /** 첫 띠(place — 비면 top) + 더 넣은 띠(more). 읽을 때는 lib/frame `stripsOf`, 쓸 때는 model/edit `withStrips`. scrolls — 자리마다, 비면 static */
+  strip: { on: boolean; text: string; page: string; place?: StripPlace; more?: StripItem[]; scrolls?: Partial<Record<StripPlace, ScrollMode>> };
+  /** 플로팅 버튼 — 전에 저장한 것에는 없다 */
+  float?: FloatMenu;
   /** React Query 준비(QueryClientProvider)를 틀에 넣는다 — 프로젝트에 이미 있으면 끈다 */
   provider: boolean;
 }

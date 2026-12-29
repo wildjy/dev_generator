@@ -14,7 +14,7 @@ import type { Area, ItemStyle, ModuleInput, ModuleItem, ModuleSettings } from '.
 import { argName, type Ctx, file, ind, kebab, lit, makeCtx, type PageInfo, propKey, routePath, routesCheck, routesFile, routesPath, type SiteScreen, Uses } from './ctx';
 import { newEnv, type PageEnv } from './env';
 import { frameFiles } from './frame';
-import { byMobile, byPlace, colsClass, type GridKind, gridFrom, gridOf, placeClass } from './grid';
+import { byMobile, byPlace, colsClass, type GridKind, gridFrom, gridOf, overlaps, placeClass } from './grid';
 import { partFiles } from './parts';
 import { pageParamNum, renderItem } from './render';
 
@@ -51,12 +51,16 @@ function styleClass(s: ItemStyle | undefined, h: number, bp: 'md' | 'lg'): strin
   return join(PAD[s.pad ?? 'none'], TONE[s.tone ?? 'none'], ALIGN[s.align ?? 'start'], fixed && h > 0 ? fixed : '');
 }
 
+/** 다른 모듈 위에 얹힌 여는 버튼 — 버튼 크기만큼만 차지해 아래 모듈을 누를 수 있게 */
+const ON_TOP = { md: 'md:relative md:z-10 md:justify-self-start md:self-start', lg: 'lg:relative lg:z-10 lg:justify-self-start lg:self-start' };
+
 /** 모듈 하나 → 자리를 정하는 div + 안의 화면 */
 function itemJsx(e: PageEnv, item: ModuleItem, area: Area, g: PageGrid): string[] {
   const { bp } = g;
-  const inner = renderItem(e, item, item.at.w / FINE);
+  const inner = renderItem(e, item, item.at.w / FINE, (area.at.x + item.at.x - 2) / FINE);
   const head = item.title.trim() && item.def !== 'block' && item.def !== 'hero' && !isDialog(item) ? [`<h2 className="text-lg font-semibold">${jsxText(item.title.trim())}</h2>`] : [];
-  const cls = join('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3', item.style?.align && item.style.align !== 'start' ? '' : 'content-start', placeClass(item.at, bp, g.kind), g.gutter?.item, mobileClass(item, area.items, bp), styleClass(item.style, item.at.h, bp));
+  const onTop = isDialog(item) && area.items.some((i) => i !== item && !isDialog(i) && overlaps(i.at, item.at));
+  const cls = join('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3', item.style?.align && item.style.align !== 'start' ? '' : 'content-start', placeClass(item.at, bp, g.kind), onTop && ON_TOP[bp], g.gutter?.item, mobileClass(item, area.items, bp), styleClass(item.style, item.at.h, bp));
   return [`<div className="${cls}">`, ...ind([...head, ...inner], 2), '</div>'];
 }
 

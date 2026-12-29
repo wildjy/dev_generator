@@ -1,7 +1,7 @@
 /** 꾸밈 블록의 내용 입력칸 — 4단계 페이지 조립 · 모듈 조립이 같이 쓴다 */
 import { ChipGroup, Field, Input, RowActions, TextArea, Toggle, ToolButton } from '@/shared/ui';
-import type { BlockItem, PageBlock } from '../model/block.types';
-import { blockInfo, newBlockItem } from '../model/blocks';
+import type { BlockItem, HeadingSize, PageBlock } from '../model/block.types';
+import { blockInfo, HEADING_SIZES, newBlockItem } from '../model/blocks';
 
 /** 항목 한 줄 (아코디언 · 슬라이드) */
 function ItemEditor({ item, name, image, first, last, onChange, onMove, onRemove }: { item: BlockItem; name: string; image?: boolean; first: boolean; last: boolean; onChange: (n: BlockItem) => void; onMove: (d: -1 | 1) => void; onRemove: () => void }) {
@@ -36,6 +36,27 @@ export function BlockFields({ block: b, onChange }: { block: PageBlock; onChange
         <Field label={`${info.textLabel ?? '내용'}${info.text === 'optional' ? ' (선택)' : ''}`}>
           <TextArea rows={3} value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} aria-label={`${info.label} 내용`} />
         </Field>
+      )}
+      {b.kind === 'heading' && (
+        <>
+          <Field label="글자 크기" hint="작은 글도 함께 커집니다. 큰 글자는 모바일에서 한 단계 작아집니다.">
+            <ChipGroup options={(Object.keys(HEADING_SIZES) as HeadingSize[]).map((value) => ({ value, label: HEADING_SIZES[value].label }))} value={b.size ?? 'md'} onChange={(size) => onChange({ ...b, size })} />
+          </Field>
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <Toggle size="sm" checked={!!b.tip} onChange={(e) => onChange({ ...b, tip: e.target.checked ? { title: '', text: '' } : undefined })} aria-label="제목 옆 툴팁" />
+            제목 옆 툴팁
+          </label>
+          {b.tip && (
+            <>
+              <Field label="툴팁 제목 (선택)">
+                <Input value={b.tip.title} onChange={(e) => onChange({ ...b, tip: { ...b.tip!, title: e.target.value } })} aria-label="툴팁 제목" />
+              </Field>
+              <Field label="툴팁 설명" hint="제목 옆 아이콘을 누르면 보입니다.">
+                <TextArea rows={2} value={b.tip.text} onChange={(e) => onChange({ ...b, tip: { ...b.tip!, text: e.target.value } })} aria-label="툴팁 설명" />
+              </Field>
+            </>
+          )}
+        </>
       )}
       {b.kind === 'notice' && (
         <Field label="색">

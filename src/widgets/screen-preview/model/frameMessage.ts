@@ -5,6 +5,7 @@
 import type { ApiInput } from '@/entities/api';
 import type { PageGuide } from '@/features/module-codegen';
 import type { Level, OutputFile } from '@/shared/lib/generator';
+import type { TestSms } from './phoneMock';
 import type { PreviewScenario, RuntimeOptions } from './runtime';
 
 export const PREVIEW_HASH = '#/__module-preview';
@@ -21,6 +22,7 @@ export interface FramePayload {
   scenario: PreviewScenario;
   lists: NonNullable<RuntimeOptions['lists']>;
   rowEdits: NonNullable<RuntimeOptions['rowEdits']>;
+  phoneCodes: NonNullable<RuntimeOptions['phoneCodes']>;
 }
 export interface FrameExchange {
   method: string;
@@ -31,8 +33,9 @@ export interface FrameExchange {
   failed?: string;
   reqBody: string | null;
 }
-export type ToFrame = { type: 'module-preview:render'; payload: FramePayload } | { type: 'module-preview:go'; href: string } | { type: 'module-preview:back' } | { type: 'module-preview:guide'; on: boolean };
-export type FromFrame = { type: 'module-preview:ready' } | { type: 'module-preview:state'; url: string; canBack: boolean; exchanges: FrameExchange[]; error?: string };
+export type ToFrame = { type: 'module-preview:render'; payload: FramePayload } | { type: 'module-preview:go'; href: string } | { type: 'module-preview:back' } | { type: 'module-preview:code'; code: string } | { type: 'module-preview:guide'; on: boolean } | { type: 'module-preview:fit'; screen: number };
+/** size — 페이지 전체 높이 (px). fit — 화면 하나의 높이를 알려 전체 높이로 펼친다 (0 = 스크롤하는 화면 그대로). esc — 열린 창이 없는데 Esc 를 누름 (전체 화면 닫기) */
+export type FromFrame = { type: 'module-preview:ready' } | { type: 'module-preview:esc' } | { type: 'module-preview:size'; height: number } | { type: 'module-preview:state'; url: string; canBack: boolean; exchanges: FrameExchange[]; sms: TestSms | null; error?: string };
 
 /**
  * 믿을 수 있는 창인지 — 받은 코드를 실행하므로 이 앱이 연 창에서 온 것만 받는다.

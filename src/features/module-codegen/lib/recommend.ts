@@ -2,11 +2,12 @@
 import { analyzeScreen, type ApiInput, apiItemKey, baseOf, linkedSource } from '@/entities/api';
 import type { ModuleInput, ModuleItem, SitePage } from '../model/types';
 import { withScreen } from '../model/tuned';
+import { featureState, LIST_FEATURES } from './features';
 import { itemKeys, pageItems } from './bind';
 import { type Choice } from './choices';
 import { paramOf } from './ctx';
 import { API_SLOTS, apiReason, CONTENT_MODULES } from './pick';
-import { isScreen } from './screens';
+import { baseScreen, isScreen } from './screens';
 import { itemErrors } from './validate';
 
 export interface Ranked extends Choice {
@@ -57,6 +58,8 @@ export function rankApis(v: ModuleInput, page: SitePage, m: ModuleItem, slot: st
         if (param && itemKeys(api).some((k) => k.key === param)) score += 30;
         const a = analyzeScreen(api);
         if (a.kind === 'list') score += (a.paging === 'pages' ? 4 : 0) + (a.search.length ? 2 : 0);
+        // 목록 세트는 붙일 수 있는 기능이 많은 것을 앞에
+        if (a.kind === 'list' && (m.def === 'list' || m.def === 'custom')) score += Object.keys(LIST_FEATURES).length - Object.keys(featureState(api, baseScreen(api, m, []), param ?? '').why).length;
         // 이 페이지에서는 채울 수 없는 값이 있으면 뒤로
         const site = { ...v, apis: { ...v.apis, [key]: api } };
         score -= 20 * Math.min(itemErrors({ ...m, apis: { ...m.apis, main: key } }, site, page).length, 2);

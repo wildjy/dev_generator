@@ -1,7 +1,7 @@
 /** 모듈 목록 — 이름 · 처음 크기 · 최소 너비. 하는 일은 lib/render, 설정 화면은 ui/ItemSettings */
 import { type ApiInput, BLOCKS, type BlockKind, newBlock } from '@/entities/api';
 import { uid } from './defaults';
-import type { ChipStep, ContentItem, ModuleId, ModuleItem } from './types';
+import type { ChipStep, ContentItem, ModuleId, ModuleItem, SitePage } from './types';
 
 export interface ModuleInfo {
   id: ModuleId;
@@ -66,9 +66,22 @@ export const customParts = (m: Pick<ModuleItem, 'options'>): CustomPart[] => {
   const parts = String(m.options.parts ?? DEFAULT_PARTS).split(',').filter((x): x is CustomPart => x in CUSTOM_PARTS);
   return parts.includes('list') ? parts : [...parts, 'list'];
 };
-/** 페이지에 들어오면 창으로 뜨는 모듈 — 자리를 차지하지 않아 다른 모듈과 겹쳐도 된다 (버튼으로 여는 창은 버튼이 자리를 쓴다) */
+/** 팝업 모듈 — 격자에서 다른 모듈과 겹쳐도 된다 */
 export const isDialog = (m: Pick<ModuleItem, 'def'>) => m.def === 'popup' || m.def === 'alert' || m.def === 'confirm';
+/** 그중 페이지에 들어오면 뜨는 것 — 격자에 아무것도 그리지 않는다 (버튼으로 여는 창은 버튼을 그 자리에 그린다) */
 export const isFloating = (m: Pick<ModuleItem, 'def' | 'options'>) => isDialog(m) && m.options.open !== 'button';
+/** 창이 뜨는 자리 — 클래스는 생성 코드에 그대로 쓴다. LayerPopup 이 가운데를 뒤에 붙이므로 ! 로 이긴다 */
+export const DIALOG_PLACES: Record<string, { label: string; cls: string }> = {
+  center: { label: '가운데', cls: '' },
+  top: { label: '위', cls: 'p-4 md:p-10 !items-start' },
+  bottom: { label: '아래', cls: 'p-4 md:p-10 !items-end' },
+  leftTop: { label: '왼쪽 위', cls: 'p-4 md:p-10 !items-start !justify-start' },
+  rightTop: { label: '오른쪽 위', cls: 'p-4 md:p-10 !items-start !justify-end' },
+  leftBottom: { label: '왼쪽 아래', cls: 'p-4 md:p-10 !items-end !justify-start' },
+  rightBottom: { label: '오른쪽 아래', cls: 'p-4 md:p-10 !items-end !justify-end' },
+};
+/** 들어오면 뜨는 창이 여럿이면 바깥을 한 번 눌러 모두 닫히므로 "밖을 누르면 닫기" 를 쓰지 않는다 */
+export const canOutClose = (p: Pick<SitePage, 'areas'>, m: ModuleItem) => !isFloating(m) || p.areas.flatMap((a) => a.items).filter(isFloating).length < 2;
 /** 새 모듈의 처음 설정 — 모듈마다 채우는 값 */
 const START: Partial<Record<ModuleId, () => Partial<ModuleItem>>> = {
   hero: () => ({ content: [newContent({ tag: '새 소식', title: '첫 번째 슬라이드 제목', text: '한두 줄로 소개합니다.' }), newContent({ title: '두 번째 슬라이드 제목', text: '이미지 주소를 넣으면 배경이 됩니다.' })], options: { auto: true, seconds: '5' } }),

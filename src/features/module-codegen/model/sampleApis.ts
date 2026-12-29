@@ -26,6 +26,29 @@ const q = (name: string, desc: string, o: Partial<ReturnType<typeof emptyParam>>
 const get = (path: string, domain: string, fnName: string, description: string, typeName: string, params: ReturnType<typeof emptyParam>[], response: unknown) => api({ url: `GET https://api.example.com/api/v1${path}`, method: 'GET', purpose: 'query', domain, fnName, description, typeName, params, responseExample: json(response) });
 const send = (method: 'POST' | 'PUT' | 'DELETE', path: string, domain: string, fnName: string, description: string, typeName: string, params: ReturnType<typeof emptyParam>[], body: unknown, response: unknown) => api({ url: `${method} https://api.example.com/api/v1${path}`, method, purpose: 'mutation', domain, fnName, description, typeName, params, ...(body ? { bodyExample: json(body) } : {}), responseExample: json(response) });
 
+/** 목록 세트에 붙일 기능(검색 · 필터 · 분류 탭 · 정렬 · 페이지 번호)이 모두 되는 목록 — 목 서버도 조건대로 거른다 */
+const GOODS: [string, string, number][] = [
+  ['무선 키보드', '주변기기', 39000], ['27인치 모니터', '주변기기', 219000], ['노트북 거치대', '주변기기', 25000], ['무선 마우스', '주변기기', 19000], ['웹캠', '주변기기', 57000], ['USB-C 허브', '주변기기', 32000], ['블루투스 스피커', '주변기기', 89000], ['유선 키보드', '주변기기', 15000],
+  ['높이 조절 책상', '가구', 289000], ['사무용 의자', '가구', 159000], ['3단 책장', '가구', 69000], ['모니터 받침대', '가구', 29000], ['접이식 테이블', '가구', 45000], ['이동식 서랍', '가구', 79000], ['벽 선반', '가구', 22000], ['발 받침대', '가구', 18000],
+  ['스탠드 조명', '생활', 42000], ['텀블러', '생활', 17000], ['탁상시계', '생활', 23000], ['담요', '생활', 27000], ['가습기', '생활', 49000], ['멀티탭', '생활', 12000], ['수납 상자', '생활', 9000], ['디퓨저', '생활', 21000],
+];
+const searchGoods = withSchema(
+  get(
+    '/goods?keyword={keyword}&categoryName={categoryName}&saleStatus={saleStatus}&minPrice={minPrice}&maxPrice={maxPrice}&sort={sort}&page={page}&size={size}', 'goods', 'searchGoods', '상품 찾기 (검색 · 필터 · 탭 · 정렬 · 페이지 번호 모두)', 'GoodsPage',
+    [
+      q('keyword', '검색어 (상품명)'),
+      q('categoryName', '분류', { enum: ['주변기기', '가구', '생활'] }),
+      q('saleStatus', '판매 상태', { enum: ['판매 중', '품절'] }),
+      q('minPrice', '최저 가격', { type: 'number', rules: { min: 0 } }),
+      q('maxPrice', '최고 가격', { type: 'number', rules: { min: 0 } }),
+      q('sort', '정렬', { enum: Object.keys(SCREEN_SAMPLES.SORT_LABEL) }),
+      ...pageParams,
+    ],
+    { totalCount: GOODS.length, items: GOODS.map(([goodsName, categoryName, price], i) => ({ goodsId: i + 1, goodsName, categoryName, saleStatus: i % 6 === 5 ? '품절' : '판매 중', price, createdAt: `2026-12-${String(1 + ((i * 7) % 24)).padStart(2, '0')}T09:00:00` })) },
+  ),
+  { 'items[].goodsName': { desc: '상품명' }, 'items[].categoryName': { desc: '분류' }, 'items[].saleStatus': { desc: '판매 상태' }, 'items[].price': { desc: '가격' }, 'items[].createdAt': { format: 'date-time', desc: '등록일' } },
+);
+
 const fetchRegions = get('/regions', 'facility', 'fetchRegions', '지역 목록', 'RegionList', [], [{ regionCode: 'SEOUL', regionName: '서울' }, { regionCode: 'GYEONGGI', regionName: '경기' }, { regionCode: 'BUSAN', regionName: '부산' }]);
 const fetchServices = get('/services?regionCode={regionCode}', 'facility', 'fetchServices', '지역의 서비스 목록', 'ServiceList', [q('regionCode', '지역 코드', { required: true })], [{ serviceCode: 'SWIM', serviceName: '수영' }, { serviceCode: 'GYM', serviceName: '헬스' }, { serviceCode: 'YOGA', serviceName: '요가' }]);
 const fetchFacilities = withSchema(
@@ -93,4 +116,4 @@ const deleteCartItem = send('DELETE', '/cart/items/{cartItemId}', 'cart', 'delet
 const createOrder = send('POST', '/orders', 'order', 'createOrder', '주문하기', 'OrderCreated', [bodyOf('receiverName', '받는 사람'), bodyOf('receiverPhone', '연락처'), bodyOf('zipCode', '우편번호', { rules: { pattern: '^\\d{5}$' } }), bodyOf('address', '주소'), bodyOf('deliveryRequest', '배송 요청', { required: false }), bodyOf('payMethod', '결제 방법', { enum: ['CARD', 'BANK_TRANSFER'] })], null, { orderId: 1001 });
 
 export const NOTICE_APIS: ApiInput[] = [fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice];
-export const SITE_SAMPLE_APIS = { fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice, fetchBanners, fetchFaqs, login, fetchRegions, fetchServices, fetchFacilities, fetchFacility, fetchFacilityReviews, createFacilityReview, deleteFacilityReview, createReservation, fetchReservations, fetchMe, updateMe, fetchSalesSummary, signUp, checkLoginId, sendPhoneCode, verifyPhoneCode, resetPassword, fetchCartItems, updateCartItem, deleteCartItem, createOrder };
+export const SITE_SAMPLE_APIS = { searchGoods, fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice, fetchBanners, fetchFaqs, login, fetchRegions, fetchServices, fetchFacilities, fetchFacility, fetchFacilityReviews, createFacilityReview, deleteFacilityReview, createReservation, fetchReservations, fetchMe, updateMe, fetchSalesSummary, signUp, checkLoginId, sendPhoneCode, verifyPhoneCode, resetPassword, fetchCartItems, updateCartItem, deleteCartItem, createOrder };

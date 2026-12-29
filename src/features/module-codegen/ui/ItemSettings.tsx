@@ -3,7 +3,7 @@ import { COMPONENT_ID, menuHref, STORAGE_KEY } from '@/shared/config/storage';
 import { save } from '@/shared/lib/io';
 import { Field, IconLabel, Input, NumberInput, SelectBox, ToolButton, ToolLink } from '@/shared/ui';
 import { fieldFor, plainFields } from '../lib/api';
-import { apiOf, itemKeys, pageItems } from '../lib/bind';
+import { apiOf, idSource, itemKeys, pageItems } from '../lib/bind';
 import { paramOf } from '../lib/ctx';
 import { settle } from '../lib/canvas';
 import { apiChoices } from '../lib/choices';
@@ -12,7 +12,7 @@ import { pickApi, rankApis } from '../lib/recommend';
 import { baseScreen, chartsOf, isScreen } from '../lib/screens';
 import { itemName, PAGE_LINKS } from '../lib/validate';
 import { mapAreas, patchPage } from '../model/edit';
-import { isDialog, isFloating, moduleInfo } from '../model/modules';
+import { canOutClose, DIALOG_PLACES, isDialog, isFloating, moduleInfo } from '../model/modules';
 import { tunedOf, withScreen } from '../model/tuned';
 import type { AfterAction, ModuleInput, ModuleItem, SitePage } from '../model/types';
 import { AccountSettings } from './AccountSettings';
@@ -21,6 +21,7 @@ import { ChipSteps } from './ChipSteps';
 import { Choice, ContentEditor } from './ContentEditor';
 import { CustomParts } from './CustomParts';
 import { FormSteps } from './FormSteps';
+import { ListFeatures, ValueNote } from './ListFeatures';
 import { Check } from './PageSection';
 import { TabItems } from './TabItems';
 
@@ -71,6 +72,9 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
   };
   const a = main && SPOTS[m.def] ? analyzeScreen(main) : null;
   const stacked = !!main && loadApiStack().some((x) => apiItemKey(x) === apiItemKey(main));
+  const known = apiChoices(v.apis).map((c) => c.api);
+  const paths = main ? itemKeys(main) : [];
+  const screen = main && list ? { ...baseScreen(main, m, Object.values(v.apis)), bulk: apiOf(v, m, 'bulk') } : null;
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {!isDialog(m) && m.def !== 'hero' && (
@@ -84,6 +88,17 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
         .map((s) => (
           <ApiPick key={s.key} label={s.label} hint={s.hint} value={m.apis[s.key] ?? ''} rank={() => rankApis(v, page, m, s.key, apiChoices(v.apis))} by={JSON.stringify([m.def, s.key, m.apis, page.url, Object.keys(v.apis)])} onPick={(api) => pick(s.key, api)} onClear={s.need ? undefined : () => clear(s.key)} />
         ))}
+      {main && paths.length > 0 && (
+        <div data-path-values className="flex flex-col gap-1 rounded-lg border border-grayBlue-100 p-3">
+          <span className="text-sm">이 API 가 받아야 하는 값</span>
+          {paths.map((k) => (
+            <ValueNote key={k.key} name={k.key} api={main} apis={known} />
+          ))}
+          <span className="break-keep text-2xs text-gray-500">
+            {idSource(page, m)?.from === 'picked' ? '같은 페이지의 목록에서 고른 항목의 값이 자동으로 들어갑니다.' : paramOf(page.url) ? `주소의 [${paramOf(page.url)}] 자리에서 자동으로 받습니다. 이 페이지로 오는 목록이 값을 넘기므로 사용자가 직접 적지 않습니다.` : `주소가 /products/[${paths[0].key}] 처럼 값을 받는 페이지에 놓으면 자동으로 들어갑니다.`}
+          </span>
+        </div>
+      )}
       {main && isScreen(m.def) && stacked && (
         <div className="flex flex-wrap items-center gap-2">
           <ToolLink href={menuHref(COMPONENT_ID)} onClick={() => save(STORAGE_KEY.component.pick, apiItemKey(main))}>
@@ -134,6 +149,13 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
           <Check label="화면 양 끝까지 넓히기" checked={m.options.full === true} onChange={(x) => opt('full', x)} />
         </>
       )}
+      {m.def === 'faq' && (
+        <>
+          <Check label="분류 탭" checked={m.options.tabs !== false} onChange={(x) => opt('tabs', x)} />
+          <Check label="질문 찾기" checked={m.options.find === true} onChange={(x) => opt('find', x)} />
+        </>
+      )}
+      {m.def === 'reviews' && main && <Check label="이어 보기 (더 보기 · 페이지 번호)" checked={m.options.more !== false} onChange={(x) => opt('more', x)} />}
       {(m.def === 'alert' || m.def === 'confirm') && (
         <>
           <Choice label="여는 때" value={text('open', 'enter')} options={[['enter', '들어오면'], ['button', '버튼을 누르면']]} onChange={setOpen} />
@@ -152,18 +174,30 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
           )}
         </>
       )}
+      {isDialog(m) && (
+        <>
+          <Choice label="뜨는 위치" value={text('place', m.def === 'popup' ? 'auto' : 'center')} options={[...(m.def === 'popup' ? [['auto', '자동 (PC 가운데 · 모바일 아래)'] as [string, string]] : []), ...Object.entries(DIALOG_PLACES).map(([k, x]): [string, string] => [k, x.label])]} onChange={(x) => opt('place', x)} />
+          {canOutClose(page, m) ? (
+            <Check label={m.def === 'confirm' ? '창 밖을 누르면 닫기 (취소와 같음)' : '창 밖을 누르면 닫기'} checked={m.options.outClose === true} onChange={(x) => opt('outClose', x)} />
+          ) : (
+            <p className="text-2xs text-gray-500">들어오면 뜨는 창이 이 페이지에 둘 이상이라 "창 밖을 누르면 닫기" 를 쓸 수 없습니다 — 한 번 눌러 모두 닫힙니다. 공지는 공지 팝업 하나에 내용을 여러 개 넣으면 차례로 뜹니다.</p>
+          )}
+        </>
+      )}
       {isFloating(m) && (
         <>
           <Check label="오늘 하루 보지 않기 버튼" checked={m.def === 'popup' ? m.options.today !== false : m.options.today === true} onChange={(x) => opt('today', x)} />
           <p className="text-2xs text-gray-500">페이지에 들어오면 창으로 뜹니다. 자리를 차지하지 않으니 다른 모듈과 겹쳐 놓아도 됩니다.</p>
         </>
       )}
+      {isDialog(m) && !isFloating(m) && <p className="text-2xs text-gray-500">여는 버튼을 다른 모듈 위에 겹쳐 놓아도 됩니다. 넓은 화면에서는 그 자리에 버튼이 얹히고, 모바일에서는 차례대로 쌓입니다.</p>}
       {m.def === 'tabs' && <TabItems item={m} value={v} page={page} onTabs={(tabs, apis) => put({ ...m, tabs }, apis)} onChange={onChange} />}
       {m.def === 'chips' && main && (
         <>
           <ChipSteps item={m} value={v} onChange={(steps, apis) => put({ ...m, steps }, apis)} />
           <Choice label="결과를 부르는 때" value={text('run', 'auto')} options={[['auto', '고르면 바로'], ['button', '결과 보기를 누르면']]} onChange={(x) => opt('run', x)} />
           <Check label="고른 조건을 주소에 담기" checked={m.options.url === true} onChange={(x) => opt('url', x)} />
+          <ListFeatures api={main} apis={known} value={screen!} only={['sort', 'pages']} onChange={(next) => set({ tuned: tunedOf(next) })} />
           <Choice label="결과 모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
         </>
       )}
@@ -179,11 +213,12 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
       )}
       {m.def === 'list' && main && (
         <>
+          <ListFeatures api={main} apis={known} value={screen!} byPath={paths[0]?.key} onChange={(next) => set({ tuned: tunedOf(next) })} />
           <Choice label="모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
           <ListControls
-            value={{ ...baseScreen(main, m, Object.values(v.apis)), bulk: apiOf(v, m, 'bulk') }}
+            value={screen!}
             api={main}
-            stack={apiChoices(v.apis).map((c) => c.api)}
+            stack={known}
             onChange={(next) => {
               const { bulk: _, ...apis } = m.apis;
               put({ ...m, tuned: tunedOf(next), apis: next.bulk ? { ...apis, bulk: apiItemKey(next.bulk) } : apis }, next.bulk ? [next.bulk] : []);

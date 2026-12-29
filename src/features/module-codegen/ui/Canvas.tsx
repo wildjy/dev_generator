@@ -1,9 +1,9 @@
-import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { Fragment, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { cva } from 'class-variance-authority';
-import { cn } from '@/shared/ui';
+import { cn, Icon } from '@/shared/ui';
 import type { Drag, Plan } from '../lib/canvas';
 import { toPage } from '../lib/canvas';
-import { isFloating } from '../model/modules';
+import { isDialog } from '../model/modules';
 import { type Area, COLS, FINE, type ModuleItem, type Rect } from '../model/types';
 import { itemLabel } from './itemLabel';
 
@@ -34,7 +34,7 @@ function Handle({ label, onDown }: { label: string; onDown: (e: ReactPointerEven
 }
 
 /** 가로 48칸 격자 — 빈 곳을 끌면 영역, 영역 · 모듈을 끌면 옮기기, 오른쪽 아래를 끌면 크기 */
-export function Canvas({ boxRef, areas, picked, plan, errors, unit, rows, zoom, onDrag, onPick, onKey }: { /** 보일 줄 수 */ rows: number; /** 보기 크기 (1 = 100%) */ zoom: number; /** 끌 때 맞추는 가로 칸 수 — 가는 줄을 이만큼마다 긋는다 */ unit: number; boxRef: RefObject<HTMLDivElement | null>; areas: Area[]; picked: string; plan: Plan | null; /** 고칠 것이 있는 모듈 id */ errors: Set<string>; onDrag: (d: (from: { x: number; y: number }) => Drag, e: ReactPointerEvent) => void; onPick: (id: string) => void; onKey: (e: KeyboardEvent, id: string, minW: number) => void }) {
+export function Canvas({ boxRef, areas, picked, plan, errors, unit, rows, zoom, onDrag, onPick, onKey, onRemove }: { /** 모듈 지우기 */ onRemove: (id: string) => void; /** 보일 줄 수 */ rows: number; /** 보기 크기 (1 = 100%) */ zoom: number; /** 끌 때 맞추는 가로 칸 수 — 가는 줄을 이만큼마다 긋는다 */ unit: number; boxRef: RefObject<HTMLDivElement | null>; areas: Area[]; picked: string; plan: Plan | null; /** 고칠 것이 있는 모듈 id */ errors: Set<string>; onDrag: (d: (from: { x: number; y: number }) => Drag, e: ReactPointerEvent) => void; onPick: (id: string) => void; onKey: (e: KeyboardEvent, id: string, minW: number) => void }) {
   const rowPx = ROW_PX * zoom;
   const place = placeIn(rowPx);
   const start = (id: string, make: (from: { x: number; y: number }) => Drag) => (e: ReactPointerEvent) => {
@@ -45,28 +45,44 @@ export function Canvas({ boxRef, areas, picked, plan, errors, unit, rows, zoom, 
   };
   const item = (a: Area, m: ModuleItem) => {
     const { label, sub, minW } = itemLabel(m);
+    const box = place(toPage(a, m.at));
+    const z = isDialog(m) ? 'z-20' : 'z-10';
     return (
-      <div
-        key={m.id}
-        data-item={m.id}
-        role="button"
-        tabIndex={0}
-        aria-pressed={picked === m.id}
-        aria-label={`${label} 모듈 — ${m.at.w} × ${m.at.h}칸`}
-        style={place(toPage(a, m.at))}
-        className={cn(boxVariants({ kind: 'item', active: picked === m.id, error: errors.has(m.id) }), isFloating(m) ? 'z-20 border-dashed bg-blue-50 shadow-md' : 'z-10', 'cursor-move')}
-        onPointerDown={start(m.id, (from) => ({ kind: 'item', mode: 'move', id: m.id, from, minW }))}
-        onKeyDown={(e) => onKey(e, m.id, minW)}
-      >
-        <b className="truncate text-xs text-gray-900">{label}</b>
-        {m.at.h * rowPx > 34 && (
-          <span className="truncate text-3xs text-gray-500">
-            {sub ? `${sub} · ` : ''}
-            {m.at.w} × {m.at.h}
-          </span>
-        )}
-        <Handle label="끌어서 크기 바꾸기" onDown={start(m.id, (from) => ({ kind: 'item', mode: 'size', id: m.id, from, minW }))} />
-      </div>
+      <Fragment key={m.id}>
+        <div
+          data-item={m.id}
+          role="button"
+          tabIndex={0}
+          aria-pressed={picked === m.id}
+          aria-label={`${label} 모듈 — ${m.at.w} × ${m.at.h}칸`}
+          style={box}
+          className={cn(boxVariants({ kind: 'item', active: picked === m.id, error: errors.has(m.id) }), isDialog(m) && 'border-dashed bg-blue-50 shadow-md', z, 'cursor-move')}
+          onPointerDown={start(m.id, (from) => ({ kind: 'item', mode: 'move', id: m.id, from, minW }))}
+          onKeyDown={(e) => onKey(e, m.id, minW)}
+        >
+          <b className="truncate text-xs text-gray-900">{label}</b>
+          {m.at.h * rowPx > 34 && (
+            <span className="truncate text-3xs text-gray-500">
+              {sub ? `${sub} · ` : ''}
+              {m.at.w} × {m.at.h}
+            </span>
+          )}
+          <Handle label="끌어서 크기 바꾸기" onDown={start(m.id, (from) => ({ kind: 'item', mode: 'size', id: m.id, from, minW }))} />
+        </div>
+        {/* 상자(role=button) 안에 버튼을 넣지 않으려고 옆에 둔다. 한 줄 높이에서는 크기 손잡이를 비켜 왼쪽에 */}
+        <button
+          type="button"
+          data-remove={m.id}
+          title={`${label} 지우기`}
+          aria-label={`${label} 모듈 지우기`}
+          style={{ top: box.top, left: `calc(${((toPage(a, m.at).x - 1 + m.at.w) / COLS) * 100}% - ${box.height < 40 ? 41 : 21}px)`, height: Math.min(20, box.height) }}
+          className={cn('absolute flex w-5 items-center justify-center rounded text-gray-500 hover:bg-red-600 hover:text-white focus-visible:bg-red-600 focus-visible:text-white', z)}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => onRemove(m.id)}
+        >
+          <Icon name="close" addClass="h-3 w-3" />
+        </button>
+      </Fragment>
     );
   };
   return (

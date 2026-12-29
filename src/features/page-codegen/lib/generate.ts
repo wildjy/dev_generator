@@ -191,7 +191,7 @@ function popupJsx(c: Ctx, u: BlockUses, id: string, ui: Parameters<typeof viewBu
   const props = screenCall(screen, c.level).props;
   const attr = c.level >= 4 && props.some((x) => x.name === 'params') ? `params={{ ${propKey(name)}: selected }}` : `${name}={selected}`;
   const blocks = blocksOf(c.v, 'detail');
-  const at = (where: 'top' | 'bottom') => blocks.filter((b) => b.at === where).flatMap((b) => blockJsx(b, u, `${id}-detail-${b.id}`));
+  const at = (where: 'top' | 'bottom') => blocks.filter((b) => b.at === where).flatMap((b) => blockJsx(b, u, `${id}-detail-${b.id}`, { popup: true }));
   const tip = c.v.tips?.detail;
   const rules = pageRules(c);
   const remove = [

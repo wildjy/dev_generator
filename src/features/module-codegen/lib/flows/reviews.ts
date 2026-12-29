@@ -26,9 +26,11 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, remove: ApiInput | null, nam
   const s = specOf(c, api);
   const keys = itemKeys(api);
   const size = Math.min(Math.max(Number(m.options.count) || 5, 1), 50);
-  const endless = c.level >= 2 && !!s.infinite;
-  const paged = !endless && !!a.pageParam;
-  const grow = !endless && !paged && !!a.whole;
+  /** 이어 보기를 끄면 앞의 몇 개만 */
+  const on = m.options.more !== false;
+  const endless = on && c.level >= 2 && !!s.infinite;
+  const paged = on && !endless && !!a.pageParam;
+  const grow = on && !endless && !paged && !!a.whole;
   const f = (spot: string, taken: Parameters<typeof fieldFor>[3] = []) => fieldFor(a, m, spot, taken);
   const writer = f('writer');
   const rating = f('rating');
@@ -108,7 +110,7 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, remove: ApiInput | null, nam
     '  return (',
     '    <div className="flex min-w-0 flex-col gap-3">',
     '      <ul className="divide-y divide-gray-200 border-y border-gray-200">',
-    `        {rows${grow ? '.slice(0, shown)' : ''}.map((row${index ? ', index' : ''}) => (`,
+    `        {rows${grow ? '.slice(0, shown)' : on ? '' : '.slice(0, SIZE)'}.map((row${index ? ', index' : ''}) => (`,
     `          <li key={${id ? `${accessExpr('row', id)}${a.idOptional ? ' ?? index' : ''}` : 'index'}} className="flex flex-col gap-1.5 py-3">`,
     '            <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-gray-500">',
     ...(writer ? [`              <b className="text-sm text-gray-900">{${mustText(writer)}}</b>`] : []),

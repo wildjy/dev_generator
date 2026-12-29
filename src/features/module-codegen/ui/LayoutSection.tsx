@@ -3,7 +3,7 @@ import { type ApiInput } from '@/entities/api';
 import { STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
 import { ChipChecks, ChipGroup, Field, Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
-import { type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag, setRect, shownRows } from '../lib/canvas';
+import { appendItem, type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag, setRect, shownRows } from '../lib/canvas';
 import { apiChoices } from '../lib/choices';
 import { boundsOf, byMobile, gridFrom, PAGE_BOUNDS } from '../lib/grid';
 import { withBest } from '../lib/recommend';
@@ -136,7 +136,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         return;
       }
       if (now?.areas) latest.current.drop(now.areas, now.id, entry);
-      else if (now) setMessage('다른 것과 겹쳐 놓을 수 없습니다. 빈 자리에 놓거나 크기를 줄여 주세요.');
+      else if (now) setMessage('여기에 놓을 수 없습니다. 밀어낼 자리가 48줄 안에 없거나 이미 있는 영역 위에 그렸습니다.');
       else if (entry) setMessage('모듈은 영역 안에 놓습니다. 먼저 영역을 그려 주세요.');
     };
     const esc = (ev: globalThis.KeyboardEvent) => ev.key === 'Escape' && end();
@@ -151,8 +151,8 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
   const put = (entry: PaletteEntry) => {
     const item = entry.make();
     const at = areas.find((a) => a.id === picked || a.items.some((i) => i.id === picked))?.id;
-    const next = placeItem(areas, item, entry.size, moduleInfo(item.def).minW, at);
-    if (!next) return setMessage(areas.length ? '넣을 자리가 없습니다. 영역을 넓히거나 다른 모듈의 크기를 줄여 주세요.' : '먼저 영역을 그려 주세요.');
+    const next = placeItem(areas, item, entry.size, moduleInfo(item.def).minW, at) ?? appendItem(areas, item, entry.size, at);
+    if (!next) return setMessage(areas.length ? '넣을 자리가 없습니다. 48줄이 가득 찼으니 다른 모듈의 크기를 줄여 주세요.' : '먼저 영역을 그려 주세요.');
     setMessage('');
     drop(next, item.id, entry);
   };
@@ -328,7 +328,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
         {/* 안내는 격자 위에 겹친다 — 위에 끼워 넣으면 격자가 밀려 다음에 놓을 자리가 어긋난다 */}
         <div className="relative min-h-0 min-w-0">
           <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto rounded-lg border border-grayBlue-300 lg:h-full lg:max-h-none">
-            <Canvas boxRef={box} areas={areas} picked={picked} plan={plan} errors={errors} unit={unit} rows={rows} zoom={zoom / 100} onDrag={drag} onPick={setPicked} onKey={onKey} />
+            <Canvas boxRef={box} areas={plan?.areas ?? areas} picked={picked} plan={plan} errors={errors} unit={unit} rows={rows} zoom={zoom / 100} onDrag={drag} onPick={setPicked} onKey={onKey} onRemove={remove} />
           </div>
           <div role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-30">
             {message && <Notice tone="warn" items={[message]} />}
@@ -338,7 +338,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
           {area ? (
             <div className="flex flex-col gap-3">
               <AreaSettings area={area} onChange={setArea} onRemove={() => remove(area.id)} />
-              <RectFields key={JSON.stringify(area.at)} at={area.at} bounds={PAGE_BOUNDS} onApply={(at) => applyRect(area.id, at, '다른 영역과 겹치거나, 안의 모듈보다 작거나, 격자를 벗어납니다.')} />
+              <RectFields key={JSON.stringify(area.at)} at={area.at} bounds={PAGE_BOUNDS} onApply={(at) => applyRect(area.id, at, '안의 모듈보다 작거나, 격자를 벗어나거나, 다른 영역을 밀어낼 자리가 없습니다.')} />
             </div>
           ) : item && owner ? (
             <div className="flex flex-col gap-3">
@@ -360,7 +360,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
                   </ToolButton>
                 </RowActions>
               </div>
-              <RectFields key={JSON.stringify(item.at)} at={item.at} bounds={boundsOf(owner)} onApply={(at) => applyRect(item.id, at, '다른 모듈과 겹치거나 영역을 벗어납니다.')} />
+              <RectFields key={JSON.stringify(item.at)} at={item.at} bounds={{ ...boundsOf(owner), rows: ROWS }} onApply={(at) => applyRect(item.id, at, '영역의 너비를 벗어나거나, 다른 모듈을 밀어낼 자리가 48줄 안에 없습니다.')} />
               {itemErrors(item, v, page).length > 0 && <Notice tone="warn" items={itemErrors(item, v, page)} />}
               <ItemSettings key={item.id} item={item} value={v} page={page} onChange={onChange} onMine={() => setMine(minePalette())} />
               {!isFloating(item) && <StyleFields item={item} onChange={(style) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, style } : i)) })} />}

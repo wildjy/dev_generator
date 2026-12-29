@@ -8,7 +8,7 @@ import { addPage, freeUrl, inMenu, moved, movePage, patchPage, removePage, renam
 import type { FramePart, ModuleInput } from '../model/types';
 import { BundleAdd } from './BundleAdd';
 
-export const PART_LABEL: Record<FramePart, string> = { lnb: '옆 메뉴', bottom: '하단 메뉴', crumb: '이동 경로', footer: '푸터' };
+export const PART_LABEL: Record<FramePart, string> = { lnb: '옆 메뉴', bottom: '하단 메뉴', crumb: '이동 경로', footer: '푸터', float: '플로팅 버튼' };
 
 /** 켜고 끄기 한 줄 */
 export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {

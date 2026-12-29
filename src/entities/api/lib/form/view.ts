@@ -89,7 +89,9 @@ function inputJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
   const text = jsxText(i.label);
   const label = star ? `${text}{${star}}` : jsxText(fixedLabel);
   const labelAttr = star ? `{\`${i.label.replace(/[\\`$]/g, '\\$&')}\${${star}}\`}` : attr(fixedLabel);
-  const errLine = `  {${err} && <span role="alert" className="text-xs text-red-600">{${err}}</span>}`;
+  const tip = i.f.hint?.trim();
+  // 안내 글은 칸의 너비를 넓히지 않는다 (w-0 + min-w-full)
+  const notes = [...(tip ? [`  <span className="w-0 min-w-full break-keep text-xs text-gray-500">${jsxText(tip)}</span>`] : []), `  {${err} && <span role="alert" className="text-xs text-red-600">{${err}}</span>}`];
   const opts = i.opts.map(String);
   const control = (i.f.control === 'select' || i.f.control === 'radio' || i.f.control === 'checks') && !opts.length ? (i.isArr ? 'list' : 'text') : i.f.control;
   // 비밀번호 관리자가 저장된 값을 채울지(로그인 · 현재 비밀번호) 새로 만들지(가입 · 변경) 구분
@@ -108,10 +110,10 @@ function inputJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
       `    onChange={(files) => ${put(i.isArr ? 'files' : 'files[0] ?? null')}}`,
       `  />`,
     ];
-    if (ui.kit === 'sharedui') return (ui.used.add('Field'), [`<Field label=${labelAttr}>`, ...input, errLine, `</Field>`]);
-    return [`<div className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</div>`];
+    if (ui.kit === 'sharedui') return (ui.used.add('Field'), [`<Field label=${labelAttr}>`, ...input, ...notes, `</Field>`]);
+    return [`<div className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, ...notes, `</div>`];
   }
-  if (ui.kit === 'sharedui') return sharedField(ui, { control, secret, label: labelAttr, title: i.label, inRow, rhf, key, v, reg, set, errLine, opts });
+  if (ui.kit === 'sharedui') return sharedField(ui, { control, secret, label: labelAttr, title: i.label, inRow, rhf, key, v, reg, set, notes, opts });
   // 가로 배치(검색)는 다른 칸처럼 제목 줄 + 입력 줄, 세로 배치(입력 폼)는 체크박스 옆에 글자
   if (control === 'checkbox' && inRow)
     return [
@@ -120,7 +122,7 @@ function inputJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
       `  <span className="flex h-9 items-center">`,
       `    <input type="checkbox" ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`,
       `  </span>`,
-      errLine,
+      ...notes,
       `</label>`,
     ];
   if (control === 'checkbox')
@@ -137,7 +139,7 @@ function inputJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
       `  <div className="flex min-h-9 flex-wrap items-center gap-x-3">`,
       ...opts.flatMap((o, k) => [`  <label className="flex items-center gap-1">`, each[k], `    ${o}`, `  </label>`]).map((l) => `  ${l}`),
       `  </div>`,
-      errLine,
+      ...notes,
       `</fieldset>`,
     ];
   }
@@ -155,7 +157,7 @@ function inputJsx(c: Ctx, i: FieldInfo, ui: Ui): string[] {
     const ph = control === 'list' ? ` placeholder="쉼표로 구분"` : control === 'password' ? secret : '';
     input = [`  <input type="${type}"${ph} ${rhf ? reg : `value={${v}} ${set('e.target.value')}`} className="${INPUT}" />`];
   }
-  return [`<label className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, errLine, `</label>`];
+  return [`<label className="flex flex-col gap-1">`, `  <span className="${TITLE}">${label}</span>`, ...input, ...notes, `</label>`];
 }
 
 /** 파일 고르기 부품 — 버튼으로 열고, 고른 파일의 이름 · 크기를 보이고 하나씩 뺀다 (여러 개면 더해 간다) */
@@ -203,11 +205,11 @@ function fileInputDecl(ui: Ui): string[] {
  */
 function sharedField(
   ui: Ui,
-  o: { control: string; secret: string; label: string; title: string; inRow: boolean; rhf: boolean; key: string; v: string; reg: string; set: (val: string) => string; errLine: string; opts: string[] },
+  o: { control: string; secret: string; label: string; title: string; inRow: boolean; rhf: boolean; key: string; v: string; reg: string; set: (val: string) => string; notes: string[]; opts: string[] },
 ): string[] {
-  const { control, rhf, key, v, reg, set, errLine, opts } = o;
+  const { control, rhf, key, v, reg, set, notes, opts } = o;
   const use = (...names: string[]) => names.forEach((n) => ui.used.add(n));
-  const field = (body: string[], label = o.label) => (use('Field'), [`<Field label=${label}${o.inRow ? ' addClass="min-w-40"' : ''}>`, ...body, errLine, `</Field>`]);
+  const field = (body: string[], label = o.label) => (use('Field'), [`<Field label=${label}${o.inRow ? ' addClass="min-w-40"' : ''}>`, ...body, ...notes, `</Field>`]);
   if (control === 'checkbox') {
     use('CheckBox');
     const box = `<CheckBox label=${attr(o.title)} ${rhf ? reg : `checked={${v}} ${set('e.target.checked')}`} />`;

@@ -1,5 +1,5 @@
 /** 꾸밈 블록 — 종류 · 입력칸 · 처음 내용. 생성은 lib/blocks.ts, 입력 화면은 ui/BlockFields.tsx */
-import type { BlockItem, BlockKind, PageBlock } from './block.types';
+import type { BlockItem, BlockKind, HeadingSize, PageBlock } from './block.types';
 
 export interface BlockInfo {
   kind: BlockKind;
@@ -47,6 +47,14 @@ export const BLOCKS: BlockInfo[] = [
   { kind: 'media', label: '글과 이미지', hint: '이미지 옆에 제목 · 글', title: 'required', text: 'required', image: true, on: '이미지를 오른쪽에', start: { title: '우리가 하는 일', text: '좋은 상품을 골라 빠르게 전합니다.', items: [item('', '', { image: '/images/sample.png' })] } },
   { kind: 'empty', label: '빈 상자', hint: '직접 채울 자리 (지도 · 결제 등)', title: null, text: 'required', textLabel: '무엇을 넣을 자리인지', start: { text: '지도를 넣을 자리' } },
 ];
+/** 제목 글자 크기 — px 는 태블릿 · PC 의 크기. 큰 것은 모바일에서 한 단계 작게 (클래스는 통째로 적는다) */
+export const HEADING_SIZES: Record<HeadingSize, { label: string; px: number; title: string; text: string }> = {
+  sm: { label: '작게', px: 16, title: 'text-base', text: 'text-xs sm:text-xs md:text-xs lg:text-xs' },
+  md: { label: '보통', px: 18, title: 'text-lg', text: '' },
+  lg: { label: '크게', px: 24, title: 'text-xl md:text-3xl', text: 'text-sm sm:text-sm md:text-base lg:text-base' },
+  xl: { label: '더 크게', px: 32, title: 'text-3xl md:text-5xl', text: 'text-sm sm:text-sm md:text-lg lg:text-lg' },
+  '2xl': { label: '아주 크게', px: 42, title: 'text-4xl md:text-7xl', text: 'text-md sm:text-md md:text-xl lg:text-xl' },
+};
 export const blockInfo = (kind: BlockKind) => BLOCKS.find((b) => b.kind === kind)!;
 
 /** 새 블록 — 예시 내용을 채워 둔다 */
@@ -81,6 +89,7 @@ export function blockErrors(b: PageBlock): string[] {
   const info = blockInfo(b.kind);
   const errs: string[] = [];
   if (info.title === 'required' && !b.title.trim()) errs.push('제목을 적어 주세요.');
+  if (b.kind === 'heading' && b.tip && !b.tip.text.trim()) errs.push('툴팁에 보일 설명을 적거나 툴팁을 끄세요.');
   if (info.text === 'required' && !b.text.trim()) errs.push('내용을 적어 주세요.');
   const okUrl = (u: string) => !u.trim() || /^(\/(?!\/)|https?:\/\/)\S*$/i.test(u.trim());
   if (info.image && !okUrl(b.items[0]?.image ?? '')) errs.push('이미지 주소는 / 또는 http(s):// 로 시작해야 합니다.');

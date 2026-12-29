@@ -3,6 +3,7 @@
  * 목록 내용(아코디언 항목 · 슬라이드 · 안내 줄)은 상수로 — L3+ 는 {페이지}.content.ts 로 나눈다.
  */
 import type { PageBlock, PageTip } from '../model/block.types';
+import { HEADING_SIZES } from '../model/blocks';
 import { ind, jsxText } from './respView';
 
 export const lit = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n')}'`;
@@ -31,8 +32,21 @@ export function contentConst(u: BlockUses, base: string, doc: string, rows: stri
 }
 const row = (o: Record<string, string>) => `{ ${Object.entries(o).filter(([, v]) => v.trim()).map(([k, v]) => `${k}: ${lit(v.trim())}`).join(', ')} }`;
 
+/** 놓인 자리 — popup: 팝업 안, from · width: 페이지 너비를 1 로 본 왼쪽 끝 · 너비 */
+export interface BlockPlace {
+  popup?: boolean;
+  from?: number;
+  width?: number;
+}
+/** 툴팁을 펼칠 쪽 — 태블릿(768px)에서 아이콘 오른쪽에 자리(320px)가 없으면 왼쪽으로. 글자 너비는 어림한다 (한글 1em · 나머지 0.6em) */
+function tipSide(title: string, px: number, at: BlockPlace): 'left' | 'right' {
+  const page = 720;
+  const wide = [...title].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 0x2e7f || /[\uac00-\ud7a3]/.test(ch) ? 1 : 0.6), 0) * px;
+  return (at.from ?? 0) * page + Math.min(wide, (at.width ?? 1) * page) > 360 ? 'right' : 'left';
+}
+
 /** 블록 하나 → JSX 줄. sliderId = 화면 안에서 겹치지 않는 값 */
-export function blockJsx(b: PageBlock, u: BlockUses, sliderId: string): string[] {
+export function blockJsx(b: PageBlock, u: BlockUses, sliderId: string, at: BlockPlace = {}): string[] {
   const use = (...names: string[]) => names.forEach((n) => u.shared.add(n));
   const title = (): string[] => (b.title.trim() ? (use('Title'), [`<Title tag="h2" title=${attrText(b.title.trim())} addClass="text-lg" />`]) : []);
   /** 제목이 있으면 묶는다 */
@@ -42,10 +56,13 @@ export function blockJsx(b: PageBlock, u: BlockUses, sliderId: string): string[]
   };
   switch (b.kind) {
     case 'heading': {
-      const t = title();
+      const size = HEADING_SIZES[b.size ?? 'md'];
+      use('Title');
+      const h = `<Title tag="h2" title=${attrText(b.title.trim())} addClass="${b.tip ? 'min-w-0 ' : ''}${size.title}" />`;
+      const t = b.tip ? ['<div className="flex min-w-0 items-center gap-2">', ...ind([h, ...tipJsx(b.tip, u.shared, !!at.popup, tipSide(b.title.trim(), size.px, at))], 2), '</div>'] : [h];
       if (!b.text.trim()) return t;
       use('SubTitle');
-      return ['<div>', ...ind([...t, `<SubTitle addClass="mt-1 whitespace-pre-line">${text(b.text.trim())}</SubTitle>`], 2), '</div>'];
+      return ['<div>', ...ind([...t, `<SubTitle addClass="mt-1 whitespace-pre-line${size.text ? ` ${size.text}` : ''}">${text(b.text.trim())}</SubTitle>`], 2), '</div>'];
     }
     case 'notice': {
       use('Notice');
@@ -133,10 +150,10 @@ export function blockJsx(b: PageBlock, u: BlockUses, sliderId: string): string[]
 }
 
 /** 제목 옆 툴팁 — 팝업 안에서는 잘리지 않게 화면 가운데(layer)에 뜬다 */
-export function tipJsx(tip: PageTip, shared: Set<string>, inPopup: boolean): string[] {
+export function tipJsx(tip: PageTip, shared: Set<string>, inPopup: boolean, side?: 'left' | 'right'): string[] {
   shared.add('ToolTip');
   shared.add('ToolTipTexts');
-  return [`<ToolTip${inPopup ? ' type="layer"' : ''}>`, `  <ToolTipTexts${tip.title.trim() ? ` title=${attrText(tip.title.trim())}` : ''} text=${attrText(tip.text.trim())} />`, '</ToolTip>'];
+  return [`<ToolTip${inPopup ? ' type="layer"' : side ? ` align="${side}" addClass="md:max-w-xs"` : ''}>`, `  <ToolTipTexts${tip.title.trim() ? ` title=${attrText(tip.title.trim())}` : ''} text=${attrText(tip.text.trim())} />`, '</ToolTip>'];
 }
 
 /** 내용 상수 줄 — exported 면 파일로 나눈 것 */

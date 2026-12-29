@@ -5,7 +5,7 @@ import { type Ctx, hrefOf, pageById, Uses } from '../ctx';
 import { domId, type PageEnv, useRouter } from '../env';
 import { addPart, usePart } from '../parts';
 import { pageParamNum, pageValue } from '../render';
-import { contentRows } from './common';
+import { contentRows, dialogAttrs, placeDecl } from './common';
 
 function messageCode(c: Ctx, name: string): string[] {
   const u = new Uses().react('useEffect', 'useRef', 'useState');
@@ -28,6 +28,9 @@ function messageCode(c: Ctx, name: string): string[] {
     '  /** 취소 버튼 글자 — 있으면 확인 · 취소로 묻는 창이 된다 */',
     '  cancel?: string;',
     '}',
+    '',
+    ...placeDecl(),
+    '',
     `export interface ${name}Props {`,
     '  /** 오늘 보지 않기로 한 것을 기억하는 이름 (내용을 새로 바꾸면 이것도 바꾼다) */',
     '  id: string;',
@@ -36,6 +39,10 @@ function messageCode(c: Ctx, name: string): string[] {
     '  button?: string;',
     '  /** "오늘 하루 보지 않기" 버튼을 둔다 (들어올 때 뜨는 창만) */',
     '  canHideToday?: boolean;',
+    '  /** 뜨는 자리 — 비우면 가운데 */',
+    '  place?: keyof typeof PLACES;',
+    '  /** 창 밖을 누르면 닫는다 (Esc 와 같다) */',
+    '  outClose?: boolean;',
     '  onOk?: () => void;',
     '  onCancel?: () => void;',
     '}',
@@ -44,7 +51,7 @@ function messageCode(c: Ctx, name: string): string[] {
     'const today = () => new Date().toDateString();',
     '',
     '/** 알림창 · 확인창 — Esc 는 취소(알림창은 확인 없이 닫기)와 같다 */',
-    `export function ${name}({ id, message, button, canHideToday = false, onOk, onCancel }: ${name}Props) {`,
+    `export function ${name}({ id, message, button, canHideToday = false, place, outClose, onOk, onCancel }: ${name}Props) {`,
     '  // 오늘 보지 않기로 했는지는 브라우저에서만 알 수 있어 처음에는 그리지 않는다',
     '  const [open, setOpen] = useState(false);',
     '  const opener = useRef<HTMLDivElement>(null);',
@@ -71,7 +78,7 @@ function messageCode(c: Ctx, name: string): string[] {
     '        </div>',
     '      )}',
     '      {open && (',
-    '        <LayerPopup type="base" isOpen OpenEvent={() => close(message.cancel ? onCancel : undefined)} close={false} role="alertdialog" aria-modal="true" aria-label={message.title} addClass="w-[calc(100dvw-2.5rem)] max-w-[420px] md:w-[420px] md:px-8 md:pb-6 md:pt-8">',
+    '        <LayerPopup type="base" parentClass={place && PLACES[place]} outClose={outClose} isOpen OpenEvent={() => close(message.cancel ? onCancel : undefined)} close={false} role="alertdialog" aria-modal="true" aria-label={message.title} addClass="w-[calc(100dvw-2.5rem)] max-w-[420px] md:w-[420px] md:px-8 md:pb-6 md:pt-8">',
     '          <div className="scrollbar-thin flex min-h-0 flex-col gap-2 overflow-y-auto">',
     '            <h2 className="break-keep text-lg font-semibold">{message.title}</h2>',
     '            {message.text && <p className="whitespace-pre-line break-keep text-sm text-gray-700">{message.text}</p>}',
@@ -109,7 +116,7 @@ function message(e: PageEnv, m: ModuleItem): string[] {
   const ask = m.def === 'confirm';
   const rows = contentRows(e, ask ? 'CONFIRM_MESSAGE' : 'ALERT_MESSAGE', ask ? '확인창' : '알림창', m.content.slice(0, 1), ['title', 'text'], { ok: opt('ok'), cancel: ask ? opt('cancel') || '취소' : '' });
   const button = opt('open') === 'button' ? opt('button') : '';
-  const attrs = [`id="${domId(e, m)}"`, `message={${rows}[0]}`, ...(button ? [`button=${/["{}<>&\\]/.test(button) ? `{${lit(button)}}` : `"${button}"`}`] : m.options.today === true ? ['canHideToday'] : []), ...goAttr(e, 'onOk', opt('okPage')), ...(ask ? goAttr(e, 'onCancel', opt('cancelPage')) : [])];
+  const attrs = [`id="${domId(e, m)}"`, `message={${rows}[0]}`, ...(button ? [`button=${/["{}<>&\\]/.test(button) ? `{${lit(button)}}` : `"${button}"`}`] : m.options.today === true ? ['canHideToday'] : []), ...dialogAttrs(e, m), ...goAttr(e, 'onOk', opt('okPage')), ...(ask ? goAttr(e, 'onCancel', opt('cancelPage')) : [])];
   const comp = usePart(e, part);
   const line = `<${comp} ${attrs.join(' ')} />`;
   return [...(ask && !opt('okPage') ? ['{/* TODO: 확인을 누르면 할 일을 onOk 에 적으세요 */}'] : []), ...(line.length < 110 ? [line] : [`<${comp}`, ...ind(attrs, 2), '/>'])];

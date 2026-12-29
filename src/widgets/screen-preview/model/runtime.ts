@@ -2,6 +2,7 @@
  * 화면 미리 보기 실행 준비 (공통) — 같은 레벨의 1단계 코드 + 2 · 3단계 생성 코드를 브라우저에서 모듈로 불러온다.
  * 요청은 API 테스트의 목 서버(응답 예시)로 간다. 상태 · 폼 미리 보기와 UI 컴포넌트 미리 보기가 같이 쓴다.
  */
+import { createPhoneMock, type PhoneCodePlan, type TestSms } from './phoneMock';
 import * as HookformZod from '@hookform/resolvers/zod';
 import * as RTK from '@reduxjs/toolkit';
 import * as keyFactory from '@lukemorales/query-key-factory';
@@ -34,6 +35,8 @@ export interface RuntimeOptions {
   scenario: PreviewScenario;
   /** 요청을 가로채 다른 응답 (서버 검증 오류 등) */
   override?: (req: Request) => Response | null;
+  /** 휴대폰 인증 — 목 서버가 번호를 만들고 맞는지 가린다 */
+  phoneCodes?: PhoneCodePlan[];
   /** 목 서버 요청 검사 오류 본문의 키 (상태 · 폼 설정의 서버 오류 키) */
   errorKeys?: { errors: string; field: string; message: string };
   /** 2단계 화면 상태 방식 — createSlice · Redux Toolkit + React Query 면 Redux store 를 만든다 (L2+) */
@@ -55,6 +58,8 @@ export interface RuntimeOptions {
 }
 
 export interface Runtime {
+  /** 목 서버가 가장 최근에 보낸 인증 문자 */
+  sms: () => TestSms | null;
   /** 생성 파일을 모듈로 불러온다 */
   load: (path: string) => Record<string, unknown>;
   client: QueryClient;
@@ -77,6 +82,9 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
   const nav = createNavigation(o.navigation);
   const auto = new Set(o.autoValues ?? []);
   const filters = describeRules(!o.apis.length ? [] : filterRules(o.apis[0], buildSpec(o.apis[0], apiSettings, o.level)).filter((r) => !auto.has(r.name)));
+  const specOf = (api: ApiInput) => buildSpec(api, apiSettings, o.level);
+  const phone = createPhoneMock((o.phoneCodes ?? []).map((p) => ({ ...p, sendSpec: specOf(p.send), checkSpec: specOf(p.check) })));
+  const edits = [...(o.rowEdits ?? []).map((x) => createRowEdits({ ...x, spec: specOf(x.api) })), ...(o.phoneCodes?.length ? [{ record: phone.record, apply: (_: unknown, body: string) => body }] : [])];
   const env = createEnv({
     settings: apiSettings,
     all: o.apis.map((input) => ({ input, spec: buildSpec(input, apiSettings, o.level) })),
@@ -85,13 +93,14 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
     baseUrl: '',
     headers: {},
     onChange: o.onChange,
-    override: o.override,
+    // 서버 오류 · 연결 실패를 볼 때는 그 응답이 먼저다
+    override: (req, body) => o.override?.(req) ?? (o.scenario === 'ok' || o.scenario === 'slow' ? phone.check(req.method, new URL(req.url), body) : null),
     serverMessage: o.scenario.startsWith('status'),
     errorKeys: o.errorKeys,
     // 목록 흉내는 화면의 API(첫째)에만 — 함께 부르는 상세의 하위 목록을 늘리거나 자르지 않게
     listMock: o.lists ? o.lists.map(({ api, ...x }) => ({ ...x, only: o.apis[api] })) : o.list && { ...o.list, only: o.apis[0] },
     pagedMock: o.list?.more,
-    rowEdits: o.rowEdits?.length ? mergeRowEdits(o.rowEdits.map((x) => createRowEdits({ ...x, spec: buildSpec(x.api, apiSettings, o.level) }))) : undefined,
+    rowEdits: edits.length ? mergeRowEdits(edits) : undefined,
     searchMock: { ignore: [...auto] },
   });
   const loader = makeLoader(
@@ -136,5 +145,5 @@ export function buildRuntime(o: RuntimeOptions): Runtime {
   }
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 50, refetchOnWindowFocus: false }, mutations: { retry: false } } });
-  return { load: (p) => loader.load(p) as Record<string, unknown>, client, reduxStore, nav, exchanges: env.exchanges, apiSettings, filters };
+  return { load: (p) => loader.load(p) as Record<string, unknown>, client, reduxStore, nav, sms: phone.last, exchanges: env.exchanges, apiSettings, filters };
 }

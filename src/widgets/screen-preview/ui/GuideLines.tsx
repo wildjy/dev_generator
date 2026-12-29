@@ -20,7 +20,7 @@ const labelVariants = cva('absolute max-w-full truncate px-1 text-[10px] font-se
 });
 
 /** 공통 틀 — 생성 코드의 요소로 찾는다 */
-const FRAME: [string, string][] = [['header', '헤더'], ['footer', '푸터'], ['[data-bottom-menu]', '하단 메뉴'], ['nav[aria-label$="하위 메뉴"]', '옆 메뉴']];
+const FRAME: [string, string][] = [['[role=region][aria-label^="공지"]', '띠 공지'], ['nav[aria-label="플로팅 버튼"]', '플로팅 버튼'], ['header', '헤더'], ['footer', '푸터'], ['[data-bottom-menu]', '하단 메뉴'], ['nav[aria-label$="하위 메뉴"]', '옆 메뉴']];
 
 function measure(guide: PageGuide | undefined): Box[] {
   const out: Box[] = [];

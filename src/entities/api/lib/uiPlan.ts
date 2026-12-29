@@ -329,11 +329,14 @@ function fullColumns(columns: ColumnPlan[], fields: FieldAccess[]): ColumnPlan[]
 
 
 /** 쿼리 파라미터 → 검색 조건 바 후보 */
+/** 검색어를 받는 요청 값 이름 */
+export const isWordParam = (name: string) => /^(q|keyword|search|query|term|searchText|searchWord)$/i.test(name);
+
 function searchHints(params: ParamRow[], skip: Set<string>): SearchHint[] {
   const out: SearchHint[] = [];
   for (const p of params) {
     if (p.in !== 'query' || skip.has(p.name) || isPagingParam(p.name)) continue;
-    if (/^(q|keyword|search|query|term|searchText|searchWord)$/i.test(p.name)) out.push({ name: p.name, control: 'search', why: '검색어 이름' });
+    if (isWordParam(p.name)) out.push({ name: p.name, control: 'search', why: '검색어 이름' });
     else if (p.enum?.length) out.push({ name: p.name, control: 'select', why: `선택지 ${p.enum.length}개` });
     else if (p.type === 'boolean') out.push({ name: p.name, control: 'toggle', why: '참 · 거짓' });
     else if (p.rules?.format === 'date' || /^(from|to|start|end)(Date|At)?$|(From|To|Start|End)(Date)?$/.test(p.name)) out.push({ name: p.name, control: 'date', why: '기간 이름' });

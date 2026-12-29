@@ -4,6 +4,7 @@ import { allItems } from '../lib/env';
 import { paramOf } from '../lib/ctx';
 import { bottomLink, LAYOUTS, menuNode, uid } from './defaults';
 import { type Area, COLS, type FrameIcon, type MenuNode, type ModuleInput, type ModuleItem, type Rect, ROWS, type SitePage } from './types';
+import type { BottomLink, FloatMenu, StripItem, SiteFrame } from './types';
 
 export const patchPage = (v: ModuleInput, id: string, next: Partial<SitePage>): ModuleInput => ({ ...v, pages: v.pages.map((p) => (p.id === id ? { ...p, ...next } : p)) });
 
@@ -53,12 +54,26 @@ export function toggleLayout(areas: Area[], id: string): { areas: Area[] } | { w
 /** 하단 메뉴 켜기 · 끄기 — 처음 켤 때는 메뉴(없으면 페이지)의 앞 네 개로 채운다. 끄면 적어 둔 것은 남는다 */
 export function toggleBottom(v: ModuleInput, on: boolean): ModuleInput {
   const b = v.frame.bottom;
+  const empty = on && !b.mobile.length && !b.pc.length;
+  return { ...v, frame: { ...v.frame, bottom: { ...b, on, ...(empty ? { mobile: quickLinks(v, 4), pc: quickLinks(v, 4) } : {}) } } };
+}
+/** 플로팅 버튼 켜고 끄기 — 비어 있으면 메뉴의 앞 셋으로 채운다 */
+export function toggleFloat(v: ModuleInput, on: boolean): ModuleInput {
+  const old: FloatMenu = v.frame.float ?? { on, side: 'right', expand: false, title: '빠른 메뉴', links: [] };
+  return { ...v, frame: { ...v.frame, float: { ...old, on, links: on && !old.links.length ? quickLinks(v, 3) : old.links } } };
+}
+/** 띠 공지 바꾸기 — 다 지우면 끈다 */
+export function withStrips(f: SiteFrame, list: StripItem[]): SiteFrame {
+  const [first, ...more] = list;
+  return { ...f, strip: { ...f.strip, on: f.strip.on && !!first, text: first?.text ?? '', page: first?.page ?? '', place: first?.place, more } };
+}
+/** 메뉴(없으면 페이지)의 앞 몇 개를 바로 가기로 */
+function quickLinks(v: ModuleInput, n: number): BottomLink[] {
   const icons: FrameIcon[] = ['home', 'list', 'bell', 'user'];
   const open = v.pages.filter((p) => !paramOf(p.url));
   const menu = v.frame.menu.filter((m) => m.label.trim() && open.some((p) => p.id === m.page));
   const from = menu.length ? menu.map((m) => ({ label: m.label, page: m.page })) : open.map((p) => ({ label: p.title.trim() || p.url, page: p.id }));
-  const empty = on && !b.mobile.length && !b.pc.length;
-  return { ...v, frame: { ...v.frame, bottom: { ...b, on, ...(empty ? { mobile: from.slice(0, 4).map((x, i) => bottomLink(x.label, x.page, icons[i])) } : {}) } } };
+  return from.slice(0, n).map((x, i) => bottomLink(x.label, x.page, icons[i]));
 }
 
 /** 다른 사이트에서도 쓸 수 있게 — 이 사이트의 페이지로 가는 것을 비운다 */
@@ -89,7 +104,7 @@ export function renamePage(v: ModuleInput, id: string, title: string): ModuleInp
   const link = <T extends { label: string; page: string }>(l: T): T => (l.page === id && l.label === from ? { ...l, label: to } : l);
   const menu = (list: MenuNode[]): MenuNode[] => list.map((m) => ({ ...link(m), children: menu(m.children) }));
   const f = v.frame;
-  return { ...patchPage(v, id, { title }), frame: { ...f, menu: menu(f.menu), footer: { ...f.footer, groups: f.footer.groups.map((g) => ({ ...g, links: g.links.map(link) })) }, bottom: { ...f.bottom, mobile: f.bottom.mobile.map(link), pc: f.bottom.pc.map(link) } } };
+  return { ...patchPage(v, id, { title }), frame: { ...f, menu: menu(f.menu), ...(f.float && { float: { ...f.float, links: f.float.links.map(link) } }), footer: { ...f.footer, groups: f.footer.groups.map((g) => ({ ...g, links: g.links.map(link) })) }, bottom: { ...f.bottom, mobile: f.bottom.mobile.map(link), pc: f.bottom.pc.map(link) } } };
 }
 /** 주소 바꾸기 — 상세(주소 값) 페이지가 되면 메뉴에서 빼고, 보통 주소로 돌아오면 다시 넣는다 */
 export function movePage(v: ModuleInput, id: string, url: string): ModuleInput {
@@ -117,7 +132,8 @@ export function removePage(v: ModuleInput, id: string): ModuleInput {
       header: { ...f.header, login: f.header.login === id ? '' : f.header.login },
       footer: { ...f.footer, groups: f.footer.groups.map((g) => ({ ...g, links: keep(g.links) })) },
       bottom: { ...f.bottom, mobile: keep(f.bottom.mobile), pc: keep(f.bottom.pc) },
-      strip: { ...f.strip, page: f.strip.page === id ? '' : f.strip.page },
+      strip: { ...f.strip, page: f.strip.page === id ? '' : f.strip.page, ...(f.strip.more && { more: f.strip.more.map((s) => (s.page === id ? { ...s, page: '' } : s)) }) },
+      ...(f.float && { float: { ...f.float, links: f.float.links.filter((l) => l.href?.trim() || l.page !== id) } }),
     },
   };
 }

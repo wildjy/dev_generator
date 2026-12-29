@@ -1,6 +1,6 @@
 /**
  * 격자 계산 — 편집 화면 · 검증 · 생성이 같이 쓰는 순수 함수.
- * 겹치면 놓지 않는다 (다른 것을 밀어내지 않음 — 잡아 둔 배치가 흐트러지지 않게).
+ * 겹치면 다른 것을 가까운 빈자리로 밀어낸다. 밀어낼 곳이 없으면 놓지 않는다.
  */
 import { isDialog, isFloating } from '../model/modules';
 import { type Area, COLS, FINE, type ModuleItem, type Rect, ROWS, type SitePage } from '../model/types';
@@ -14,8 +14,8 @@ export interface Bounds {
 export const PAGE_BOUNDS: Bounds = { cols: COLS, rows: ROWS };
 export const boundsOf = (a: Area): Bounds => ({ cols: a.at.w, rows: a.at.h });
 
-/** 이 모듈과 겹치면 안 되는 자리 — 창으로 뜨는 모듈은 무엇과도 겹쳐도 된다 */
-export const blockers = (items: ModuleItem[], m: ModuleItem): Rect[] => (isFloating(m) ? [] : items.filter((i) => i.id !== m.id && !isFloating(i)).map((i) => i.at));
+/** 이 모듈과 겹치면 안 되는 자리 — 팝업 모듈(공지 팝업 · 알림창 · 확인창)은 여는 방법과 상관없이 무엇과도 겹쳐도 된다 */
+export const blockers = (items: ModuleItem[], m: ModuleItem): Rect[] => (isDialog(m) ? [] : items.filter((i) => i.id !== m.id && !isDialog(i)).map((i) => i.at));
 
 export const inside = (r: Rect, b: Bounds) => r.x >= 1 && r.y >= 1 && r.w >= 1 && r.h >= 1 && r.x + r.w - 1 <= b.cols && r.y + r.h - 1 <= b.rows;
 /** 놓을 수 있는지 — 칸 안이고 다른 것과 겹치지 않음 */
@@ -60,6 +60,58 @@ export function firstFit(size: { w: number; h: number }, others: Rect[], b: Boun
           if (fits(r, others, b)) return r;
         }
   return null;
+}
+
+interface Placed {
+  id: string;
+  at: Rect;
+}
+const endOf = (r: Rect) => r.y + r.h - 1;
+/** at 자리를 비우고 나머지를 아래로 민다 — 밀린 것이 또 겹치면 그것도 아래로. 끝 줄은 보지 않는다 */
+export function pushDown(list: Placed[], at: Rect): Map<string, Rect> {
+  const placed = [at];
+  const out = new Map<string, Rect>();
+  for (const x of byPlace(list)) {
+    let r = x.at;
+    for (let o = placed.find((p) => overlaps(p, r)); o; o = placed.find((p) => overlaps(p, r))) r = { ...r, y: endOf(o) + 1 };
+    placed.push(r);
+    out.set(x.id, r);
+  }
+  return out;
+}
+/**
+ * at 자리를 비우는 배치 — ① 겹친 것만 같은 열의 가장 가까운 빈자리로 ② 줄줄이 아래로 ③ (anywhere) 겹친 것만 아무 빈자리로.
+ * 크기는 바꾸지 않는다. 범위 안에서 안 되면 null
+ */
+export function makeRoom(list: Placed[], at: Rect, b: Bounds, anywhere = false): Map<string, Rect> | null {
+  if (!inside(at, b)) return null;
+  const hit = byPlace(list.filter((x) => overlaps(x.at, at)));
+  const relocate = (find: (x: Placed, taken: Rect[]) => Rect | null | undefined) => {
+    const out = new Map(list.map((x) => [x.id, x.at]));
+    const taken = [at, ...list.filter((x) => !hit.includes(x)).map((x) => x.at)];
+    for (const x of hit) {
+      const r = find(x, taken);
+      if (!r) return null;
+      taken.push(r);
+      out.set(x.id, r);
+    }
+    return out;
+  };
+  const near = relocate((x, taken) =>
+    Array.from({ length: Math.max(b.rows - x.at.h + 1, 0) }, (_, i) => ({ ...x.at, y: i + 1 }))
+      // 거리가 같으면 아래로
+      .sort((p, q) => Math.abs(p.y - x.at.y) - Math.abs(q.y - x.at.y) || q.y - p.y)
+      .find((r) => fits(r, taken, b)),
+  );
+  if (near) return near;
+  const down = pushDown(list, at);
+  if ([...down.values()].every((r) => inside(r, b))) return down;
+  return anywhere
+    ? relocate((x, taken) => {
+        const r = firstFit(x.at, taken, b, x.at.w);
+        return r && r.h === x.at.h ? r : null;
+      })
+    : null;
 }
 
 /** 코드 · 모바일 순서 — 위 → 아래, 왼쪽 → 오른쪽 */

@@ -189,8 +189,8 @@ export function whenPicked(picked: string | null, all: string[], many: boolean):
 }
 
 /** width = 놓인 칸 수 (12칸 기준) */
-export function renderItem(e: PageEnv, item: ModuleItem, width: number): string[] {
-  if (item.def === 'block') return item.block ? blockJsx(item.block, e.consts, domId(e, item)) : [];
+export function renderItem(e: PageEnv, item: ModuleItem, width: number, from = 0): string[] {
+  if (item.def === 'block') return item.block ? blockJsx(item.block, e.consts, domId(e, item), { from: from / 12, width: width / 12 }) : [];
   const flow = FLOWS[item.def];
   return flow ? flow(e, item, width) : renderScreen(e, item);
 }

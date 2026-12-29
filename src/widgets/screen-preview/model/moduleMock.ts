@@ -1,6 +1,6 @@
 /** 모듈 조립 미리 보기의 목 서버 — 사이트의 목록마다 여러 쪽이 되게 늘리고, 삭제 · 일괄 처리를 목록에 반영한다 */
 import { analyzeScreen, isRemoveApi, sameItem } from '@/entities/api';
-import { apiOf, buildSite, itemKeys, type ModuleInput, pageItems, qtyNeed } from '@/features/module-codegen';
+import { apiOf, buildSite, itemKeys, type ModuleInput, pageItems, phonePlan, qtyNeed } from '@/features/module-codegen';
 import type { Level } from '@/shared/lib/generator';
 import { bulkPlan, canGrow } from './buildComponentPreview';
 import type { FramePayload } from './frameMessage';
@@ -8,7 +8,7 @@ import type { FramePayload } from './frameMessage';
 /** 목록에 보일 데이터 개수 — 페이지 번호가 나오게 */
 const ROWS = 23;
 
-export function mockPlan(v: ModuleInput, level: Level): Pick<FramePayload, 'apis' | 'lists' | 'rowEdits'> {
+export function mockPlan(v: ModuleInput, level: Level): Pick<FramePayload, 'apis' | 'lists' | 'rowEdits' | 'phoneCodes'> {
   const apis = Object.values(v.apis);
   const { screens } = buildSite(v, { sharedUiPath: '' }, level, {});
   const lists: FramePayload['lists'] = [];
@@ -35,5 +35,10 @@ export function mockPlan(v: ModuleInput, level: Level): Pick<FramePayload, 'apis
     const plan = bulkPlan(screen);
     if (plan && !rowEdits.some((r) => r.api === plan.edits.api)) rowEdits.push(plan.edits);
   }
-  return { apis, lists, rowEdits };
+  const phoneCodes: FramePayload['phoneCodes'] = [];
+  for (const m of v.pages.flatMap(pageItems).filter((x) => ['phone', 'signup', 'password'].includes(x.def))) {
+    const [send, check, p] = [apiOf(v, m, 'send'), apiOf(v, m, 'check'), phonePlan(v, m)];
+    if (send && check && p?.phone && p.code && !phoneCodes.some((x) => x.send === send && x.check === check)) phoneCodes.push({ send, check, phone: p.phone.name, checkPhone: p.checkPhone?.name, code: p.code.name, digits: p.digits, ok: p.ok?.key });
+  }
+  return { apis, lists, rowEdits, phoneCodes };
 }

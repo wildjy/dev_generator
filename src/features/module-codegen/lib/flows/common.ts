@@ -3,6 +3,7 @@ import { type ApiInput, contentConst, type FieldAccess, ind, type Kit, kitOf, li
 import type { ContentItem, ModuleItem } from '../../model/types';
 import { fieldFor, mustText, queryLine, specOf, textExpr, type Values } from '../api';
 import { type Ctx, hrefOf, pageById, Uses } from '../ctx';
+import { canOutClose, DIALOG_PLACES } from '../../model/modules';
 import type { PageEnv } from '../env';
 
 /** 화면 이름 바탕 — fetchNotices → Notice */
@@ -21,6 +22,14 @@ export function contentRows(e: PageEnv, name: string, doc: string, items: Conten
   });
   return contentConst(e.consts, name, doc, rows);
 }
+
+/** 창이 뜨는 자리 선언 — 공지 팝업 · 알림창이 같이 쓴다 */
+export const placeDecl = (): string[] => ['/** 창이 뜨는 자리 (비우면 기본 자리) */', 'const PLACES = {', ...Object.entries(DIALOG_PLACES).map(([k, x]) => `  ${k}: '${x.cls}',`), '};'];
+/** 창 모듈의 자리 · 밖을 누르면 닫기 속성 */
+export const dialogAttrs = (e: PageEnv, m: ModuleItem): string[] => {
+  const place = String(m.options.place ?? '');
+  return [...(DIALOG_PLACES[place] ? [`place="${place}"`] : []), ...(m.options.outClose === true && canOutClose(e.p.page, m) ? ['outClose'] : [])];
+};
 
 /** 목록 요청에 화면이 정해 보내는 값 — 첫 페이지 · 개수 */
 export function firstPage(api: ApiInput, count: string): Values {

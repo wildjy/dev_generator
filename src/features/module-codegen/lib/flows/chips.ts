@@ -13,6 +13,7 @@ import { type Ctx, Uses } from '../ctx';
 import { addPart, usePart } from '../parts';
 import { renderScreen } from '../render';
 import { baseName, stateLines } from './common';
+import { stickyTop } from '../frame';
 import type { Flow } from './index';
 
 const q = lit;
@@ -148,7 +149,7 @@ function code(c: Ctx, m: ModuleItem, api: ApiInput, name: string, path: string):
   const wait = '<p className="py-10 text-center text-sm text-gray-500">조건을 불러오는 중…</p>';
   const result = button ? [`${url ? 'shown' : 'asked'} ? children(toConditions(${url ? 'shown' : 'asked'}))`] : ready ? ['ready ? children(toConditions(picked))'] : null;
   const idle = `<p className="rounded-lg border border-dashed border-gray-300 py-10 text-center text-sm text-gray-500">${button ? '조건을 고르고 결과 보기를 누르세요.' : `${josa(must.map((s) => js(s.label)).join(' · '), '을', '를')} 고르면 결과가 나옵니다.`}</p>`;
-  const top = c.v.frame.header.on && c.v.frame.header.scroll !== 'static' ? 'top-14' : 'top-0';
+  const top = stickyTop(c.v.frame);
   const run = k.flavor === 'sharedui' ? (u.shared.add('Button'), [`<Button size="sm" mode="primary" addClass="w-auto px-4"${ready ? ' disabled={!ready}' : ''} onClick={() => ${ready ? 'ready && ' : ''}setAsked(picked)}>`, '  결과 보기', '</Button>']) : [`<button type="button" className="h-9 rounded bg-blue-700 px-4 text-sm text-white disabled:opacity-50"${ready ? ' disabled={!ready}' : ''} onClick={() => setAsked(picked)}>결과 보기</button>`];
   k.used.forEach((x) => u.shared.add(x));
 

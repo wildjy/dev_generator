@@ -53,7 +53,7 @@ export interface EnvOptions {
   /** 요청 기록이 바뀔 때마다 (화면 실시간 표시) */
   onChange?: () => void;
   /** 목 서버 응답을 바꿔치기 (null 이면 평소 응답) — 예: 상태 · 폼 미리 보기의 서버 검증 오류 */
-  override?: (req: Request) => Response | null;
+  override?: (req: Request, body: string | null) => Response | null;
   /** 서버 메시지(본문 message)를 error.message 에 넣는 apiClient 로 — 3 · 4단계 미리 보기의 오류 번호별 안내 */
   serverMessage?: boolean;
   steps?: string[];
@@ -120,7 +120,7 @@ export function createEnv(o: EnvOptions) {
       let res: Response;
       if (o.mode === 'mock') {
         if (o.delayMs) await delay(o.delayMs, req.signal);
-        res = o.override?.(req) ?? (await mockRespond(req, scenarioFor(req), routes));
+        res = o.override?.(req, ex.reqBody ?? null) ?? (await mockRespond(req, scenarioFor(req), routes));
       } else res = hasGate() ? await gateFetch(req) : await fetch(req);
       if (o.mode === 'mock' && res.ok) o.rowEdits?.record(req.method, new URL(req.url), ex.reqBody ?? null);
       ex.ms = Math.round(performance.now() - t0);

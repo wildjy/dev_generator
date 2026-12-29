@@ -23,7 +23,11 @@ export interface PageBlock {
   tone: 'info' | 'warn' | 'error';
   /** 종류마다 하나 있는 선택 — 아코디언: 하나만 열기 · 접는 상자: 처음부터 열기 · 슬라이더: 자동으로 넘기기 · 글과 이미지: 이미지를 오른쪽에 */
   on: boolean;
+  /** 제목 — 글자 크기 (비면 보통) · 옆 툴팁 (비면 없음) */
+  size?: HeadingSize;
+  tip?: PageTip;
 }
+export type HeadingSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 export interface PageTip {
   title: string;
   text: string;

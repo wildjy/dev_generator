@@ -43,6 +43,8 @@ export interface FormField {
    * start = 그날 0시, end = 그날 23:59:59 (세계 표준시 …Z), Local = 시간대 없이
    */
   sendAs?: 'start' | 'end' | 'startLocal' | 'endLocal';
+  /** 입력칸 아래 작은 안내 글 — 무엇을 적는지 · 예시 (비우면 없음) */
+  hint?: string;
   /** 다른 칸의 값에 따라 보이기(show) · 꼭 넣게 하기(require). 없으면 늘 보이고 필수는 required 대로 */
   when?: FieldMatch & { act: 'show' | 'require' };
 }

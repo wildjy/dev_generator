@@ -5,11 +5,25 @@ import { formChecks } from './account';
 import { apiOf, idSource, itemApi, itemKeys, pageItems, rowLink } from './bind';
 import { type Ctx, kebab, paramOf, type SiteScreen, viewPath, viewSpec } from './ctx';
 import type { PageEnv } from './env';
+import { exampleOf, isIdName } from './values';
 
 export const SCREEN_MODULES: ModuleId[] = ['list', 'detail', 'login', 'form', 'chips', 'steps', 'profile', 'summary', 'signup', 'password'];
 export const isScreen = (def: ModuleId) => SCREEN_MODULES.includes(def);
 /** 이보다 좁게 놓은 목록은 표 대신 카드 — 화면의 md: 는 놓인 칸이 아니라 창 너비를 본다 */
 export const TABLE_MIN = 6;
+
+/** 검색 조건의 ID 칸 — 무엇을 적는지 알 수 있게 예시를 안내 글로 (직접 적었거나 비웠으면 그대로) */
+const withHints = (form: ComponentInput['form'], api: ApiInput, stack: ApiInput[]): ComponentInput['form'] =>
+  form?.kind !== 'search'
+    ? form
+    : {
+        ...form,
+        fields: form.fields.map((f) => {
+          if (f.hint !== undefined || f.options.trim() || f.type === 'boolean' || !isIdName(f.name.trim())) return f;
+          const x = exampleOf(f.name.trim(), api, stack);
+          return x ? { ...f, hint: `예: ${x}` } : f;
+        }),
+      };
 
 /** API + 다듬은 설정 → 3단계 입력 */
 export function baseScreen(api: ApiInput, m: ModuleItem, stack: ApiInput[]): ComponentInput {
@@ -26,7 +40,7 @@ export function baseScreen(api: ApiInput, m: ModuleItem, stack: ApiInput[]): Com
     ...t,
     // 화면 상태는 패키지 없이 이 화면 안에서만 — createSlice 는 폼마다 store 를 따로 만들어 쓸 수 없다
     store: 'context',
-    form: t.form ? mergeFormApi({ ...t.form, api }, api) : made.form,
+    form: withHints(t.form ? mergeFormApi({ ...t.form, api }, api) : made.form, api, stack),
     detail: null,
     linkDetail: false,
     source: null,

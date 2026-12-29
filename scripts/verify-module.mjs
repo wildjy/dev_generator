@@ -29,10 +29,16 @@ await build({
     "export { apiChoices } from './features/module-codegen/lib/choices';",
     "export { rankApis, recommended, withBest } from './features/module-codegen/lib/recommend';",
     "export { partReason } from './features/module-codegen/lib/flows/custom';",
+    "export * from './features/module-codegen/lib/features';",
+    "export { baseScreen } from './features/module-codegen/lib/screens';",
+    "export { exampleOf, isIdName, whereFrom } from './features/module-codegen/lib/values';",
+    "export { pageGuide } from './features/module-codegen/lib/guide';",
+    "export { tunedOf } from './features/module-codegen/model/tuned';",
     "export { apiItemKey, defaultApiSettings, emptyParam, SCREEN_SAMPLES } from './entities/api';",
     "export { validateSite, itemErrors, urlError, pageErrors } from './features/module-codegen/lib/validate';",
     "export * from './features/module-codegen/model/defaults';",
-    "export { cloneItem, fixGrid, pruneApis, removePage, moved, toggleBottom, toggleLayout, unlinked, addPage, inMenu, movePage, renamePage, setInMenu } from './features/module-codegen/model/edit';",
+    "export { cloneItem, fixGrid, pruneApis, removePage, moved, toggleBottom, toggleFloat, withStrips, toggleLayout, unlinked, addPage, inMenu, movePage, renamePage, setInMenu } from './features/module-codegen/model/edit';",
+    "export { stripsOf } from './features/module-codegen/lib/frame';",
     "export * from './features/module-codegen/lib/canvas';",
     "export { newBlockModule, newItem, newStep, newTab, PALETTE, isFloating } from './features/module-codegen/model/modules';",
     "export { MODULE_SAMPLES } from './features/module-codegen/model/samples';",
@@ -115,12 +121,14 @@ const has = (name, ok, got = '') => {
   has('끌기: 가늘게 그려도 네 칸은 됨', JSON.stringify(plan({ kind: 'draw', from: { x: 30, y: 2 } }, { x: 30, y: 3 }).rect) === JSON.stringify(R(30, 2, 4, 2)) && plan({ kind: 'draw', from: { x: 48, y: 48 } }, { x: 48, y: 48 }).rect.x === 45);
   p = plan({ kind: 'area', mode: 'move', id: 'A', from: { x: 1, y: 1 } }, { x: 1, y: 7 });
   has('끌기: 영역을 옮기면 안의 모듈이 따라감', p.areas?.[0].at.y === 7 && at(p, 'b') === '[4,1,3,2]');
-  has('끌기: 다른 영역 위로는 못 옮김', plan({ kind: 'area', mode: 'move', id: 'A', from: { x: 1, y: 1 } }, { x: 4, y: 1 }).areas === null);
+  p = plan({ kind: 'area', mode: 'move', id: 'A', from: { x: 1, y: 1 } }, { x: 4, y: 1 });
+  has('밀기: 영역 위로 옮기면 그 영역이 아래로', p.areas?.[0].at.x === 4 && JSON.stringify(p.areas[1].at) === JSON.stringify(R(7, 7, 6, 6)), JSON.stringify(p.areas?.map((a) => a.at)));
   p = plan({ kind: 'area', mode: 'size', id: 'A', from: { x: 6, y: 6 } }, { x: 1, y: 1 });
   has('끌기: 영역은 모듈이 들어가는 만큼만 줄어듦', JSON.stringify(p.areas?.[0].at) === JSON.stringify(R(1, 1, 6, 2)));
   p = plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 2, y: 1 }, minW: 1 }, { x: 2, y: 4 });
   has('끌기: 모듈 옮기기', at(p, 'a') === '[1,4,3,2]');
-  has('끌기: 다른 모듈 위로는 안 됨', plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 1 }, { x: 3, y: 1 }).areas === null);
+  p = plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 1 }, { x: 3, y: 1 });
+  has('밀기: 모듈 위로 옮기면 그 모듈이 아래로', at(p, 'a') === '[3,1,3,2]' && at(p, 'b') === '[4,3,3,2]', at(p, 'b'));
   p = plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 1 }, { x: 11, y: 3 });
   has('끌기: 다른 영역으로 (넘치면 안으로 당김)', p.areas?.[1].items.length === 1 && p.areas[0].items.length === 1 && at(p, 'a') === '[4,3,3,2]', at(p, 'a'));
   p = plan({ kind: 'item', mode: 'move', id: 'a', from: { x: 1, y: 1 }, minW: 1 }, { x: 3, y: 11 });
@@ -131,10 +139,10 @@ const has = (name, ok, got = '') => {
   p = plan({ kind: 'new', item: fresh, size: { w: 12, h: 3 }, minW: 3 }, { x: 8, y: 2 });
   has('끌기: 새 모듈은 영역 너비로 줄임', at(p, 'n') === '[1,2,6,3]', at(p, 'n'));
   p = plan({ kind: 'new', item: fresh, size: { w: 6, h: 3 }, minW: 3 }, { x: 1, y: 1 });
-  has('끌기: 자리가 차 있으면 그 영역의 빈자리로', at(p, 'n') === '[1,3,6,3]', at(p, 'n'));
+  has('밀기: 새 모듈을 놓은 자리에 넣고 있던 것은 아래로', at(p, 'n') === '[1,1,6,3]' && at(p, 'a') === '[1,4,3,2]' && at(p, 'b') === '[4,4,3,2]', at(p, 'n') + at(p, 'a') + at(p, 'b'));
   has('끌기: 영역 밖은 없음', plan({ kind: 'new', item: fresh, size: { w: 3, h: 1 }, minW: 1 }, { x: 5, y: 11 }) === null);
   has('눌러 넣기: 고른 영역부터', m.placeItem(all, fresh, { w: 3, h: 1 }, 1, 'B')[1].items.length === 1 && m.placeItem([box('C', R(1, 1, 1, 1), [it('c', R(1, 1, 1, 1))])], fresh, { w: 1, h: 1 }, 1) === null);
-  has('화살표: 옮기기 · 크기', at({ areas: m.nudge(all, 'a', 0, 1, false, 1) }, 'a') === '[1,2,3,2]' && at({ areas: m.nudge(all, 'a', -1, 0, true, 1) }, 'a') === '[1,1,2,2]' && m.nudge(all, 'a', 1, 0, false, 1) === null);
+  has('화살표: 옮기기 · 크기', at({ areas: m.nudge(all, 'a', 0, 1, false, 1) }, 'a') === '[1,2,3,2]' && at({ areas: m.nudge(all, 'a', -1, 0, true, 1) }, 'a') === '[1,1,2,2]' && at({ areas: m.nudge(all, 'a', 1, 0, false, 1) }, 'b') === '[4,3,3,2]');
   has('원래 입력은 바뀌지 않음', JSON.stringify(all[0].items[0].at) === JSON.stringify(R(1, 1, 3, 2)));
 }
 
@@ -160,7 +168,52 @@ const has = (name, ok, got = '') => {
   const areas = [box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 16, 2)), it('b', R(1, 3, 16, 2))]), box('B', R(25, 1, 24, 6))];
   const get = (list, id) => list?.flatMap((a) => [a, ...a.items]).find((x) => x.id === id)?.at;
   has('숫자로 놓기: 모듈 · 영역', get(m.setRect(areas, 'a', R(5, 1, 20, 2)), 'a').x === 5 && get(m.setRect(areas, 'A', R(1, 1, 20, 6)), 'A').w === 20);
-  has('숫자로 놓기: 겹침 · 벗어남 · 모듈보다 작은 영역은 막음', [m.setRect(areas, 'a', R(1, 2, 16, 2)), m.setRect(areas, 'a', R(10, 1, 16, 2)), m.setRect(areas, 'A', R(1, 1, 25, 6)), m.setRect(areas, 'A', R(1, 1, 24, 3)), m.setRect(areas, 'B', R(25, 1, 24, 60))].every((x) => x === null));
+  has('숫자로 놓기: 벗어남 · 모듈보다 작은 영역은 막음', [m.setRect(areas, 'a', R(10, 1, 16, 2)), m.setRect(areas, 'A', R(1, 1, 24, 3)), m.setRect(areas, 'B', R(25, 1, 24, 60))].every((x) => x === null));
+
+  const low = m.setRect(areas, 'a', R(1, 2, 16, 2));
+  {
+    const all = Object.keys(m.LIST_FEATURES);
+    const a = m.SITE_SAMPLE_APIS.searchGoods;
+    const st = m.featureState(a, m.baseScreen(a, m.newItem('list'), []));
+    has('예시: 목록 기능이 모두 되는 API', !Object.keys(st.why).length && all.every((f) => m.featureState(a, m.setFeature(a, m.baseScreen(a, m.newItem('list'), []), f, true)).on.includes(f)), JSON.stringify(st));
+  }
+  for (const def of ['popup', 'alert', 'confirm'])
+    for (const open of ['enter', 'button']) {
+      const over = m.setRect([box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 24, 6)), it('p', R(1, 1, 4, 1), def, { open })])], 'p', R(5, 2, 8, 1));
+      has(`겹치기: ${def} ${open} — 다른 모듈을 밀지 않고 얹힘`, over && get(over, 'p').x === 5 && get(over, 'a').y === 1 && get(over, 'a').h === 6, JSON.stringify(over));
+      const under = m.setRect(over, 'a', R(1, 1, 24, 5));
+      has(`겹치기: ${def} ${open} — 아래 모듈을 옮겨도 그대로`, get(under, 'p').x === 5 && get(under, 'p').y === 2);
+    }
+  has('밀기: 숫자로 겹치면 아래로', get(low, 'a').y === 2 && get(low, 'b').y === 4, JSON.stringify(low));
+  const swap = m.setRect(areas, 'a', R(1, 3, 16, 2));
+  has('밀기: 비켜난 자리가 가까우면 그리로 (자리 바꿈)', get(swap, 'a').y === 3 && [1, 5].includes(get(swap, 'b').y), JSON.stringify(swap));
+  const grown = m.setRect([...areas, box('C', R(1, 7, 48, 2))], 'a', R(1, 1, 16, 9));
+  has('밀기: 영역이 모자라면 늘리고 아래 영역도 민다', get(grown, 'b').y === 10 && get(grown, 'A').h === 11 && get(grown, 'C').y === 12 && get(grown, 'B').h === 6, JSON.stringify(grown));
+  has('밀기: 48줄을 넘으면 놓지 않음', m.setRect([box('A', R(1, 1, 24, 47), [it('a', R(1, 1, 16, 40)), it('b', R(1, 41, 16, 7))]), box('C', R(1, 48, 48, 1))], 'a', R(1, 1, 16, 42)) === null);
+  const stuffed = [box('A', R(1, 1, 24, 2), [it('a', R(1, 1, 24, 2))])];
+  has('밀기: 눌러 넣을 자리가 없으면 영역을 늘려 맨 밑에', get(m.appendItem(stuffed, it('z', R(1, 1, 1, 1)), { w: 48, h: 3 }), 'z').y === 3 && m.appendItem([], it('z', R(1, 1, 1, 1)), { w: 4, h: 1 }) === null);
+  // 아무렇게나 옮겨도 — 겹치지 않고, 잃어버리지 않고, 크기가 그대로
+  {
+    let seed = 7;
+    const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+    let list = [box('A', R(1, 1, 24, 10), [it('a', R(1, 1, 12, 3)), it('b', R(13, 1, 12, 3)), it('c', R(1, 4, 24, 2)), it('p', R(1, 1, 12, 1), 'popup')]), box('B', R(25, 1, 24, 10), [it('d', R(1, 1, 24, 4))]), box('C', R(1, 11, 48, 6), [it('e', R(1, 1, 20, 2)), it('f', R(21, 1, 20, 5))])];
+    const start = list;
+    let moved = 0;
+    const bad = [];
+    for (let i = 0; i < 3000; i++) {
+      if (i % 50 === 0) list = start;
+      const id = ['a', 'b', 'c', 'd', 'e', 'f', 'p', 'A', 'B', 'C'][rnd(10)];
+      const d = /[A-Z]/.test(id) ? { kind: 'area', mode: 'move', id, from: { x: 5, y: 5 } } : { kind: 'item', mode: 'move', id, from: { x: 5, y: 5 }, minW: 8 };
+      const next = m.planDrag(list, d, { x: 1 + rnd(48), y: 1 + rnd(24) }).areas;
+      if (!next) continue;
+      moved++;
+      const sizes = (l) => l.flatMap((a) => a.items).filter((x) => x.id !== id).map((x) => `${x.id}${x.at.w}x${x.at.h}`).sort().join();
+      const hits = (rs) => rs.some((x, k) => rs.some((y, j) => k < j && m.overlaps(x, y)));
+      if (sizes(next) !== sizes(list) || hits(next.map((a) => a.at)) || next.some((a) => !m.fits(a.at, [], m.PAGE_BOUNDS) || hits(a.items.filter((x) => !m.isFloating(x)).map((x) => x.at)) || a.items.some((x) => !m.fits(x.at, [], m.boundsOf(a))))) bad.push(`${i} ${id}`);
+      list = next;
+    }
+    has('밀기: 아무렇게나 3,000번 옮겨도 겹침 · 벗어남 · 잃음 없음', moved > 1500 && !bad.length, `${moved} · ${bad.slice(0, 3)}`);
+  }
 
   const drag = (d, to, unit) => m.planDrag(areas, d, to, unit);
   for (const unit of [2, 4]) {
@@ -180,9 +233,9 @@ const has = (name, ok, got = '') => {
   const full = [box('F', R(1, 1, 12, 1), [it('f', R(1, 1, 12, 1))])];
   const many = ['x', 'y'].reduce((l, id) => m.placeItem(l, it(id, R(1, 1, 1, 1), 'alert'), { w: 12, h: 1 }, 8), full);
   has('팝업: 꽉 찬 영역에도 여러 개', many?.[0].items.length === 3);
-  has('창 · 버튼: 버튼으로 여는 창은 자리를 차지함', m.isFloating(it('q', R(1, 1, 1, 1), 'confirm')) && !m.isFloating(it('q', R(1, 1, 1, 1), 'confirm', { open: 'button' })) && m.setRect([box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 16, 2)), it('q', R(1, 4, 12, 1), 'confirm', { open: 'button' })])], 'q', R(1, 1, 12, 1)) === null);
+  has('창 · 버튼: 버튼으로 여는 창도 다른 모듈을 밀지 않음', m.isFloating(it('q', R(1, 1, 1, 1), 'confirm')) && !m.isFloating(it('q', R(1, 1, 1, 1), 'confirm', { open: 'button' })) && m.setRect([box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 16, 2)), it('q', R(1, 4, 12, 1), 'confirm', { open: 'button' })])], 'q', R(1, 1, 12, 1))[0].items.find((x) => x.id === 'a').at.y === 1);
   const swapped = m.settle([box('A', R(1, 1, 24, 6), [it('a', R(1, 1, 16, 2)), it('q', R(1, 1, 12, 1), 'confirm', { open: 'button' })])], 'q', 8);
-  has('창 · 버튼: 버튼으로 바꾸면 빈자리로', !m.overlaps(get(swapped, 'q'), get(swapped, 'a')), JSON.stringify(get(swapped, 'q')));
+  has('창 · 버튼: 버튼으로 바꿔도 그 자리에 겹침', m.overlaps(get(swapped, 'q'), get(swapped, 'a')), JSON.stringify(get(swapped, 'q')));
   const mix = it('u', R(1, 1, 12, 1), 'confirm', { open: 'button', okPage: 'p1', button: '열기' });
   has('내 모듈: 페이지로 가는 것만 비움', JSON.stringify(m.unlinked({ ...mix, after: { go: 'page', to: 'p1' } }).options) === '{"open":"button","button":"열기"}' && m.unlinked(mix).after.go === 'none');
 }
@@ -409,8 +462,39 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
     const files = (i) => m.generateSite(inputs.at(i).input, m.defaultModuleSettings(), 3, { kit: 'sharedui' }, 'fsd').files;
     has('하단 메뉴 끄기: 만들지 않음', !files(-1).some((f) => /BottomMenu/.test(f.path + f.code)) && !files(-1).some((f) => /useHideOnScroll/.test(f.path)));
     has('스크롤: 고정이면 숨기는 훅을 쓰지 않음', !files(-4).filter((f) => /Footer|BottomMenu/.test(f.path)).some((f) => /useHideOnScroll/.test(f.code)));
-    has('하단 메뉴 켜기: 비어 있으면 메뉴로 채움 · 끄면 남김', (() => { const none = { ...v, frame: { ...v.frame, bottom: { mobile: [], pc: [] } } }; const on = m.toggleBottom(none, true); const off = m.toggleBottom(on, false); return on.frame.bottom.mobile.length > 0 && !m.validateSite(on).length && off.frame.bottom.mobile.length === on.frame.bottom.mobile.length && off.frame.bottom.on === false; })());
-    has('페이지 지우기: 하단 메뉴 설정은 남김', (() => { const x = m.removePage(inputs.at(-1).input, v.pages.at(-1).id).frame.bottom; return x.on === false; })());
+    has('하단 메뉴 켜기: 비어 있으면 메뉴로 채움 · 끄면 남김', (() => { const none = { ...v, frame: { ...v.frame, bottom: { mobile: [], pc: [] } } }; const on = m.toggleBottom(none, true); const off = m.toggleBottom(on, false); return on.frame.bottom.mobile.length > 0 && on.frame.bottom.pc.length === on.frame.bottom.mobile.length && !m.validateSite(on).length && off.frame.bottom.mobile.length === on.frame.bottom.mobile.length && off.frame.bottom.on === false; })());
+    /* 반전 · 띠 공지 자리 — 붙는 것이 서로 비켜 서는지 */
+    const strip = { on: true, text: '새 소식', page: v.pages[0].id };
+    const H = (scroll) => ({ header: { ...v.frame.header, scroll } });
+    const all = (p) => files(-1).filter((f) => p.test(f.path)).map((f) => f.code).join('\n');
+    F('모두 반전', 'show', { on: true, scroll: 'show', place: 'right', mobile, pc }, { ...H('show'), strip: { ...strip, place: 'top', scrolls: { top: 'show' } } });
+    has('스크롤 반전: 넷 모두 거꾸로', ['SiteHeader', 'SiteFooter', 'SiteBottomMenu', 'SiteStrip'].every((n) => all(new RegExp(`${n}\\.tsx$`)).includes("when: 'up'")));
+    has('띠 공지: 위에 붙으면 헤더가 비켜 섬', all(/SiteHeader\.tsx$/).includes('top-[var(--site-strip-top,0px)]') && all(/useBarHeight/).includes('ResizeObserver'));
+    has('하단 메뉴 오른쪽: 맨 위로 버튼이 비켜 섬', all(/SiteTopButton/).includes('md:bottom-24') && all(/SiteBottomMenu\.tsx$/).includes('ml-auto mr-6'));
+    for (const place of ['top', 'under', 'bottom'])
+      for (const scroll of ['hide', 'show', 'fixed', 'static'])
+        F(`띠 공지 ${place} ${scroll}`, place === 'under' ? 'static' : 'fixed', { on: true, scroll: place === 'bottom' ? 'fixed' : 'static', place: 'left', mobile, pc }, { ...H(scroll === 'show' ? 'static' : 'hide'), strip: { ...strip, place, scrolls: { [place]: scroll } } });
+    has('띠 공지 고정 안 함: 비켜 서는 훅을 만들지 않음', !files(-1).some((f) => /useBarHeight/.test(f.path + f.code)));
+    /* 띠 공지 여러 개 · 플로팅 버튼 */
+    const more = (o = {}) => ['top', 'under', 'bottom', 'bottom'].map((place, i) => ({ id: `s${i}`, text: `더 넣은 '띠' ${i}`, page: i ? '' : v.pages[1].id, place, ...o }));
+    for (const scroll of ['hide', 'show', 'fixed', 'static'])
+      F(`띠 공지 다섯 · ${scroll}`, 'fixed', { on: true, scroll, mobile, pc }, { ...H(scroll), strip: { ...strip, place: 'top', more: more(), scrolls: { top: scroll, under: scroll, bottom: scroll } } });
+    has('띠 공지 여러 개: 자리마다 파일 하나', ['SiteStrip', 'SiteStripUnder', 'SiteStripBottom'].every((n) => files(-1).filter((f) => f.path.endsWith(`/${n}.tsx`)).length === 1) && (all(/SiteStripBottom\.tsx$/).match(/text: /g) ?? []).length === 2);
+    F('띠 공지 자리마다 다르게 움직임', 'static', { on: false, mobile, pc }, { ...H('hide'), strip: { ...strip, place: 'top', more: more({ page: '' }), scrolls: { top: 'fixed', under: 'show', bottom: 'static' } } });
+    has('띠 공지: 헤더 아래 것은 위 띠와 헤더 높이를 더한 자리', all(/SiteStripUnder\.tsx$/).includes('var(--site-strip-top,0px)+var(--site-header,0px)') && !all(/SiteStripBottom\.tsx$/).includes('sticky'));
+    const links = [{ id: 'f1', label: '상담', page: v.pages[1].id, icon: 'chat' }, { id: 'f2', label: "전화 '문의'", page: '', href: 'tel:02-000-0000', icon: 'phone' }, { id: 'f3', label: '도움말', page: '', href: 'https://example.com/help?a=1&b=2', icon: 'mail' }];
+    for (const side of ['right', 'left'])
+      for (const expand of [false, true])
+        for (const [n, list] of [['섞음', links], ['페이지만', links.slice(0, 1)], ['밖으로만', links.slice(1)]])
+          F(`플로팅 ${side} ${expand ? '펼치기' : '늘'} ${n}`, 'static', { on: n !== '밖으로만', scroll: 'hide', place: side, mobile, pc }, { toTop: n !== '페이지만', strip: { ...strip, place: 'bottom', scrolls: { bottom: n === '섞음' ? 'fixed' : 'static' } }, float: { on: true, side, expand, title: "빠른 '메뉴'", links: list } });
+    has('플로팅 버튼: 밖으로 가는 것만이면 Link 를 쓰지 않음', !all(/SiteFloatMenu/).includes('next/link') && all(/SiteFloatMenu/).includes('tel:02-000-0000'));
+    const bad = (float, re) => m.validateSite({ ...v, frame: { ...v.frame, float: { on: true, side: 'right', expand: false, title: '', links, ...float } } }).some((x) => re.test(x));
+    has('플로팅 버튼: 막는 경우', bad({ links: [] }, /하나 이상/) && bad({ links: [{ ...links[1], href: 'javascript:alert(1)' }] }, /https:/) && bad({ expand: true }, /펼치는 버튼/) && bad({ links: [links[0], links[0]] }, /서로 달라야/) && !bad({}, /플로팅/));
+    has('플로팅 버튼 켜기: 메뉴로 채우고 끄면 남김', (() => { const on = m.toggleFloat(v, true); const off = m.toggleFloat(on, false); return on.frame.float.links.length > 0 && !m.validateSite(on).length && off.frame.float.links.length === on.frame.float.links.length && !m.generateSite(off, m.defaultModuleSettings(), 3, { kit: 'sharedui' }, 'fsd').files.some((f) => /SiteFloat/.test(f.path)); })());
+    has('띠 공지: 지우면 다음 것이 앞으로, 모두 지우면 꺼짐', (() => { const f = { ...v.frame, strip: { ...strip, more: more() } }; const a = m.withStrips(f, m.stripsOf(f).slice(1)); return m.stripsOf(a).length === 4 && a.strip.text === "더 넣은 '띠' 0" && !m.withStrips(f, []).strip.on; })());
+    has('페이지 지우기: 띠 · 플로팅 버튼도 정리', (() => { const x = m.removePage({ ...v, frame: { ...v.frame, strip: { ...strip, more: more() }, float: { on: true, side: 'left', expand: false, title: '', links } } }, v.pages[1].id).frame; return x.strip.more[0].page === '' && x.float.links.length === 2; })());
+    has('하단 메뉴 한쪽만: 다른 쪽을 숨김', files(inputs.findIndex((x) => x.name === '스크롤: 푸터 숨김 · 하단 모바일만 숨김') - inputs.length).some((f) => /SiteBottomMenu\.tsx$/.test(f.path) && f.code.includes('md:hidden')));
+    has('페이지 지우기: 하단 메뉴 설정은 남김', (() => { const x = m.removePage({ ...v, frame: { ...v.frame, bottom: { on: false, mobile, pc } } }, v.pages.at(-1).id).frame.bottom; return x.on === false; })());
     has('하단 메뉴: 켜고 비우면 알림', m.validateSite({ ...v, frame: { ...v.frame, bottom: { on: true, mobile: [], pc: [] } } }).some((e) => /하단 메뉴/.test(e)));
   }
   /* 알림창 · 확인창 · 오늘 하루 보지 않기 */
@@ -424,6 +508,83 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   const wins = m.generateSite(inputs.at(-1).input, m.defaultModuleSettings(), 3, { kit: 'sharedui' }, 'fsd').files.map((f) => f.code).join('\n');
   has('창: 오늘 보지 않기를 끈 공지 · 켠 알림', wins.includes('canHideToday={false}') && / canHideToday[ />]/.test(wins));
   has('창: 버튼으로 여는 창은 버튼 글자가 있어야', /버튼의 글자/.test(m.validateSite(site([], [page('/a', [say('alert', 1, { open: 'button' })])])).join()));
+  /* 창 위치 · 밖을 누르면 닫기 · 제목 크기 · 툴팁 · 질문 찾기 */
+  {
+    const places = ['auto', 'center', 'top', 'bottom', 'leftTop', 'rightTop', 'leftBottom', 'rightBottom'];
+    const head = (y, x, w, o) => { const b = m.newBlockModule('heading', { at: R(x, y, w, 1) }); return { ...b, block: { ...b.block, ...o } }; };
+    const heads = ['sm', 'md', 'lg', 'xl', '2xl'].flatMap((size, i) => [head(1 + i, 1, 6, { size }), head(1 + i, 7, 6, { size, text: '', tip: { title: i % 2 ? '제목 "a"' : '', text: "설명 'b' {c} <d>" } })]);
+    add('창 위치 · 제목 크기 · 툴팁', [S.fetchNotice], [
+      page('/p0', heads),
+      ...places.map((place, i) => page(`/p${i + 1}`, [say(['popup', 'alert', 'confirm'][i % 3], 1, { place, outClose: true }), say('alert', 3, { place, outClose: true, open: 'button', button: '열기' }), it('faq', R(1, 5, 12, 3), {}, { content: [c({ tag: 'a' }), c({ tag: 'b' })], options: { tabs: i % 2 === 0, find: i % 3 === 0 } })])),
+      page('/p9', [say('popup', 1, { outClose: true }), say('alert', 2, { outClose: true })]),
+    ]);
+    const at = (kit) => m.generateSite(inputs.at(-1).input, m.defaultModuleSettings(), 2, { kit }, 'fsd').files;
+    const of = (n) => at('sharedui').filter((f) => f.code.includes(`— /p${n}`)).map((f) => f.code).join('');
+    has('창: 고른 자리가 속성으로', places.slice(1).every((x, i) => of(i + 2).includes(`place="${x}"`)) && !of(1).includes('place='));
+    has('창: 밖을 누르면 닫기', places.every((_, i) => (of(i + 1).match(/ outClose[ />\n]/g) ?? []).length === 2), of(1));
+    has('창: 들어오면 뜨는 창이 둘이면 밖을 눌러 닫지 않음', !/outClose/.test(of(9)));
+    has('제목: 크기 클래스', ['text-base', 'text-lg', 'md:text-3xl', 'md:text-5xl', 'md:text-7xl'].every((x) => of(0).includes(x)));
+    has('제목: 오른쪽에 놓인 툴팁은 왼쪽으로 펼침', (of(0).match(/align="right"/g) ?? []).length === 5 && !of(0).includes('align="left"'));
+    const tipless = head(1, 1, 6, { tip: { title: '', text: ' ' } });
+    has('제목: 빈 툴팁은 알림', /툴팁/.test(m.itemErrors(tipless, inputs.at(-1).input, inputs.at(-1).input.pages[0]).join()));
+    has('질문: 탭 · 찾기 속성', of(2).includes('hasTabs={false}') && of(1).includes('hasFind') && !of(1).includes('hasTabs'));
+  }
+  /* 목록 기능 — 모든 목록 예시에서 하나씩 끄고 켠다 */
+  {
+    const lists = Object.values(S).filter((a) => a?.purpose === 'query' && !m.apiReason(site([a], []), m.newItem('list'), 'main', a));
+    const all = Object.values(S).filter((a) => a?.fnName);
+    const pages = [];
+    let n = 0;
+    for (const api of lists) {
+      const item = m.newItem('list');
+      const base = m.baseScreen(api, item, all);
+      const byPath = /\{|\/:|\$\{/.test(api.url) ? 'id' : '';
+      const { why } = m.featureState(api, base, byPath);
+      let off = base;
+      for (const f of Object.keys(m.LIST_FEATURES)) {
+        if (why[f]) continue;
+        const a = m.setFeature(api, base, f, false);
+        const b2 = m.setFeature(api, a, f, true);
+        const must = m.searchFields(api, base).some((x) => x.field.required && (x.kind === f));
+        has(`목록 기능 ${api.fnName} ${f}: 끄면 꺼짐`, must || !m.featureState(api, a, byPath).on.includes(f));
+        has(`목록 기능 ${api.fnName} ${f}: 켜면 켜짐`, m.featureState(api, b2, byPath).on.includes(f));
+        off = m.setFeature(api, off, f, false);
+        for (const s of [a, b2]) pages.push(page(`/f${n++}${byPath ? '/[id]' : ''}`, [it('list', R(1, 1, 12, 5), { main: api }, { tuned: m.tunedOf(s) })]));
+      }
+      pages.push(page(`/f${n++}${byPath ? '/[id]' : ''}`, [it('list', R(1, 1, 12, 5), { main: api }, { tuned: m.tunedOf(off) })]));
+      for (const x of m.searchFields(api, base)) {
+        const s = m.toggleField(api, base, x.field, false);
+        has(`목록 기능 ${api.fnName} ${x.field.name}: 필수만 못 뺌`, m.searchFields(api, s).find((y) => y.field.name === x.field.name).on === x.field.required);
+        if (!byPath) pages.push(page(`/f${n++}`, [it('list', R(1, 1, 12, 5), { main: api }, { tuned: m.tunedOf(s) })]));
+      }
+    }
+    has('목록 기능: 볼 API 가 있음', lists.length > 3 && pages.length > 20, `${lists.length} · ${pages.length}`);
+    for (let i = 0; i < pages.length; i += 20) add(`목록 기능 켜고 끄기 ${i / 20 + 1}`, all, pages.slice(i, i + 20));
+    // ID 값 안내 — 어디서 보는 값인지 · 예시
+    const P = (name, type = 'number') => ({ ...m.emptyParam(), name, type, in: 'query', required: false, desc: '' });
+    const prod = { ...S.fetchNotices, fnName: 'fetchProducts', domain: 'product', description: '상품 목록', params: [], responseExample: '[{"id":1001,"name":"셔츠"}]' };
+    const rev = { ...S.fetchNotices, fnName: 'fetchReviews', domain: 'review', description: '리뷰 목록', params: [P('productId')], responseExample: '[{"id":7,"text":"좋아요"}]' };
+    has('ID 안내: 같은 자원 목록의 행 ID', m.exampleOf('productId', rev, [rev, prod]) === '1001' && m.whereFrom('productId', rev, [rev, prod])?.field === 'id', m.exampleOf('productId', rev, [rev, prod]));
+    has('ID 안내: 문서 예시가 먼저', m.exampleOf('productId', { ...rev, params: [{ ...P('productId'), example: '55' }] }, [prod]) === '55');
+    has('ID 안내: 모르는 자원은 지어내지 않음', m.whereFrom('couponId', rev, [rev, prod]) === null && m.exampleOf('couponId', rev, [prod]) === '');
+    has('ID 안내: 뜻 없는 예시(0)는 쓰지 않음', m.exampleOf('productId', rev, [{ ...prod, responseExample: '[{"id":0,"name":"string"}]' }]) === '');
+    has('ID 안내: ID 가 아닌 이름', ['keyword', 'status', 'paid', 'valid'].every((x) => !m.isIdName(x)) && ['id', 'productId', 'category_code', 'orderNo'].every(m.isIdName));
+    const rs = m.baseScreen(rev, m.newItem('list'), [rev, prod]);
+    const hint = (s) => s.form.fields.find((f) => f.name === 'productId').hint;
+    has('ID 안내: 검색 칸에 예시', hint(rs) === '예: 1001', hint(rs));
+    const cleared = m.patchField(rev, rs, rs.form.fields.find((f) => f.name === 'productId'), { hint: '' });
+    has('ID 안내: 비운 글은 되살아나지 않음', hint(m.baseScreen(rev, { ...m.newItem('list'), tuned: m.tunedOf(cleared) }, [rev, prod])) === '');
+    add('ID 안내', [rev, prod], [page('/h', [it('list', R(1, 1, 12, 5), { main: rev })])]);
+    for (const kit of ['sharedui', 'tailwind']) {
+      const code = m.moduleFiles(inputs.at(-1).input, m.defaultModuleSettings(), 3, { kit }, 'fsd', { stack: [], apiSettings: m.defaultApiSettings() }).files.map((f) => f.code).join('');
+      has(`ID 안내: 생성 코드에 안내 글 (${kit})`, code.includes('>예: 1001</span>'));
+    }
+  }
+  /* 미리 보기 높이 — 정한 줄 수만큼, 자동이면 내용대로 */
+  {
+    const p0 = page('/g', [it('faq', R(1, 1, 12, 3), {}, { content: [c()] })]);
+    has('미리 보기 높이', m.pageGuide(p0).height === 0 && m.pageGuide({ ...p0, rows: 30 }).height === 30 * 64 + 29 * 16 && m.pageGuide({ ...p0, rows: 30, gap: 'sm' }).height === 30 * 64 + 29 * 8, m.pageGuide({ ...p0, rows: 30 }).height);
+  }
   /* 조합 모듈 — 놓을 수 있는 API 전부 × 모양 × 부품 순서 */
   {
     const looks = ['thumb', 'row', 'text'];
@@ -573,7 +734,7 @@ write(join(out, 'stubs/next.d.ts'), [
 write(join(out, 'shared/api/index.ts'), "import ky, { type KyInstance } from 'ky';\nexport default function apiClient(): KyInstance {\n  return ky.create({ prefixUrl: '/' });\n}\n");
 console.log(`   · 모듈 조립: 사이트 ${inputs.length}개 × 레벨 · UI 키트 · 폴더 구조 → ${cases.length}개 조합`);
 const typed = await tscParts({
-  root, out, dirs: cases.map((c) => c.dir), parts: 4, atOnce: 4,
+  root, out, dirs: cases.map((c) => c.dir), parts: 7, atOnce: 7,
   compilerOptions: {
     target: 'ES2022', module: 'ESNext', moduleResolution: 'bundler', jsx: 'react-jsx', strict: true, noEmit: true, skipLibCheck: true,
     types: ['node', 'react'], typeRoots: [join(root, 'node_modules/@types')], baseUrl: '.',
