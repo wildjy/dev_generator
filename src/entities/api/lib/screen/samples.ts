@@ -362,6 +362,27 @@ const login = api({
   responseExample: json({ accessToken: 'example-access-token', expiresIn: 3600, member: { id: 7, name: '홍길동' } }),
 });
 
+/** 등록된 휴대폰 번호 — 번호는 서버가 가려서 준다. 건수가 적어 페이지 파라미터가 없다 */
+const fetchMemberPhones = withSchema(
+  api({
+    url: 'GET https://api.example.com/api/v1/members/me/phones',
+    method: 'GET',
+    purpose: 'query',
+    domain: 'member',
+    fnName: 'fetchMemberPhones',
+    description: '내 휴대폰 번호 목록',
+    typeName: 'MemberPhones',
+    responseExample: json({
+      phones: [
+        { phoneId: 11, maskedNumber: '010-****-5678', isCurrentBrowser: true, registeredAt: '2026-12-14T10:00:00' },
+        { phoneId: 12, maskedNumber: '010-****-4321', isCurrentBrowser: false, registeredAt: '2026-12-10T09:30:00' },
+        { phoneId: 13, maskedNumber: '010-****-8765', isCurrentBrowser: false, registeredAt: '2026-12-01T18:20:00' },
+      ],
+    }),
+  }),
+  { 'phones[].maskedNumber': { desc: '휴대폰 번호' }, 'phones[].isCurrentBrowser': { desc: '이 브라우저에서 인증' }, 'phones[].registeredAt': { format: 'date-time', desc: '등록 일시' } },
+);
+
 const uploadProductImages = api({
   url: 'POST https://api.example.com/api/v1/products/{productId}/images',
   method: 'POST',
@@ -492,4 +513,4 @@ const orderConditions: Pick<ComponentInput, 'rules' | 'notice' | 'errors'> = {
     { status: 422, text: '지금은 주문을 볼 수 없습니다.', server: true, act: 'none' },
   ],
 };
-export const SCREEN_SAMPLES = { orderConditions, api, json, fetchOrders, fetchProducts, fetchProduct, createProduct, updateProduct, deleteProduct, tuned, from, STATUS_LABEL, STATUSES, SORT_LABEL, pageParams, statusParam, orderRows, orderSchema, orderPage, updateOrdersStatus, fetchOrdersByStatus, fetchSortedProducts, fetchAdminOrders, fetchReviews, fetchOrderDetail, login, uploadProductImages, createReview, fetchNotice, fetchNotices, fetchDashboardSummary, withStatusLabels, statusTabs, withSchema, productForm, productEditForm };
+export const SCREEN_SAMPLES = { orderConditions, api, json, fetchOrders, fetchProducts, fetchProduct, createProduct, updateProduct, deleteProduct, tuned, from, STATUS_LABEL, STATUSES, SORT_LABEL, pageParams, statusParam, orderRows, orderSchema, orderPage, updateOrdersStatus, fetchOrdersByStatus, fetchSortedProducts, fetchAdminOrders, fetchReviews, fetchOrderDetail, login, fetchMemberPhones, uploadProductImages, createReview, fetchNotice, fetchNotices, fetchDashboardSummary, withStatusLabels, statusTabs, withSchema, productForm, productEditForm };

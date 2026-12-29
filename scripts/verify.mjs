@@ -22,7 +22,7 @@ await build({
       "export * from './features/api-codegen/lib/generate';",
       "export { API_SAMPLES, BASIC_SAMPLES } from './features/api-codegen/model/samples';",
       "export { QUERY_PRESETS, queryPresetOf } from './features/api-codegen/model/constants';",
-      "export { durationText, msOf, queryOptionNotes } from './entities/api/lib/queryOptions';",
+      "export { durationText, kyRetryNote, msOf, queryOptionNotes } from './entities/api/lib/queryOptions';",
       "export { analyzeApiUrl, changeMethod, suggestDomain } from './features/api-codegen/model/analyze';",
       "export { buildSpec, positionalArgs, argsFor, parseUrl, defaultApiInput, allowedPurposes, fixPurpose, suggestPurpose } from './entities/api';",
       "export { detectWrapper, isInputOf, readOpenApi, resolveUnwrapKey, toApiInput, uniqueFnNames, responseSchemaSuggestions } from './features/swagger-import';",
@@ -50,7 +50,7 @@ await build({
   outfile: join(out, 'gen.mjs'),
   logLevel: 'error',
 });
-const { QUERY_PRESETS, queryPresetOf, durationText, msOf, queryOptionNotes, exampleFileOf, checkRequest, readBody, defaultValue, validateApi, isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey, queryParts } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
+const { QUERY_PRESETS, queryPresetOf, durationText, msOf, kyRetryNote, queryOptionNotes, exampleFileOf, checkRequest, readBody, defaultValue, validateApi, isInputOf, allowedPurposes, changeMethod, fixPurpose, suggestPurpose, buildApiGuide, checkGuideValue, descExample, descOptions, ruleTexts, usageViews, cachePlan, generateApi, generateApiStack, API_SAMPLES, BASIC_SAMPLES, buildSpec, positionalArgs, argsFor, parseUrl, analyzeApiUrl, suggestDomain, defaultApiInput, readOpenApi, toApiInput, uniqueFnNames, responseSchemaSuggestions, resolveSpec, relativeSpec, stackNeeds, findRoute, routeRegExp, traceOrigin, serverMessageOf, withTestValues, joinExpr, textOf, wrapperKeyOf, listOf, totalOf, rowsOf, detectWrapper, resolveUnwrapKey, queryParts } = await import(pathToFileURL(join(out, 'gen.mjs')).href);
 
 const settings = {
   apiClientImport: "import apiClient from '@/shared/api';",
@@ -347,6 +347,8 @@ parseCases.push(['콜론 경로 파라미터', parseUrl('GET /api/v1/x/:id').pat
   Q('ms 식', [msOf('1000 * 60'), msOf('Infinity'), msOf('1_000'), msOf('MINUTE * 5'), msOf('')].join(), '60000,Infinity,1000,,');
   Q('시간 글자', [durationText(5000), durationText(300000), durationText(86400000), durationText(1500)].join(), '5초,5분,1일,1500ms');
   Q('캐시가 먼저 지워짐 안내', [{ staleTime: 'Infinity' }, { staleTime: 'Infinity', gcTime: 'Infinity' }, { staleTime: '1000 * 60' }, { staleTime: '1000 * 60', gcTime: '0' }, { staleTime: 'X' }].map((x) => queryOptionNotes(v(x)).length).join(), '1,0,0,1,0');
+  // ky 가 스스로 다시 보내는 메서드만 — 조회는 retry 를 껐을 때, 변경은 늘
+  Q('ky 재시도 안내', [['GET', 'query', 'false'], ['GET', 'query', ''], ['POST', 'query', 'false'], ['PUT', 'mutation'], ['DELETE', 'mutation'], ['POST', 'mutation'], ['PATCH', 'mutation']].map(([method, purpose, retry]) => (kyRetryNote({ method, purpose, retry }).includes(method) ? 1 : 0)).join(), '1,0,0,1,1,0,0');
 }
 const parseFails = parseCases.filter(([, got, exp]) => got !== exp);
 console.log(parseFails.length ? `   ✘ 주소 해석 ${parseCases.length}개 중 ${parseFails.length}개 실패` : `   ✔ 주소 해석 ${parseCases.length}개 모두 통과 (curl · 배열 쿼리 · URL 분석)`);

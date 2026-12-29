@@ -379,7 +379,10 @@ try {
   await sleep(500);
   await ev(`window.__g.pickApi(window.__g.section('API 주소'), 'POST', '/shop/api/products')`); // 상품 등록
   await sleep(300);
-  await shot('13b-swagger-picker.webp', `window.__g.rect([window.__g.section('API 주소')])`);
+  // 목록을 펼쳐 ✓ 쌓임 배지까지 보이게
+  await ev(`window.__g.section('API 주소').querySelector('[role=combobox] > button').click(); true`);
+  await sleep(400);
+  await shot('13b-swagger-picker.webp', `window.__g.rect([window.__g.section('API 주소'), window.__g.section('API 주소').querySelector('[role=combobox] .inner-box')])`);
 
   if (errors.length) console.warn('화면 오류:', errors);
   console.log(`사용 설명서 이미지 ${shots.length}장 → public/guide\n  ${shots.join('\n  ')}`);

@@ -62,6 +62,15 @@ export function queryOptionList(s: Spec): { code: string; note: string }[] {
 /** 한 줄 useQuery({ … }) 뒤에 이어 붙일 옵션 — `, staleTime: 0, retry: 1` (없으면 '') */
 export const inlineQueryOptions = (s: Spec): string => queryOptionList(s).map((o) => `, ${o.code}`).join('');
 
+/**
+ * ky 의 자동 재시도 안내 — React Query 와 따로, ky 가 GET · PUT · DELETE 를 스스로 다시 보낸다 (ky 기본 retry: 2). POST · PATCH 는 보내지 않는다.
+ * 조회는 retry 를 껐을 때만(그래도 다시 가므로), 변경은 useMutation 이 재시도하지 않아 한 번만 갈 것으로 알기 쉬우므로 늘 알린다.
+ */
+export function kyRetryNote(v: Pick<ApiInput, 'method' | 'retry' | 'purpose'>): string {
+  if (!['GET', 'PUT', 'DELETE'].includes(v.method) || (v.purpose === 'query' && v.retry !== 'false')) return '';
+  return `ky ${v.purpose === 'query' ? '도' : '는'} ${v.method} 요청이 실패하면(408 · 429 · 5xx · 네트워크 오류 등) 스스로 2번까지 더 보냅니다 — 한 번만 보내야 하면(횟수 차감 등) 공통 apiClient 에 retry: 0 이 있는지 확인하세요.`;
+}
+
 /** 고른 옵션이 뜻대로 되지 않는 경우 — 입력 화면 안내 */
 export function queryOptionNotes(v: ApiInput): string[] {
   const out: string[] = [];
@@ -71,7 +80,8 @@ export function queryOptionNotes(v: ApiInput): string[] {
     out.push(
       `화면을 떠나고 ${gc ? `${durationText(gc)}이 지나면` : '나면 바로'} 캐시가 지워져, staleTime 이 남아 있어도 다시 요청합니다${v.gcTime ? '' : ' (gcTime 기본 5분)'} — 다시 요청하면 안 되는 API 면 gcTime 도 staleTime 이상으로 정하세요.`,
     );
-  if (v.retry === 'false') out.push('ky 도 GET 이 실패하면(408 · 429 · 5xx 등) 스스로 2번까지 더 보냅니다 — 한 번만 보내야 하면 공통 apiClient 에 retry: 0 이 있는지 확인하세요.');
+  const ky = kyRetryNote(v);
+  if (ky) out.push(ky);
   if (v.refetchInterval && v.infinite) out.push('무한 스크롤 훅에서는 주기마다 불러온 페이지를 모두 다시 요청합니다.');
   return out;
 }

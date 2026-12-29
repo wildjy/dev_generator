@@ -54,7 +54,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 | `features/api-codegen/lib/genQuery.ts` + `lib/query/` | 훅 파일 조립 / `helpers.ts`(enabled · 옵션 줄) · `queries.ts`(useQuery L1~L5) · `mutations.ts`(useMutation · 무효화 키, `generateMutations`) |
 | `features/api-codegen/lib/generate.ts` · `typeStack.ts` | 쌓기(`generateApiStack`) · 도메인별 파일 합치기 / 타입 파일 쌓기(`parseTypes` · `printTypes`) |
 | `entities/api/lib/item.ts`(api-codegen 이 다시 내보냄) · `features/api-codegen/lib/validate.ts` | 쌓기 목록 키(`apiItemKey` · `apiItemLabel`) / 입력 검사(`validateApi`) |
-| `features/api-codegen/model/levels.ts` · `samples.ts` | 레벨 설명(`API_LEVELS`) / 예시 17종 `API_SAMPLES` = **필수 8**(`ESSENTIAL_SAMPLES` — 로그인 setData · 내 정보 고정 키 + enabledBy · 공통 코드 배열 응답 · 관리자 목록 배열 쿼리 · 종속 조회 · 상태 변경 enum body(Swagger 스키마 모양을 함께 둠) · 일괄 삭제 배열 body · 중복 확인 boolean) + **기본 9**(`BASIC_SAMPLES` — 상품 목록 페이지 번호 무한 스크롤, 재고 수정 낙관적 업데이트, 리뷰 커서 무한 스크롤 · 계층형 키, 주문 상세 `fetchOrder` = 상태 변경의 캐시 갱신 대상 …). 예시가 가리키는 캐시 갱신 · 무효화 대상은 모두 예시에 있어야 한다 (verify 의 "함께 쌓을 API" 가 검사 — 없으면 "예시 · Swagger 문서에 없음" 이 뜸) |
+| `features/api-codegen/model/levels.ts` · `samples.ts` | 레벨 설명(`API_LEVELS`) / 예시 20종 `API_SAMPLES` = **필수 8**(`ESSENTIAL_SAMPLES` — 로그인 setData · 내 정보 고정 키 + enabledBy · 공통 코드 배열 응답 · 관리자 목록 배열 쿼리 · 종속 조회 · 상태 변경 enum body(Swagger 스키마 모양을 함께 둠) · 일괄 삭제 배열 body · 중복 확인 boolean) + **기본 12**(`BASIC_SAMPLES` — 상품 목록 페이지 번호 무한 스크롤, 재고 수정 낙관적 업데이트, 리뷰 커서 무한 스크롤 · 계층형 키, 주문 상세 `fetchOrder` = 상태 변경의 캐시 갱신 대상, 인증번호 발송 enum body …). 예시가 가리키는 캐시 갱신 · 무효화 대상은 모두 예시에 있어야 한다 (verify 의 "함께 쌓을 API" 가 검사 — 없으면 "예시 · Swagger 문서에 없음" 이 뜸) |
 | `features/api-codegen/model/generator.ts` | 생성기 플러그인 `apiQueryGenerator` (`app/registry.ts` 에 등록) |
 | `features/api-codegen/model/useApiForm.ts` | 입력 화면 커스텀 훅 — 값 바꾸기 · URL 분석 · 파라미터 행 편집 · JSON 정렬 · 화면용 계산값 (`ApiFormModel`) |
 | `features/api-codegen/model/constants.ts` · `hints.ts` · `types.ts` | `STALE_PRESETS` · `KEY_STYLES` · `TYPE_OPTIONS` / 메서드 · 용도별 placeholder(`hintOf`) / `ApiFormProps` · `Hint` |
@@ -122,7 +122,7 @@ ApiInput (폼 입력 · Swagger 변환 결과)
 
 - 고르지 않은 옵션은 코드에 적지 않는다 (프로젝트의 QueryClient 기본값을 따름).
 - **조회 성격**(`QUERY_PRESETS`): 기본값 · 한 번만 조회 · 거의 안 바뀌는 값 · 항상 최신 · 실시간 현황 · 무거운 조회 — 누르면 `staleTime` ~ `retry` 다섯 개를 채운다.
-- **안내**(`queryOptionNotes`): `staleTime` 이 `gcTime` 보다 길면 캐시가 먼저 지워져 다시 요청함 · `retry: false` 여도 ky 가 스스로 재시도함 · 무한 스크롤의 주기적 재조회.
+- **안내**(`queryOptionNotes`): `staleTime` 이 `gcTime` 보다 길면 캐시가 먼저 지워져 다시 요청함 · ky 가 스스로 재시도함(`kyRetryNote` — GET 조회는 `retry: false` 일 때, PUT · DELETE 변경은 늘) · 무한 스크롤의 주기적 재조회.
 - 2 · 3단계의 L1 화면은 `useQuery` 를 직접 쓰므로 같은 옵션을 한 줄로 붙인다(`inlineQueryOptions`). 조건 인자는 `enabledArgs`, 시험 값은 `enabledSample` 한 곳에서.
 - 만들지 않는 것: `refetchOnMount` · `refetchOnReconnect`(`staleTime` 으로 정해짐), `select`(L4+ 훅의 `options.select`), 응답 값에 따라 멈추는 주기 조회(→ roadmap.md).
 

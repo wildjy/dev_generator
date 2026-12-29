@@ -5,7 +5,7 @@ import { type ApiInput, defaultApiInput, defaultFormInput, emptyParam, type Form
 import { componentFromApi, defaultComponentInput } from './defaults';
 import type { ComponentInput } from './types';
 
-const { fetchOrders, fetchProducts, fetchProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, fetchOrdersByStatus, fetchSortedProducts, fetchAdminOrders, fetchReviews, fetchOrderDetail, login, uploadProductImages, createReview, fetchNotice, fetchNotices, fetchDashboardSummary, withStatusLabels, statusTabs, orderConditions, productForm, productEditForm } = SCREEN_SAMPLES;
+const { fetchOrders, fetchProducts, fetchProduct, createProduct, updateProduct, deleteProduct, tuned, from, SORT_LABEL, updateOrdersStatus, fetchOrdersByStatus, fetchSortedProducts, fetchAdminOrders, fetchReviews, fetchOrderDetail, login, fetchMemberPhones, uploadProductImages, createReview, fetchNotice, fetchNotices, fetchDashboardSummary, withStatusLabels, statusTabs, orderConditions, productForm, productEditForm } = SCREEN_SAMPLES;
 
 export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; variants?: Record<string, string> }[] = [
   {
@@ -56,6 +56,7 @@ export const COMPONENT_SAMPLES: { name: string; input: () => ComponentInput; var
     name: '목록 │ 공지사항 목록 (제목 검색 + 페이지 번호, 상세로 이어짐)',
     input: () => ({ ...from(fetchNotices, [fetchNotices, fetchNotice]), name: 'NoticeList', pageSize: 5 }),
   },
+  { name: '목록 │ 내 휴대폰 번호 (가린 번호 · 예 / 아니오 · 서버 페이지가 없는 목록)', input: () => from(fetchMemberPhones, [fetchMemberPhones]) },
   {
     name: '상세 │ 주문 상세 (상태 배지 · 배송 정보 묶음 · 주문 상품 목록)',
     input: () => withStatusLabels(from(fetchOrderDetail, [fetchOrderDetail])),

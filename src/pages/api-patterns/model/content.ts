@@ -205,7 +205,7 @@ export const PATTERNS: DocChapter[] = [
           ['`enabled`', '필수 파라미터가 있을 때만 요청 (자동) + ⑤ "추가 enabled 조건"', '로그인 사용자 · 선택된 탭처럼 **값이 생긴 뒤에**, 또는 팝업이 열렸을 때처럼 **참일 때만**(조건 타입 boolean) 요청할 때'],
           ['`staleTime`', '⑤ staleTime 선택', '잘 안 바뀌는 코드표 · 설정은 길게(10분~), 재고 · 가격은 짧게(0~1분). 탭 복귀 · 재연결 · 재마운트의 재조회를 모두 정한다. 전역 기본값은 9장'],
           ['`gcTime`', '⑤ gcTime 선택', '화면을 떠난 뒤 캐시 보관(기본 5분). `staleTime` 이 더 길면 **같거나 길게** — 아니면 캐시가 먼저 지워져 다시 요청한다. 서버 컴포넌트에서 prefetch 하는 조회에는 `0` 을 쓰지 않는다'],
-          ['`retry`', '⑤ retry 선택', '기본 3번. 호출할 때마다 기록 · 차감되는 API 는 `false` — ky 도 GET 을 스스로 재시도하므로 apiClient 의 `retry: 0`(9장)과 함께'],
+          ['`retry`', '⑤ retry 선택', '기본 3번. 호출할 때마다 기록 · 차감되는 API 는 `false` — ky 도 GET · PUT · DELETE 를 스스로 재시도하므로(POST · PATCH 는 안 함) apiClient 의 `retry: 0`(9장)과 함께'],
           ['`refetchInterval`', '⑤ 선택', '대시보드 · 처리 상태처럼 화면이 열린 동안 계속 바뀌는 값. 탭이 가려지면 멈춘다'],
           ['`select`', 'L4+ 훅의 `options.select`', '화면에 필요한 모양만 꺼낼 때. 원본 캐시는 그대로 두고 **구독하는 컴포넌트마다** 다르게 고를 수 있다'],
           ['`placeholderData: keepPreviousData`', 'L5 자동 (파라미터가 있는 조회) · ⑤ "이전 데이터 유지" 로 L2+ 에서 켜고 끔', '페이지 · 검색 조건이 바뀌는 동안 이전 목록을 보여 줘 깜빡임 방지 (`isPlaceholderData` 로 흐리게). 상세 화면은 다른 항목이 잠깐 보이므로 끈다'],

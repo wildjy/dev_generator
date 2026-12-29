@@ -53,7 +53,7 @@ function goodText(i) {
   if (r.format === 'uuid') return '123e4567-e89b-12d3-a456-426614174000';
   if (r.pattern) {
     const re = new RegExp(r.pattern);
-    const hit = ['AB-1', '04524', 'abc', 'A1', '1'].find((s) => re.test(s));
+    const hit = ['AB-1', '04524', '123456', 'abc', 'A1', '1'].find((s) => re.test(s));
     if (hit) return hit;
   }
   const len = Math.max(r.minLength ?? 1, 3);

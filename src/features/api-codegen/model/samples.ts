@@ -28,6 +28,16 @@ const statusBodyShape: Shape = {
   ],
 };
 
+/** 인증번호 발송 body — 용도는 정해진 값만 (Swagger 의 enum), 번호는 형식 규칙 */
+const phoneCodeBody = json({ phoneNumber: '01012345678', purpose: 'SIGN_UP' });
+const phoneCodeShape: Shape = {
+  kind: 'object',
+  fields: [
+    { key: 'phoneNumber', optional: false, desc: '휴대폰 번호 (숫자만)', shape: { kind: 'prim', t: 'string', example: '01012345678', rules: { pattern: '^01\\d{8,9}$' } } },
+    { key: 'purpose', optional: false, desc: '인증 용도', shape: { kind: 'prim', t: 'string', example: 'SIGN_UP', enum: ['SIGN_UP', 'CHANGE_PHONE'] } },
+  ],
+};
+
 /**
  * 필수 — 실무에서 거의 매번 만나는 API 8개 (목록 맨 위).
  * 기존 예시가 다루지 않던 기능을 하나씩 맡는다: setData · 고정 키 + enabledBy · 배열 응답 · 배열 쿼리 · 필수 파라미터 enabled · enum · 배열 body · boolean 응답
@@ -437,6 +447,23 @@ export const BASIC_SAMPLES: { name: string; input: () => ApiInput }[] = [
       params: [emptyParam({ name: 'orderId', in: 'path', desc: '주문 번호' })],
       typeName: 'OrderDetail',
       responseExample: json({ orderId: 'O-20261214-0001', status: 'PAID', ordererName: '홍길동', totalPrice: 39000, updatedAt: '2026-12-14T10:00:00' }),
+    }),
+  },
+  {
+    name: 'POST · 변경 │ 인증번호 발송 (용도 선택지 enum body · 유효시간 응답)',
+    input: () => ({
+      ...base(),
+      url: 'POST /api/v1/members/phone-codes',
+      method: 'POST',
+      purpose: 'mutation',
+      domain: 'member',
+      fnName: 'sendPhoneCode',
+      description: '회원 휴대폰 인증번호 발송 (가입 · 번호 변경)',
+      params: [],
+      typeName: 'PhoneCodeSent',
+      bodyExample: phoneCodeBody,
+      responseExample: json({ expiresInSeconds: 300, remainingCount: 4 }),
+      schema: { body: { example: phoneCodeBody, shape: phoneCodeShape } },
     }),
   },
 ];

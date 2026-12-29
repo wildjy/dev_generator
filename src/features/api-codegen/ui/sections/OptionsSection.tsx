@@ -1,5 +1,5 @@
 import { ChipGroup, ChoiceCard, Field, Input, Notice, Section, SelectBox } from '@/shared/ui';
-import { type ApiInput, queryOptionNotes } from '@/entities/api';
+import { type ApiInput, kyRetryNote, queryOptionNotes } from '@/entities/api';
 import { CACHE_MODES, GC_PRESETS, INFINITE_MODES, INTERVAL_PRESETS, KEY_STYLES, QUERY_PRESETS, queryPresetOf, RETRY_OPTIONS, STALE_PRESETS } from '../../model/constants';
 import type { ApiFormModel } from '../../model/useApiForm';
 import { keyPreview } from '../../lib/preview';
@@ -10,6 +10,7 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
   const { v, set, onChange, isMutation, h, infiniteAuto } = f;
   const preset = queryPresetOf(v);
   const notes = queryOptionNotes(v);
+  const mutationNote = isMutation ? kyRetryNote(v) : '';
   const queryNames = v.params.filter((p) => p.in === 'query' && p.name.trim()).map((p) => p.name.trim());
   const pageDefault = v.infinite === 'cursor' ? 'cursor' : 'page';
   return (
@@ -142,6 +143,7 @@ export function OptionsSection({ f }: { f: ApiFormModel }) {
               </Field>
             )}
           </div>
+          {mutationNote && <Notice tone="info" items={[mutationNote]} />}
         </Section>
       )}
     </>

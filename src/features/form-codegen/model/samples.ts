@@ -194,6 +194,18 @@ const getMyCoupons = api({
   ]),
 });
 
+/** 인증번호 확인 — 1단계 예시 "인증번호 발송" 다음 요청. 응답 본문이 없다 */
+const verifyPhoneCode = api({
+  url: 'POST https://api.example.com/api/v1/members/phone-codes/verify',
+  method: 'POST',
+  purpose: 'mutation',
+  domain: 'member',
+  fnName: 'verifyPhoneCode',
+  description: '회원 휴대폰 인증번호 확인',
+  params: [emptyParam({ name: 'code', in: 'body', desc: '인증번호', rules: { pattern: '^\\d{6}$' } })],
+  responseKind: 'void',
+});
+
 export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
   {
     name: '입력 폼 │ 상품 등록 (본문 · 규칙 · 선택지 · 중첩 · 고정 값)',
@@ -223,6 +235,7 @@ export const FORM_SAMPLES: { name: string; input: () => FormInput }[] = [
         giftMessage: { control: 'text', when: { act: 'show', field: 'isGift', values: 'true' } },
       }),
   },
+  { name: '입력 폼 │ 인증번호 확인 (숫자 6자리 형식 검사 · 응답 없음)', input: () => from(verifyPhoneCode) },
   { name: '입력 폼 │ 상품 이미지 등록 (파일 · 형식 · 크기 · 개수 → FormData)', input: () => from(uploadProductImages) },
   { name: '목록 │ 카테고리 목록 (조건 없음 · 배열 응답 · 고르기)', input: () => from(fetchCategories) },
   { name: '목록 │ 주문 상태 목록 (조건 없음 · 응답 안 items 배열)', input: () => from(fetchOrderStatuses) },
