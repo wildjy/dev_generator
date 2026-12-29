@@ -7,6 +7,7 @@ import { validateSite } from '../lib/validate';
 import { ModuleForm } from '../ui/ModuleForm';
 import { ModuleSettingsForm } from '../ui/ModuleSettingsForm';
 import { defaultModuleInput, defaultModuleSettings } from './defaults';
+import { fixGrid } from './edit';
 import { MODULE_LEVELS, MODULE_VARIANTS } from './levels';
 import { MODULE_SAMPLES } from './samples';
 import type { ModuleInput, ModuleSettings } from './types';
@@ -29,11 +30,12 @@ export const moduleGenerator: Generator<ModuleInput, ModuleSettings> = {
   samples: MODULE_SAMPLES,
   variants: MODULE_VARIANTS,
   FilesAside: StructurePickerCompact,
-  wide: true,
+  steps: [{ label: '페이지 · 메뉴' }, { label: '레이아웃', full: true }],
+  fixInput: fixGrid,
   emptyGuide: [
-    '"예시" 에서 비슷한 사이트를 불러오거나, ① 에서 페이지를 만들고 주소와 제목을 적습니다.',
-    '② 격자를 마우스로 끌어 영역을 그리고, 모듈을 끌어다 놓은 뒤 크기를 잡습니다.',
-    '③ 메뉴와 공통 틀(헤더 · 푸터 · 하단 메뉴)을 정하고 "출력" 을 누릅니다.',
+    '"예시" 에서 비슷한 사이트를 불러오거나, 페이지를 만들고 메뉴와 공통 틀(헤더 · 푸터 · 하단 메뉴)을 정합니다.',
+    '"다음 단계" 에서 격자를 마우스로 끌어 영역을 그리고, 모듈을 끌어다 놓은 뒤 크기를 잡습니다.',
+    '"출력" 을 누르면 코드가 나옵니다.',
     '"미리 보기" 에서 PC · 태블릿 · 모바일 너비로 실제 동작을 확인합니다.',
     '"모두 저장 (zip)" 으로 받아 Next.js(App Router) 프로젝트에 풀어 넣습니다.',
   ],

@@ -2,9 +2,22 @@
 import { type ApiInput, apiItemKey } from '@/entities/api';
 import { allItems } from '../lib/env';
 import { uid } from './defaults';
-import type { Area, MenuNode, ModuleInput, ModuleItem, SitePage } from './types';
+import { type Area, COLS, type MenuNode, type ModuleInput, type ModuleItem, type Rect, type SitePage } from './types';
 
 export const patchPage = (v: ModuleInput, id: string, next: Partial<SitePage>): ModuleInput => ({ ...v, pages: v.pages.map((p) => (p.id === id ? { ...p, ...next } : p)) });
+
+/** 12칸이던 때 저장한 페이지의 자리를 지금 칸 수로 — 보이는 자리는 그대로다 */
+export function fixGrid(v: ModuleInput): ModuleInput {
+  if (v.pages.every((p) => p.cols === COLS)) return v;
+  return {
+    ...v,
+    pages: v.pages.map((p) => {
+      const k = COLS / (p.cols ?? 12);
+      const wide = (r: Rect): Rect => ({ ...r, x: (r.x - 1) * k + 1, w: r.w * k });
+      return { ...p, cols: COLS, areas: p.areas.map((a) => ({ ...a, at: wide(a.at), items: a.items.map((i) => ({ ...i, at: wide(i.at) })) })) };
+    }),
+  };
+}
 
 /** 모듈 하나하나 고치기 — 내용 탭 안까지 */
 export const mapItems = (items: ModuleItem[], fn: (i: ModuleItem) => ModuleItem): ModuleItem[] =>

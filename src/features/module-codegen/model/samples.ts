@@ -1,10 +1,10 @@
 /** 예시 — 공통 틀만 있는 사이트부터 완성 사이트까지 */
-import { bottomLink, defaultFrame, menuNode, newArea, newPage } from './defaults';
+import { bottomLink, defaultFrame, menuNode, newArea, newPage, twelfth as R } from './defaults';
 import { apiItemKey, type ApiInput, SCREEN_SAMPLES as S } from '@/entities/api';
 import { addBundle, bundleOf } from './bundle';
 import { newBlockModule, newContent, newItem, newStep, newTab } from './modules';
 import { NOTICE_APIS, SITE_SAMPLE_APIS as A } from './sampleApis';
-import type { ModuleInput, Rect } from './types';
+import type { ModuleInput } from './types';
 
 /** 공통 틀 — 모듈 없이 페이지 세 개를 오간다 */
 function frameSample(): ModuleInput {
@@ -30,17 +30,16 @@ function frameSample(): ModuleInput {
 
 /** 격자 — 꾸밈 블록을 여러 모양으로 놓은 한 페이지 */
 function gridSample(): ModuleInput {
-  const top = { ...newArea({ x: 1, y: 1, w: 12, h: 4 }, '상단'), items: [newBlockModule('slider', { at: { x: 1, y: 1, w: 12, h: 4 } })] };
-  const side = { ...newArea({ x: 1, y: 5, w: 4, h: 6 }, '옆', 'aside'), items: [newBlockModule('notice', { at: { x: 1, y: 1, w: 4, h: 2 } }), newBlockModule('toggle', { at: { x: 1, y: 3, w: 4, h: 2 } })] };
+  const top = { ...newArea(R(1, 1, 12, 4), '상단'), items: [newBlockModule('slider', { at: R(1, 1, 12, 4) })] };
+  const side = { ...newArea(R(1, 5, 4, 6), '옆', 'aside'), items: [newBlockModule('notice', { at: R(1, 1, 4, 2) }), newBlockModule('toggle', { at: R(1, 3, 4, 2) })] };
   const main = {
-    ...newArea({ x: 5, y: 5, w: 8, h: 6 }, '본문'),
-    items: [newBlockModule('heading', { at: { x: 1, y: 1, w: 8, h: 1 } }), newBlockModule('media', { at: { x: 1, y: 2, w: 8, h: 3 } }), newBlockModule('accordion', { at: { x: 1, y: 5, w: 5, h: 2 }, mobile: { order: 1 } }), newBlockModule('empty', { at: { x: 6, y: 5, w: 3, h: 2 }, mobile: { hide: true } })],
+    ...newArea(R(5, 5, 8, 6), '본문'),
+    items: [newBlockModule('heading', { at: R(1, 1, 8, 1) }), newBlockModule('media', { at: R(1, 2, 8, 3) }), newBlockModule('accordion', { at: R(1, 5, 5, 2), mobile: { order: 1 } }), newBlockModule('empty', { at: R(6, 5, 3, 2), mobile: { hide: true } })],
   };
   const home = newPage('/', '홈', { areas: [top, side, main], showTitle: false });
   return { pages: [home], apis: {}, frame: { ...defaultFrame(home.id), name: '격자 예시' } };
 }
 
-const R = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
 const use = (...list: ApiInput[]) => Object.fromEntries(list.map((a) => [apiItemKey(a), a]));
 const key = apiItemKey;
 

@@ -72,14 +72,14 @@ const TABS = [
   { value: 'etc', label: '그 밖' },
 ] as const;
 
-/** ③ 공통 틀 — 모든 페이지에 나오는 것 */
+/** ② 공통 틀 — 모든 페이지에 나오는 것 */
 export function FrameSection({ value: v, onChange }: { value: ModuleInput; onChange: (n: ModuleInput) => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]['value']>('menu');
   const f = v.frame;
   const set = (n: Partial<SiteFrame>) => onChange({ ...v, frame: { ...f, ...n } });
   const { pages } = v;
   return (
-    <Section step={3} tone="teal" title="메뉴 · 공통 틀" desc="모든 페이지에 나오는 헤더 · 햄버거 메뉴 · 푸터 · 하단 메뉴입니다. 모두 화면 너비에 맞춰 바뀝니다.">
+    <Section step={2} tone="teal" title="메뉴 · 공통 틀" desc="모든 페이지에 나오는 헤더 · 햄버거 메뉴 · 푸터 · 하단 메뉴입니다. 모두 화면 너비에 맞춰 바뀝니다.">
       <ChipGroup options={[...TABS]} value={tab} onChange={setTab} />
       {tab === 'menu' && (
         <>

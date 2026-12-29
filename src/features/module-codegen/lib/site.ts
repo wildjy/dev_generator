@@ -8,19 +8,31 @@ import { constLines, isLoginApi, jsxText, viewButton } from '@/entities/api';
 import { pagePathOf, type StructureId } from '@/shared/config/structure';
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
+import { FINE } from '../model/types';
 import type { Area, ItemStyle, ModuleInput, ModuleItem, ModuleSettings } from '../model/types';
 import { argName, type Ctx, file, ind, kebab, lit, makeCtx, type PageInfo, propKey, routePath, routesCheck, routesFile, routesPath, type SiteScreen, Uses } from './ctx';
 import { newEnv, type PageEnv } from './env';
 import { frameFiles } from './frame';
-import { byMobile, byPlace, gridFrom, placeClass } from './grid';
+import { byMobile, byPlace, colsClass, type GridKind, gridFrom, gridOf, placeClass } from './grid';
 import { partFiles } from './parts';
 import { pageParamNum, renderItem } from './render';
 
 const GAP = { sm: 'gap-2', md: 'gap-4', lg: 'gap-8' };
+/** 48칸 격자의 가로 간격 — 모듈마다 양옆 여백, 격자는 그만큼 바깥으로 넓혀 끝을 맞춘다. 클래스는 통째로 적는다 (Tailwind 가 찾도록) */
+const GUTTER = {
+  md: { sm: { grid: 'md:-mx-1 md:gap-x-0', item: 'md:mx-1' }, md: { grid: 'md:-mx-2 md:gap-x-0', item: 'md:mx-2' }, lg: { grid: 'md:-mx-4 md:gap-x-0', item: 'md:mx-4' } },
+  lg: { sm: { grid: 'lg:-mx-1 lg:gap-x-0', item: 'lg:mx-1' }, md: { grid: 'lg:-mx-2 lg:gap-x-0', item: 'lg:mx-2' }, lg: { grid: 'lg:-mx-4 lg:gap-x-0', item: 'lg:mx-4' } },
+};
+/** 페이지 하나의 격자 모양 */
+interface PageGrid {
+  bp: 'md' | 'lg';
+  kind: GridKind;
+  gap: string;
+  gutter: { grid: string; item: string } | null;
+}
 const PAD = { none: '', sm: 'p-2', md: 'p-4', lg: 'p-6' };
 const TONE = { none: '', card: 'rounded-lg border border-gray-200 bg-white', gray: 'rounded-lg bg-gray-50' };
 const ALIGN = { start: '', center: 'content-center', end: 'content-end', stretch: 'content-stretch' };
-const cols = (n: number, bp: 'md' | 'lg') => `${bp}:grid-cols-${n}`;
 const autoRows = (bp: 'md' | 'lg') => (bp === 'md' ? 'md:auto-rows-[minmax(4rem,auto)]' : 'lg:auto-rows-[minmax(4rem,auto)]');
 const join = (...x: (string | false | undefined)[]) => x.filter(Boolean).join(' ');
 
@@ -39,18 +51,20 @@ function styleClass(s: ItemStyle | undefined, h: number, bp: 'md' | 'lg'): strin
 }
 
 /** 모듈 하나 → 자리를 정하는 div + 안의 화면 */
-function itemJsx(e: PageEnv, item: ModuleItem, area: Area, bp: 'md' | 'lg'): string[] {
-  const inner = renderItem(e, item, item.at.w);
+function itemJsx(e: PageEnv, item: ModuleItem, area: Area, g: PageGrid): string[] {
+  const { bp } = g;
+  const inner = renderItem(e, item, item.at.w / FINE);
   const head = item.title.trim() && item.def !== 'block' && item.def !== 'hero' && item.def !== 'popup' ? [`<h2 className="text-lg font-semibold">${jsxText(item.title.trim())}</h2>`] : [];
-  const cls = join('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3', item.style?.align && item.style.align !== 'start' ? '' : 'content-start', placeClass(item.at, bp), mobileClass(item, area.items, bp), styleClass(item.style, item.at.h, bp));
+  const cls = join('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3', item.style?.align && item.style.align !== 'start' ? '' : 'content-start', placeClass(item.at, bp, g.kind), g.gutter?.item, mobileClass(item, area.items, bp), styleClass(item.style, item.at.h, bp));
   return [`<div className="${cls}">`, ...ind([...head, ...inner], 2), '</div>'];
 }
 
-function areaJsx(e: PageEnv, area: Area, bp: 'md' | 'lg', gap: string): string[] {
+function areaJsx(e: PageEnv, area: Area, g: PageGrid): string[] {
+  const { bp, kind } = g;
   const items = byPlace(area.items);
-  const cls = join('grid min-w-0 grid-cols-[minmax(0,1fr)] content-start', gap, placeClass(area.at, bp), cols(area.at.w, bp), autoRows(bp));
+  const cls = join('grid min-w-0 grid-cols-[minmax(0,1fr)] content-start', g.gap, !!g.gutter && `${bp}:gap-x-0`, placeClass(area.at, bp, kind), colsClass(kind.w(area.at.w), bp), autoRows(bp));
   const name = area.name.trim();
-  return [`{/* ${name.replace(/\*\//g, '') || '영역'} */}`, `<${area.tag}${area.tag === 'aside' && name ? ` aria-label=${JSON.stringify(name.replace(/["<>{}]/g, ''))}` : ''} className="${cls}">`, ...ind(items.flatMap((i) => itemJsx(e, i, area, bp)), 2), `</${area.tag}>`];
+  return [`{/* ${name.replace(/\*\//g, '') || '영역'} */}`, `<${area.tag}${area.tag === 'aside' && name ? ` aria-label=${JSON.stringify(name.replace(/["<>{}]/g, ''))}` : ''} className="${cls}">`, ...ind(items.flatMap((i) => itemJsx(e, i, area, g)), 2), `</${area.tag}>`];
 }
 
 /** 페이지 컴포넌트 — path = 놓일 파일 (L1 은 라우트 파일) */
@@ -58,11 +72,12 @@ function pageBody(c: Ctx, p: PageInfo, path: string, files: Map<string, OutputFi
   const e = newEnv(c, p, path, files, content);
   const { page } = p;
   const bp = gridFrom(page);
-  const gap = GAP[page.gap ?? 'md'];
+  const kind = gridOf(page);
+  const g: PageGrid = { bp, kind, gap: GAP[page.gap ?? 'md'], gutter: kind.fine ? GUTTER[bp][page.gap ?? 'md'] : null };
   const areas = byPlace(page.areas);
   // 창으로 뜨는 모듈(공지 팝업)은 격자 자리를 차지하지 않는다
   const popups = page.areas.flatMap((a) => a.items).filter((i) => i.def === 'popup');
-  const body = areas.flatMap((a) => areaJsx(e, { ...a, items: a.items.filter((i) => i.def !== 'popup') }, bp, gap));
+  const body = areas.flatMap((a) => areaJsx(e, { ...a, items: a.items.filter((i) => i.def !== 'popup') }, g));
   const layers = popups.flatMap((i) => renderItem(e, i, 12));
   const h1 = `<h1 className="${page.showTitle ? 'mb-4 text-xl font-semibold' : 'sr-only'}">${jsxText(page.title.trim())}</h1>`;
   const lines = [...(e.router ? ['const router = useRouter();'] : [])];
@@ -85,7 +100,7 @@ function pageBody(c: Ctx, p: PageInfo, path: string, files: Map<string, OutputFi
   if (content && e.consts.consts.size) e.u.add(directSpec(path, content), ...e.consts.consts.keys());
   if (e.consts.link) e.u.def('next/link', 'Link');
   if (e.consts.swiper) e.u.add('swiper/react', 'SwiperSlide');
-  const grid = body.length ? [`<div className="${join('grid grid-cols-[minmax(0,1fr)]', gap, `${bp}:grid-cols-12`, autoRows(bp))}">`, ...ind(body, 2), '</div>'] : ['<p className="py-10 text-center text-sm text-gray-500">아직 넣은 모듈이 없습니다.</p>'];
+  const grid = body.length ? [`<div className="${join('grid grid-cols-[minmax(0,1fr)]', g.gap, g.gutter?.grid, colsClass(kind.cols, bp), autoRows(bp))}">`, ...ind(body, 2), '</div>'] : ['<p className="py-10 text-center text-sm text-gray-500">아직 넣은 모듈이 없습니다.</p>'];
   const exp = c.level === 1 ? 'export default function' : 'export function';
   return {
     env: e,
@@ -95,7 +110,7 @@ function pageBody(c: Ctx, p: PageInfo, path: string, files: Map<string, OutputFi
       ...e.u.lines(c.sharedUi),
       '',
       ...(content ? [] : constLines(e.consts, false)),
-      `/** ${page.title.trim()} — ${page.url}${body.length ? `. ${bp === 'md' ? '768' : '1024'}px 부터 12칸 격자, 그 아래는 한 줄로 쌓는다` : ''} */`,
+      `/** ${page.title.trim()} — ${page.url}${body.length ? `. ${bp === 'md' ? '768' : '1024'}px 부터 ${kind.cols}칸 격자, 그 아래는 한 줄로 쌓는다` : ''} */`,
       `${exp} ${p.comp}() {`,
       ...ind(lines, 2),
       ...(lines.length ? [''] : []),

@@ -80,7 +80,7 @@ export interface Generator<Input, Settings> {
   defaultInput: () => Input;
   defaultSettings: () => Settings;
   /** 입력 패널 */
-  Form: FC<{ value: Input; onChange: (next: Input) => void; settings: Settings; onSettingsChange?: (next: Settings) => void }>;
+  Form: FC<{ value: Input; onChange: (next: Input) => void; settings: Settings; onSettingsChange?: (next: Settings) => void; /** steps 가 있을 때 지금 단계 (0부터) */ step?: number }>;
   /** 설정 패널 (프로젝트 관례: import 경로 등) */
   SettingsForm: FC<{ value: Settings; onChange: (next: Settings) => void }>;
   levels: Record<Level, LevelInfo>;
@@ -107,8 +107,11 @@ export interface Generator<Input, Settings> {
   variants?: VariantGroup[];
   /** (선택) 입력에 따라 출력 방식 탭을 조정 — 쓰이지 않는 묶음에 unusedNote (예: 입력 화면의 목록 모양) */
   variantsFor?: (input: Input) => VariantGroup[];
-  /** (선택) 넓은 편집 화면(격자 등) — 넓은 창에서 입력을 위에, 결과를 아래에 둔다 */
-  wide?: boolean;
+  /**
+   * (선택) 입력을 여러 화면으로 — 다음 단계를 누르면 옆으로 밀리고, 마지막은 늘 출력 결과다.
+   * Form 은 단계마다 `SlidePane` 하나씩을 그린다. full = 창에 가득 차는 편집 화면(격자 등)
+   */
+  steps?: { label: string; full?: boolean }[];
   /** (선택) 출력 전 빈 화면의 안내 순서 (비우면 API 연동 안내) */
   emptyGuide?: string[];
   /** (선택) 미리 보기 — 생성 코드를 실제로 그려 보는 패널. 있으면 출력 패널에 "코드 / 미리 보기" 전환이 생긴다 */

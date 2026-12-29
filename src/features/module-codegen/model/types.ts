@@ -8,9 +8,11 @@ export interface Rect {
   w: number;
   h: number;
 }
-/** 가로 12칸, 세로도 12칸까지 — Tailwind 기본 클래스(row-start · row-span)가 거기까지 */
-export const COLS = 12;
-export const ROWS = 12;
+/** 가로 48칸 × 세로 48줄. 생성 코드는 자리가 모두 12칸에 맞으면 12칸 격자로 줄여 쓴다 (lib/grid `gridOf`) */
+export const COLS = 48;
+export const ROWS = 48;
+/** 12칸 격자의 한 칸 = 48칸 격자의 네 칸 */
+export const FINE = COLS / 12;
 
 /** 직접 적는 내용 한 줄 — 슬라이드 · 질문 · 약관 · 공지 */
 export interface ContentItem {
@@ -135,6 +137,8 @@ export interface SitePage {
   url: string;
   title: string;
   areas: Area[];
+  /** 자리를 잰 가로 칸 수 — 없으면 12칸이던 때 저장한 것 (model/edit `fixGrid` 가 바꾼다) */
+  cols?: number;
   needLogin: boolean;
   /** 제목(h1)을 화면에 보인다 — 끄면 화면 낭독기만 읽는다 */
   showTitle: boolean;

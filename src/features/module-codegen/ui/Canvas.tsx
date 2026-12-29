@@ -3,11 +3,11 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/shared/ui';
 import type { Drag, Plan } from '../lib/canvas';
 import { toPage } from '../lib/canvas';
-import { type Area, COLS, type ModuleItem, type Rect, ROWS } from '../model/types';
+import { type Area, COLS, FINE, type ModuleItem, type Rect, ROWS } from '../model/types';
 import { itemLabel } from './itemLabel';
 
 /** 캔버스 한 칸의 높이 (px) — 실제 페이지에서는 4rem */
-export const ROW_PX = 44;
+export const ROW_PX = 36;
 
 const place = (r: Rect) => ({ left: `${((r.x - 1) / COLS) * 100}%`, width: `${(r.w / COLS) * 100}%`, top: (r.y - 1) * ROW_PX, height: r.h * ROW_PX });
 
@@ -32,7 +32,7 @@ function Handle({ label, onDown }: { label: string; onDown: (e: ReactPointerEven
   );
 }
 
-/** 12 × 12 격자 — 빈 곳을 끌면 영역, 영역 · 모듈을 끌면 옮기기, 오른쪽 아래를 끌면 크기 */
+/** 48 × 48 격자 — 빈 곳을 끌면 영역, 영역 · 모듈을 끌면 옮기기, 오른쪽 아래를 끌면 크기 */
 export function Canvas({ boxRef, areas, picked, plan, errors, onDrag, onPick, onKey }: { boxRef: RefObject<HTMLDivElement | null>; areas: Area[]; picked: string; plan: Plan | null; /** 고칠 것이 있는 모듈 id */ errors: Set<string>; onDrag: (d: (from: { x: number; y: number }) => Drag, e: ReactPointerEvent) => void; onPick: (id: string) => void; onKey: (e: KeyboardEvent, id: string, minW: number) => void }) {
   const start = (id: string, make: (from: { x: number; y: number }) => Drag) => (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
@@ -70,12 +70,12 @@ export function Canvas({ boxRef, areas, picked, plan, errors, onDrag, onPick, on
     <div
       ref={boxRef}
       data-canvas
-      className="relative w-full overflow-hidden rounded-lg border border-grayBlue-300 bg-white"
+      className="relative w-full overflow-hidden bg-white"
       style={{
         height: ROWS * ROW_PX,
-        backgroundImage: 'linear-gradient(to right, rgb(148 163 184 / .28) 1px, transparent 1px), linear-gradient(to bottom, rgb(148 163 184 / .28) 1px, transparent 1px)',
-        backgroundSize: `${100 / COLS}% 100%, 100% ${ROW_PX}px`,
-        // 세로줄은 칸 너비를 백분율로 반복한다
+        backgroundImage: 'linear-gradient(to right, rgb(148 163 184 / .5) 1px, transparent 1px), linear-gradient(to right, rgb(148 163 184 / .2) 1px, transparent 1px), linear-gradient(to bottom, rgb(148 163 184 / .28) 1px, transparent 1px)',
+        backgroundSize: `${(100 / COLS) * FINE}% 100%, ${100 / COLS}% 100%, 100% ${ROW_PX}px`,
+        // 세로줄은 칸 너비를 백분율로 반복한다. 진한 줄은 네 칸마다 — 여기에 맞추면 생성 코드가 12칸 격자로 짧아진다
         backgroundRepeat: 'repeat',
         cursor: 'crosshair',
       }}
@@ -107,7 +107,7 @@ export function Canvas({ boxRef, areas, picked, plan, errors, onDrag, onPick, on
       ))}
       {areas.flatMap((a) => a.items.map((m) => item(a, m)))}
       {plan && <div data-ghost={plan.areas ? 'ok' : 'no'} className={ghostVariants({ ok: !!plan.areas })} style={place(plan.rect)} />}
-      {!areas.length && !plan && <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-gray-500">빈 곳을 마우스로 끌어 영역을 그리거나, 위의 시작 틀을 고르세요.</p>}
+      {!areas.length && !plan && <p className="pointer-events-none absolute inset-x-0 top-40 px-6 text-center text-sm text-gray-500">빈 곳을 마우스로 끌어 영역을 그리거나, 위의 시작 틀을 고르세요.</p>}
     </div>
   );
 }

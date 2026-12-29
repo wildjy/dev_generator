@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { ChipGroup, Field, Input, Notice, RowActions, Section, SelectBox, ToolButton } from '@/shared/ui';
+import { ChipGroup, Field, Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
 import { type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag } from '../lib/canvas';
 import { byMobile, gridFrom } from '../lib/grid';
 import { itemErrors } from '../lib/validate';
@@ -50,9 +50,11 @@ function AreaSettings({ area: a, onChange, onRemove }: { area: Area; onChange: (
 
 const GROUPS = [...new Set(PALETTE.map((p) => p.group))];
 
-/** ② 레이아웃과 모듈 — 영역을 그리고 모듈을 끌어다 놓는다 */
-export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { value: ModuleInput; page: SitePage; /** step = 되돌리기 한 번으로 셀 변경 */ onChange: (n: ModuleInput, step?: boolean) => void; onUndo: (() => void) | null; onRedo: (() => void) | null }) {
+/** 2단계 — 창에 가득 찬 격자. 영역을 그리고 모듈을 끌어다 놓는다 */
+export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo }: { value: ModuleInput; page: SitePage; /** 고칠 페이지 바꾸기 */ onPage: (id: string) => void; /** step = 되돌리기 한 번으로 셀 변경 */ onChange: (n: ModuleInput, step?: boolean) => void; onUndo: (() => void) | null; onRedo: (() => void) | null }) {
   const box = useRef<HTMLDivElement>(null);
+  /** 격자를 담아 세로로 넘기는 칸 */
+  const scroller = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState('');
   const [plan, setPlan] = useState<Plan | null>(null);
   const [message, setMessage] = useState('');
@@ -87,6 +89,9 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
       // 조금 흔들린 것은 끌기로 보지 않는다 (누르기)
       if (!moving && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 5) return;
       moving = true;
+      // 위 · 아래 끝까지 끌면 격자를 넘긴다
+      const view = scroller.current!.getBoundingClientRect();
+      if (ev.clientX > view.left && ev.clientX < view.right) scroller.current!.scrollTop += ev.clientY > view.bottom - 24 ? 18 : ev.clientY < view.top + 24 ? -18 : 0;
       const cell = cellOf(ev, d.kind !== 'new');
       now = cell && planDrag(latest.current.areas, d, cell);
       setPlan(now);
@@ -155,23 +160,11 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
   const auto = gridFrom({ ...page, gridFrom: undefined });
 
   return (
-    <Section
-      step={2}
-      tone="violet"
-      title="레이아웃 · 모듈"
-      desc="빈 곳을 끌어 영역을 그리고, 모듈을 끌어다 놓습니다. 오른쪽 아래를 끌면 가로 · 세로 크기가 함께 바뀝니다."
-      aside={
-        <>
-          <ToolButton disabled={!onUndo} onClick={() => onUndo?.()}>
-            되돌리기
-          </ToolButton>
-          <ToolButton disabled={!onRedo} onClick={() => onRedo?.()}>
-            다시
-          </ToolButton>
-        </>
-      }
-    >
+    <div className="flex flex-col gap-3 rounded-xl border border-grayBlue-200 bg-white p-3 lg:h-full lg:min-h-0">
       <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full md:w-56">
+          <SelectBox name="고칠 페이지" value={page.id} options={v.pages.map((p) => ({ value: p.id, label: `${p.title.trim() || '제목 없음'} (${p.url})` }))} onChange={onPage} />
+        </div>
         <span className="text-2xs text-gray-500">시작 틀</span>
         {LAYOUTS.map((l) => (
           <ToolButton key={l.id} mode="tertiary" disabled={areas.some((a) => a.items.length > 0)} title={areas.some((a) => a.items.length > 0) ? '모듈을 놓은 뒤에는 바꿀 수 없습니다' : undefined} onClick={() => commit(l.areas())}>
@@ -190,7 +183,13 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
         >
           영역 추가
         </ToolButton>
-        <div className="w-full md:ml-auto md:w-40">
+        <ToolButton addClass="md:ml-auto" disabled={!onUndo} onClick={() => onUndo?.()}>
+          되돌리기
+        </ToolButton>
+        <ToolButton disabled={!onRedo} onClick={() => onRedo?.()}>
+          다시
+        </ToolButton>
+        <div className="w-full md:w-32">
           <SelectBox<'sm' | 'md' | 'lg'>
             name="모듈 사이 간격"
             value={page.gap ?? 'md'}
@@ -215,10 +214,10 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
           />
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[180px_minmax(0,1fr)_300px]">
-        <div className="flex min-w-0 flex-col gap-2">
+      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[180px_minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
           {GROUPS.length > 1 && <ChipGroup options={GROUPS.map((g) => ({ value: g, label: g }))} value={group} onChange={setGroup} />}
-          <ul className="scrollbar-thin flex gap-2 overflow-x-auto pb-1 lg:max-h-[480px] lg:flex-col lg:overflow-y-auto">
+          <ul className="scrollbar-thin flex gap-2 overflow-x-auto pb-1 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
             {PALETTE.filter((p) => p.group === group).map((p) => (
               <li key={p.key} className="shrink-0">
                 <button
@@ -238,13 +237,15 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
           </ul>
         </div>
         {/* 안내는 격자 위에 겹친다 — 위에 끼워 넣으면 격자가 밀려 다음에 놓을 자리가 어긋난다 */}
-        <div className="relative min-w-0">
-          <Canvas boxRef={box} areas={areas} picked={picked} plan={plan} errors={errors} onDrag={drag} onPick={setPicked} onKey={onKey} />
+        <div className="relative min-h-0 min-w-0">
+          <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto rounded-lg border border-grayBlue-300 lg:h-full lg:max-h-none">
+            <Canvas boxRef={box} areas={areas} picked={picked} plan={plan} errors={errors} onDrag={drag} onPick={setPicked} onKey={onKey} />
+          </div>
           <div role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-30">
             {message && <Notice tone="warn" items={[message]} />}
           </div>
         </div>
-        <div className="scrollbar-thin relative min-w-0 overflow-x-clip rounded-lg border border-grayBlue-200 p-3 lg:max-h-[528px] lg:overflow-y-auto lg:overflow-x-hidden">
+        <div className="scrollbar-thin relative min-w-0 overflow-x-clip rounded-lg border border-grayBlue-200 p-3 lg:overflow-y-auto lg:overflow-x-hidden">
           {area ? (
             <AreaSettings area={area} onChange={setArea} onRemove={() => remove(area.id)} />
           ) : item && owner ? (
@@ -282,6 +283,6 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
           {carry.label}
         </div>
       )}
-    </Section>
+    </div>
   );
 }

@@ -358,11 +358,17 @@ try {
   await sleep(500);
   await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => b.textContent.trim() === '상품' && window.__g.visible(b)).click(); true`);
   await sleep(300);
+  await shot('30-module-pages.webp', `window.__g.rect([window.__g.section('페이지')])`);
+  await shot('32-module-frame.webp', `window.__g.rect([window.__g.section('메뉴 · 공통 틀')], 0, 900)`);
+  await click('다음 단계');
+  await sleep(600);
   await ev(`(() => { const m = [...document.querySelectorAll('[data-item]')].find((e) => e.ariaLabel.startsWith('목록 세트')); m.focus(); m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
   await waitFor(`!!document.querySelector('[aria-label="모듈 제목"]')`);
-  await shot('30-module-pages.webp', `window.__g.rect([window.__g.section('페이지')])`);
-  await shot('31-module-canvas.webp', `window.__g.rect([window.__g.section('레이아웃 · 모듈')])`);
-  await shot('32-module-frame.webp', `window.__g.rect([window.__g.section('메뉴 · 공통 틀')], 0, 900)`);
+  // 창에 가득 차는 화면이라 창을 보통 높이로 줄여 통째로
+  await viewport(900);
+  await sleep(300);
+  await shot('31-module-canvas.webp');
+  await viewport(3600);
   await click('출력');
   await sleep(800);
   await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => (b.getAttribute('title') || b.textContent).trim().startsWith('미리 보기')).click(); true`);

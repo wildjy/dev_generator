@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadApiStack } from '@/entities/api';
 import { STORAGE_KEY } from '@/shared/config/storage';
 import { onSaved } from '@/shared/lib/io';
+import { SlidePane } from '@/shared/ui';
 import { type History, pushHistory, redo, startHistory, undo } from '../lib/grid';
 import { freshApis, pruneApis } from '../model/edit';
 import type { ModuleInput, ModuleSettings } from '../model/types';
@@ -12,8 +13,8 @@ import { PageSection } from './PageSection';
 /** 이 시간(ms) 안에 이어진 변경은 한 번으로 — 글자를 하나씩 되돌리지 않게 */
 const MERGE_MS = 700;
 
-/** 모듈 조립 입력 화면 — ① 페이지 · ② 레이아웃과 모듈 · ③ 메뉴와 공통 틀 */
-export function ModuleForm({ value: v, onChange }: { value: ModuleInput; onChange: (n: ModuleInput) => void; settings: ModuleSettings }) {
+/** 모듈 조립 입력 화면 — 1 페이지 · 메뉴와 공통 틀, 2 레이아웃 (창에 가득) */
+export function ModuleForm({ value: v, onChange, step = 0 }: { value: ModuleInput; onChange: (n: ModuleInput) => void; settings: ModuleSettings; step?: number }) {
   const [picked, setPicked] = useState('');
   const history = useRef<History<ModuleInput>>(startHistory(v));
   const last = useRef(0);
@@ -49,9 +50,15 @@ export function ModuleForm({ value: v, onChange }: { value: ModuleInput; onChang
   const page = v.pages.find((p) => p.id === picked) ?? v.pages[0];
   return (
     <>
-      <PageSection value={v} onChange={change} current={page?.id ?? ''} onCurrent={setPicked} />
-      {page && <LayoutSection key={page.id} value={v} page={page} onChange={change} onUndo={h.past.length ? () => apply(undo(h)) : null} onRedo={h.future.length ? () => apply(redo(h)) : null} />}
-      <FrameSection value={v} onChange={change} />
+      <SlidePane index={0} at={step}>
+        <div className="grid items-start gap-3 xl:grid-cols-2">
+          <PageSection value={v} onChange={change} current={page?.id ?? ''} onCurrent={setPicked} />
+          <FrameSection value={v} onChange={change} />
+        </div>
+      </SlidePane>
+      <SlidePane index={1} at={step} addClass="lg:h-full lg:min-h-0">
+        {page && <LayoutSection key={page.id} value={v} page={page} onPage={setPicked} onChange={change} onUndo={h.past.length ? () => apply(undo(h)) : null} onRedo={h.future.length ? () => apply(redo(h)) : null} />}
+      </SlidePane>
     </>
   );
 }

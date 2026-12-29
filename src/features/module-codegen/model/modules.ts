@@ -14,30 +14,30 @@ export interface ModuleInfo {
 }
 
 export const MODULES: ModuleInfo[] = [
-  { id: 'list', label: '목록 세트', hint: '검색 · 필터 · 정렬 · 페이지 번호', group: '목록 · 내용', size: { w: 12, h: 7 }, minW: 3 },
-  { id: 'detail', label: '상세', hint: '항목 하나 · 수정 · 삭제', group: '목록 · 내용', size: { w: 12, h: 6 }, minW: 3 },
-  { id: 'cards', label: '카드 목록', hint: '앞의 몇 개만 · 더 보기', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 3 },
-  { id: 'hero', label: '비주얼 슬라이드', hint: '큰 이미지 · 글 · 버튼', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 6 },
-  { id: 'faq', label: '자주 묻는 질문', hint: '분류 탭 · 펼치기', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 4 },
-  { id: 'popup', label: '공지 팝업', hint: '들어오면 뜨는 창', group: '목록 · 내용', size: { w: 3, h: 1 }, minW: 2 },
-  { id: 'chips', label: '조건 칩', hint: '조건을 차례로 골라 결과', group: '목록 · 내용', size: { w: 12, h: 8 }, minW: 4 },
-  { id: 'reviews', label: '댓글 · 리뷰', hint: '쓰기 · 더 보기 · 지우기', group: '목록 · 내용', size: { w: 12, h: 5 }, minW: 4 },
-  { id: 'tabs', label: '내용 탭', hint: '탭마다 다른 모듈', group: '목록 · 내용', size: { w: 12, h: 6 }, minW: 4 },
-  { id: 'summary', label: '요약 · 그래프', hint: '숫자 카드 · 막대', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 4 },
-  { id: 'login', label: '로그인', hint: '아이디 · 비밀번호', group: '회원', size: { w: 6, h: 4 }, minW: 4 },
-  { id: 'signup', label: '회원가입', hint: '중복 확인 · 인증 · 약관', group: '회원', size: { w: 6, h: 8 }, minW: 4 },
-  { id: 'phone', label: '휴대폰 인증', hint: '발송 · 남은 시간 · 확인', group: '회원', size: { w: 6, h: 3 }, minW: 4 },
-  { id: 'password', label: '비밀번호 찾기 · 바꾸기', hint: '인증 뒤 새 비밀번호', group: '회원', size: { w: 6, h: 5 }, minW: 4 },
-  { id: 'profile', label: '내 정보', hint: '보기 ↔ 고치기', group: '회원', size: { w: 8, h: 5 }, minW: 4 },
-  { id: 'form', label: '등록 · 수정 폼', hint: '검증 · 저장 뒤 이동', group: '입력', size: { w: 12, h: 6 }, minW: 4 },
-  { id: 'steps', label: '단계 입력', hint: '2 ~ 5단계로 나눠 적기', group: '입력', size: { w: 12, h: 6 }, minW: 4 },
-  { id: 'cart', label: '장바구니', hint: '고르기 · 수량 · 합계', group: '구매', size: { w: 12, h: 6 }, minW: 4 },
+  { id: 'list', label: '목록 세트', hint: '검색 · 필터 · 정렬 · 페이지 번호', group: '목록 · 내용', size: { w: 48, h: 7 }, minW: 12 },
+  { id: 'detail', label: '상세', hint: '항목 하나 · 수정 · 삭제', group: '목록 · 내용', size: { w: 48, h: 6 }, minW: 12 },
+  { id: 'cards', label: '카드 목록', hint: '앞의 몇 개만 · 더 보기', group: '목록 · 내용', size: { w: 48, h: 4 }, minW: 12 },
+  { id: 'hero', label: '비주얼 슬라이드', hint: '큰 이미지 · 글 · 버튼', group: '목록 · 내용', size: { w: 48, h: 4 }, minW: 24 },
+  { id: 'faq', label: '자주 묻는 질문', hint: '분류 탭 · 펼치기', group: '목록 · 내용', size: { w: 48, h: 4 }, minW: 16 },
+  { id: 'popup', label: '공지 팝업', hint: '들어오면 뜨는 창', group: '목록 · 내용', size: { w: 12, h: 1 }, minW: 8 },
+  { id: 'chips', label: '조건 칩', hint: '조건을 차례로 골라 결과', group: '목록 · 내용', size: { w: 48, h: 8 }, minW: 16 },
+  { id: 'reviews', label: '댓글 · 리뷰', hint: '쓰기 · 더 보기 · 지우기', group: '목록 · 내용', size: { w: 48, h: 5 }, minW: 16 },
+  { id: 'tabs', label: '내용 탭', hint: '탭마다 다른 모듈', group: '목록 · 내용', size: { w: 48, h: 6 }, minW: 16 },
+  { id: 'summary', label: '요약 · 그래프', hint: '숫자 카드 · 막대', group: '목록 · 내용', size: { w: 48, h: 4 }, minW: 16 },
+  { id: 'login', label: '로그인', hint: '아이디 · 비밀번호', group: '회원', size: { w: 24, h: 4 }, minW: 16 },
+  { id: 'signup', label: '회원가입', hint: '중복 확인 · 인증 · 약관', group: '회원', size: { w: 24, h: 8 }, minW: 16 },
+  { id: 'phone', label: '휴대폰 인증', hint: '발송 · 남은 시간 · 확인', group: '회원', size: { w: 24, h: 3 }, minW: 16 },
+  { id: 'password', label: '비밀번호 찾기 · 바꾸기', hint: '인증 뒤 새 비밀번호', group: '회원', size: { w: 24, h: 5 }, minW: 16 },
+  { id: 'profile', label: '내 정보', hint: '보기 ↔ 고치기', group: '회원', size: { w: 32, h: 5 }, minW: 16 },
+  { id: 'form', label: '등록 · 수정 폼', hint: '검증 · 저장 뒤 이동', group: '입력', size: { w: 48, h: 6 }, minW: 16 },
+  { id: 'steps', label: '단계 입력', hint: '2 ~ 5단계로 나눠 적기', group: '입력', size: { w: 48, h: 6 }, minW: 16 },
+  { id: 'cart', label: '장바구니', hint: '고르기 · 수량 · 합계', group: '구매', size: { w: 48, h: 6 }, minW: 16 },
 ];
 
-export const BLOCK_INFO: ModuleInfo = { id: 'block', label: '꾸밈 블록', hint: '', group: '꾸밈', size: { w: 12, h: 2 }, minW: 1 };
+export const BLOCK_INFO: ModuleInfo = { id: 'block', label: '꾸밈 블록', hint: '', group: '꾸밈', size: { w: 48, h: 2 }, minW: 2 };
 export const moduleInfo = (id: ModuleId): ModuleInfo => MODULES.find((m) => m.id === id) ?? BLOCK_INFO;
 
-const BLOCK_SIZE: Record<BlockKind, { w: number; h: number }> = { heading: { w: 12, h: 1 }, notice: { w: 12, h: 1 }, accordion: { w: 12, h: 3 }, toggle: { w: 12, h: 2 }, slider: { w: 12, h: 4 }, media: { w: 12, h: 3 }, empty: { w: 6, h: 3 } };
+const BLOCK_SIZE: Record<BlockKind, { w: number; h: number }> = { heading: { w: 48, h: 1 }, notice: { w: 48, h: 1 }, accordion: { w: 48, h: 3 }, toggle: { w: 48, h: 2 }, slider: { w: 48, h: 4 }, media: { w: 48, h: 3 }, empty: { w: 24, h: 3 } };
 
 /** 고르는 목록의 한 칸 */
 export interface PaletteEntry {

@@ -1,4 +1,5 @@
 /** 처음 값 · 새 페이지 · 새 영역 */
+import { COLS, FINE } from './types';
 import type { Area, FrameIcon, MenuNode, ModuleInput, ModuleSettings, Rect, SiteFrame, SitePage } from './types';
 
 let seq = 0;
@@ -6,16 +7,18 @@ let seq = 0;
 export const uid = (p: string) => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 export const newArea = (at: Rect, name = '본문', tag: Area['tag'] = 'section'): Area => ({ id: uid('a'), name, tag, at, items: [] });
-export const newPage = (url: string, title: string, o: Partial<SitePage> = {}): SitePage => ({ id: uid('p'), url, title, areas: [], needLogin: false, showTitle: true, hide: [], ...o });
+export const newPage = (url: string, title: string, o: Partial<SitePage> = {}): SitePage => ({ id: uid('p'), url, title, areas: [], cols: COLS, needLogin: false, showTitle: true, hide: [], ...o });
+/** 12칸으로 적은 자리 → 48칸 자리 */
+export const twelfth = (x: number, y: number, w: number, h: number): Rect => ({ x: (x - 1) * FINE + 1, y, w: w * FINE, h });
 export const menuNode = (label: string, page: string, children: MenuNode[] = []): MenuNode => ({ id: uid('m'), label, page, children });
 export const bottomLink = (label: string, page: string, icon: FrameIcon) => ({ id: uid('b'), label, page, icon });
 
 /** 시작 틀 — 페이지의 1차 레이아웃 */
 export const LAYOUTS: { id: string; label: string; areas: () => Area[] }[] = [
-  { id: 'one', label: '한 칸', areas: () => [newArea({ x: 1, y: 1, w: 12, h: 8 })] },
-  { id: 'side', label: '옆 + 본문', areas: () => [newArea({ x: 1, y: 1, w: 3, h: 8 }, '옆', 'aside'), newArea({ x: 4, y: 1, w: 9, h: 8 })] },
-  { id: 'top', label: '상단 + 옆 + 본문', areas: () => [newArea({ x: 1, y: 1, w: 12, h: 3 }, '상단'), newArea({ x: 1, y: 4, w: 3, h: 8 }, '옆', 'aside'), newArea({ x: 4, y: 4, w: 9, h: 8 })] },
-  { id: 'two', label: '두 칸', areas: () => [newArea({ x: 1, y: 1, w: 6, h: 8 }, '왼쪽'), newArea({ x: 7, y: 1, w: 6, h: 8 }, '오른쪽')] },
+  { id: 'one', label: '한 칸', areas: () => [newArea(twelfth(1, 1, 12, 8))] },
+  { id: 'side', label: '옆 + 본문', areas: () => [newArea(twelfth(1, 1, 3, 8), '옆', 'aside'), newArea(twelfth(4, 1, 9, 8))] },
+  { id: 'top', label: '상단 + 옆 + 본문', areas: () => [newArea(twelfth(1, 1, 12, 3), '상단'), newArea(twelfth(1, 4, 3, 8), '옆', 'aside'), newArea(twelfth(4, 4, 9, 8))] },
+  { id: 'two', label: '두 칸', areas: () => [newArea(twelfth(1, 1, 6, 8), '왼쪽'), newArea(twelfth(7, 1, 6, 8), '오른쪽')] },
 ];
 
 export const defaultFrame = (home: string): SiteFrame => ({

@@ -2,7 +2,7 @@
  * 격자 계산 — 편집 화면 · 검증 · 생성이 같이 쓰는 순수 함수.
  * 겹치면 놓지 않는다 (다른 것을 밀어내지 않음 — 잡아 둔 배치가 흐트러지지 않게).
  */
-import { type Area, COLS, type ModuleItem, type Rect, ROWS, type SitePage } from '../model/types';
+import { type Area, COLS, FINE, type ModuleItem, type Rect, ROWS, type SitePage } from '../model/types';
 
 export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -57,16 +57,37 @@ export const byPlace = <T extends { at: Rect }>(list: T[]): T[] => [...list].sor
 export const byMobile = (list: ModuleItem[]): ModuleItem[] => byPlace(list).sort((a, b) => (a.mobile?.order ?? 99) - (b.mobile?.order ?? 99));
 
 /**
- * 격자를 시작하는 너비 — 3칸 이하의 좁은 영역에 모듈이 있으면 lg (768px 의 3칸은 약 180px 이라 폼 · 목록이 들어가지 않는다).
- * 영역 안에서 3칸 이하로 놓인 모듈도 같다
+ * 격자를 시작하는 너비 — 화면의 1/4(12칸) 이하인 좁은 영역에 모듈이 있으면 lg (768px 의 1/4 은 약 180px 이라 폼 · 목록이 들어가지 않는다).
+ * 영역 안에서 그만큼 좁게 놓인 모듈도 같다
  */
 export function gridFrom(p: SitePage): 'md' | 'lg' {
   if (p.gridFrom) return p.gridFrom;
-  return p.areas.some((a) => a.items.some((i) => Math.min(a.at.w, i.at.w) <= 3 && i.def !== 'block')) ? 'lg' : 'md';
+  return p.areas.some((a) => a.items.some((i) => Math.min(a.at.w, i.at.w) <= 3 * FINE && i.def !== 'block')) ? 'lg' : 'md';
 }
 
-/** 자리 클래스 — Tailwind 설정의 safelist 와 같은 이름 */
-export const placeClass = (r: Rect, bp: 'md' | 'lg') => `${bp}:col-start-${r.x} ${bp}:col-span-${r.w} ${bp}:row-start-${r.y} ${bp}:row-span-${r.h}`;
+/**
+ * 생성 코드의 격자 — 가로 자리가 모두 12칸에 맞으면 12칸(짧은 기본 클래스 · 칸 사이 간격), 아니면 48칸.
+ * 48칸은 칸 사이 간격을 쓰지 않고 모듈의 바깥 여백으로 띄운다 (간격 47개만으로 태블릿 너비를 넘는다)
+ */
+export interface GridKind {
+  fine: boolean;
+  /** 가로 칸 수 → 이 격자의 칸 수 */
+  w: (w: number) => number;
+  x: (x: number) => number;
+  cols: number;
+}
+export function gridOf(p: SitePage): GridKind {
+  const even = (r: Rect) => (r.x - 1) % FINE === 0 && r.w % FINE === 0;
+  const fine = !p.areas.every((a) => even(a.at) && a.items.every((i) => i.def === 'popup' || even(i.at)));
+  const k = fine ? 1 : FINE;
+  return { fine, cols: COLS / k, w: (w) => w / k, x: (x) => (x - 1) / k + 1 };
+}
+
+/** Tailwind 기본은 12까지 (시작 줄은 13) — 넘으면 임의 값으로. tailwind.config 의 safelist 와 같은 이름 */
+const spanClass = (dir: 'col' | 'row', n: number) => (n <= 12 ? `${dir}-span-${n}` : `${dir}-end-[span_${n}]`);
+const startClass = (dir: 'col' | 'row', n: number) => (n <= 12 ? `${dir}-start-${n}` : `${dir}-start-[${n}]`);
+export const colsClass = (n: number, bp: 'md' | 'lg') => (n <= 12 ? `${bp}:grid-cols-${n}` : `${bp}:grid-cols-[repeat(${n},minmax(0,1fr))]`);
+export const placeClass = (r: Rect, bp: 'md' | 'lg', g: GridKind) => [startClass('col', g.x(r.x)), spanClass('col', g.w(r.w)), startClass('row', r.y), spanClass('row', r.h)].map((c) => `${bp}:${c}`).join(' ');
 
 /* ───────── 되돌리기 ───────── */
 

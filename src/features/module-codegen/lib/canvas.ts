@@ -3,7 +3,7 @@
  * 영역 안의 칸은 페이지의 칸과 크기가 같다 — 계산은 모두 페이지 칸으로 하고, 저장할 때 영역 안 자리로 바꾼다.
  */
 import { newArea } from '../model/defaults';
-import type { Area, ModuleItem, Rect } from '../model/types';
+import { type Area, COLS, FINE, type ModuleItem, type Rect } from '../model/types';
 import { boundsOf, contentMin, firstFit, fits, moveRect, PAGE_BOUNDS, rectOf, resizeRect } from './grid';
 
 export interface Cell {
@@ -46,7 +46,10 @@ function put(areas: Area[], area: Area, item: ModuleItem, want: Rect): Plan {
 /** 지금 칸에서 손을 떼면 어떻게 되는지. 놓을 곳이 없으면(목록에서 끌어와 영역 밖) null */
 export function planDrag(areas: Area[], d: Drag, to: Cell): Plan | null {
   if (d.kind === 'draw') {
-    const rect = rectOf(d.from, to, PAGE_BOUNDS);
+    const drawn = rectOf(d.from, to, PAGE_BOUNDS);
+    // 너무 가늘게 그린 것은 가장 좁은 너비로 (다시 잡기 어렵지 않게)
+    const w = Math.max(drawn.w, FINE);
+    const rect = { ...drawn, w, x: Math.min(drawn.x, COLS - w + 1) };
     const ok = fits(rect, areas.map((a) => a.at), PAGE_BOUNDS);
     const area = newArea(rect, `영역 ${areas.length + 1}`);
     return { rect, areas: ok ? [...areas, area] : null, id: area.id };
@@ -92,7 +95,7 @@ export function placeItem(areas: Area[], item: ModuleItem, size: { w: number; h:
 
 /** 남은 자리에 영역 하나 더 */
 export function placeArea(areas: Area[]): Area[] | null {
-  const at = firstFit({ w: 12, h: 4 }, areas.map((a) => a.at), PAGE_BOUNDS, 3);
+  const at = firstFit({ w: COLS, h: 4 }, areas.map((a) => a.at), PAGE_BOUNDS, 3 * FINE);
   return at && [...areas, newArea(at, `영역 ${areas.length + 1}`)];
 }
 

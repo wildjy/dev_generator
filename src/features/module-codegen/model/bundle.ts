@@ -1,7 +1,7 @@
 /** 페이지 묶음 — 목록 API 하나로 목록 · 상세 · 등록 · 수정 페이지를 한 번에 만들고 서로 잇는다 (게시판) */
 import { analyzeScreen, type ApiInput, apiItemKey, baseOf, createsFor, isEditApi, isRemoveApi, linkedSource, sameItem } from '@/entities/api';
 import { itemKeys, rowLink } from '../lib/bind';
-import { menuNode, newArea, newPage } from './defaults';
+import { menuNode, newArea, newPage, twelfth } from './defaults';
 import { newItem } from './modules';
 import { withScreen } from './tuned';
 import type { ModuleInput, ModuleItem, SitePage } from './types';
@@ -46,8 +46,8 @@ export function addBundle(v: ModuleInput, b: Bundle, title: string): { value: Mo
     apis[apiItemKey(a)] = a;
     return apiItemKey(a);
   };
-  const full = (item: ModuleItem): SitePage['areas'] => [{ ...newArea({ x: 1, y: 1, w: 12, h: item.at.h }), items: [item] }];
-  const at = (h: number) => ({ x: 1, y: 1, w: 12, h });
+  const full = (item: ModuleItem): SitePage['areas'] => [{ ...newArea(twelfth(1, 1, 12, item.at.h)), items: [item] }];
+  const at = (h: number) => twelfth(1, 1, 12, h);
   const pages = {
     list: newPage(base, title),
     detail: b.detail && newPage(`${base}/[${key}]`, `${title} 상세`),

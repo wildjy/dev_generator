@@ -29,7 +29,7 @@ await build({
     "export { apiItemKey, defaultApiSettings, emptyParam, SCREEN_SAMPLES } from './entities/api';",
     "export { validateSite, itemErrors, urlError, pageErrors } from './features/module-codegen/lib/validate';",
     "export * from './features/module-codegen/model/defaults';",
-    "export { cloneItem, pruneApis, removePage, moved } from './features/module-codegen/model/edit';",
+    "export { cloneItem, fixGrid, pruneApis, removePage, moved } from './features/module-codegen/model/edit';",
     "export * from './features/module-codegen/lib/canvas';",
     "export { newBlockModule, newItem, newStep, newTab, PALETTE } from './features/module-codegen/model/modules';",
     "export { MODULE_SAMPLES } from './features/module-codegen/model/samples';",
@@ -76,7 +76,8 @@ const has = (name, ok, got = '') => {
 {
   const R = (x, y, w, h) => ({ x, y, w, h });
   const eq = (name, a, b) => has(name, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a));
-  const B = m.PAGE_BOUNDS;
+  const B = { cols: 12, rows: 12 };
+  has('격자: 가로 48칸 · 세로 48줄', JSON.stringify(m.PAGE_BOUNDS) === '{"cols":48,"rows":48}');
   has('격자: 붙은 것은 겹치지 않음', !m.overlaps(R(1, 1, 6, 4), R(7, 1, 6, 4)) && !m.overlaps(R(1, 1, 6, 4), R(1, 5, 6, 4)));
   has('격자: 한 칸이라도 닿으면 겹침', m.overlaps(R(1, 1, 7, 4), R(7, 4, 2, 2)));
   eq('격자: 거꾸로 끌어도 같은 사각형', m.rectOf({ x: 8, y: 5 }, { x: 3, y: 2 }, B), R(3, 2, 6, 4));
@@ -108,6 +109,7 @@ const has = (name, ok, got = '') => {
   let p = plan({ kind: 'draw', from: { x: 2, y: 8 } }, { x: 9, y: 10 });
   has('끌기: 빈 곳에 영역', p.areas?.length === 3 && JSON.stringify(p.rect) === JSON.stringify(R(2, 8, 8, 3)));
   has('끌기: 겹치는 영역은 안 됨', plan({ kind: 'draw', from: { x: 2, y: 8 } }, { x: 9, y: 5 }).areas === null);
+  has('끌기: 가늘게 그려도 네 칸은 됨', JSON.stringify(plan({ kind: 'draw', from: { x: 30, y: 2 } }, { x: 30, y: 3 }).rect) === JSON.stringify(R(30, 2, 4, 2)) && plan({ kind: 'draw', from: { x: 48, y: 48 } }, { x: 48, y: 48 }).rect.x === 45);
   p = plan({ kind: 'area', mode: 'move', id: 'A', from: { x: 1, y: 1 } }, { x: 1, y: 7 });
   has('끌기: 영역을 옮기면 안의 모듈이 따라감', p.areas?.[0].at.y === 7 && at(p, 'b') === '[4,1,3,2]');
   has('끌기: 다른 영역 위로는 못 옮김', plan({ kind: 'area', mode: 'move', id: 'A', from: { x: 1, y: 1 } }, { x: 4, y: 1 }).areas === null);
@@ -131,6 +133,21 @@ const has = (name, ok, got = '') => {
   has('눌러 넣기: 고른 영역부터', m.placeItem(all, fresh, { w: 3, h: 1 }, 1, 'B')[1].items.length === 1 && m.placeItem([box('C', R(1, 1, 1, 1), [it('c', R(1, 1, 1, 1))])], fresh, { w: 1, h: 1 }, 1) === null);
   has('화살표: 옮기기 · 크기', at({ areas: m.nudge(all, 'a', 0, 1, false, 1) }, 'a') === '[1,2,3,2]' && at({ areas: m.nudge(all, 'a', -1, 0, true, 1) }, 'a') === '[1,1,2,2]' && m.nudge(all, 'a', 1, 0, false, 1) === null);
   has('원래 입력은 바뀌지 않음', JSON.stringify(all[0].items[0].at) === JSON.stringify(R(1, 1, 3, 2)));
+}
+
+/* ───────── 48칸 — 저장값 바꾸기 · 자리 클래스 ───────── */
+{
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  const now = m.defaultModuleInput();
+  const pageOf = (at, item, cols) => ({ ...now.pages[0], cols, areas: [{ ...m.newArea(at, '본문'), items: [m.newBlockModule('heading', { at: item })] }] });
+  const old = { ...now, pages: [pageOf(R(4, 2, 9, 5), R(2, 1, 3, 2), undefined), pageOf(R(5, 1, 7, 2), R(1, 1, 7, 1), 48)] };
+  const fixed = m.fixGrid(old);
+  has('48칸: 12칸 저장값은 같은 자리로', JSON.stringify([fixed.pages[0].areas[0].at, fixed.pages[0].areas[0].items[0].at]) === JSON.stringify([R(13, 2, 36, 5), R(5, 1, 12, 2)]) && fixed.pages[0].cols === 48);
+  has('48칸: 새 저장값은 그대로 · 두 번 바꾸지 않음', JSON.stringify(fixed.pages[1]) === JSON.stringify(old.pages[1]) && m.fixGrid(fixed) === fixed);
+  const cls = (at, item) => { const p = pageOf(at, item, 48); const g = m.gridOf(p); return [g.cols, m.placeClass(p.areas[0].at, 'md', g), m.colsClass(g.w(at.w), 'md')].join(' | '); };
+  has('48칸: 12칸에 맞으면 짧은 클래스', cls(R(13, 2, 36, 5), R(5, 1, 12, 2)) === '12 | md:col-start-4 md:col-span-9 md:row-start-2 md:row-span-5 | md:grid-cols-9', cls(R(13, 2, 36, 5), R(5, 1, 12, 2)));
+  has('48칸: 어긋나면 48칸 클래스', cls(R(14, 20, 30, 15), R(1, 1, 8, 2)) === '48 | md:col-start-[14] md:col-end-[span_30] md:row-start-[20] md:row-end-[span_15] | md:grid-cols-[repeat(30,minmax(0,1fr))]', cls(R(14, 20, 30, 15), R(1, 1, 8, 2)));
+  has('48칸: 모듈만 어긋나도 48칸', cls(R(1, 1, 48, 5), R(2, 1, 12, 2)).startsWith('48 |'));
 }
 
 /* ───────── 입력 검사 · 페이지 지우기 ───────── */
@@ -163,12 +180,18 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   const F = (frame) => ({ ...v, frame: { ...v.frame, ...frame } });
   inputs.push({ name: '기본 입력', input: m.defaultModuleInput() });
   inputs.push({ name: '블록 전부 · 간격 · 순서 · 낮은 격자', input: { ...m.defaultModuleInput(), ...(() => {
-    const area = (y, tag, items) => ({ ...m.newArea({ x: 1, y, w: 12, h: 4 }, `영역 */ "${y}" {a}`, tag), items });
+    const area = (y, tag, items) => ({ ...m.newArea(m.twelfth(1, y, 12, 4), `영역 */ "${y}" {a}`, tag), items });
     const bs = m.PALETTE.filter((x) => x.key.startsWith('block-')).map((x) => x.make());
-    const home = { ...m.defaultModuleInput().pages[0], gap: 'lg', gridFrom: 'lg', areas: [area(1, 'aside', bs.slice(0, 4).map((b, i) => ({ ...b, at: { x: 1 + i * 3, y: 1, w: 3, h: 4 }, mobile: { order: 4 - i } }))), area(5, 'header', bs.slice(4).map((b, i) => ({ ...b, at: { x: 1 + i * 4, y: 1, w: 4, h: 2 }, style: { pad: 'md', tone: 'card', align: 'center', fixed: true } })))] };
+    const home = { ...m.defaultModuleInput().pages[0], gap: 'lg', gridFrom: 'lg', areas: [area(1, 'aside', bs.slice(0, 4).map((b, i) => ({ ...b, at: m.twelfth(1 + i * 3, 1, 3, 4), mobile: { order: 4 - i } }))), area(5, 'header', bs.slice(4).map((b, i) => ({ ...b, at: m.twelfth(1 + i * 4, 1, 4, 2), style: { pad: 'md', tone: 'card', align: 'center', fixed: true } })))] };
     const v0 = m.defaultModuleInput();
     return { pages: [home], frame: { ...v0.frame, menu: [m.menuNode('홈', home.id)] } };
   })() } });
+  for (const [gap, gridFrom] of [['sm', 'md'], ['lg', 'lg']]) {
+    const v0 = m.defaultModuleInput();
+    const b = (kind, x, y, w, h) => m.newBlockModule(kind, { at: { x, y, w, h } });
+    const home = { ...v0.pages[0], gap, gridFrom, areas: [{ ...m.newArea({ x: 1, y: 1, w: 13, h: 20 }, '옆', 'aside'), items: [b('notice', 1, 1, 13, 2), b('empty', 2, 14, 2, 3)] }, { ...m.newArea({ x: 14, y: 1, w: 35, h: 40 }), items: [b('media', 1, 1, 17, 13), b('accordion', 18, 1, 18, 14), b('heading', 3, 30, 30, 1)] }] };
+    inputs.push({ name: `48칸 자리 · 간격 ${gap} · ${gridFrom}`, input: { ...v0, pages: [home], frame: { ...v0.frame, menu: [m.menuNode('홈', home.id)] } } });
+  }
   inputs.push({ name: '틀 모두 끔', input: F({ header: { ...v.frame.header, on: false }, footer: { ...v.frame.footer, on: false }, lnb: { on: false, side: 'left' }, bottom: { mobile: [], pc: [] }, crumb: false, toTop: false, strip: { on: false, text: '', page: '' }, provider: false }) });
   inputs.push({ name: '헤더 고정 · 왼쪽 · 가운데 · 로그인 링크', input: F({ header: { on: true, scroll: 'fixed', drawer: 'left', logo: 'center', login: v.pages[3].id }, lnb: { on: true, side: 'right' }, bottom: { mobile: v.frame.bottom.mobile, pc: [] } }) });
   inputs.push({ name: '헤더 고정 안 함 · PC 하단만 · 메뉴 많음 · 링크 없는 띠', input: F({ header: { ...v.frame.header, scroll: 'static' }, menu: Array.from({ length: 8 }, (_, i) => m.menuNode(`메뉴 ${i}`, v.pages[i % 4].id)), bottom: { mobile: [], pc: v.frame.bottom.pc }, strip: { on: true, text: "따옴표 ' 와 {중괄호} <태그>", page: '' }, footer: { on: true, groups: [], text: '여러 줄\n회사 "정보" {a}' } }) });
@@ -176,7 +199,7 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
 }
 /* 모듈 M3 — 자리 · 잇기 · 레벨마다 인자 모양이 다른 경우 */
 {
-  const R = (x, y, w, h) => ({ x, y, w, h });
+  const R = m.twelfth;
   const S = { ...m.SCREEN_SAMPLES, ...m.SITE_SAMPLE_APIS };
   const site = (apis, pages) => {
     const d = m.defaultModuleInput();
