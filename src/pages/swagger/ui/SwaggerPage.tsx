@@ -3,7 +3,7 @@
  * 게이트로 Swagger(OpenAPI) 문서를 불러와 API 를 고르면, "API 연동" 입력값(주소 · 파라미터 · 요청/응답 구조)을 자동으로 채워 쌓는다.
  * 연결 정보(프로필)와 문서는 이 PC 의 브라우저 저장소에만 남는다.
  */
-import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MethodPill, Notice, PARAM_TONE, IconLabel, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
+import { ChipGroup, cn, CodeBlock, Field, InBadge, Input, MarkBadge, MethodPill, Notice, PARAM_TONE, IconLabel, PrimaryButton, Section, SelectBox, StatusBadge, TextArea, ToolButton } from '@/shared/ui';
 import { apiItemKey } from '@/features/api-codegen';
 import { METHODS } from '@/entities/api';
 import { hostOf } from '@/shared/lib/url';
@@ -211,7 +211,7 @@ export function SwaggerPage() {
                       </span>
                     </button>
                     {o.secured && <StatusBadge tone="gray" size="sm">인증</StatusBadge>}
-                    {stacked && <StatusBadge tone="teal" size="sm">쌓임</StatusBadge>}
+                    {stacked && <MarkBadge tone="stacked" addClass="shrink-0">✓ 쌓임</MarkBadge>}
                   </li>
                 );
               })}

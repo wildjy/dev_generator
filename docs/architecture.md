@@ -234,7 +234,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 |---|---|---|
 | 드롭다운 `DropSelect` (`float` · `singleLine`) | `shared/ui/sharedUI/DropDown/DropSelect.tsx` | 상단 예시 고르기 · 아래 `ApiSelect` |
 | API 고르기 드롭다운 `ApiSelect` (메서드 · 경로 · 표시 배지) | `shared/ui/kit/ApiSelect.tsx` | 상태 · 폼 API 가져오기, Swagger API 고르기 |
-| 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임 · deprecated · info 파랑) | `shared/ui/sharedUI/Badge/MarkBadge.tsx` | 상단 예시 드롭다운 · `ApiSelect` · 폴더 구조 고르기 창(기본 · 예전 방식 · 지금 구조) |
+| 표시 배지 `MarkBadge` (⚠ 필요 · ⚠ 권장 · ✓ 쌓임(`stacked`, 진한 청록 채움) · 추천(`ok`) · deprecated · info 파랑) | `shared/ui/sharedUI/Badge/MarkBadge.tsx` | 상단 예시 드롭다운 · `ApiSelect` · Swagger 연결 API 목록 · 폴더 구조 고르기 창(기본 · 예전 방식 · 지금 구조) |
 | 아이콘 `Icon` · `ICON` · `ICON_NAMES` (아래 "아이콘 목록") | `shared/ui/sharedUI/Icon/Icon.tsx` | 헤더 · 아이콘 버튼 |
 | 글자 + 아이콘 `IconLabel` (at start · end, 간격 · 세로 맞춤) | `shared/ui/sharedUI/Icon/Icon.tsx` | 버튼 · 링크 글자 옆 아이콘 (▶ 글자 대신) |
 | 아이콘 버튼 `IconButton` (`iconButtonVariants` — size sm 28px · md 32px, tone plain · danger · outline) | `shared/ui/sharedUI/Button/IconButton.tsx` | 행 버튼 · API 테스트 목록 가이드 |

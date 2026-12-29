@@ -21,7 +21,7 @@ export function SwaggerApiPicker({ value, onChange }: { value: ApiInput; onChang
     path: o.path,
     marks: [
       needOf.has(o.key) && (needOf.get(o.key) ? { text: '⚠ 필요', tone: 'required' } : { text: '⚠ 권장', tone: 'recommend' }),
-      stackedFrom.has(o.key) && { text: '✓ 쌓임', tone: 'ok' },
+      stackedFrom.has(o.key) && { text: '✓ 쌓임', tone: 'stacked' },
       o.deprecated && { text: 'deprecated', tone: 'muted' },
     ].filter(Boolean) as ApiSelectMark[],
   }));

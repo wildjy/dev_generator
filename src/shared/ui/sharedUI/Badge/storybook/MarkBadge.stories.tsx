@@ -7,7 +7,7 @@ const meta = {
   title: 'sharedUI/Badge/MarkBadge',
   component: MarkBadge,
   args: { tone: 'required', children: '⚠ 필요' },
-  argTypes: { tone: opts('required', 'recommend', 'ok', 'muted', 'info') },
+  argTypes: { tone: opts('required', 'recommend', 'ok', 'stacked', 'muted', 'info') },
 } satisfies Meta<typeof MarkBadge>;
 type Story = StoryObj<typeof meta>;
 
@@ -18,7 +18,8 @@ export const All: Story = {
     <Row>
       <MarkBadge tone="required">⚠ 필요</MarkBadge>
       <MarkBadge tone="recommend">⚠ 권장</MarkBadge>
-      <MarkBadge tone="ok">✓ 쌓임</MarkBadge>
+      <MarkBadge tone="ok">추천</MarkBadge>
+      <MarkBadge tone="stacked">✓ 쌓임</MarkBadge>
       <MarkBadge tone="muted">deprecated</MarkBadge>
       <MarkBadge tone="info">기본</MarkBadge>
     </Row>

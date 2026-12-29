@@ -12,7 +12,7 @@ const meta = {
     placeholder: 'API 를 고르세요',
     onChange: fn(),
     options: [
-      { value: '1', method: 'GET', path: '/v1/products', marks: [{ text: '✓ 쌓임', tone: 'ok' }] },
+      { value: '1', method: 'GET', path: '/v1/products', marks: [{ text: '✓ 쌓임', tone: 'stacked' }] },
       { value: '2', method: 'POST', path: '/v1/products', marks: [{ text: '⚠ 필요', tone: 'required' }] },
       { value: '3', method: 'DELETE', path: '/v1/orders/{orderId}', marks: [{ text: 'deprecated', tone: 'muted' }] },
     ],

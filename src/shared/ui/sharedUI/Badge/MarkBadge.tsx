@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../common/cn';
 
-/** 표시 배지 색 — ⚠ 필요(required) · ⚠ 권장(recommend) · ✓ 쌓임(ok) · deprecated(muted) · 기본값 안내(info) */
-export type MarkTone = 'required' | 'recommend' | 'ok' | 'muted' | 'info';
+/** 표시 배지 색 — ⚠ 필요(required) · ⚠ 권장(recommend) · ✓ 쌓임(stacked, 진한 채움 — 긴 목록에서 바로 띄게) · 추천 · 지금 값(ok) · deprecated(muted) · 기본값 안내(info) */
+export type MarkTone = 'required' | 'recommend' | 'ok' | 'stacked' | 'muted' | 'info';
 const MARK_TONE: Record<MarkTone, string> = {
   required: 'bg-red-90 text-red-20 ring-1 ring-red-30',
   recommend: 'bg-[#fff7e6] text-[#8a5a00] ring-1 ring-[#f5c46b]',
   ok: 'bg-teal-50 text-teal-700 ring-1 ring-teal-200',
+  stacked: 'bg-teal-700 text-white ring-1 ring-teal-700',
   muted: 'bg-gray-100 text-gray-500 ring-1 ring-gray-200',
   info: 'bg-blue-50 text-blue-800 ring-1 ring-blue-200',
 };
