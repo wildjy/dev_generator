@@ -1,4 +1,5 @@
 /** 필드 정보 — 입력칸 값 타입 · 검증 후 값 타입 · 기본값 · 오류 문구 (생성 코드 조각의 재료) */
+import { josa } from '@/shared/lib/josa';
 import { access, camelCase, isIdent, propKey } from '../naming';
 import { acceptTokens, isFileType } from '../params';
 import type { FormField, FormInput } from '../../model/form.types';
@@ -49,14 +50,8 @@ export interface Messages {
   maxMb: string;
 }
 
-/** 받침 있으면 첫째, 없으면 둘째 (은/는 · 을/를) */
-const josa = (word: string, a: string, b: string) => {
-  const c = word.trim().charCodeAt(word.trim().length - 1);
-  if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 ? a : b;
-  return `${a.length === 1 ? `${a}(${b})` : a}`;
-};
-export const eun = (w: string) => `${w}${josa(w, '은', '는')}`;
-const eul = (w: string) => `${w}${josa(w, '을', '를')}`;
+export const eun = (w: string) => josa(w, '은', '는');
+const eul = (w: string) => josa(w, '을', '를');
 
 const FORMAT_LABEL: Record<string, string> = { email: '이메일', uri: 'URL', url: 'URL', uuid: 'UUID', date: '날짜(YYYY-MM-DD)', 'date-time': '날짜 · 시간' };
 

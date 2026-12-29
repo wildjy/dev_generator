@@ -2,6 +2,7 @@
 import { analyzeScreen, type ApiInput, blockErrors, blockInfo, buildSpec, defaultApiSettings, screenCall } from '@/entities/api';
 import { moduleInfo } from '../model/modules';
 import type { MenuNode, ModuleInput, ModuleItem, SitePage } from '../model/types';
+import { accountErrors, phoneErrors } from './account';
 import { plainFields } from './api';
 import { apiOf, idSource, itemKeys, pageItems, resultField, rowLink } from './bind';
 import { paramOf, urlShape } from './ctx';
@@ -103,6 +104,10 @@ export const PAGE_LINKS: Partial<Record<ModuleItem['def'], [key: string, label: 
   form: [['listPage', '취소 버튼']],
   steps: [['listPage', '취소 버튼']],
   cards: [['morePage', '더 보기 버튼']],
+  login: [['joinPage', '회원가입 버튼'], ['findPage', '비밀번호 찾기 버튼']],
+  signup: [['listPage', '취소 버튼']],
+  password: [['listPage', '취소 버튼']],
+  cart: [['orderPage', '주문하기 버튼'], ['shopPage', '비었을 때 갈 곳']],
 };
 
 /** 탭 안에 넣지 않는 모듈 — 탭 · 창 · 화면 너비를 쓰는 것 */
@@ -199,6 +204,8 @@ export function itemErrors(m: ModuleItem, v: ModuleInput, p: SitePage): string[]
     });
   }
   if (m.def === 'chips' && main && !out.length) out.push(...chipErrors(m, v, main));
+  if (m.def === 'phone' && !out.length) out.push(...phoneErrors(v, m));
+  if ((m.def === 'signup' || m.def === 'password') && main && !out.length) out.push(...accountErrors(v, m, baseScreen(main, m, [])));
   if (m.def === 'steps' && main && !out.length && stepsFor(m, baseScreen(main, m, [])).filter((s) => s.keys.length).length < 2) out.push('입력칸을 두 단계 이상으로 나눠 주세요.');
   if (out.length) return out;
 

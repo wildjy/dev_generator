@@ -76,7 +76,7 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
   const result = o.result?.(fc);
   const k = kitOf(kit);
   const errors = source ? errorPlans(input) : [];
-  const view = formViewParts(fc, screen?.provider, { steps: open && !source && fc.kind === 'form' ? input.formSteps : undefined, kit, open, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx, source: source ? { query: source.query, guards: guardLines(k, errors), initial: source.initial } : undefined });
+  const view = formViewParts(fc, screen?.provider, { steps: open && !source && fc.kind === 'form' ? input.formSteps : undefined, checks: open && !source && fc.kind === 'form' ? input.formChecks : undefined, kit, open, name: o.name, skip: o.skip, always: o.always, props: o.props, result: result?.jsx, source: source ? { query: source.query, guards: guardLines(k, errors), initial: source.initial } : undefined });
   for (const u of k.used) view.shared.add(u);
   const search = fc.kind === 'search';
   // 2단계 폼 모델 — 검색: 조건 타입 · 요청 인자 변환(결과) · L3+ 조건 → 입력칸 값

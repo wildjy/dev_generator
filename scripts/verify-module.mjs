@@ -266,6 +266,39 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   add('내용 탭: 상세 · 후기 · 블록 · 같은 탭 둘', [S.fetchNotice, S.fetchNotices, S.fetchFaqs, S.createNotice], [
     page('/t/[noticeId]', [it('tabs', R(1, 1, 6, 5), {}, { tabs: [m.newTab("설명 '하나'", [inner, m.newBlockModule('notice')]), m.newTab('질문', [it('faq', R(1, 1, 1, 1), { main: S.fetchFaqs }, { title: '질문 {a}' })])] }), it('tabs', R(7, 1, 6, 5), {}, { tabs: [m.newTab('목록', [it('list', R(1, 1, 1, 1), { main: S.fetchNotices })]), m.newTab('쓰기', [it('form', R(1, 1, 1, 1), { main: S.createNotice }), it('cards', R(1, 1, 1, 1), { main: S.fetchNotices })])] })]),
   ]);
+  /* 모듈 M5 */
+  const E = m.emptyParam;
+  const body = (name, o = {}) => E({ name, in: 'body', ...o });
+  const phoneApis = { send: S.sendPhoneCode, check: S.verifyPhoneCode };
+  // 숫자 번호 · 응답 없는 확인 · 하이픈 예시 · 정해 둔 값
+  const sendPlain = { ...S.sendPhoneCode, fnName: 'requestOtp', url: 'POST https://api.example.com/api/v1/otp', params: [], bodyExample: '{"mobileNo":"010-1234-5678","channel":"SMS"}', responseKind: 'void', responseExample: '' };
+  const checkPlain = { ...S.verifyPhoneCode, fnName: 'confirmOtp', url: 'POST https://api.example.com/api/v1/otp/confirm', params: [body('otp', { type: 'number' })], responseKind: 'void', responseExample: '' };
+  const numPhone = { ...S.sendPhoneCode, fnName: 'sendNumber', url: 'POST https://api.example.com/api/v1/sms', params: [body('phoneNumber', { type: 'number' }), body('test', { type: 'boolean' })], responseExample: '{"seq":3,"ttl":60}' };
+  const numCheck = { ...S.verifyPhoneCode, fnName: 'verifySms', url: 'PUT https://api.example.com/api/v1/sms', method: 'PUT', params: [body('seq', { type: 'number' }), body('authNumber')], responseExample: '{"success":true}' };
+  const loginPage = page('/login', [it('login', R(1, 1, 6, 5), { main: S.login })]);
+  add('휴대폰 인증: 세 가지 모양', [...Object.values(phoneApis), sendPlain, checkPlain, numPhone, numCheck, S.login], [
+    page('/v', [it('phone', R(1, 1, 6, 3), phoneApis, { after: { go: 'page', to: loginPage.id } }), it('phone', R(7, 1, 6, 3), { send: sendPlain, check: checkPlain }, { options: { x_send_channel: "S'MS", seconds: '60', digits: '4' } }), it('phone', R(1, 4, 6, 3), { send: numPhone, check: numCheck }, { options: { x_send_test: 'false' } })]),
+    loginPage,
+  ]);
+  const confirmBody = { ...S.signUp, fnName: 'registerMember', url: 'POST https://api.example.com/api/v1/register', params: [body('email', { rules: { format: 'email' } }), body('password'), body('passwordConfirm'), body('termsAgreed', { type: 'boolean' }), body('marketingAgreed', { type: 'boolean', required: false })], responseKind: 'void', responseExample: '' };
+  const dupPost = { ...S.checkLoginId, fnName: 'existsEmail', url: 'POST https://api.example.com/api/v1/members/exists', method: 'POST', purpose: 'mutation', params: [body('email')], responseExample: '{"duplicated":false}' };
+  const dupVoid = { ...S.checkLoginId, fnName: 'checkNickname', url: 'GET https://api.example.com/api/v1/members/ids/{loginId}', params: [E({ name: 'loginId', in: 'path' })], responseKind: 'void', responseExample: '' };
+  const change = { ...S.resetPassword, fnName: 'changePassword', url: 'PUT https://api.example.com/api/v1/members/me/password', method: 'PUT', params: [body('currentPassword'), body('newPassword')] };
+  add('회원가입 · 비밀번호: 확인 모두 · 확인칸이 있는 본문 · 폼 방식', [S.signUp, S.checkLoginId, ...Object.values(phoneApis), confirmBody, dupPost, dupVoid, change, S.resetPassword], [
+    page('/j', [it('signup', R(1, 1, 6, 8), { main: S.signUp, unique: S.checkLoginId, ...phoneApis }), it('signup', R(7, 1, 6, 8), { main: S.signUp, unique: S.checkLoginId, ...phoneApis }, { tuned: { flavor: 'rhf' } })]),
+    page('/r', [it('signup', R(1, 1, 6, 8), { main: confirmBody, unique: dupPost }), it('signup', R(7, 1, 6, 8), { main: confirmBody, unique: dupPost }, { tuned: { flavor: 'rhf' }, options: { uniqueWhen: '-' } })]),
+    page('/k', [it('signup', R(1, 1, 6, 8), { main: S.signUp, unique: dupVoid }, { options: { terms: false } }), it('signup', R(7, 1, 6, 8), { main: S.signUp })]),
+    page('/p', [it('password', R(1, 1, 6, 5), { main: change }), it('password', R(7, 1, 6, 5), { main: S.resetPassword, ...phoneApis }, { options: { x_send_purpose: 'RESET_PASSWORD' } }), it('password', R(1, 6, 6, 5), { main: change }, { tuned: { flavor: 'rhf' } })]),
+  ]);
+  const cartRow = { ...S.fetchCartItems, fnName: 'fetchBasket', url: 'GET https://api.example.com/api/v1/basket', domain: 'basket', responseExample: '{"items":[{"id":"c1","name":null,"thumbnailUrl":"https://example.com/a.png","unitPrice":1000,"totalPrice":2000,"qty":null},{"id":"c2","name":"나","thumbnailUrl":null,"unitPrice":1000,"totalPrice":2000,"qty":2}]}' };
+  const cartGone = { ...S.deleteCartItem, fnName: 'removeBasketItem', url: 'DELETE https://api.example.com/api/v1/basket/{id}', domain: 'basket', params: [E({ name: 'id', in: 'path' })] };
+  const goods = page('/g', [it('list', R(1, 1, 12, 5), { main: S.fetchSortedProducts })]);
+  const cartApis = { main: S.fetchCartItems, update: S.updateCartItem, remove: S.deleteCartItem };
+  const cartPage = page('/c', [it('cart', R(1, 1, 12, 5), cartApis, { options: { orderPage: goods.id, shopPage: goods.id } }), it('cart', R(1, 6, 12, 5), { main: cartRow, remove: cartGone })]);
+  add('장바구니: 모두 · 비어 있을 수 있는 값 · 보기만', [...Object.values(cartApis), cartRow, cartGone, S.fetchSortedProducts], [cartPage, goods, page('/e', [it('cart', R(1, 1, 12, 5), { main: S.fetchCartItems })])]);
+  const cartOut = m.generateSite(inputs.at(-1).input, m.defaultModuleSettings(), 3, { kit: 'sharedui' }, 'fsd').files.map((f) => f.code).join('\n');
+  has('장바구니: 그 페이지만 하단 메뉴를 숨김', (cartOut.match(/hide: \['bottom'\]/g) ?? []).length === 2, (cartOut.match(/hide: .*/g) ?? []).join());
+  has('장바구니: 줄 합계(totalPrice)가 아니라 한 개 값으로', !cartOut.includes('row.totalPrice') && cartOut.includes('row.unitPrice'));
   for (const x of inputs) has(`경우 "${x.name}" 입력 검사 통과`, !m.validateSite(x.input).length, m.validateSite(x.input).join(' / '));
 
   // 이을 수 없는 것은 이유와 함께 막는다
@@ -293,6 +326,15 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   no('쓰기 API 가 항목을 받을 곳 없음', /쓰기 API/, [whole, S.createReview], [page('/a', [it('reviews', R(1, 1, 12, 5), { main: whole, create: S.createReview })])]);
   no('다른 정보를 고치는 API', /고치는 API/, [S.fetchMe, S.updateNotice], [page('/a', [it('profile', R(1, 1, 12, 5), { main: S.fetchMe, edit: S.updateNotice })])]);
   no('숫자 없는 요약', /숫자로 보일/, [{ ...S.fetchMe, fnName: 'fetchName', url: 'GET https://api.example.com/api/v1/name', schema: undefined, responseExample: '{"name":"a"}' }], [page('/a', [it('summary', R(1, 1, 12, 5), { main: { ...S.fetchMe, fnName: 'fetchName', url: 'GET https://api.example.com/api/v1/name' } })])]);
+  const one = (def, apis, o) => [Object.values(apis), [page('/a', [it(def, R(1, 1, 12, 5), apis, o)])]];
+  no('인증: 발송만', /인증번호 확인 API/, ...one('phone', { send: S.sendPhoneCode }));
+  no('인증: 정해 둘 값이 빔', /channel: 보낼 값을/, ...one('phone', { send: sendPlain, check: checkPlain }));
+  no('가입: 인증 API 가 하나', /둘 다 골라야/, ...one('signup', { main: S.signUp, send: S.sendPhoneCode }));
+  no('가입: 이을 칸이 없음', /인증을 이을 수 없습니다/, ...one('signup', { main: confirmBody, ...phoneApis }));
+  no('가입: 비밀번호 없는 API', /비밀번호로 보이는/, ...one('signup', { main: S.createOrder }));
+  no('가입: 중복 확인이 값을 둘 받음', /글자 하나/, ...one('signup', { main: S.signUp, unique: S.verifyPhoneCode }));
+  no('장바구니: 수량이 없는 목록', /수량 · 값/, ...one('cart', { main: S.fetchFaqs }));
+  no('장바구니: 수량을 보내지 않는 변경', /수량을 보내는/, ...one('cart', { main: S.fetchCartItems, update: S.updateNotice }));
   const two = it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나', [inner])] });
   const dup = m.cloneItem(two);
   has('복사: 탭 안의 모듈도 새 id', dup.id !== two.id && dup.tabs[0].id !== two.tabs[0].id && dup.tabs[0].items[0].id !== inner.id);

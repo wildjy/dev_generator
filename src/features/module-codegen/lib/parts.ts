@@ -46,3 +46,7 @@ export function usePart(e: PageEnv, part: { name: string; path: string }): strin
   e.u.add(viewSpec(e.c, e.path, part.path), part.name);
   return part.name;
 }
+
+/** import 자리 — 본문을 만들면서 쓴 부품까지 들어가게 마지막에 채운다 */
+export const IMPORTS = '@imports';
+export const withImports = (u: { lines: (sharedUi: string) => string[] }, c: Ctx, code: string[]): string[] => code.flatMap((l) => (l === IMPORTS ? u.lines(c.sharedUi) : [l]));

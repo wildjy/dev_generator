@@ -3,6 +3,8 @@
  * 2단계 상태 · 폼은 최소 마크업(Tailwind) 화면 예시를, 3단계 UI 컴포넌트는 같은 구조를 sharedUI 부품으로 만든다 (kit).
  */
 import type { FormInput } from '../../model/form.types';
+import type { FormChecks } from '../../model/screen.types';
+import { josa } from '@/shared/lib/josa';
 import { at, fieldInfos, type FieldInfo, isIdent } from './fields';
 import { acceptTokens } from '../params';
 import { screenKey } from '../queryKey';
@@ -257,6 +259,8 @@ export interface ViewOptions {
   source?: { query: string; guards: (idKey: string) => string[]; initial: string[] };
   /** 입력칸을 단계로 나눈다 (2단계 이상일 때) — 다음을 누를 때 그 단계만 검사하고 마지막에 한 번 보낸다 */
   steps?: { title: string; keys: string[] }[];
+  /** 보내기 전에 끝내야 하는 확인 (단계 · 지금 값 채우기와는 함께 쓰지 않는다) */
+  checks?: FormChecks;
   /** 화면 부품 (기본 tailwind = 2단계 화면 예시) */
   kit?: UsageFlavor;
   /** 컴포넌트 이름 (기본 {이름}View) */
@@ -398,6 +402,135 @@ function confirmView(c: Ctx, ui: Ui, o: { inner: string; exp: string; sig: strin
   ];
 }
 
+/** 확인 부품을 받는 자리 — 화면 조각끼리는 서로 가져올 수 없어 페이지가 넘긴다 */
+function checkProps(k: FormChecks): NonNullable<ViewOptions['props']> {
+  const v = k.verify;
+  return [
+    ...(k.unique ? [{ name: 'renderCheck', type: '(value: string, onPassed: (value: string) => void) => ReactNode', doc: '중복 확인 버튼 — 지금 적은 값을 받아, 쓸 수 있으면 그 값으로 onPassed 를 부른다', required: true }] : []),
+    ...(v ? [{ name: 'renderVerify', type: `(onChange: (verified: ${verifiedType(v)} | null) => void) => ReactNode`, doc: '휴대폰 인증 — 끝나면 채울 값을, 번호를 바꾸면 null 을 넘긴다', required: true }] : []),
+  ];
+}
+const verifiedType = (v: NonNullable<FormChecks['verify']>) => `{ ${[v.phone ? 'phone: string' : '', v.token ? 'token: string' : ''].filter(Boolean).join('; ')} }`;
+
+/** 확인이 딸린 폼 — 남은 확인이 없어야 보낸다. 확인한 뒤 값을 고치면 그 확인은 저절로 풀린다 (통과한 값과 지금 값을 견준다) */
+function checksView(c: Ctx, ui: Ui, o: { inner: string; exp: string; view: string; sig: string; checks: FormChecks; drawn: FieldInfo[]; react: string[]; label: string; hasFile: boolean; dirtyGate: boolean }): string[] {
+  const n = c.n;
+  const k = o.checks;
+  const label = k.submit ?? o.label;
+  const rhf = c.flavor === 'rhf';
+  const res = passesResult(c) ? 'result' : '';
+  const info = (key?: string) => (key ? c.fields.find((i) => i.key === key) : undefined);
+  const val = (key: string) => at('values', info(key)!.path);
+  const put = (key: string, x: string) => (rhf ? `form.setValue(${q(key)}, ${x}, { shouldDirty: true })` : `setField(${q(key)}, ${x})`);
+  const v = k.verify;
+  const terms = k.terms ?? [];
+  const hidden = new Set([v?.phone, v?.token, ...terms.map((t) => t.key)].filter((x): x is string => !!x));
+  const spot = v?.phone ?? v?.token;
+  const own = !!k.again && !k.again.into;
+  const again = k.again?.into ? val(k.again.into) : 'again';
+  const name = (key: string) => jsxText(info(key)!.label);
+  o.react.push('useState', 'type FormEvent', ...(k.unique || v ? ['type ReactNode'] : []));
+  const mismatch = k.again ? `{${again} !== '' && ${again} !== ${val(k.again.key)} && <span role="alert" className="text-xs text-red-600">${josa(name(k.again.key), '과', '와')} 다릅니다.</span>}` : '';
+  const type = 'type="password" autoComplete="new-password"';
+  const againLabel = k.again ? `${info(k.again.key)!.label} 확인 *` : '';
+  const againField = ui.kit === 'sharedui'
+    ? [`<Field label=${attr(againLabel)}>`, `  <TextInput size="sm" ${type} aria-label=${attr(againLabel.replace(' *', ''))} value={again} onChange={(e) => setAgain(e.target.value)} />`, `  ${mismatch}`, '</Field>']
+    : ['<label className="flex flex-col gap-1">', `  <span className="${TITLE}">${jsxText(againLabel)}</span>`, `  <input ${type} value={again} onChange={(e) => setAgain(e.target.value)} className="${INPUT}" />`, `  ${mismatch}`, '</label>'];
+  if (own && ui.kit === 'sharedui') ui.used.add('Field').add('TextInput');
+  const fields = o.drawn.flatMap((i) => {
+    if (i.key === spot) return ['<div className="flex flex-col gap-1">', `  <span className="${ui.kit === 'sharedui' ? 'text-2xs text-gray-700 font-semi' : TITLE}">휴대폰 인증 *</span>`, '  <div key={round}>{renderVerify(setVerifiedValue)}</div>', '</div>'];
+    if (hidden.has(i.key)) return [];
+    return [
+      ...fieldJsx(c, i, ui),
+      ...(i.key === k.unique ? [`{renderCheck(${val(i.key)}.trim(), setPassed)}`] : []),
+      ...(k.again?.into === i.key ? [mismatch] : []),
+      ...(own && k.again!.key === i.key ? againField : []),
+    ];
+  });
+  const box = (checked: string, change: string, label: string) => [
+    '<label className="flex min-h-11 items-center gap-2 text-sm md:min-h-0">',
+    `  <input type="checkbox" checked={${checked}} onChange={${change}} />`,
+    `  <span>${label}</span>`,
+    '</label>',
+  ];
+  const left = [
+    ...(k.unique ? [`passed === '' || passed !== ${val(k.unique)}.trim() ? ${q(`${info(k.unique)!.label} 중복 확인`)} : ''`] : []),
+    ...(v ? ["verified ? '' : '휴대폰 인증'"] : []),
+    ...(k.again ? [`${again} === ${val(k.again.key)} && ${again} !== '' ? '' : ${q(`${info(k.again.key)!.label} 확인`)}`] : []),
+    ...(terms.some((t) => t.required) ? ["TERMS.every((t, i) => !t.required || agreed.includes(i)) ? '' : '필수 약관 동의'"] : []),
+  ];
+  const reg = fields.some((l) => l.includes('register(')) ? 'register, ' : '';
+  const keyed = terms.some((t) => t.key);
+  const setTerm = keyed ? '      setTerm(i, on);' : '';
+  return [
+    ...(terms.length ? ['/** 약관 — 글은 프로젝트의 것으로 바꾸고, 자세히 볼 곳을 이어 주세요 */', 'const TERMS = [', ...terms.map((t) => `  { label: ${q(t.label)}, required: ${t.required} },`), '];', ''] : []),
+    `/** ${c.input.description || '입력'} — 남은 확인이 없어야 "${label}" 를 누를 수 있다 */`,
+    `${o.exp}function ${o.inner}(${o.sig}) {`,
+    ...(k.unique ? [`  /** 중복 확인을 통과한 값 — 적은 값을 고치면 달라져 저절로 풀린다 */`, "  const [passed, setPassed] = useState('');"] : []),
+    ...(v ? ['  const [verified, setVerified] = useState(false);', '  /** 보낸 뒤 인증을 처음부터 다시 */', '  const [round, setRound] = useState(0);'] : []),
+    ...(own ? ["  const [again, setAgain] = useState('');"] : []),
+    ...(terms.length ? ['  /** 동의한 약관의 차례 */', '  const [agreed, setAgreed] = useState<number[]>([]);'] : []),
+    `  const { ${rhf ? 'form' : 'values, errors, setField'}, submit, isPending, error${o.dirtyGate ? ', isDirty' : ''} } = ${n.hook}({`,
+    ...c.ids.map((i) => `    ${i.key},`),
+    `    onSuccess: (${res}) => {`,
+    ...(k.unique ? ["      setPassed('');"] : []),
+    ...(v ? ['      setVerified(false);', '      setRound((r) => r + 1);'] : []),
+    ...(own ? ["      setAgain('');"] : []),
+    ...(terms.length ? ['      setAgreed([]);'] : []),
+    `      onSuccess?.(${res});`,
+    '    },',
+    '  });',
+    ...(rhf ? [`  const { ${reg}formState: { errors${o.hasFile ? ', isSubmitted' : ''} } } = form;`, '  const values = form.watch();'] : []),
+    ...(v
+      ? [
+          `  const setVerifiedValue = (x: ${verifiedType(v)} | null) => {`,
+          '    setVerified(x !== null);',
+          ...(v.phone ? [`    ${put(v.phone, "x?.phone ?? ''")};`] : []),
+          ...(v.token ? [`    ${put(v.token, "x?.token ?? ''")};`] : []),
+          '  };',
+        ]
+      : []),
+    ...(terms.length
+      ? [
+          ...(keyed ? ['  /** 약관마다 요청에 보내는 값 */', '  const setTerm = (i: number, on: boolean) => {', ...terms.flatMap((t, i) => (t.key ? [`    if (i === ${i}) ${put(t.key, 'on')};`] : [])), '  };'] : []),
+          '  const agree = (list: number[], on: boolean) => {',
+          ...(setTerm ? ['    for (const i of list) {', setTerm, '    }'] : []),
+          '    setAgreed((prev) => [...prev.filter((i) => !list.includes(i)), ...(on ? list : [])]);',
+          '  };',
+        ]
+      : []),
+    '  /** 남은 확인 */',
+    '  const left = [',
+    ...left.map((l) => `    ${l},`),
+    '  ].filter(Boolean);',
+    '  const save = (e: FormEvent) => {',
+    '    e.preventDefault();',
+    '    if (!left.length) submit(e);',
+    '  };',
+    '',
+    '  return (',
+    '    <form onSubmit={save} noValidate className="flex flex-col gap-3">',
+    ...ind(fields, 6),
+    ...(terms.length
+      ? [
+          `      <fieldset className="flex flex-col gap-2 rounded border border-gray-200 p-3">`,
+          `        <legend className="px-1 ${TITLE}">약관</legend>`,
+          ...(terms.length > 1 ? ind(box('agreed.length === TERMS.length', '(e) => agree(TERMS.map((_, i) => i), e.target.checked)', '<b>모두 동의</b>'), 8) : []),
+          '        {TERMS.map((t, i) => (',
+          ...ind(box('agreed.includes(i)', '(e) => agree([i], e.target.checked)', "{t.label} ({t.required ? '필수' : '선택'})").map((l, i) => (i === 0 ? l.replace('<label', '<label key={t.label}') : l)), 10),
+          '        ))}',
+          '      </fieldset>',
+        ]
+      : []),
+    '      {error && <p role="alert" className="text-sm text-red-600">{error.message}</p>}',
+    '      {left.length > 0 && <p className="text-xs text-gray-500">남은 확인: {left.join(\' · \')}</p>}',
+    ...ind(button(ui, `{isPending ? '처리 중…' : '${label}'}`, { submit: true, primary: true, wide: true, disabled: `isPending || left.length > 0${o.dirtyGate ? ' || !isDirty' : ''}` }), 6),
+    '    </form>',
+    '  );',
+    '}',
+  ];
+}
+
 /** 단계마다 그릴 입력칸 — 어느 단계에도 없는 칸은 마지막 단계에, 빈 단계는 뺀다 */
 function stepsOf(drawn: FieldInfo[], plan: { title: string; keys: string[] }[]): { title: string; fields: FieldInfo[] }[] {
   const known = new Set(plan.flatMap((s) => s.keys));
@@ -490,6 +623,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   const keyed = (c.level >= 3 || !!source) && c.ids.length > 0 && !c.bare;
   const own: NonNullable<ViewOptions['props']> = [
     ...c.ids.map((i) => ({ name: i.key, type: i.dataTs, doc: `${i.label}${keyed || c.bare ? '' : ' — 다른 항목으로 바꿀 때는 key 도 함께 바꾼다 (쓰던 입력이 남지 않게)'}`, required: true })),
+    ...(direct && !source && opts.checks ? checkProps(opts.checks) : []),
     ...(direct ? [{ name: 'onSuccess', type: passesResult(c) ? `(result: ${c.n.saved}) => void` : '() => void', doc: login ? '로그인한 뒤 할 일 (화면 이동 등)' : '끝난 뒤 할 일 (목록으로 이동 등)' }] : []),
   ];
   const hookTypes = direct && passesResult(c) ? [c.n.saved] : [];
@@ -615,6 +749,11 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
     out.push(...stepsView(c, ui, { inner, exp, sig: props.sig, steps, react, label, hasFile, dirtyGate, watch: watchLine }));
     if (hasFile) out.push('', ...fileInputDecl(ui));
     return { body: out, react, shared: ui.used, model: rhf ? model : [...model, n.parse], hookTypes, modelTypes: [n.field] };
+  }
+  if (c.kind === 'form' && direct && !source && opts.checks) {
+    out.push(...checksView(c, ui, { inner, exp, view, sig: props.sig, checks: opts.checks, drawn, react, label, hasFile, dirtyGate }));
+    if (hasFile) out.push('', ...fileInputDecl(ui));
+    return { body: out, react, shared: ui.used, model, hookTypes };
   }
   const formJsx = [
     `<form onSubmit={submit} noValidate className="flex flex-col gap-3">`,

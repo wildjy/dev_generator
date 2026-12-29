@@ -122,10 +122,47 @@ function adminSample(): ModuleInput {
   return addBundle(base, bundleOf(S.fetchSortedProducts, products)!, '상품').value;
 }
 
+/** 쇼핑몰 — 상품 · 장바구니 · 주문서 · 가입 · 로그인 · 내 정보 · 비밀번호 찾기 */
+function shopSample(): ModuleInput {
+  const home = newPage('/', '홈', { showTitle: false });
+  const goods = newPage('/products', '상품');
+  const view = newPage('/products/[productId]', '상품 상세');
+  const basket = newPage('/cart', '장바구니', { needLogin: true });
+  const order = newPage('/order', '주문서', { needLogin: true });
+  const done = newPage('/order/done', '주문 완료');
+  const join = newPage('/join', '회원가입', { hide: ['lnb', 'bottom'] });
+  const signIn = newPage('/login', '로그인', { hide: ['lnb', 'bottom', 'crumb'] });
+  const find = newPage('/login/password', '비밀번호 찾기', { hide: ['lnb', 'bottom'] });
+  const me = newPage('/my', '내 정보', { needLogin: true });
+  const phone = { send: key(A.sendPhoneCode), check: key(A.verifyPhoneCode) };
+  home.areas = [{ ...newArea(R(1, 1, 12, 9)), items: [
+    newItem('hero', { at: R(1, 1, 12, 4), content: [newContent({ tag: '새 상품', title: '책상을 새롭게', text: '키보드와 모니터를 모았습니다.', button: '상품 보기', page: goods.id }), newContent({ title: '처음 가입하면', text: '가입하고 장바구니에 담아 보세요.', button: '회원가입', page: join.id })] }),
+    newItem('cards', { at: R(1, 5, 12, 4), title: '추천 상품', apis: { main: key(S.fetchSortedProducts) }, options: { count: '4', cols: '4', morePage: goods.id }, after: { go: 'page', to: view.id } }),
+  ] }];
+  goods.areas = [{ ...newArea(R(1, 1, 12, 8)), items: [newItem('list', { at: R(1, 1, 12, 8), apis: { main: key(S.fetchSortedProducts) }, options: { shape: 'cards' }, after: { go: 'page', to: view.id } })] }];
+  const detail = newItem('detail', { apis: { main: key(S.fetchProduct) }, options: { listPage: goods.id, goPage: basket.id, goLabel: '장바구니로' } });
+  view.areas = [{ ...newArea(R(1, 1, 12, 9)), items: [newItem('tabs', { at: R(1, 1, 12, 9), tabs: [newTab('상품 설명', [detail]), newTab('리뷰', [newItem('reviews', { apis: { main: key(S.fetchReviews), create: key(S.createReview) } })])] })] }];
+  basket.areas = [{ ...newArea(R(1, 1, 12, 7)), items: [newItem('cart', { at: R(1, 1, 12, 7), apis: { main: key(A.fetchCartItems), update: key(A.updateCartItem), remove: key(A.deleteCartItem) }, options: { orderPage: order.id, shopPage: goods.id } })] }];
+  order.areas = [{ ...newArea(R(3, 1, 8, 7)), items: [newItem('steps', { at: R(1, 1, 8, 7), apis: { main: key(A.createOrder) }, options: { listPage: basket.id }, tuned: { formSteps: [{ title: '받는 곳', keys: ['receiverName', 'receiverPhone', 'zipCode', 'address', 'deliveryRequest'] }, { title: '결제', keys: ['payMethod'] }] }, after: { go: 'page', to: done.id } })] }];
+  const thanks = newBlockModule('notice');
+  done.areas = [{ ...newArea(R(1, 1, 12, 3)), items: [{ ...thanks, at: R(1, 1, 12, 1), block: { ...thanks.block!, title: '주문을 받았습니다', text: '배송이 시작되면 알려 드립니다.' } }] }];
+  join.areas = [{ ...newArea(R(4, 1, 6, 9)), items: [newItem('signup', { at: R(1, 1, 6, 9), apis: { main: key(A.signUp), unique: key(A.checkLoginId), ...phone }, after: { go: 'page', to: signIn.id } })] }];
+  signIn.areas = [{ ...newArea(R(4, 1, 6, 5)), items: [newItem('login', { at: R(1, 1, 6, 5), apis: { main: key(A.login) }, options: { joinPage: join.id, findPage: find.id }, after: { go: 'page', to: home.id } })] }];
+  find.areas = [{ ...newArea(R(4, 1, 6, 6)), items: [newItem('password', { at: R(1, 1, 6, 6), apis: { main: key(A.resetPassword), ...phone }, options: { x_send_purpose: 'RESET_PASSWORD' }, after: { go: 'page', to: signIn.id } })] }];
+  me.areas = [{ ...newArea(R(3, 1, 8, 6)), items: [newItem('profile', { at: R(1, 1, 8, 6), apis: { main: key(A.fetchMe), edit: key(A.updateMe) } })] }];
+  const f = defaultFrame(home.id);
+  return {
+    pages: [home, goods, view, basket, order, done, join, signIn, find, me],
+    apis: use(S.fetchSortedProducts, S.fetchProduct, S.fetchReviews, S.createReview, A.fetchCartItems, A.updateCartItem, A.deleteCartItem, A.createOrder, A.signUp, A.checkLoginId, A.sendPhoneCode, A.verifyPhoneCode, A.resetPassword, A.login, A.fetchMe, A.updateMe),
+    frame: { ...f, name: '예시 상점', menu: [menuNode('상품', goods.id), menuNode('장바구니', basket.id), menuNode('내 정보', me.id)], header: { ...f.header, login: signIn.id }, strip: { ...f.strip, on: true, text: '첫 주문은 배송비가 없습니다', page: goods.id }, bottom: { mobile: [bottomLink('홈', home.id, 'home'), bottomLink('상품', goods.id, 'search'), bottomLink('장바구니', basket.id, 'cart'), bottomLink('내 정보', me.id, 'user')], pc: [] } },
+  };
+}
+
 export const MODULE_SAMPLES: { name: string; input: () => ModuleInput }[] = [
   { name: '회사 소개 (슬라이드 · 소식 · 질문 · 팝업)', input: companySample },
   { name: '게시판 (목록 · 상세 · 등록 · 수정 · 로그인)', input: boardSample },
   { name: '시설 찾기 (조건 칩 · 후기 · 단계 신청)', input: facilitySample },
+  { name: '쇼핑몰 (장바구니 · 가입 · 휴대폰 인증)', input: shopSample },
   { name: '관리자 (요약 그래프 · 주문 · 상품)', input: adminSample },
   { name: '공통 틀만 (페이지 4개)', input: frameSample },
   { name: '격자 배치 (꾸밈 블록)', input: gridSample },

@@ -78,6 +78,14 @@ export function mutation(c: Ctx, u: Uses, path: string, api: ApiInput, name: str
   };
 }
 
+/** API 함수를 바로 부르는 식 — 훅이 없는 자리(버튼을 눌러 조회하는 중복 확인) */
+export function apiCall(c: Ctx, u: Uses, path: string, api: ApiInput, v: Values): string {
+  const s = specOf(c, api);
+  u.add(from(c, path, 'api', s.domain), c.level <= 2 ? s.fnName : s.apiObj);
+  const lit = paramsLit(s, v);
+  return `${c.level <= 2 ? s.fnName : `${s.apiObj}.${s.fnName}`}(${c.level >= 4 ? (s.paramsArgType ? lit : '') : tuple(s, v).join(', ')})`;
+}
+
 /** 응답 타입 식 — API 함수의 반환에서 꺼내 응답이 바뀌면 같이 바뀐다 */
 export function responseType(c: Ctx, u: Uses, path: string, api: ApiInput): string {
   const s = specOf(c, api);

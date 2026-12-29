@@ -38,6 +38,20 @@ export interface ErrorPlan {
   act: 'back' | 'retry' | 'none';
 }
 
+/** 폼을 보내기 전에 끝내야 하는 확인 — 끝나야 보내기가 켜진다 */
+export interface FormChecks {
+  /** 보내기 버튼 글자 — 비면 API 를 보고 정한다 */
+  submit?: string;
+  /** 중복 확인을 하는 입력칸 — 확인 버튼은 화면이 renderCheck 로 받는다 */
+  unique?: string;
+  /** 휴대폰 인증이 채우는 입력칸 (번호 · 확인 결과). 이 칸들은 그리지 않고 renderVerify 를 대신 놓는다 */
+  verify?: { phone?: string; token?: string };
+  /** 한 번 더 적어 비교하는 입력칸. into = 요청에 확인칸이 따로 있으면 그 칸 */
+  again?: { key: string; into?: string };
+  /** 약관 — key 를 적으면 요청의 그 값(예 · 아니오)도 함께 바뀐다 */
+  terms?: { label: string; required: boolean; key?: string }[];
+}
+
 export interface ComponentInput {
   /** 가져온 API (1단계 쌓인 목록의 값을 복사 — 레벨별 훅 이름 · 인자 모양 · 응답 구조를 여기서 계산) */
   api: ApiInput | null;
@@ -65,6 +79,8 @@ export interface ComponentInput {
   openForm?: boolean;
   /** 입력 화면을 단계로 나눈다 — 단계마다 제목과 입력칸 이름. 비면 한 번에. 어느 단계에도 없는 칸은 마지막 단계에 (openForm 과 함께) */
   formSteps?: { title: string; keys: string[] }[];
+  /** 보내기 전에 끝내야 하는 확인 — 중복 확인 · 휴대폰 인증 · 비밀번호 확인 · 약관 (회원가입 · 비밀번호 바꾸기. openForm 과 함께) */
+  formChecks?: FormChecks;
   /** 목록 위에 검색 조건 (조회 API 이고 2단계 검색 조건에 입력칸이 있을 때) */
   withSearch: boolean;
   /** 목록 위 탭 — 고른 값을 이 파라미터로 보낸다 (선택 파라미터면 맨 앞에 "전체"). 없으면 null (예전 저장값은 비어 있음) */

@@ -11,6 +11,7 @@ import { itemName, PAGE_LINKS } from '../lib/validate';
 import { mapAreas, patchPage } from '../model/edit';
 import { tunedOf, withScreen } from '../model/tuned';
 import type { AfterAction, ModuleInput, ModuleItem, SitePage } from '../model/types';
+import { AccountSettings } from './AccountSettings';
 import { ApiPick, apiChoices } from './ApiPick';
 import { ChipSteps } from './ChipSteps';
 import { Choice, ContentEditor } from './ContentEditor';
@@ -25,6 +26,7 @@ const SPOTS: Partial<Record<ModuleItem['def'], [string, string][]>> = {
   faq: [['title', '질문'], ['text', '답변'], ['tag', '분류']],
   popup: [['title', '제목'], ['text', '내용'], ['image', '이미지']],
   reviews: [['text', '내용'], ['writer', '작성자'], ['rating', '별점'], ['date', '날짜']],
+  cart: [['title', '상품 이름'], ['image', '이미지'], ['price', '한 개 값'], ['qty', '수량']],
 };
 
 /** 고른 모듈의 설정 — API 를 고르면 사이트의 apis 도 바뀌므로 입력 전체를 돌려준다 */
@@ -46,11 +48,13 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
     const next: ModuleItem = { ...m, options, apis: { main: key, ...(source ? { source: apiItemKey(source) } : {}) } };
     const extra: ApiInput[] = source ? [source] : [];
     // 후기 · 내 정보는 같은 도메인에서 함께 쓸 API 를 찾아 둔다 (빼도 된다)
-    if (m.def === 'reviews' || m.def === 'profile') {
+    if (['reviews', 'profile', 'cart', 'signup', 'password'].includes(m.def)) {
       const near = apiChoices(v.apis).map((c) => c.api).filter((x) => x.domain === api.domain && x !== api);
       const site = { ...v, apis: { ...v.apis, [key]: api } };
       for (const s of API_SLOTS[m.def]!.slice(1)) {
-        const hit = near.find((x) => !apiReason(site, next, s.key, x));
+        // 인증 · 중복 확인은 받는 값만으로는 가리기 어려워 함수 이름도 본다
+        const name = { send: /send|request/i, check: /verif|check|confirm/i, unique: /check|dup|exist|avail/i }[s.key];
+        const hit = near.find((x) => (!name || name.test(x.fnName)) && !apiReason(site, next, s.key, x));
         if (hit) (next.apis[s.key] = apiItemKey(hit)), extra.push(hit);
       }
     }
@@ -141,6 +145,7 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
           <Choice label="결과 모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
         </>
       )}
+      {(m.def === 'phone' || m.def === 'signup' || m.def === 'password') && <AccountSettings item={m} value={v} opt={opt} />}
       {m.def === 'steps' && main && <FormSteps item={m} api={main} onChange={(formSteps) => set({ tuned: { ...m.tuned, formSteps } })} />}
       {m.def === 'summary' && main && (
         <>
@@ -164,7 +169,7 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
           />
         </>
       )}
-      {main && (list || m.def === 'form' || m.def === 'steps' || m.def === 'login') && (
+      {main && (list || ['form', 'steps', 'login', 'signup', 'password', 'phone'].includes(m.def)) && (
         <Field label={list ? '항목을 누르면' : m.def === 'login' ? '로그인한 뒤' : '저장한 뒤'} hint={list && !targets.length ? '/products/[productId] 처럼 주소 값이 있는 페이지를 만들면 고를 수 있습니다.' : undefined}>
           <SelectBox
             name={list ? '항목을 누르면' : '끝난 뒤 갈 곳'}

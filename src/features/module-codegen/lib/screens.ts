@@ -1,11 +1,12 @@
 /** 화면형 모듈(목록 · 상세 · 로그인 · 폼) → 3단계 화면 입력. 코드는 3단계 생성기가 만든다 (위젯 withModuleFiles) */
 import { analyzeScreen, type ApiInput, componentFromApi, type ComponentInput, defaultComponentInput, type FieldAccess, fieldInfos, koLabel, mergeFormApi, pascalCase, roleOf, screenCall, screenComponent, summaryName, unwrap } from '@/entities/api';
 import type { ModuleId, ModuleInput, ModuleItem, SitePage } from '../model/types';
+import { formChecks } from './account';
 import { apiOf, idSource, itemApi, itemKeys, pageItems, rowLink } from './bind';
 import { type Ctx, kebab, paramOf, type SiteScreen, viewPath, viewSpec } from './ctx';
 import type { PageEnv } from './env';
 
-export const SCREEN_MODULES: ModuleId[] = ['list', 'detail', 'login', 'form', 'chips', 'steps', 'profile', 'summary'];
+export const SCREEN_MODULES: ModuleId[] = ['list', 'detail', 'login', 'form', 'chips', 'steps', 'profile', 'summary', 'signup', 'password'];
 export const isScreen = (def: ModuleId) => SCREEN_MODULES.includes(def);
 /** 이보다 좁게 놓은 목록은 표 대신 카드 — 화면의 md: 는 놓인 칸이 아니라 창 너비를 본다 */
 export const TABLE_MIN = 6;
@@ -58,6 +59,7 @@ export function screenOf(v: ModuleInput, p: SitePage, m: ModuleItem): SiteScreen
     return { screen: { ...s, detail, linkDetail: !!detail, withSearch, ...(m.def === 'chips' ? { tabs: null } : {}), bulk: apiOf(v, m, 'bulk') }, shape: m.at.w < TABLE_MIN || m.options.shape === 'cards' ? 'cards' : 'table' };
   }
   if (m.def === 'form') return { screen: { ...s, source: apiOf(v, m, 'source') }, shape: 'table' };
+  if (m.def === 'signup' || m.def === 'password') return { screen: { ...s, formChecks: formChecks(v, m, s) }, shape: 'table' };
   if (m.def === 'steps') return { screen: { ...s, formSteps: stepsFor(m, s) }, shape: 'table' };
   // 그래프로 그리는 하위 목록은 아래에 또 보이지 않게
   if (m.def === 'summary') return { screen: { ...s, summary: true, name: summaryName(api), columns: s.columns.map((x) => (chartsOf(api, m).some((g) => g.key === x.key) ? { ...x, show: false } : x)) }, shape: 'table' };

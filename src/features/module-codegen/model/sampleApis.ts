@@ -75,5 +75,22 @@ const fetchSalesSummary = withSchema(
   { orderCount: { desc: '오늘 주문' }, salesAmount: { desc: '오늘 매출' }, cancelCount: { desc: '취소 요청' }, newMemberCount: { desc: '새 회원' }, dailySales: { desc: '날짜별 매출' }, categorySales: { desc: '분류별 매출' }, orderStatuses: { desc: '주문 상태' } },
 );
 
+/* 쇼핑몰 */
+const bodyOf = (name: string, desc: string, o: Partial<ReturnType<typeof emptyParam>> = {}) => emptyParam({ name, in: 'body', desc, ...o });
+const signUp = send('POST', '/members', 'member', 'signUp', '회원 가입', 'SignedUp', [bodyOf('loginId', '아이디', { rules: { minLength: 4, maxLength: 20 } }), bodyOf('password', '비밀번호', { rules: { minLength: 8 } }), bodyOf('name', '이름'), bodyOf('phone', '휴대폰 번호'), bodyOf('verifyToken', '휴대폰 인증 결과'), bodyOf('email', '이메일', { required: false, rules: { format: 'email' } })], null, { memberId: 7 });
+const checkLoginId = get('/members/check-id?loginId={loginId}', 'member', 'checkLoginId', '아이디 중복 확인', 'LoginIdCheck', [q('loginId', '아이디', { required: true })], { available: true });
+const sendPhoneCode = send('POST', '/phone-codes', 'member', 'sendPhoneCode', '인증번호 발송', 'PhoneCodeSent', [bodyOf('phone', '휴대폰 번호'), bodyOf('purpose', '용도', { enum: ['SIGN_UP', 'RESET_PASSWORD'] })], null, { requestId: 'req-1', expiresInSeconds: 180 });
+const verifyPhoneCode = send('POST', '/phone-codes/verify', 'member', 'verifyPhoneCode', '인증번호 확인', 'PhoneCodeVerified', [bodyOf('requestId', '발송 번호'), bodyOf('phone', '휴대폰 번호'), bodyOf('code', '인증번호')], null, { verified: true, verifyToken: 'verify-token-1' });
+const resetPassword = send('POST', '/members/password/reset', 'member', 'resetPassword', '비밀번호 다시 정하기', 'PasswordReset', [bodyOf('loginId', '아이디'), bodyOf('verifyToken', '휴대폰 인증 결과'), bodyOf('newPassword', '새 비밀번호', { rules: { minLength: 8 } })], null, { memberId: 7 });
+const cartItemId = () => emptyParam({ name: 'cartItemId', type: 'number', in: 'path', desc: '장바구니 줄 ID' });
+const fetchCartItems = get('/cart/items', 'cart', 'fetchCartItems', '장바구니', 'CartItemList', [], [
+  { cartItemId: 1, productId: 11, productName: '무선 키보드', imageUrl: null, price: 39000, quantity: 1 },
+  { cartItemId: 2, productId: 12, productName: '27인치 모니터', imageUrl: null, price: 219000, quantity: 2 },
+  { cartItemId: 3, productId: 13, productName: '노트북 거치대', imageUrl: null, price: 25000, quantity: 1 },
+]);
+const updateCartItem = send('PUT', '/cart/items/{cartItemId}', 'cart', 'updateCartItem', '장바구니 수량 바꾸기', 'CartItemUpdated', [cartItemId(), bodyOf('quantity', '수량', { type: 'number', rules: { integer: true, min: 1 } })], null, { cartItemId: 1, quantity: 2 });
+const deleteCartItem = send('DELETE', '/cart/items/{cartItemId}', 'cart', 'deleteCartItem', '장바구니에서 빼기', 'CartItemDeleted', [cartItemId()], null, { cartItemId: 1 });
+const createOrder = send('POST', '/orders', 'order', 'createOrder', '주문하기', 'OrderCreated', [bodyOf('receiverName', '받는 사람'), bodyOf('receiverPhone', '연락처'), bodyOf('zipCode', '우편번호', { rules: { pattern: '^\\d{5}$' } }), bodyOf('address', '주소'), bodyOf('deliveryRequest', '배송 요청', { required: false }), bodyOf('payMethod', '결제 방법', { enum: ['CARD', 'BANK_TRANSFER'] })], null, { orderId: 1001 });
+
 export const NOTICE_APIS: ApiInput[] = [fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice];
-export const SITE_SAMPLE_APIS = { fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice, fetchBanners, fetchFaqs, login, fetchRegions, fetchServices, fetchFacilities, fetchFacility, fetchFacilityReviews, createFacilityReview, deleteFacilityReview, createReservation, fetchReservations, fetchMe, updateMe, fetchSalesSummary };
+export const SITE_SAMPLE_APIS = { fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice, fetchBanners, fetchFaqs, login, fetchRegions, fetchServices, fetchFacilities, fetchFacility, fetchFacilityReviews, createFacilityReview, deleteFacilityReview, createReservation, fetchReservations, fetchMe, updateMe, fetchSalesSummary, signUp, checkLoginId, sendPhoneCode, verifyPhoneCode, resetPassword, fetchCartItems, updateCartItem, deleteCartItem, createOrder };

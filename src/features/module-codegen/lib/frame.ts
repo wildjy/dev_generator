@@ -7,6 +7,7 @@ import { jsxText } from '@/entities/api';
 import type { OutputFile } from '@/shared/lib/generator';
 import { directSpec } from '@/shared/lib/modulePath';
 import type { BottomLink, FrameIcon, MenuNode } from '../model/types';
+import { pageItems } from './bind';
 import { type Ctx, file, hrefOf, ind, libPath, lit, menuPath, pageById, routePath, Uses, viewIndex, viewPath, viewSpec } from './ctx';
 
 const SLICE = 'site-frame';
@@ -60,7 +61,9 @@ function menuFile(c: Ctx): OutputFile {
   };
   const menu = live(f.menu).flatMap((n) => node(n, '  '));
   const pages = c.pages.map((p) => {
-    const more = [...(p.page.hide.length ? [`hide: [${p.page.hide.map(lit).join(', ')}]`] : []), ...(p.page.needLogin ? ['needLogin: true'] : [])];
+    // 장바구니는 합계 줄이 아래에 붙는다 — 하단 메뉴와 겹치지 않게
+    const hide = [...new Set([...p.page.hide, ...(pageItems(p.page).some((m) => m.def === 'cart') ? ['bottom' as const] : [])])];
+    const more = [...(hide.length ? [`hide: [${hide.map(lit).join(', ')}]`] : []), ...(p.page.needLogin ? ['needLogin: true'] : [])];
     return `  { url: ${lit(p.page.url)}, title: ${lit(p.page.title.trim())}${more.length ? `, ${more.join(', ')}` : ''} },`;
   });
   return file(path, [

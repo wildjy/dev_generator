@@ -3,6 +3,8 @@ import { analyzeScreen, type ApiInput, bulkActions, buildSpec, defaultApiSetting
 import type { ModuleId, ModuleInput, ModuleItem, SitePage } from '../model/types';
 import { fieldFor } from './api';
 import { apiOf, itemKeys } from './bind';
+import { accountFields, isWholeBody, needsOf, phonePlan } from './account';
+import { cartFields, qtyNeed } from './flows/cart';
 import { removeArgs } from './flows/reviews';
 import { baseScreen, chartsOf } from './screens';
 
@@ -24,6 +26,10 @@ export const API_SLOTS: Partial<Record<ModuleId, ApiSlot[]>> = {
   steps: [{ key: 'main', label: '보내기 API', need: true }],
   profile: [{ key: 'main', label: '내 정보 API', need: true }, { key: 'edit', label: '고치기 API', hint: '"고치기" 를 누르면 지금 값이 채워진 폼으로 바뀝니다.' }],
   summary: [{ key: 'main', label: '요약 API', need: true }],
+  phone: [{ key: 'send', label: '인증번호 발송 API', need: true }, { key: 'check', label: '인증번호 확인 API', need: true }],
+  signup: [{ key: 'main', label: '가입 API', need: true }, { key: 'unique', label: '중복 확인 API', hint: '아이디 칸에 "중복 확인" 버튼이 붙습니다.' }, { key: 'send', label: '인증번호 발송 API', hint: '확인 API 와 함께 고르면 번호 칸이 휴대폰 인증으로 바뀝니다.' }, { key: 'check', label: '인증번호 확인 API' }],
+  password: [{ key: 'main', label: '비밀번호 바꾸기 API', need: true }, { key: 'send', label: '인증번호 발송 API', hint: '비밀번호 찾기라면 확인 API 와 함께 고르세요.' }, { key: 'check', label: '인증번호 확인 API' }],
+  cart: [{ key: 'main', label: '장바구니 목록 API', need: true }, { key: 'update', label: '수량 바꾸기 API', hint: '수량 − + 버튼이 생깁니다.' }, { key: 'remove', label: '빼기 API', hint: '줄마다 ✕ 와 "고른 것 빼기" 가 생깁니다.' }],
   hero: [{ key: 'main', label: '배너 목록 API', hint: '비우면 아래에 직접 적은 내용을 씁니다.' }],
   faq: [{ key: 'main', label: '질문 목록 API', hint: '비우면 아래에 직접 적은 내용을 씁니다.' }],
   popup: [{ key: 'main', label: '공지 목록 API', hint: '비우면 아래에 직접 적은 내용을 씁니다.' }],
@@ -49,6 +55,36 @@ export function apiReason(v: ModuleInput, m: ModuleItem, slot: string, api: ApiI
   const main = apiOf(v, m);
   const keys = itemKeys(api);
   const screen = () => baseScreen(api, slot === 'main' ? m : { ...m, tuned: undefined }, Object.values(v.apis));
+  if (slot === 'send' || slot === 'check' || slot === 'unique') {
+    if (slot !== 'unique' && api.purpose !== 'mutation') return '값을 보내는 변경 API 가 아닙니다.';
+    if (api.method === 'DELETE') return '삭제 API 는 쓸 수 없습니다.';
+    if (isWholeBody(api)) return '본문을 통째로 받는 API 는 쓸 수 없습니다.';
+    if (slot === 'unique') {
+      const need = needsOf(api).filter((x) => x.required);
+      return need.length === 1 && need[0].type === 'string' && !/password/i.test(need[0].name) ? null : '꼭 필요한 요청 값이 글자 하나인 API 만 쓸 수 있습니다.';
+    }
+    const site = { ...v, apis: { ...v.apis, __a: api } };
+    const plan = phonePlan(site, { ...m, apis: { send: '__a', check: '__a' } })!;
+    if (slot === 'send') return plan.phone ? null : '휴대폰 번호로 보이는 요청 값이 없습니다.';
+    return plan.code ? null : '인증번호로 보이는 요청 값이 없습니다.';
+  }
+  if (m.def === 'cart') {
+    if (slot === 'main') {
+      const f = cartFields(api, m);
+      const why = feedReason(api, m);
+      if (why) return why;
+      if (f.a.pageParam || f.a.more) return '나눠 받는 목록이라 합계를 낼 수 없습니다 — 전부 한 번에 주는 API 를 고르세요.';
+      if (!f.id) return '줄마다 ID 가 없습니다.';
+      return f.qty && f.price ? null : '수량 · 값으로 보이는 숫자가 없습니다.';
+    }
+    if (!main) return '장바구니 목록 API 를 먼저 고르세요.';
+    if (keys.length !== 1) return '어느 줄인지 받는 경로 값이 하나인 API 만 쓸 수 있습니다.';
+    if (slot === 'remove') return isRemoveApi(api) ? null : '삭제 API(DELETE)가 아닙니다.';
+    const need = qtyNeed(api);
+    if (isRemoveApi(api) || api.purpose !== 'mutation' || !need || isWholeBody(api)) return '수량을 보내는 변경 API 가 아닙니다.';
+    const left = needsOf(api).filter((x) => x.required && x !== need && x.name !== need.name && !keys.some((k) => k.key === x.name));
+    return left.length ? `수량 말고도 꼭 필요한 값(${left.map((x) => x.name).join(' · ')})이 있습니다.` : null;
+  }
   if (slot === 'remove' && m.def === 'reviews') {
     if (!isRemoveApi(api)) return '삭제 API(DELETE)가 아닙니다.';
     if (!main) return '글 목록 API 를 먼저 고르세요.';
@@ -93,6 +129,12 @@ export function apiReason(v: ModuleInput, m: ModuleItem, slot: string, api: ApiI
     return slotReason(keys.length ? 'detail' : 'main', screen()) ?? mustProps(screen(), keys.map((k) => k.key));
   }
   if (m.def === 'login') return isLoginApi(api) ? slotReason('form', screen()) : '로그인 API(login · signIn)가 아닙니다.';
+  if (m.def === 'signup' || m.def === 'password') {
+    if (isLoginApi(api) || isRemoveApi(api) || api.purpose !== 'mutation') return m.def === 'signup' ? '회원을 등록하는 변경 API 가 아닙니다.' : '비밀번호를 바꾸는 변경 API 가 아닙니다.';
+    const s = screen();
+    if (!s.form || !accountFields(m, s).secret) return '비밀번호로 보이는 입력칸이 없습니다.';
+    return slotReason('form', s, keys.map((k) => k.key));
+  }
   if (m.def === 'form' || m.def === 'steps') {
     if (m.def === 'steps' && baseScreen(api, m, []).form && fieldInfos(baseScreen(api, m, []).form!).length < 2) return '나눌 입력칸이 없습니다 (2개 이상 필요).';
     if (isLoginApi(api)) return '로그인은 "로그인" 모듈에 놓으세요.';

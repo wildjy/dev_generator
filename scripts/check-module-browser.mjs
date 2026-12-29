@@ -1,12 +1,12 @@
 // 모듈 조립 화면 점검 — 실제 브라우저에서 편집 화면과 만든 사이트를 움직여 본다. (npm run build 뒤에)
-//   node scripts/check-module-browser.mjs [--shots 폴더] [--part base|company|board|facility|admin]   (부분을 안 정하면 모두 — 브라우저를 따로 열어 동시에)
+//   node scripts/check-module-browser.mjs [--shots 폴더] [--part base|company|board|facility|admin|shop]   (부분을 안 정하면 모두 — 브라우저를 따로 열어 동시에)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openBrowser, sleep } from './browser.mjs';
 
-const PARTS = ['base', 'company', 'board', 'facility', 'admin'];
+const PARTS = ['base', 'company', 'board', 'facility', 'admin', 'shop'];
 const part = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
 if (!part) {
   const codes = await Promise.all(PARTS.map((p) => new Promise((done) => spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', p, ...process.argv.slice(2)], { stdio: 'inherit' }).on('exit', done))));
@@ -376,6 +376,114 @@ try {
       await innerWait(`/물이 깨끗해요/.test(document.querySelector('main').innerText)`);
       has('후기 모바일: 넘침 없음', !(await inner(OVER)).length, await inner(OVER));
       await saveShot('facility-review-390');
+    }
+    /* 쇼핑몰 — 휴대폰 인증(가짜 시계) · 회원가입 · 비밀번호 · 장바구니 */
+    if (part === 'shop') {
+      await open('쇼핑몰');
+      await inner(TOOLS);
+      const wait = (re) => innerWait(`${re}.test(document.querySelector('main').innerText)`);
+      /** 미리 보기의 시계를 앞으로 돌린다 */
+      const later = (ms) => inner(`(window.__shift = (window.__shift ?? 0) + ${ms}, window.__now ??= Date.now.bind(Date), Date.now = () => window.__now() + window.__shift, true)`);
+      const tel = 'main [aria-label="휴대폰 번호"]';
+      const otp = 'main [aria-label="인증번호"]';
+      const verify = async () => {
+        await type(tel, '010-1234-5678');
+        await sleep(80);
+        await press('인증번호 받기');
+        await innerWait(`!!document.querySelector('${otp}')`);
+      };
+      await go('/join');
+      await innerWait(`!!document.querySelector('${tel}')`);
+      has('가입: 처음에는 남은 확인을 알리고 꺼져 있음', /남은 확인: 아이디 중복 확인 · 휴대폰 인증 · 비밀번호 확인 · 필수 약관 동의/.test(await text()), await text());
+      await type('main [aria-label="아이디"]', 'tester');
+      await sleep(80);
+      await press('중복 확인');
+      await wait('/쓸 수 있습니다/');
+      await type('main [aria-label="아이디"]', 'tester2');
+      await sleep(120);
+      has('가입: 확인한 뒤 아이디를 고치면 확인이 풀림', /남은 확인: 아이디 중복 확인/.test(await text()) && !/쓸 수 있습니다/.test(await text()));
+      await press('중복 확인');
+      await wait('/쓸 수 있습니다/');
+      await type(tel, '010-12');
+      await sleep(80);
+      await press('인증번호 받기');
+      await sleep(300);
+      has('인증: 번호가 덜 적히면 보내지 않음', !(await inner(`!!document.querySelector('${otp}')`)));
+      await verify();
+      has('인증: 남은 시간 3분', /(3:00|2:59)/.test(await text()), await text());
+      await type(otp, '123456');
+      await later(181_000);
+      await wait('/시간이 지났습니다/');
+      await inner(`([...document.querySelectorAll('main button')].find((e) => e.textContent.trim() === '확인').click(), true)`);
+      await sleep(300);
+      has('인증: 시간이 지나면 확인을 보내지 않음', /시간이 지났습니다/.test(await text()) && /0:00/.test(await text()) && !/인증이 끝났습니다/.test(await text()));
+      await press('다시 받기');
+      await wait('/(3:00|2:59)/');
+      has('인증: 다시 받으면 적던 번호를 지움', (await inner(`document.querySelector('${otp}').value`)) === '');
+      await type(otp, '123456');
+      await sleep(80);
+      await inner(`(document.querySelector('${otp}').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })), true)`);
+      await wait('/휴대폰 인증이 끝났습니다/');
+      has('인증: Enter 로 확인 · 남은 확인에서 빠짐', !/남은 확인:[^\n]*휴대폰/.test(await text()) && (await text('h1')) === '회원가입');
+      await press('번호 바꾸기');
+      await sleep(120);
+      has('인증: 번호를 바꾸면 완료도 취소', /남은 확인:[^\n]*휴대폰/.test(await text()));
+      await verify();
+      await type(otp, '123456');
+      await sleep(80);
+      await inner(`([...document.querySelectorAll('main button')].find((e) => e.textContent.trim() === '확인').click(), true)`);
+      await wait('/휴대폰 인증이 끝났습니다/');
+      await type('main [aria-label="비밀번호"]', 'example-1234');
+      await type('main [aria-label="비밀번호 확인"]', 'example-12');
+      await wait('/다릅니다/');
+      await type('main [aria-label="비밀번호 확인"]', 'example-1234');
+      await type('main [aria-label="이름"]', '홍길동');
+      await sleep(120);
+      has('가입: 비밀번호 확인이 맞으면 약관만 남음', /남은 확인: 필수 약관 동의/.test(await text()), await text());
+      await saveShot('shop-join-1280');
+      await inner(`(document.querySelector('main fieldset input[type=checkbox]').click(), true)`);
+      await sleep(120);
+      has('가입: 모두 동의하면 남은 확인 없음', !/남은 확인/.test(await text()));
+      await inner(`(document.querySelector('main form button[type=submit]').click(), true)`);
+      await h1('로그인');
+      has('가입: 끝나면 로그인으로', true);
+      await press('비밀번호 찾기');
+      await h1('비밀번호 찾기');
+      await type('main [aria-label="아이디"]', 'tester');
+      await verify();
+      await type(otp, '123456');
+      await sleep(80);
+      await inner(`([...document.querySelectorAll('main button')].find((e) => e.textContent.trim() === '확인').click(), true)`);
+      await wait('/휴대폰 인증이 끝났습니다/');
+      await type('main [aria-label="새 비밀번호"]', 'example-5678');
+      await type('main [aria-label="새 비밀번호 확인"]', 'example-5678');
+      await sleep(120);
+      await inner(`(document.querySelector('main form button[type=submit]').click(), true)`);
+      await h1('로그인');
+      has('비밀번호 찾기: 인증 뒤 새로 정하고 로그인으로', true);
+      await go('/cart');
+      const rows = () => inner(`document.querySelectorAll('main ul > li').length`);
+      const sum = () => inner(`/합계\\s*([\\d,]+)원/.exec(document.querySelector('main').innerText)?.[1]`);
+      await innerWait(`document.querySelectorAll('main ul > li').length === 3`);
+      has('장바구니: 처음에는 모두 고르고 합계가 맞음', (await sum()) === '502,000', await sum());
+      await inner(`(document.querySelector('[aria-label="무선 키보드 고르기"]').click(), true)`);
+      await sleep(120);
+      has('장바구니: 빼고 고르면 합계가 바뀜', (await sum()) === '463,000', await sum());
+      await inner(`(document.querySelector('[aria-label="27인치 모니터 수량 하나 더하기"]').click(), true)`);
+      await innerWait(`/657,000원/.test(document.querySelector('main').innerText)`);
+      has('장바구니: 수량을 바꾸면 줄 값과 합계가 바뀜', (await sum()) === '682,000', await sum());
+      has('장바구니: 하나일 때는 더 줄일 수 없음', await inner(`document.querySelector('[aria-label="무선 키보드 수량 하나 빼기"]').disabled`));
+      await inner(`(document.querySelector('[aria-label="노트북 거치대 빼기"]').click(), true)`);
+      await innerWait(`!!document.querySelector('[role=alertdialog]')`);
+      await inner(`([...document.querySelectorAll('[role=alertdialog] button')].find((e) => e.textContent.trim() === '빼기').click(), true)`);
+      await innerWait(`document.querySelectorAll('main ul > li').length === 2`);
+      has('장바구니: 뺀 줄이 사라지고 고르지 않은 것은 그대로', (await sum()) === '657,000' && (await rows()) === 2, await sum());
+      await press('주문하기');
+      await h1('주문서');
+      await widths('shop', ['/cart', '/', '/products', '/products/11', '/order', '/order/done', '/join', '/login', '/login/password', '/my']);
+      await go('/cart');
+      await innerWait(`/합계/.test(document.querySelector('main').innerText)`);
+      has('장바구니 모바일: 하단 메뉴를 숨기고 합계가 아래에 붙음', await inner(`(() => { const m = document.querySelector('[data-bottom-menu]'); const bar = [...document.querySelectorAll('main .sticky')].pop().getBoundingClientRect(); return !(m && m.getClientRects().length) && bar.bottom <= innerHeight + 1; })()`));
     }
     /* 관리자 — 요약 그래프 · 주문 · 상품 묶음 */
     if (part === 'admin') {

@@ -25,9 +25,13 @@ export const MODULES: ModuleInfo[] = [
   { id: 'tabs', label: '내용 탭', hint: '탭마다 다른 모듈', group: '목록 · 내용', size: { w: 12, h: 6 }, minW: 4 },
   { id: 'summary', label: '요약 · 그래프', hint: '숫자 카드 · 막대', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 4 },
   { id: 'login', label: '로그인', hint: '아이디 · 비밀번호', group: '회원', size: { w: 6, h: 4 }, minW: 4 },
+  { id: 'signup', label: '회원가입', hint: '중복 확인 · 인증 · 약관', group: '회원', size: { w: 6, h: 8 }, minW: 4 },
+  { id: 'phone', label: '휴대폰 인증', hint: '발송 · 남은 시간 · 확인', group: '회원', size: { w: 6, h: 3 }, minW: 4 },
+  { id: 'password', label: '비밀번호 찾기 · 바꾸기', hint: '인증 뒤 새 비밀번호', group: '회원', size: { w: 6, h: 5 }, minW: 4 },
   { id: 'profile', label: '내 정보', hint: '보기 ↔ 고치기', group: '회원', size: { w: 8, h: 5 }, minW: 4 },
   { id: 'form', label: '등록 · 수정 폼', hint: '검증 · 저장 뒤 이동', group: '입력', size: { w: 12, h: 6 }, minW: 4 },
   { id: 'steps', label: '단계 입력', hint: '2 ~ 5단계로 나눠 적기', group: '입력', size: { w: 12, h: 6 }, minW: 4 },
+  { id: 'cart', label: '장바구니', hint: '고르기 · 수량 · 합계', group: '구매', size: { w: 12, h: 6 }, minW: 4 },
 ];
 
 export const BLOCK_INFO: ModuleInfo = { id: 'block', label: '꾸밈 블록', hint: '', group: '꾸밈', size: { w: 12, h: 2 }, minW: 1 };

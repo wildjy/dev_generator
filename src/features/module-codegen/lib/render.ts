@@ -6,6 +6,7 @@ import { argName, type Ctx, hrefOf, ind, pageById, type SiteScreen } from './ctx
 import type { PageEnv } from './env';
 import { allItems, domId, useRouter } from './env';
 import { FLOWS } from './flows';
+import { checkAttrs } from './flows/phone';
 import { boundKey, importScreen, linkTarget, removeScreen, screenOf, useScreen } from './screens';
 
 /** 이 모듈이 주소의 값을 숫자로 받는지 */
@@ -110,7 +111,8 @@ export function renderScreen(e: PageEnv, m: ModuleItem, given?: { api: ApiInput;
   const comp = importScreen(e, screen);
   const id = itemValue(e, m);
   const attrs: string[] = [];
-  if (m.def === 'form' || m.def === 'steps' || m.def === 'login') {
+  if (['form', 'steps', 'login', 'signup', 'password'].includes(m.def)) {
+    if (screen.formChecks) attrs.push(...checkAttrs(e, m, screen.formChecks));
     if (id) attrs.push(`${id.key}={${id.expr}}`);
     attrs.push(...afterAttr(e, m, id?.expr ?? null, { note: m.def === 'login' ? 'TODO: 로그인 결과(토큰)를 프로젝트 방식으로 저장하세요' : undefined }));
   } else {
@@ -149,7 +151,8 @@ export function renderScreen(e: PageEnv, m: ModuleItem, given?: { api: ApiInput;
   const buttons: string[] = [];
   const opt = (k: string) => String(m.options[k] ?? '');
   if (m.def === 'list') buttons.push(...goButton(e, '등록', opt('newPage'), true));
-  if (m.def === 'detail' || m.def === 'form' || m.def === 'steps') buttons.push(...goButton(e, m.def !== 'detail' ? '취소' : '목록으로', opt('listPage')));
+  if (m.def === 'login') buttons.push(...goButton(e, '비밀번호 찾기', opt('findPage')), ...goButton(e, '회원가입', opt('joinPage')));
+  if (['detail', 'form', 'steps', 'signup', 'password'].includes(m.def)) buttons.push(...goButton(e, m.def !== 'detail' ? '취소' : '목록으로', opt('listPage')));
   if (m.def === 'detail') {
     buttons.push(...goButton(e, '수정', opt('editPage'), false, id?.expr));
     buttons.push(...goButton(e, opt('goLabel').trim() || '신청하기', opt('goPage'), true, id?.expr));
