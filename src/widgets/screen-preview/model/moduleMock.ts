@@ -1,6 +1,6 @@
 /** 모듈 조립 미리 보기의 목 서버 — 사이트의 목록마다 여러 쪽이 되게 늘리고, 삭제 · 일괄 처리를 목록에 반영한다 */
 import { analyzeScreen, isRemoveApi, sameItem } from '@/entities/api';
-import { buildSite, itemKeys, type ModuleInput } from '@/features/module-codegen';
+import { apiOf, buildSite, itemKeys, type ModuleInput, pageItems } from '@/features/module-codegen';
 import type { Level } from '@/shared/lib/generator';
 import { bulkPlan, canGrow } from './buildComponentPreview';
 import type { FramePayload } from './frameMessage';
@@ -17,7 +17,9 @@ export function mockPlan(v: ModuleInput, level: Level): Pick<FramePayload, 'apis
     const a = analyzeScreen(api);
     if (a.kind !== 'list') return;
     const screen = screens.find((s) => s.screen.api === api)?.screen;
-    lists.push({ api: i, pageStart: a.pageStart, pageSize: screen?.pageSize || undefined, paged: !!screen?.more && !!a.more && level >= 2, grow: screen && canGrow(api) ? { count: ROWS, idKey: a.idKey, columns: a.columns } : undefined });
+    // 댓글 · 리뷰는 화면 컴포넌트가 아니라 조각이 부른다 — 개수는 요청의 size 로
+    const talk = !screen && v.pages.some((p) => pageItems(p).some((m) => m.def === 'reviews' && apiOf(v, m) === api));
+    lists.push({ api: i, pageStart: a.pageStart, pageSize: screen?.pageSize || undefined, paged: (talk || !!screen?.more) && !!a.more && level >= 2, grow: (screen || talk) && canGrow(api) ? { count: ROWS, idKey: a.idKey, columns: a.columns } : undefined });
     const detail = apis.find((x) => x.domain === api.domain && x.purpose === 'query' && x !== api && itemKeys(x).length === 1);
     const gone = apis.find((x) => isRemoveApi(x) && x.domain === api.domain && itemKeys(x).length === 1 && (!detail || sameItem(detail, x)));
     if (gone && a.idKey) rowEdits.push({ api: gone, rowKey: a.idKey, idName: null, field: null });

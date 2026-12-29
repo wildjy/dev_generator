@@ -1,5 +1,5 @@
 /** 1단계 코드 부르기 — 레벨마다 다른 인자 모양을 여기 한 곳에서 (흐름형 모듈이 같이 쓴다) */
-import { accessExpr, type Arg, analyzeScreen, type ApiInput, argsFor, buildSpec, defaultApiSettings, type FieldAccess, type FieldRole, inlineQueryOptions, positionalArgs, propKey, roleOf, type ScreenAnalysis, screenKey, type Spec } from '@/entities/api';
+import { accessExpr, type Arg, analyzeScreen, type ApiInput, argsFor, buildSpec, defaultApiSettings, type FieldAccess, type FieldRole, infiniteHook, inlineQueryOptions, positionalArgs, propKey, roleOf, type ScreenAnalysis, screenKey, type Spec } from '@/entities/api';
 import { pathOf } from '@/shared/config/structure';
 import { importSpec } from '@/shared/lib/modulePath';
 import type { ModuleItem } from '../model/types';
@@ -45,6 +45,19 @@ export function queryLine(c: Ctx, u: Uses, path: string, api: ApiInput, v: Value
   return `const { ${names} } = ${s.hookName}(${p && (lit !== '{}' || !p.optional) ? lit : ''});`;
 }
 
+/** 이어지는 조회 한 줄 (L2+) — 커서 · 페이지는 훅이 정하므로 넘기지 않는다 */
+export function infiniteLine(c: Ctx, u: Uses, path: string, api: ApiInput, v: Values): string {
+  const s = specOf(c, api);
+  const hook = infiniteHook(s);
+  const taken = s.infinite!.param.name;
+  u.add(from(c, path, 'queries', s.domain), hook);
+  const own = Object.fromEntries(Object.entries(v).filter(([k]) => k !== taken));
+  const none = s.pathParams.length + s.queryParams.length <= 1;
+  const list = positionalArgs(s).filter((a) => a.name !== taken).map((a) => argExpr(s, a, own));
+  while (list.length && list[list.length - 1] === 'undefined') list.pop();
+  return `const { data, isLoading, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = ${hook}(${c.level >= 4 ? (none ? '' : paramsLit(s, own)) : list.join(', ')});`;
+}
+
 /** 변경 훅 한 줄과 mutate · mutateAsync 에 넘길 인자 식 */
 export function mutation(c: Ctx, u: Uses, path: string, api: ApiInput, name: string): { line: string; args: (v: Values) => string } {
   const s = specOf(c, api);
@@ -78,7 +91,7 @@ export function responseType(c: Ctx, u: Uses, path: string, api: ApiInput): stri
 const WANT: Record<string, FieldRole[]> = { title: ['title', 'text'], text: ['longText', 'text'], image: ['image'], href: ['link'], tag: ['status', 'text'], money: ['money', 'number'], date: ['date'] };
 
 /** 역할로는 가릴 수 없는 자리 — 필드 이름이 먼저다 (question 은 제목, answer 는 내용, categoryName 은 분류) */
-const NAMED: Record<string, RegExp> = { title: /^(title|subject|question|headline|name)$|(Title|Subject|Question)$/i, text: /^(answer|content|contents|description|summary|body|text|subtitle)$|(Content|Description|Answer)$/i, tag: /categor|^(type|group|tag|kind)|(Type|Group)Name$/i, image: /image|thumbnail|photo|banner.*url/i, href: /^(link|href)|link_?url$/i };
+const NAMED: Record<string, RegExp> = { title: /^(title|subject|question|headline|name)$|(Title|Subject|Question)$/i, text: /^(answer|content|contents|description|summary|body|text|subtitle)$|(Content|Description|Answer)$/i, tag: /categor|^(type|group|tag|kind)|(Type|Group)Name$/i, image: /image|thumbnail|photo|banner.*url/i, writer: /writer|author|nickname|user_?name|member_?name/i, rating: /rating|score|star/i, href: /^(link|href)|link_?url$/i };
 
 const isPrim = (f: FieldAccess, ...t: string[]) => f.shape.kind === 'prim' && (!t.length || t.includes(f.shape.t));
 /** 고를 수 있는 필드 — 글자로 보일 수 있는 값 */
@@ -91,7 +104,7 @@ export function fieldFor(a: ScreenAnalysis, item: Pick<ModuleItem, 'options'>, s
   const list = plainFields(a).filter((f) => !taken.includes(f));
   if (own) return list.find((f) => f.key === own);
   const top = list.filter((f) => f.path.length === 1);
-  const named = NAMED[spot] && top.find((f) => isPrim(f, 'string') && NAMED[spot].test(f.key));
+  const named = NAMED[spot] && top.find((f) => isPrim(f, spot === 'rating' ? 'number' : 'string') && NAMED[spot].test(f.key));
   if (named) return named;
   // 분류로 보이는 필드는 제목 · 내용으로 쓰지 않는다. 분류는 이름으로만 정한다
   if (spot === 'tag') return undefined;

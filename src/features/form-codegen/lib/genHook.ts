@@ -163,7 +163,8 @@ function formHook(c: Ctx): string[] {
   // 응답을 넘긴다 (로그인 토큰 · 새로 만든 항목의 id 등). 응답이 없는 API 는 넘길 것이 없다
   const res = passesResult(c) ? 'result' : '';
   const done = res ? `(result: ${n.saved}) => void` : '() => void';
-  const opts = ids ? `options: ${n.ids} & { ${edit ? `initial?: ${n.values}; ` : ''}onSuccess?: ${done} }` : `options: { onSuccess?: ${done} } = {}`;
+  const own = `{ ${edit ? `initial?: ${n.values}; ` : ''}onSuccess?: ${done} }`;
+  const opts = ids ? `options: ${n.ids} & ${own}` : `options: ${own} = {}`;
   const more = ids ? ', options' : '';
   const keyLine = L5 && ids ? [`  const storageKey = storageKeyOf(options);`] : [];
   if (c.bare)

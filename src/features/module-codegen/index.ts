@@ -5,4 +5,4 @@ export type { ModuleInput, ModuleSettings } from './model/types';
 export { makeCtx, type PageInfo as SitePageInfo } from './lib/ctx';
 export { layoutPath } from './lib/frame';
 export { buildSite } from './lib/site';
-export { itemKeys } from './lib/bind';
+export { apiOf, itemKeys, pageItems } from './lib/bind';

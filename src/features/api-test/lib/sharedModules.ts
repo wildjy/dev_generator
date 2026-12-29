@@ -6,6 +6,7 @@ import { SHARED_UI_PARTS } from '@/entities/api';
 import * as SharedBadge from '@/shared/ui/sharedUI/Badge';
 import * as SharedButton from '@/shared/ui/sharedUI/Button';
 import * as SharedCheckBox from '@/shared/ui/sharedUI/Input/CheckBox';
+import * as SharedChip from '@/shared/ui/sharedUI/Chip/Chip';
 import * as SharedField from '@/shared/ui/sharedUI/Input/Field';
 import * as SharedRadio from '@/shared/ui/sharedUI/Input/Radio';
 import * as SharedSelect from '@/shared/ui/sharedUI/Input/Select';
@@ -42,6 +43,7 @@ const MODULES: Record<string, unknown> = {
   'Tab/Tab': SharedTab,
   'Accordion/Accordion': SharedAccordion,
   'Accordion/AccordionOne': SharedAccordionOne,
+  'Chip/Chip': SharedChip,
   'Info/Notice': SharedNotice,
   'Swiper/SwiperSlider': SharedSwiperSlider,
   'Title/SubTitle': SharedSubTitle,

@@ -36,6 +36,8 @@ export const SHARED_UI_PARTS: Record<string, { from: string; named: boolean }> =
   ToggleBox: { from: 'ToggleBox/ToggleBox', named: false },
   SwiperSlider: { from: 'Swiper/SwiperSlider', named: true },
   ToolTip: { from: 'ToolTip/ToolTip', named: true },
+  // 모듈 조립 — 조건 칩
+  Chip: { from: 'Chip/Chip', named: true },
   ToolTipTexts: { from: 'ToolTip/ToolTipTexts', named: true },
 };
 

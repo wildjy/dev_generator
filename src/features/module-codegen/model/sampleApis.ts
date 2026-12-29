@@ -20,5 +20,60 @@ const fetchFaqs = api({
   responseExample: json({ items: [{ faqId: 1, question: '배송은 얼마나 걸리나요?', answer: '보통 2~3일 걸립니다.', categoryName: '배송' }, { faqId: 2, question: '반품은 어떻게 하나요?', answer: '받은 날부터 7일 안에 신청해 주세요.', categoryName: '반품' }] }),
 });
 
+/* 시설 찾기 · 예약 */
+const { withSchema, pageParams } = SCREEN_SAMPLES;
+const q = (name: string, desc: string, o: Partial<ReturnType<typeof emptyParam>> = {}) => emptyParam({ name, in: 'query', required: false, desc, ...o });
+const get = (path: string, domain: string, fnName: string, description: string, typeName: string, params: ReturnType<typeof emptyParam>[], response: unknown) => api({ url: `GET https://api.example.com/api/v1${path}`, method: 'GET', purpose: 'query', domain, fnName, description, typeName, params, responseExample: json(response) });
+const send = (method: 'POST' | 'PUT' | 'DELETE', path: string, domain: string, fnName: string, description: string, typeName: string, params: ReturnType<typeof emptyParam>[], body: unknown, response: unknown) => api({ url: `${method} https://api.example.com/api/v1${path}`, method, purpose: 'mutation', domain, fnName, description, typeName, params, ...(body ? { bodyExample: json(body) } : {}), responseExample: json(response) });
+
+const fetchRegions = get('/regions', 'facility', 'fetchRegions', '지역 목록', 'RegionList', [], [{ regionCode: 'SEOUL', regionName: '서울' }, { regionCode: 'GYEONGGI', regionName: '경기' }, { regionCode: 'BUSAN', regionName: '부산' }]);
+const fetchServices = get('/services?regionCode={regionCode}', 'facility', 'fetchServices', '지역의 서비스 목록', 'ServiceList', [q('regionCode', '지역 코드', { required: true })], [{ serviceCode: 'SWIM', serviceName: '수영' }, { serviceCode: 'GYM', serviceName: '헬스' }, { serviceCode: 'YOGA', serviceName: '요가' }]);
+const fetchFacilities = withSchema(
+  get('/facilities?regionCode={regionCode}&serviceCode={serviceCode}&options={options}&page={page}&size={size}', 'facility', 'fetchFacilities', '시설 목록', 'FacilityPage', [q('regionCode', '지역 코드', { required: true }), q('serviceCode', '서비스 코드'), q('options', '편의 시설', { type: 'string[]' }), ...pageParams], {
+    totalCount: 3,
+    items: [
+      { facilityId: 31, facilityName: '한강 수영장', regionName: '서울', serviceName: '수영', price: 9000, openTime: '06:00 ~ 22:00' },
+      { facilityId: 32, facilityName: '숲속 체육관', regionName: '서울', serviceName: '헬스', price: 12000, openTime: '07:00 ~ 23:00' },
+      { facilityId: 33, facilityName: '바른 요가', regionName: '서울', serviceName: '요가', price: 15000, openTime: '09:00 ~ 21:00' },
+    ],
+  }),
+  { 'items[].facilityName': { desc: '시설' }, 'items[].regionName': { desc: '지역' }, 'items[].serviceName': { desc: '서비스' }, 'items[].price': { desc: '이용료' }, 'items[].openTime': { desc: '여는 시간' } },
+);
+const facilityId = () => emptyParam({ name: 'facilityId', type: 'number', in: 'path', desc: '시설 ID' });
+const fetchFacility = withSchema(
+  get('/facilities/{facilityId}', 'facility', 'fetchFacility', '시설 상세', 'FacilityDetail', [facilityId()], { facilityId: 31, facilityName: '한강 수영장', regionName: '서울', serviceName: '수영', price: 9000, openTime: '06:00 ~ 22:00', address: '서울시 예시구 예시로 31', description: '25m 레인 6개와 어린이 풀이 있습니다.' }),
+  { facilityName: { desc: '시설' }, regionName: { desc: '지역' }, serviceName: { desc: '서비스' }, price: { desc: '이용료' }, openTime: { desc: '여는 시간' }, address: { desc: '주소' }, description: { desc: '소개' } },
+);
+const fetchFacilityReviews = get('/facilities/{facilityId}/reviews?page={page}&size={size}', 'facilityReview', 'fetchFacilityReviews', '시설 후기', 'FacilityReviewPage', [facilityId(), ...pageParams], {
+  totalCount: 3,
+  items: [
+    { reviewId: 1, writer: '홍길동', rating: 5, comment: '물이 깨끗해요.', createdAt: '2026-12-20T09:00:00', isMine: true },
+    { reviewId: 2, writer: '김철수', rating: 4, comment: '주차가 편합니다.', createdAt: '2026-12-19T18:30:00', isMine: false },
+    { reviewId: 3, writer: '이영희', rating: 3, comment: '주말에는 붐벼요.', createdAt: '2026-12-18T12:10:00', isMine: false },
+  ],
+});
+const createFacilityReview = send('POST', '/facilities/{facilityId}/reviews', 'facilityReview', 'createFacilityReview', '후기 쓰기', 'FacilityReviewCreated', [facilityId()], { rating: 5, comment: '물이 깨끗해요.' }, { reviewId: 4 });
+const deleteFacilityReview = send('DELETE', '/facilities/{facilityId}/reviews/{reviewId}', 'facilityReview', 'deleteFacilityReview', '후기 지우기', 'FacilityReviewDeleted', [facilityId(), emptyParam({ name: 'reviewId', type: 'number', in: 'path', desc: '후기 ID' })], null, { reviewId: 1 });
+const createReservation = send('POST', '/facilities/{facilityId}/reservations', 'reservation', 'createReservation', '이용 신청', 'ReservationCreated', [facilityId(), ...[emptyParam({ name: 'applicantName', in: 'body', desc: '신청자' }), emptyParam({ name: 'phone', in: 'body', desc: '연락처' }), emptyParam({ name: 'useDate', in: 'body', desc: '이용일', rules: { format: 'date' } }), emptyParam({ name: 'peopleCount', type: 'number', in: 'body', desc: '인원', rules: { integer: true, min: 1, max: 20 } }), emptyParam({ name: 'request', in: 'body', required: false, desc: '요청 사항', rules: { maxLength: 200 } }), emptyParam({ name: 'agreed', type: 'boolean', in: 'body', desc: '이용 규칙에 동의' })]], null, { reservationId: 501 });
+const fetchReservations = withSchema(
+  get('/reservations?status={status}&page={page}&size={size}', 'reservation', 'fetchReservations', '내 신청 목록', 'ReservationPage', [q('status', '상태', { enum: ['REQUESTED', 'CONFIRMED', 'CANCELLED'] }), ...pageParams], { totalCount: 2, items: [{ reservationId: 501, facilityName: '한강 수영장', status: 'REQUESTED', useDate: '2027-01-08', peopleCount: 2 }, { reservationId: 488, facilityName: '바른 요가', status: 'CONFIRMED', useDate: '2026-12-30', peopleCount: 1 }] }),
+  { 'items[].reservationId': { desc: '신청 번호' }, 'items[].facilityName': { desc: '시설' }, 'items[].status': { enum: ['REQUESTED', 'CONFIRMED', 'CANCELLED'], desc: '상태' }, 'items[].useDate': { format: 'date', desc: '이용일' }, 'items[].peopleCount': { desc: '인원' } },
+);
+const meShape = { name: '홍길동', email: 'hong@example.com', phone: '010-0000-0000', birthDate: '1990-01-01', marketingAgreed: false };
+const meDesc = { name: { desc: '이름' }, email: { format: 'email', desc: '이메일' }, phone: { desc: '연락처' }, birthDate: { format: 'date', desc: '생년월일' }, marketingAgreed: { desc: '소식 받기' } };
+const fetchMe = withSchema(get('/members/me', 'member', 'fetchMe', '내 정보', 'Me', [], meShape), meDesc);
+const updateMe = send('PUT', '/members/me', 'member', 'updateMe', '내 정보 수정', 'MeUpdated', [emptyParam({ name: 'name', in: 'body', desc: '이름' }), emptyParam({ name: 'email', in: 'body', desc: '이메일', rules: { format: 'email' } }), emptyParam({ name: 'phone', in: 'body', desc: '연락처' }), emptyParam({ name: 'marketingAgreed', type: 'boolean', in: 'body', required: false, desc: '소식 받기' })], null, { name: '홍길동' });
+
+/* 관리자 */
+const fetchSalesSummary = withSchema(
+  get('/admin/summary', 'dashboard', 'fetchSalesSummary', '오늘의 현황', 'SalesSummary', [], {
+    orderCount: 128, salesAmount: 4520000, cancelCount: 3, newMemberCount: 37,
+    dailySales: [320, 410, 290, 520, 610, 480, 452].map((n, i) => ({ date: `2026-12-${22 + i}`, amount: n * 10000 })),
+    categorySales: [['주변기기', 182], ['모니터', 121], ['노트북', 87], ['소프트웨어', 34]].map(([categoryName, amount]) => ({ categoryName, amount: Number(amount) * 10000 })),
+    orderStatuses: [['결제완료', 54], ['배송중', 41], ['배송완료', 30], ['취소', 3]].map(([statusName, count]) => ({ statusName, count })),
+  }),
+  { orderCount: { desc: '오늘 주문' }, salesAmount: { desc: '오늘 매출' }, cancelCount: { desc: '취소 요청' }, newMemberCount: { desc: '새 회원' }, dailySales: { desc: '날짜별 매출' }, categorySales: { desc: '분류별 매출' }, orderStatuses: { desc: '주문 상태' } },
+);
+
 export const NOTICE_APIS: ApiInput[] = [fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice];
-export const SITE_SAMPLE_APIS = { fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice, fetchBanners, fetchFaqs, login };
+export const SITE_SAMPLE_APIS = { fetchNotices, fetchNotice, createNotice, updateNotice, deleteNotice, fetchBanners, fetchFaqs, login, fetchRegions, fetchServices, fetchFacilities, fetchFacility, fetchFacilityReviews, createFacilityReview, deleteFacilityReview, createReservation, fetchReservations, fetchMe, updateMe, fetchSalesSummary };

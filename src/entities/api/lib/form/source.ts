@@ -19,6 +19,9 @@ import { formFromApi } from './fromApi';
 /** 지금 값을 채워 여는 화면이 될 수 있는 변경 API — PUT · PATCH, POST 는 이름이 수정일 때 */
 export const isEditApi = (api: ApiInput) => api.purpose === 'mutation' && (['PUT', 'PATCH'].includes(api.method) || (api.method === 'POST' && /^(update|edit|modify|change)/i.test(api.fnName)));
 
+/** 주소 값 없이 자기 것을 고치는 API (PUT /members/me) — 여러 항목을 한꺼번에 바꾸는 것(orderIds)은 아니다 */
+export const isSelfEdit = (api: ApiInput) => isEditApi(api) && !paramsOf(pathOnly(api.url)).length && !formFromApi(api).fields.some((f) => /^ids$|Ids$/.test(f.name.trim()));
+
 /** 주소의 경로 부분 (메서드 · 호스트 · 쿼리 제외) */
 const pathOnly = (url: string) => url.trim().replace(/^[A-Z]+\s+/, '').replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '');
 const paramsOf = (path: string) => [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1].trim());
@@ -70,7 +73,7 @@ export function linkedSource(api: ApiInput, stack: ApiInput[]): ApiInput | null 
   const path = pathOnly(api.url);
   const names = paramsOf(path);
   const own = formFromApi(api).fields.filter((f) => f.in !== 'path').map((f) => f.name.trim().split('.'));
-  if (!names.length) return null;
+  if (!names.length && !isSelfEdit(api)) return null;
   const fits = stack.filter((d) => {
     if (d.purpose !== 'query' || d.method !== 'GET' || d.enabledBy.trim() || d.params.some((p) => p.in === 'query' && p.required && p.name.trim())) return false;
     const dp = pathOnly(d.url);

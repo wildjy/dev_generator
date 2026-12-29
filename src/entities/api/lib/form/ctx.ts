@@ -13,7 +13,7 @@ import type { Level, Variants } from '@/shared/lib/generator';
 import { FLAVORS, STORES, UI_KITS } from '../../model/form.defaults';
 import type { UsageFlavor } from '../viewKit';
 import { fieldInfos, type FieldInfo, propInfos } from './fields';
-import { isEditApi } from './source';
+import { isEditApi, isSelfEdit } from './source';
 
 export interface Names {
   /** CreateProduct · ProductsSearch */
@@ -206,8 +206,8 @@ export interface ArgShape {
   flatBody: boolean;
 }
 
-/** 처음 값(initial)을 받을 수 있는 폼 — 경로 값으로 한 항목을 고치는 화면 */
-export const takesInitial = (c: Ctx) => c.ids.length > 0 && !c.bare && isEditApi(c.input.api!);
+/** 처음 값(initial)을 받을 수 있는 폼 — 경로 값으로 한 항목을, 또는 자기 것(/members/me)을 고치는 화면 */
+export const takesInitial = (c: Ctx) => !c.bare && c.kind === 'form' && !!c.input.api && (c.ids.length > 0 ? isEditApi(c.input.api) : isSelfEdit(c.input.api));
 
 export function argShape(c: Ctx): ArgShape {
   const s = c.spec;

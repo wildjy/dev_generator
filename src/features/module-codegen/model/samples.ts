@@ -1,8 +1,8 @@
 /** 예시 — 공통 틀만 있는 사이트부터 완성 사이트까지 */
 import { bottomLink, defaultFrame, menuNode, newArea, newPage } from './defaults';
-import { apiItemKey, type ApiInput } from '@/entities/api';
+import { apiItemKey, type ApiInput, SCREEN_SAMPLES as S } from '@/entities/api';
 import { addBundle, bundleOf } from './bundle';
-import { newBlockModule, newContent, newItem } from './modules';
+import { newBlockModule, newContent, newItem, newStep, newTab } from './modules';
 import { NOTICE_APIS, SITE_SAMPLE_APIS as A } from './sampleApis';
 import type { ModuleInput, Rect } from './types';
 
@@ -79,9 +79,54 @@ function boardSample(): ModuleInput {
   return { ...value, frame: { ...value.frame, header: { ...value.frame.header, login: signIn.id } } };
 }
 
+/** 시설 찾기 — 지역 › 서비스 › 편의 시설을 골라 찾고, 단계로 나눠 신청한다 */
+function facilitySample(): ModuleInput {
+  const home = newPage('/', '홈', { showTitle: false });
+  const find = newPage('/facilities', '시설 찾기');
+  const view = newPage('/facilities/[facilityId]', '시설 상세');
+  const apply = newPage('/facilities/[facilityId]/apply', '이용 신청', { needLogin: true });
+  const mine = newPage('/my/reservations', '내 신청', { needLogin: true });
+  const me = newPage('/my', '내 정보', { needLogin: true });
+  const signIn = newPage('/login', '로그인', { hide: ['lnb', 'bottom', 'crumb'] });
+  const region = newStep({ label: '지역', param: 'regionCode', required: true, api: key(A.fetchRegions), valueKey: 'regionCode', labelKey: 'regionName' });
+  const service = newStep({ label: '서비스', param: 'serviceCode', api: key(A.fetchServices), valueKey: 'serviceCode', labelKey: 'serviceName', parents: [{ step: region.id, param: 'regionCode' }] });
+  const extra = newStep({ label: '편의 시설', param: 'options', multi: true, options: [['PARKING', '주차'], ['SHOWER', '샤워실'], ['KIDS', '유아 공간']].map(([value, label]) => ({ value, label })) });
+  home.areas = [{ ...newArea(R(1, 1, 12, 7)), items: [newItem('hero', { at: R(1, 1, 12, 3), content: [newContent({ title: '가까운 시설을 찾아 바로 신청하세요', text: '지역과 서비스를 고르면 됩니다.', button: '시설 찾기', page: find.id })], options: { ratio: 'low' } }), newItem('faq', { at: R(1, 4, 12, 3), title: '이용 안내', content: [newContent({ title: '신청은 언제까지 되나요?', text: '이용일 하루 전까지 됩니다.' }), newContent({ title: '취소할 수 있나요?', text: '내 신청에서 확인한 뒤 고객센터로 알려 주세요.' })] })] }];
+  find.areas = [{ ...newArea(R(1, 1, 12, 9)), items: [newItem('chips', { at: R(1, 1, 12, 9), apis: { main: key(A.fetchFacilities) }, steps: [region, service, extra], after: { go: 'page', to: view.id } })] }];
+  const detail = newItem('detail', { apis: { main: key(A.fetchFacility) }, options: { listPage: find.id } });
+  const review = newItem('reviews', { apis: { main: key(A.fetchFacilityReviews), create: key(A.createFacilityReview), remove: key(A.deleteFacilityReview) }, options: { count: '5' } });
+  view.areas = [{ ...newArea(R(1, 1, 9, 9)), items: [newItem('tabs', { at: R(1, 1, 9, 9), tabs: [newTab('시설 안내', [detail]), newTab('후기', [review])] })] }, { ...newArea(R(10, 1, 3, 4), '신청', 'aside'), items: [newItem('faq', { at: R(1, 1, 3, 3), title: '신청 전에', content: [newContent({ title: '준비물', text: '운동복과 수건을 챙겨 주세요.' })] })] }];
+  apply.areas = [{ ...newArea(R(3, 1, 8, 7)), items: [newItem('steps', { at: R(1, 1, 8, 7), apis: { main: key(A.createReservation) }, options: { listPage: view.id }, after: { go: 'page', to: mine.id } })] }];
+  mine.areas = [{ ...newArea(R(1, 1, 12, 7)), items: [newItem('list', { at: R(1, 1, 12, 7), apis: { main: key(A.fetchReservations) } })] }];
+  me.areas = [{ ...newArea(R(3, 1, 8, 6)), items: [newItem('profile', { at: R(1, 1, 8, 6), apis: { main: key(A.fetchMe), edit: key(A.updateMe) } })] }];
+  signIn.areas = [{ ...newArea(R(4, 1, 6, 5)), items: [newItem('login', { at: R(1, 1, 6, 5), apis: { main: key(A.login) }, after: { go: 'page', to: home.id } })] }];
+  detail.options.goPage = apply.id;
+  const f = defaultFrame(home.id);
+  return {
+    pages: [home, find, view, apply, mine, me, signIn],
+    apis: use(A.fetchRegions, A.fetchServices, A.fetchFacilities, A.fetchFacility, A.fetchFacilityReviews, A.createFacilityReview, A.deleteFacilityReview, A.createReservation, A.fetchReservations, A.fetchMe, A.updateMe, A.login),
+    frame: { ...f, name: '예시 시설', menu: [menuNode('시설 찾기', find.id), menuNode('내 정보', me.id, [menuNode('내 정보', me.id), menuNode('내 신청', mine.id)])], header: { ...f.header, login: signIn.id }, bottom: { mobile: [bottomLink('홈', home.id, 'home'), bottomLink('찾기', find.id, 'search'), bottomLink('내 신청', mine.id, 'list'), bottomLink('내 정보', me.id, 'user')], pc: [] } },
+  };
+}
+
+/** 관리자 — 요약 그래프 · 주문 · 상품 */
+function adminSample(): ModuleInput {
+  const home = newPage('/', '현황');
+  const orders = newPage('/orders', '주문 관리');
+  const order = newPage('/orders/[orderId]', '주문 상세');
+  const base: ModuleInput = { pages: [home, orders, order], apis: use(A.fetchSalesSummary, S.fetchAdminOrders, S.updateOrdersStatus, S.fetchOrderDetail), frame: { ...defaultFrame(home.id), name: '예시 관리자', menu: [menuNode('현황', home.id), menuNode('주문 관리', orders.id)], lnb: { on: false, side: 'left' } } };
+  home.areas = [{ ...newArea(R(1, 1, 12, 9)), items: [newItem('summary', { at: R(1, 1, 12, 9), apis: { main: key(A.fetchSalesSummary) }, options: { chart_orderStatuses: 'share' } })] }];
+  orders.areas = [{ ...newArea(R(1, 1, 12, 9)), items: [newItem('list', { at: R(1, 1, 12, 9), apis: { main: key(S.fetchAdminOrders), bulk: key(S.updateOrdersStatus) }, after: { go: 'page', to: order.id } })] }];
+  order.areas = [{ ...newArea(R(1, 1, 12, 7)), items: [newItem('detail', { at: R(1, 1, 12, 7), apis: { main: key(S.fetchOrderDetail) }, options: { listPage: orders.id } })] }];
+  const products = [S.fetchSortedProducts, S.fetchProduct, S.createProduct, S.updateProduct, S.deleteProduct];
+  return addBundle(base, bundleOf(S.fetchSortedProducts, products)!, '상품').value;
+}
+
 export const MODULE_SAMPLES: { name: string; input: () => ModuleInput }[] = [
   { name: '회사 소개 (슬라이드 · 소식 · 질문 · 팝업)', input: companySample },
   { name: '게시판 (목록 · 상세 · 등록 · 수정 · 로그인)', input: boardSample },
+  { name: '시설 찾기 (조건 칩 · 후기 · 단계 신청)', input: facilitySample },
+  { name: '관리자 (요약 그래프 · 주문 · 상품)', input: adminSample },
   { name: '공통 틀만 (페이지 4개)', input: frameSample },
   { name: '격자 배치 (꾸밈 블록)', input: gridSample },
 ];

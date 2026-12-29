@@ -6,14 +6,17 @@ import { fieldFor, plainFields } from '../lib/api';
 import { apiOf, itemKeys, pageItems } from '../lib/bind';
 import { paramOf } from '../lib/ctx';
 import { API_SLOTS, apiReason, CONTENT_MODULES } from '../lib/pick';
-import { baseScreen, isScreen } from '../lib/screens';
+import { baseScreen, chartsOf, isScreen } from '../lib/screens';
 import { itemName, PAGE_LINKS } from '../lib/validate';
 import { mapAreas, patchPage } from '../model/edit';
 import { tunedOf, withScreen } from '../model/tuned';
 import type { AfterAction, ModuleInput, ModuleItem, SitePage } from '../model/types';
 import { ApiPick, apiChoices } from './ApiPick';
+import { ChipSteps } from './ChipSteps';
 import { Choice, ContentEditor } from './ContentEditor';
+import { FormSteps } from './FormSteps';
 import { Check } from './PageSection';
+import { TabItems } from './TabItems';
 
 /** API 로 채우는 모듈의 자리 → 응답 필드 */
 const SPOTS: Partial<Record<ModuleItem['def'], [string, string][]>> = {
@@ -21,6 +24,7 @@ const SPOTS: Partial<Record<ModuleItem['def'], [string, string][]>> = {
   hero: [['title', '제목'], ['text', '설명'], ['image', '이미지'], ['href', '이동 주소']],
   faq: [['title', '질문'], ['text', '답변'], ['tag', '분류']],
   popup: [['title', '제목'], ['text', '내용'], ['image', '이미지']],
+  reviews: [['text', '내용'], ['writer', '작성자'], ['rating', '별점'], ['date', '날짜']],
 };
 
 /** 고른 모듈의 설정 — API 를 고르면 사이트의 apis 도 바뀌므로 입력 전체를 돌려준다 */
@@ -40,12 +44,22 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
     const source = m.def === 'form' ? linkedSource(api, apiChoices(v.apis).map((c) => c.api).filter((a) => a.domain === api.domain)) : null;
     const options = Object.fromEntries(Object.entries(m.options).filter(([k]) => !k.startsWith('f_')));
     const next: ModuleItem = { ...m, options, apis: { main: key, ...(source ? { source: apiItemKey(source) } : {}) } };
-    put(isScreen(m.def) ? withScreen(next, api) : next, [api, ...(source ? [source] : [])]);
+    const extra: ApiInput[] = source ? [source] : [];
+    // 후기 · 내 정보는 같은 도메인에서 함께 쓸 API 를 찾아 둔다 (빼도 된다)
+    if (m.def === 'reviews' || m.def === 'profile') {
+      const near = apiChoices(v.apis).map((c) => c.api).filter((x) => x.domain === api.domain && x !== api);
+      const site = { ...v, apis: { ...v.apis, [key]: api } };
+      for (const s of API_SLOTS[m.def]!.slice(1)) {
+        const hit = near.find((x) => !apiReason(site, next, s.key, x));
+        if (hit) (next.apis[s.key] = apiItemKey(hit)), extra.push(hit);
+      }
+    }
+    put(isScreen(m.def) ? withScreen(next, api) : next, [api, ...extra]);
   };
   const clear = (slot: string) => set({ apis: Object.fromEntries(Object.entries(m.apis).filter(([k]) => k !== slot)) });
 
-  const list = m.def === 'list' || m.def === 'cards';
-  const others = pageItems(page).filter((x) => x.id !== m.id && apiOf(v, x) && itemKeys(apiOf(v, x)!).length === 1 && (x.def === 'detail' || x.def === 'form'));
+  const list = m.def === 'list' || m.def === 'chips' || m.def === 'cards';
+  const others = pageItems(page).filter((x) => x.id !== m.id && apiOf(v, x) && itemKeys(apiOf(v, x)!).length === 1 && (x.def === 'detail' || x.def === 'form' || x.def === 'reviews'));
   /** 갈 곳 하나로 — page:아이디 · item:아이디 */
   const after = m.after.go === 'none' ? 'none' : `${m.after.go}:${m.after.to}`;
   const name = (p: SitePage) => `${p.title.trim() || '제목 없음'} (${p.url})`;
@@ -119,6 +133,23 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
         </>
       )}
       {m.def === 'popup' && <p className="text-2xs text-gray-500">페이지에 들어오면 창으로 뜹니다. 화면에서 자리를 차지하지 않으니 맨 아래 줄에 두세요.</p>}
+      {m.def === 'tabs' && <TabItems item={m} value={v} page={page} onTabs={(tabs) => set({ tabs })} onChange={onChange} />}
+      {m.def === 'chips' && main && (
+        <>
+          <ChipSteps item={m} value={v} onChange={(steps, apis) => put({ ...m, steps }, apis)} />
+          <Choice label="결과를 부르는 때" value={text('run', 'auto')} options={[['auto', '고르면 바로'], ['button', '결과 보기를 누르면']]} onChange={(x) => opt('run', x)} />
+          <Choice label="결과 모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
+        </>
+      )}
+      {m.def === 'steps' && main && <FormSteps item={m} api={main} onChange={(formSteps) => set({ tuned: { ...m.tuned, formSteps } })} />}
+      {m.def === 'summary' && main && (
+        <>
+          <Check label="숫자 카드" checked={m.options.cards !== false} onChange={(x) => opt('cards', x)} />
+          {chartsOf(main, m, true).map((g) => (
+            <Choice key={g.key} label={`${g.title} 그래프`} value={g.look} options={[['bars', '가로 막대'], ['columns', '세로 막대'], ['share', '비율'], ['-', '없음']]} onChange={(x) => opt(`chart_${g.key}`, x)} />
+          ))}
+        </>
+      )}
       {m.def === 'list' && main && (
         <>
           <Choice label="모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
@@ -133,7 +164,7 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
           />
         </>
       )}
-      {main && (list || m.def === 'form' || m.def === 'login') && (
+      {main && (list || m.def === 'form' || m.def === 'steps' || m.def === 'login') && (
         <Field label={list ? '항목을 누르면' : m.def === 'login' ? '로그인한 뒤' : '저장한 뒤'} hint={list && !targets.length ? '/products/[productId] 처럼 주소 값이 있는 페이지를 만들면 고를 수 있습니다.' : undefined}>
           <SelectBox
             name={list ? '항목을 누르면' : '끝난 뒤 갈 곳'}
@@ -143,9 +174,14 @@ export function ItemSettings({ item: m, value: v, page, onChange }: { item: Modu
           />
         </Field>
       )}
+      {m.def === 'detail' && text('goPage') && (
+        <Field label="이동 버튼 글자">
+          <Input value={text('goLabel')} onChange={(e) => opt('goLabel', e.target.value)} placeholder="신청하기" aria-label="이동 버튼 글자" />
+        </Field>
+      )}
       {(PAGE_LINKS[m.def] ?? []).map(([k, label]) => (
         <Field key={k} label={label}>
-          <SelectBox name={label} value={text(k)} options={[{ value: '', label: '없음' }, ...v.pages.filter((p) => p.id !== page.id && (!paramOf(p.url) || !!paramOf(page.url) || k === 'editPage')).map((p) => ({ value: p.id, label: name(p) }))]} onChange={(x) => opt(k, x)} />
+          <SelectBox name={label} value={text(k)} options={[{ value: '', label: '없음' }, ...v.pages.filter((p) => p.id !== page.id && (!paramOf(p.url) || !!paramOf(page.url) || k === 'editPage' || k === 'goPage')).map((p) => ({ value: p.id, label: name(p) }))]} onChange={(x) => opt(k, x)} />
         </Field>
       ))}
     </div>

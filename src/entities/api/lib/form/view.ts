@@ -246,6 +246,8 @@ export interface ViewParts {
   model: string[];
   /** 폼 훅 파일에서 더 가져올 타입 (onSuccess 가 받는 응답) */
   hookTypes: string[];
+  /** 폼 모델에서 더 가져올 타입 (단계의 입력칸 이름) */
+  modelTypes?: string[];
 }
 
 export interface ViewOptions {
@@ -253,6 +255,8 @@ export interface ViewOptions {
   open?: boolean;
   /** 지금 값을 조회해 채우고 연다 (수정 화면) — 조회 줄 · 불러오는 중 / 오류 줄 · 입력칸 값 줄. 화면 상태(열기 · 저장 횟수) 없이 바로 폼 */
   source?: { query: string; guards: (idKey: string) => string[]; initial: string[] };
+  /** 입력칸을 단계로 나눈다 (2단계 이상일 때) — 다음을 누를 때 그 단계만 검사하고 마지막에 한 번 보낸다 */
+  steps?: { title: string; keys: string[] }[];
   /** 화면 부품 (기본 tailwind = 2단계 화면 예시) */
   kit?: UsageFlavor;
   /** 컴포넌트 이름 (기본 {이름}View) */
@@ -394,6 +398,89 @@ function confirmView(c: Ctx, ui: Ui, o: { inner: string; exp: string; sig: strin
   ];
 }
 
+/** 단계마다 그릴 입력칸 — 어느 단계에도 없는 칸은 마지막 단계에, 빈 단계는 뺀다 */
+function stepsOf(drawn: FieldInfo[], plan: { title: string; keys: string[] }[]): { title: string; fields: FieldInfo[] }[] {
+  const known = new Set(plan.flatMap((s) => s.keys));
+  return plan.map((s, k) => ({ title: s.title.trim() || `${k + 1}단계`, fields: drawn.filter((i) => s.keys.includes(i.key) || (k === plan.length - 1 && !known.has(i.key))) })).filter((s) => s.fields.length);
+}
+
+/** 단계 입력 — 다음을 누르면 그 단계만 검사하고, 적은 값은 앞뒤로 오가도 남는다. 보내기는 마지막 단계에서 한 번 */
+function stepsView(c: Ctx, ui: Ui, o: { inner: string; exp: string; sig: string; steps: { title: string; fields: FieldInfo[] }[]; react: string[]; label: string; hasFile: boolean; dirtyGate: boolean; watch: string[] }): string[] {
+  const n = c.n;
+  const rhf = c.flavor === 'rhf';
+  const res = passesResult(c) ? 'result' : '';
+  o.react.push('useRef', 'useState', 'type FormEvent');
+  const dirty = o.dirtyGate ? ', isDirty' : '';
+  const reg = o.steps.some((s) => s.fields.some((i) => !i.isFile)) ? 'register, ' : '';
+  return [
+    '/** 단계 — 제목과 그 단계에서 검사할 입력칸 */',
+    `const STEPS: { title: string; fields: ${n.field}[] }[] = [`,
+    ...o.steps.map((s) => `  { title: ${q(s.title)}, fields: [${s.fields.map((i) => q(i.key)).join(', ')}] },`),
+    '];',
+    '',
+    `/** ${c.input.description || '입력'} — ${o.steps.length}단계로 나눠 적고 마지막에 한 번 보낸다 */`,
+    `${o.exp}function ${o.inner}(${o.sig}) {`,
+    '  const [step, setStep] = useState(0);',
+    '  const title = useRef<HTMLParagraphElement>(null);',
+    `  const { ${rhf ? 'form' : 'values, errors: sent, setField'}, submit, isPending, error${dirty} } = ${n.hook}({`,
+    ...c.ids.map((i) => `    ${i.key},`),
+    `    onSuccess: (${res}) => {`,
+    '      setStep(0);',
+    `      onSuccess?.(${res});`,
+    '    },',
+    '  });',
+    ...(rhf
+      ? [`  const { ${reg}formState: { errors${o.hasFile ? ', isSubmitted' : ''} } } = form;`]
+      : [
+          '  // 다음을 눌러 틀린 칸이 나온 뒤에는 고칠 때마다 다시 본다',
+          '  const [checked, setChecked] = useState(false);',
+          `  const result = ${n.parse}(values);`,
+          '  const found = result.ok ? {} : result.errors;',
+          '  const errors = checked ? { ...sent, ...found } : sent;',
+        ]),
+    ...o.watch,
+    `  const wrong = STEPS.findIndex((s, i) => i !== step && s.fields.some((f) => ${rhf ? 'form.getFieldState(f, form.formState).invalid' : 'sent[f]'}));`,
+    '',
+    '  const go = (to: number) => {',
+    ...(rhf ? [] : ['    setChecked(false);']),
+    '    setStep(to);',
+    '    title.current?.focus(); // 화면 낭독기 · 키보드가 새 단계의 처음부터 이어 가게',
+    '  };',
+    ...(rhf
+      ? ['  const next = async (e: FormEvent) => {', '    e.preventDefault();', '    if (await form.trigger(STEPS[step].fields)) go(step + 1);', '  };']
+      : ['  const next = (e: FormEvent) => {', '    e.preventDefault();', '    if (STEPS[step].fields.some((f) => found[f])) setChecked(true);', '    else go(step + 1);', '  };']),
+    '',
+    '  return (',
+    '    <form onSubmit={step < STEPS.length - 1 ? next : submit} noValidate className="flex min-w-0 flex-col gap-4">',
+    '      <ol className="flex gap-2 text-xs md:text-sm">',
+    '        {STEPS.map((s, i) => (',
+    "          <li key={s.title} aria-current={i === step ? 'step' : undefined} className={`min-w-0 flex-1 truncate border-t-2 pt-2 ${i <= step ? 'border-blue-700 font-semibold text-blue-700' : 'border-gray-200 text-gray-500'}`}>",
+    '            {i + 1}. {s.title}',
+    '          </li>',
+    '        ))}',
+    '      </ol>',
+    '      <p ref={title} tabIndex={-1} className="font-semibold outline-none">',
+    '        {STEPS[step].title} <span className="text-sm font-normal text-gray-500">({step + 1} / {STEPS.length})</span>',
+    '      </p>',
+    ...o.steps.flatMap((s, k) => [`      {step === ${k} && (`, '        <div className="flex flex-col gap-3">', ...ind(s.fields.flatMap((i) => fieldJsx(c, i, ui)), 10), '        </div>', '      )}']),
+    '      {wrong >= 0 && (',
+    '        <button type="button" onClick={() => go(wrong)} className="self-start text-sm text-red-600 underline">',
+    '          {wrong + 1}단계 &quot;{STEPS[wrong].title}&quot; 에 고칠 것이 있습니다',
+    '        </button>',
+    '      )}',
+    '      {error && <p role="alert" className="text-sm text-red-600">{error.message}</p>}',
+    '      <div className="flex gap-2">',
+    '        {step > 0 && (',
+    ...ind(button(ui, '이전', { onClick: '() => go(step - 1)', wide: true }), 10),
+    '        )}',
+    ...ind(button(ui, `{step < STEPS.length - 1 ? '다음' : isPending ? '처리 중…' : '${o.label}'}`, { submit: true, primary: true, wide: true, disabled: `isPending${o.dirtyGate ? ' || (step === STEPS.length - 1 && !isDirty)' : ''}` }), 8),
+    '      </div>',
+    '    </form>',
+    '  );',
+    '}',
+  ];
+}
+
 export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {}): ViewParts {
   const login = isLogin(c);
   const source = opts.source;
@@ -413,7 +500,8 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   const rhf = c.flavor === 'rhf';
   const L1 = c.level === 1;
   const skip = new Set(opts.skip ?? []);
-  const fields = c.fields.filter((i) => !skip.has(i.key)).flatMap((i) => fieldJsx(c, i, ui));
+  const drawn = c.fields.filter((i) => !skip.has(i.key));
+  const fields = drawn.flatMap((i) => fieldJsx(c, i, ui));
   const react: string[] = [];
   const model = fields.some((l) => l.includes(`${c.n.when}`)) ? [c.n.when] : [];
   /** react-hook-form 은 조건을 볼 지금 값을 따로 읽는다 */
@@ -421,23 +509,23 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   const hasFile = c.fields.some((i) => i.isFile && !skip.has(i.key));
   if (hasFile) react.push('useRef', 'type ChangeEvent');
   const wrapSuspense = !L1 && c.kind === 'search' && c.store === 'query' && c.level >= 3;
-  const inner = provider || wrapSuspense || keyed ? `${view}Inner` : view;
+  const inner = provider || wrapSuspense || keyed || source ? `${view}Inner` : view;
   const gp = withProps(c, gateProps(c), [...own, ...(opts.props ?? [])]);
-  const idKey = keyed ? (c.ids.length > 1 ? `\`${c.ids.map((i) => `\${${i.key}}`).join('/')}\`` : c.ids[0].key) : '';
+  const idKey = keyed ? (c.ids.length > 1 ? `\`${c.ids.map((i) => `\${${i.key}}`).join('/')}\`` : c.ids[0].key) : source ? 'true' : '';
   const keyAttr = keyed ? ` key={${idKey}}` : '';
   const props = gp.decl.length && view !== n.view ? { ...gp, decl: gp.decl.map((l) => l.replace(`${n.view}Props`, `${view}Props`)), sig: gp.sig.replace(`${n.view}Props`, `${view}Props`) } : gp;
   const out: string[] = [...props.decl];
-  if (source && keyed && !provider) react.push('useState');
-  if (keyed && !provider)
+  if (source && !provider) react.push('useState');
+  if ((keyed || source) && !provider)
     out.push(
-      `/** 화면 — ${source ? '지금 값을 조회해 입력칸을 채운다. ' : ''}${c.ids.map((i) => i.key).join(' · ')} 이(가) 바뀌면 입력을 새로 시작한다 */`,
+      `/** 화면 — ${[source ? '지금 값을 조회해 입력칸을 채운다' : '', keyed ? `${c.ids.map((i) => i.key).join(' · ')} 이(가) 바뀌면 입력을 새로 시작한다` : ''].filter(Boolean).join('. ')} */`,
       `export function ${view}(${props.sig}) {`,
       ...(source
         ? [
             source.query,
             // 캐시에 남은 옛값(저장하기 전 값)으로 열면 그 값이 그대로 다시 저장된다. 한 번 연 뒤에는 뒤에서 다시 조회해도 쓰던 입력을 지킨다
             '  // 조회가 끝난 뒤에 폼을 연다 — 캐시에 남은 옛값으로 시작하지 않게',
-            `  const [opened, setOpened] = useState<${c.ids.length > 1 ? 'string' : c.ids[0].dataTs} | null>(null);`,
+            `  const [opened, setOpened] = useState<${!keyed ? 'true' : c.ids.length > 1 ? 'string' : c.ids[0].dataTs} | null>(null);`,
             `  if (opened !== ${idKey} && data !== undefined && !isFetching && !isError) setOpened(${idKey});`,
             // 뒤에서 다시 조회하다 실패해도 쓰던 폼은 지우지 않는다 (data 가 있으면 그대로)
             ...source.guards(idKey),
@@ -521,6 +609,12 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
     react.push('useState');
     out.push(...confirmView(c, ui, { inner, exp, sig: props.sig, label }));
     return { body: out, react, shared: ui.used, model, hookTypes };
+  }
+  const steps = c.kind === 'form' && direct && opts.steps ? stepsOf(drawn, opts.steps) : [];
+  if (steps.length > 1) {
+    out.push(...stepsView(c, ui, { inner, exp, sig: props.sig, steps, react, label, hasFile, dirtyGate, watch: watchLine }));
+    if (hasFile) out.push('', ...fileInputDecl(ui));
+    return { body: out, react, shared: ui.used, model: rhf ? model : [...model, n.parse], hookTypes, modelTypes: [n.field] };
   }
   const formJsx = [
     `<form onSubmit={submit} noValidate className="flex flex-col gap-3">`,

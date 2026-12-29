@@ -1,6 +1,7 @@
 /** 입력 고치기 — 편집 화면이 쓰는 순수 함수 (페이지 · 메뉴 · 영역 · 모듈) */
 import { type ApiInput, apiItemKey } from '@/entities/api';
 import { allItems } from '../lib/env';
+import { uid } from './defaults';
 import type { Area, MenuNode, ModuleInput, ModuleItem, SitePage } from './types';
 
 export const patchPage = (v: ModuleInput, id: string, next: Partial<SitePage>): ModuleInput => ({ ...v, pages: v.pages.map((p) => (p.id === id ? { ...p, ...next } : p)) });
@@ -11,6 +12,8 @@ export const mapItems = (items: ModuleItem[], fn: (i: ModuleItem) => ModuleItem)
     const next = fn(i);
     return next.tabs ? { ...next, tabs: next.tabs.map((t) => ({ ...t, items: mapItems(t.items, fn) })) } : next;
   });
+/** 복사 — 탭 안의 모듈까지 새 id 로 (같은 id 면 하나를 고칠 때 둘 다 바뀐다) */
+export const cloneItem = (m: ModuleItem): ModuleItem => ({ ...structuredClone(m), id: uid('i'), ...(m.tabs ? { tabs: m.tabs.map((t) => ({ ...t, id: uid('t'), items: t.items.map(cloneItem) })) } : {}) });
 export const mapAreas = (p: SitePage, fn: (i: ModuleItem) => ModuleItem): Area[] => p.areas.map((a) => ({ ...a, items: mapItems(a.items, fn) }));
 
 /** 페이지 지우기 — 그 페이지로 가던 메뉴 · 링크 · 버튼도 함께 정리한다 (하위 메뉴가 남으면 첫 하위 페이지로) */

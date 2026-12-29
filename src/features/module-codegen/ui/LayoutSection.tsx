@@ -3,8 +3,8 @@ import { ChipGroup, Field, Input, Notice, RowActions, Section, SelectBox, ToolBu
 import { type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag } from '../lib/canvas';
 import { byMobile, gridFrom } from '../lib/grid';
 import { itemErrors } from '../lib/validate';
-import { LAYOUTS, uid } from '../model/defaults';
-import { moved, patchPage } from '../model/edit';
+import { LAYOUTS } from '../model/defaults';
+import { cloneItem, moved, patchPage } from '../model/edit';
 import { moduleInfo, PALETTE, type PaletteEntry } from '../model/modules';
 import { type Area, COLS, type ModuleInput, type ModuleItem, ROWS, type SitePage } from '../model/types';
 import { Canvas, ROW_PX } from './Canvas';
@@ -242,7 +242,7 @@ export function LayoutSection({ value: v, page, onChange, onUndo, onRedo }: { va
                   <ToolButton
                     mode="tertiary"
                     onClick={() => {
-                      const copy = { ...structuredClone(item), id: uid('i') };
+                      const copy = cloneItem(item);
                       const next = placeItem(areas, copy, item.at, itemLabel(item).minW, owner.id);
                       if (next) {
                         commit(next);

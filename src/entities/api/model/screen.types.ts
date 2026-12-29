@@ -63,6 +63,8 @@ export interface ComponentInput {
   source?: ApiInput | null;
   /** 입력 화면을 처음부터 연다 — 열기 버튼 · 저장 횟수 없이 바로 폼, 저장한 뒤 할 일은 onSuccess props (등록 페이지에 놓을 때). 예전 저장값은 비어 있음 */
   openForm?: boolean;
+  /** 입력 화면을 단계로 나눈다 — 단계마다 제목과 입력칸 이름. 비면 한 번에. 어느 단계에도 없는 칸은 마지막 단계에 (openForm 과 함께) */
+  formSteps?: { title: string; keys: string[] }[];
   /** 목록 위에 검색 조건 (조회 API 이고 2단계 검색 조건에 입력칸이 있을 때) */
   withSearch: boolean;
   /** 목록 위 탭 — 고른 값을 이 파라미터로 보낸다 (선택 파라미터면 맨 앞에 "전체"). 없으면 null (예전 저장값은 비어 있음) */

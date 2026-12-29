@@ -1,12 +1,12 @@
 // 모듈 조립 화면 점검 — 실제 브라우저에서 편집 화면과 만든 사이트를 움직여 본다. (npm run build 뒤에)
-//   node scripts/check-module-browser.mjs [--shots 폴더] [--part base|sites]   (부분을 안 정하면 모두 — 브라우저를 따로 열어 동시에)
+//   node scripts/check-module-browser.mjs [--shots 폴더] [--part base|company|board|facility|admin]   (부분을 안 정하면 모두 — 브라우저를 따로 열어 동시에)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openBrowser, sleep } from './browser.mjs';
 
-const PARTS = ['base', 'sites'];
+const PARTS = ['base', 'company', 'board', 'facility', 'admin'];
 const part = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
 if (!part) {
   const codes = await Promise.all(PARTS.map((p) => new Promise((done) => spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', p, ...process.argv.slice(2)], { stdio: 'inherit' }).on('exit', done))));
@@ -15,10 +15,16 @@ if (!part) {
 
 const shotDir = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const b = await openBrowser();
+// 화면이 멈추면(끝없는 다시 그리기 등) 응답을 영영 기다리지 않게 — 브라우저를 닫고 실패로 끝낸다
+const LIMIT = 150_000;
+let step = '시작';
+setTimeout(async () => { console.log(`   ✘ ${part}: ${LIMIT / 1000}초 안에 끝나지 않음 — 마지막 확인 "${step}"${fails.length ? `\n   - ${fails.join('\n   - ')}` : ''}`); await b.close(); process.exit(1); }, LIMIT).unref();
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { await b.close(); process.exit(1); });
 const fails = [];
 let checks = 0;
 const has = (name, ok, got = '') => {
   checks++;
+  step = name;
   if (!ok) fails.push(`${name}${got === '' ? '' : ` — ${typeof got === 'string' ? got : JSON.stringify(got)}`}`);
 };
 const { ev, waitFor } = b;
@@ -186,7 +192,7 @@ try {
   }
 
   /* ───── M3 화면형 · 흐름형 모듈 — 예시 사이트를 실제로 써 본다 ───── */
-  if (part === 'sites') {
+  if (part !== 'base') {
     const text = (sel = 'main') => inner(`document.querySelector(${S(sel)})?.innerText ?? ''`);
     const press = (t) => inner(`window.__t.click(${S(t)})`);
     const h1 = (t) => innerWait(`document.querySelector('h1')?.textContent === ${S(t)}`);
@@ -203,6 +209,7 @@ try {
       }
     };
     /* 회사 소개 */
+    if (part === 'company') {
     await open('회사 소개');
     await inner(TOOLS);
     await innerWait(`!!document.querySelector('[role=dialog]')`);
@@ -241,9 +248,9 @@ try {
     await innerWait(`/배송은 얼마나/.test(document.querySelector('main').innerText)`);
     has('자주 묻는 질문: API 의 분류 탭', /전체[\s\S]*배송[\s\S]*반품/.test(await text()), await text());
     await widths('company', ['/', '/support', '/notices', '/notices/12', '/about']);
+    }
     /* 게시판 */
-    await ev(`(window.scrollTo({ top: 0, behavior: 'instant' }), true)`);
-    await ev(`window.__t.chip('PC 1280')`);
+    if (part === 'board') {
     await open('게시판');
     await inner(TOOLS);
     await go('/notices');
@@ -282,6 +289,109 @@ try {
     await h1('홈');
     has('로그인: 성공하면 홈으로', true);
     await widths('board', ['/notices', '/', '/notices/new', '/notices/12', '/notices/12/edit', '/login']);
+    }
+    /* 시설 찾기 — 조건 칩 · 내용 탭 · 후기 · 단계 입력 · 내 정보 */
+    if (part === 'facility') {
+      await open('시설 찾기');
+      await inner(TOOLS);
+      await go('/facilities');
+      await innerWait(`window.__t.btn('서울').length > 0`);
+      has('조건 칩: 고르기 전에는 결과 없음 · 뒤 조건은 기다림', /지역을 고르면/.test(await text()) && /지역을 먼저/.test(await text()) && !(await inner(`!!document.querySelector('main table')`)), await text());
+      await press('서울');
+      await innerWait(`document.querySelectorAll('main tbody tr').length > 0 && window.__t.btn('수영').length > 0`);
+      await press('수영');
+      await press('주차');
+      await press('샤워실');
+      await sleep(400);
+      has('조건 칩: 고른 조건 줄 · 여러 개', (await inner(`document.querySelectorAll('[aria-label="고른 조건"] li').length`)) === 4);
+      await press('부산');
+      await sleep(500);
+      has('조건 칩: 앞 조건을 바꾸면 기댄 것만 비움', /부산[\s\S]*주차[\s\S]*샤워실/.test(await text('[aria-label="고른 조건"]')) && !/수영/.test(await text('[aria-label="고른 조건"]')), await text('[aria-label="고른 조건"]'));
+      await press('전체 지우기');
+      await sleep(200);
+      has('조건 칩: 전체 지우기', /지역을 고르면/.test(await text()));
+      await press('서울');
+      await innerWait(`document.querySelectorAll('main tbody tr').length > 0`);
+      await inner(`(document.querySelector('main tbody tr button, main tbody tr a, main tbody tr').click(), true)`);
+      await h1('시설 상세');
+      await innerWait(`/25m 레인/.test(document.querySelector('main').innerText)`);
+      has('내용 탭: 처음은 첫 탭만', !/물이 깨끗해요/.test(await text()));
+      const tab = (t) => inner(`([...document.querySelectorAll('main button, main [role=tab]')].find((e) => e.textContent.trim() === ${S(t)}).click(), true)`);
+      await tab('후기');
+      await innerWait(`/물이 깨끗해요/.test(document.querySelector('main').innerText)`);
+      has('후기: 다섯 개씩 · 내 글에만 지우기', (await inner(`document.querySelectorAll('main ul.divide-y > li').length`)) === 5 && (await inner(`window.__t.btn('지우기').length`)) >= 1, await inner(`[document.querySelectorAll('main ul.divide-y > li').length, window.__t.btn('지우기').length]`));
+      await press('지우기');
+      await innerWait(`!!document.querySelector('[role=alertdialog]')`);
+      const n = await inner(`window.__t.btn('지우기').length`);
+      await inner(`([...document.querySelectorAll('[role=alertdialog] button')].find((e) => e.textContent.trim() === '지우기').click(), true)`);
+      await innerWait(`!document.querySelector('[role=alertdialog]')`);
+      has('후기: 지우면 창이 닫힘', n > 0);
+      await tab('시설 안내');
+      await innerWait(`window.__t.btn('신청하기').length > 0`);
+      await press('신청하기');
+      await h1('이용 신청');
+      const next = () => inner(`(document.querySelector('main form button[type=submit]').click(), true)`);
+      await next();
+      await sleep(200);
+      has('단계 입력: 비우면 넘어가지 않음', /1 \/ 2/.test(await text()) && (await inner(`document.querySelectorAll('main [role=alert]').length`)) > 0, await text());
+      await type('main [aria-label="신청자"]', '홍길동');
+      await type('main [aria-label="연락처"]', '010-0000-0000');
+      await type('main [aria-label="이용일"]', '2027-01-08');
+      await next();
+      await innerWait(`/2 \\/ 2/.test(document.querySelector('main').innerText)`);
+      await press('이전');
+      await sleep(150);
+      has('단계 입력: 이전으로 가도 값이 남음', (await inner(`document.querySelector('main [aria-label="신청자"]').value`)) === '홍길동');
+      await next();
+      await innerWait(`/2 \\/ 2/.test(document.querySelector('main').innerText)`);
+      await type('main [aria-label="인원"]', '2');
+      await inner(`(document.querySelector('main form input[type=checkbox]').click(), true)`);
+      await sleep(100);
+      await next();
+      await h1('내 신청');
+      has('단계 입력: 마지막에 보내고 옮김', true);
+      await go('/my');
+      await innerWait(`window.__t.btn('고치기').length > 0`);
+      await press('고치기');
+      await innerWait(`[...document.querySelectorAll('main input')].some((i) => i.value === '홍길동')`);
+      has('내 정보: 지금 값이 채워진 폼', true);
+      await press('취소');
+      await innerWait(`window.__t.btn('고치기').length > 0`);
+      await press('고치기');
+      await innerWait(`!!document.querySelector('main form')`);
+      await next();
+      await innerWait(`window.__t.btn('고치기').length > 0 && !document.querySelector('main form')`);
+      has('내 정보: 저장하면 보기로', true);
+      await widths('facility', ['/facilities', '/', '/facilities/31', '/facilities/31/apply', '/my/reservations', '/my', '/login']);
+      await go('/facilities');
+      await innerWait(`window.__t.btn('서울').length > 0`);
+      await press('서울');
+      await innerWait(`window.__t.btn('수영').length > 0`);
+      await press('수영');
+      await sleep(500);
+      has('조건 칩 모바일: 결과까지 넘침 없음', !(await inner(OVER)).length, await inner(OVER));
+      await saveShot('facility-picked-390');
+      await go('/facilities/31');
+      await tab('후기');
+      await innerWait(`/물이 깨끗해요/.test(document.querySelector('main').innerText)`);
+      has('후기 모바일: 넘침 없음', !(await inner(OVER)).length, await inner(OVER));
+      await saveShot('facility-review-390');
+    }
+    /* 관리자 — 요약 그래프 · 주문 · 상품 묶음 */
+    if (part === 'admin') {
+      await open('관리자');
+      await inner(TOOLS);
+      await innerWait(`/날짜별 매출/.test(document.querySelector('main').innerText) && /주변기기/.test(document.querySelector('main').innerText)`);
+      has('요약: 숫자 카드', /오늘 주문[\s\S]*128/.test(await text()), await text());
+      has('요약: 세로 막대 7개 · 높이가 값에 비례', await inner(`(() => { const l = [...document.querySelectorAll('main li[tabindex]')]; const h = l.map((x) => x.firstElementChild.getBoundingClientRect().height); return l.length === 7 && Math.abs(h[0] / h[4] - 320 / 610) < 0.02 && h[4] > 100; })()`), await inner(`[...document.querySelectorAll('main li[tabindex]')].map((x) => x.firstElementChild.getBoundingClientRect().height)`));
+      has('요약: 비율은 합이 100% 안팎', await inner(`(() => { const n = [...document.querySelectorAll('main li')].map((e) => /(\\d+)%$/.exec(e.innerText.trim())).filter(Boolean).map((x) => +x[1]); return n.length === 4 && Math.abs(n.reduce((a, b) => a + b, 0) - 100) <= 2; })()`));
+      await go('/orders');
+      await innerWait(`document.querySelectorAll('main tbody tr').length > 0`);
+      has('주문 목록: 고르기 칸', (await inner(`document.querySelectorAll('main tbody input[type=checkbox]').length`)) > 0);
+      const urls = await inner(`[...document.querySelectorAll('header a')].map((a) => a.getAttribute('href'))`);
+      has('관리자: 상품 묶음이 메뉴에', urls.some((u) => /product|상품/i.test(u ?? '')), urls);
+      await widths('admin', ['/', '/orders', ...new Set(urls.filter((u) => /product/i.test(u ?? '')))]);
+    }
   }
 
   has('콘솔 오류 없음', !b.errors.length, b.errors.slice(0, 5));

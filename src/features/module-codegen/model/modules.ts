@@ -1,7 +1,7 @@
 /** 모듈 목록 — 이름 · 처음 크기 · 최소 너비. 하는 일은 lib/render, 설정 화면은 ui/ItemSettings */
 import { BLOCKS, type BlockKind, newBlock } from '@/entities/api';
 import { uid } from './defaults';
-import type { ContentItem, ModuleId, ModuleItem } from './types';
+import type { ChipStep, ContentItem, ModuleId, ModuleItem } from './types';
 
 export interface ModuleInfo {
   id: ModuleId;
@@ -20,8 +20,14 @@ export const MODULES: ModuleInfo[] = [
   { id: 'hero', label: '비주얼 슬라이드', hint: '큰 이미지 · 글 · 버튼', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 6 },
   { id: 'faq', label: '자주 묻는 질문', hint: '분류 탭 · 펼치기', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 4 },
   { id: 'popup', label: '공지 팝업', hint: '들어오면 뜨는 창', group: '목록 · 내용', size: { w: 3, h: 1 }, minW: 2 },
+  { id: 'chips', label: '조건 칩', hint: '조건을 차례로 골라 결과', group: '목록 · 내용', size: { w: 12, h: 8 }, minW: 4 },
+  { id: 'reviews', label: '댓글 · 리뷰', hint: '쓰기 · 더 보기 · 지우기', group: '목록 · 내용', size: { w: 12, h: 5 }, minW: 4 },
+  { id: 'tabs', label: '내용 탭', hint: '탭마다 다른 모듈', group: '목록 · 내용', size: { w: 12, h: 6 }, minW: 4 },
+  { id: 'summary', label: '요약 · 그래프', hint: '숫자 카드 · 막대', group: '목록 · 내용', size: { w: 12, h: 4 }, minW: 4 },
   { id: 'login', label: '로그인', hint: '아이디 · 비밀번호', group: '회원', size: { w: 6, h: 4 }, minW: 4 },
+  { id: 'profile', label: '내 정보', hint: '보기 ↔ 고치기', group: '회원', size: { w: 8, h: 5 }, minW: 4 },
   { id: 'form', label: '등록 · 수정 폼', hint: '검증 · 저장 뒤 이동', group: '입력', size: { w: 12, h: 6 }, minW: 4 },
+  { id: 'steps', label: '단계 입력', hint: '2 ~ 5단계로 나눠 적기', group: '입력', size: { w: 12, h: 6 }, minW: 4 },
 ];
 
 export const BLOCK_INFO: ModuleInfo = { id: 'block', label: '꾸밈 블록', hint: '', group: '꾸밈', size: { w: 12, h: 2 }, minW: 1 };
@@ -41,12 +47,16 @@ export interface PaletteEntry {
 
 const blank = (def: ModuleId): ModuleItem => ({ id: uid('i'), def, title: '', at: { x: 1, y: 1, w: 1, h: 1 }, apis: {}, options: {}, after: { go: 'none', to: '' }, content: [] });
 export const newContent = (o: Partial<ContentItem> = {}): ContentItem => ({ title: '', text: '', tag: '', image: '', imageMobile: '', button: '', page: '', ...o });
+export const newStep = (o: Partial<ChipStep> = {}): ChipStep => ({ id: uid('s'), label: '', param: '', multi: false, required: false, look: 'chip', options: [], api: '', valueKey: '', labelKey: '', parents: [], ...o });
+export const newTab = (label: string, items: ModuleItem[] = []) => ({ id: uid('t'), label, items });
 /** 새 모듈의 처음 설정 — 모듈마다 채우는 값 */
 const START: Partial<Record<ModuleId, () => Partial<ModuleItem>>> = {
   hero: () => ({ content: [newContent({ tag: '새 소식', title: '첫 번째 슬라이드 제목', text: '한두 줄로 소개합니다.' }), newContent({ title: '두 번째 슬라이드 제목', text: '이미지 주소를 넣으면 배경이 됩니다.' })], options: { auto: true, seconds: '5' } }),
   faq: () => ({ title: '자주 묻는 질문', content: [newContent({ tag: '이용', title: '이용 시간은 어떻게 되나요?', text: '평일 09:00 ~ 18:00 입니다.' }), newContent({ tag: '회원', title: '비밀번호를 잊었습니다.', text: '로그인 화면의 비밀번호 찾기를 이용해 주세요.' })] }),
   popup: () => ({ content: [newContent({ title: '서비스 점검 안내', text: '1월 5일 02:00 ~ 04:00 에는 이용할 수 없습니다.' })] }),
   cards: () => ({ options: { count: '4', cols: '4' } }),
+  chips: () => ({ steps: [newStep({ label: '조건 1' })] }),
+  tabs: () => ({ tabs: [newTab('설명'), newTab('리뷰')] }),
 };
 export const newItem = (def: ModuleId, o: Partial<ModuleItem> = {}): ModuleItem => ({ ...blank(def), ...START[def]?.(), ...o });
 export const newBlockModule = (kind: BlockKind, o: Partial<ModuleItem> = {}): ModuleItem => newItem('block', { block: newBlock(kind, 'top'), ...o });

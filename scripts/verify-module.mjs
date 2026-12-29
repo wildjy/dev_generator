@@ -26,12 +26,12 @@ await build({
     "export { SITE_SAMPLE_APIS, NOTICE_APIS } from './features/module-codegen/model/sampleApis';",
     "export { addBundle, bundleOf } from './features/module-codegen/model/bundle';",
     "export { apiReason } from './features/module-codegen/lib/pick';",
-    "export { apiItemKey, defaultApiSettings, SCREEN_SAMPLES } from './entities/api';",
+    "export { apiItemKey, defaultApiSettings, emptyParam, SCREEN_SAMPLES } from './entities/api';",
     "export { validateSite, itemErrors, urlError, pageErrors } from './features/module-codegen/lib/validate';",
     "export * from './features/module-codegen/model/defaults';",
-    "export { removePage, moved } from './features/module-codegen/model/edit';",
+    "export { cloneItem, pruneApis, removePage, moved } from './features/module-codegen/model/edit';",
     "export * from './features/module-codegen/lib/canvas';",
-    "export { newBlockModule, newItem, PALETTE } from './features/module-codegen/model/modules';",
+    "export { newBlockModule, newItem, newStep, newTab, PALETTE } from './features/module-codegen/model/modules';",
     "export { MODULE_SAMPLES } from './features/module-codegen/model/samples';",
     "export { STRUCTURES } from './shared/config/structure';",
     "export { resolveSpec, relativeSpec } from './shared/lib/modulePath';",
@@ -229,6 +229,43 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   ];
   add('흐름 모듈: 직접 적은 것 · API · 옵션', [S.fetchBanners, S.fetchFaqs, S.fetchNotices], [flows]);
   add('저장 뒤 자기 주소로', [S.fetchNotice, S.updateNotice], [page('/n/[noticeId]', [it('form', R(1, 1, 12, 5), { main: S.updateNotice })])]);
+  /* 모듈 M4 */
+  const step = (o) => m.newStep({ label: o.param, ...o });
+  const opts = (...l) => l.map((x) => (Array.isArray(x) ? { value: x[0], label: x[1], when: x[2] } : { value: x, label: x }));
+  const s1 = step({ label: '상태 <b> {a}', param: 'status', options: opts('PAID', "it's") });
+  const s2 = step({ param: 'keyword', options: opts(['a', '가', { [s1.id]: 'PAID' }], ['a', '가', { [s1.id]: "it's" }], ['b', '나', { [s1.id]: 'PAID' }]), parents: [{ step: s1.id, param: '' }], multi: true });
+  const s3 = step({ param: 'from', look: 'select', options: opts('2026-12-01'), required: true });
+  const s4 = step({ param: 'to', look: 'select', options: opts(['2026-12-31', '연말', { [s2.id]: 'a' }]), parents: [{ step: s2.id, param: '' }], required: true });
+  const num = { ...S.fetchFacilities, fnName: 'searchFacilities', url: 'POST https://api.example.com/api/v1/facilities/search', method: 'POST', params: [m.emptyParam({ name: 'regionCode', type: 'number', in: 'body', desc: '지역' }), m.emptyParam({ name: 'ids', type: 'number[]', in: 'body', required: false }), m.emptyParam({ name: 'open', type: 'boolean', in: 'body', required: false }), m.emptyParam({ name: 'page', type: 'number', in: 'body', required: false }), m.emptyParam({ name: 'size', type: 'number', in: 'body', required: false })] };
+  const n1 = step({ param: 'regionCode', required: true, options: opts('1', '2') });
+  const api1 = step({ param: 'regionCode', required: true, multi: true, api: m.apiItemKey(S.fetchRegions), valueKey: 'regionCode', labelKey: 'regionName' });
+  const api2 = step({ param: 'serviceCode', required: true, look: 'select', api: m.apiItemKey(S.fetchServices), valueKey: 'serviceCode', labelKey: 'serviceName', parents: [{ step: api1.id, param: 'regionCode' }] });
+  const chipView = page('/facilities/[facilityId]', [it('detail', R(1, 1, 12, 5), { main: S.fetchFacility })]);
+  add('조건 칩: 직접 적은 연관 · 숫자 · 본문 · API 연관 · 결과 보기', [S.fetchAdminOrders, num, S.fetchFacilities, S.fetchRegions, S.fetchServices, S.fetchFacility], [
+    page('/a', [it('chips', R(1, 1, 12, 5), { main: S.fetchAdminOrders }, { steps: [s1, s2, s3, s4], options: { run: 'button' } }), it('chips', R(1, 6, 12, 5), { main: num }, { steps: [n1, step({ param: 'ids', multi: true, options: opts('3', '4') }), step({ param: 'open', options: opts('true', 'false') })], options: { shape: 'cards' } })]),
+    page('/b', [it('chips', R(1, 1, 12, 5), { main: S.fetchFacilities }, { steps: [api1, api2], after: { go: 'page', to: chipView.id } }), it('chips', R(1, 6, 12, 5), { main: S.fetchFacilities }, { steps: [step({ param: 'regionCode', required: true, look: 'select', options: opts('SEOUL') })] })]),
+    chipView,
+  ]);
+  const whole = { ...S.fetchFaqs, fnName: 'fetchMemos', url: 'GET https://api.example.com/api/v1/memos', domain: 'memo', responseExample: '[{"id":"m1","nickName":null,"content":"글","editable":true}]' };
+  const goneMemo = { ...S.deleteNotice, fnName: 'removeMemo', url: 'DELETE https://api.example.com/api/v1/memos/{id}', domain: 'memo', params: [m.emptyParam({ name: 'id', in: 'path' })] };
+  const writeMemo = { ...S.createNotice, fnName: 'createMemo', url: 'POST https://api.example.com/api/v1/memos', domain: 'memo', bodyExample: '{"content":"글"}' };
+  const reviewed = it('reviews', R(1, 8, 5, 4), { main: S.fetchReviews, create: S.createReview });
+  add('댓글: 더 보기 · 페이지 번호 · 전부 받는 목록 · 같은 페이지에서 고르기', [S.fetchReviews, S.createReview, S.fetchFacilityReviews, S.createFacilityReview, S.deleteFacilityReview, whole, goneMemo, writeMemo, S.fetchSortedProducts], [
+    page('/p/[productId]', [it('reviews', R(1, 1, 12, 5), { main: S.fetchReviews, create: S.createReview })]),
+    page('/f/[facilityId]', [it('reviews', R(1, 1, 6, 5), { main: S.fetchFacilityReviews, create: S.createFacilityReview, remove: S.deleteFacilityReview }), it('reviews', R(7, 1, 6, 5), { main: S.fetchFacilityReviews }, { options: { count: '2' } })]),
+    page('/m', [it('reviews', R(1, 1, 12, 5), { main: whole, create: writeMemo, remove: goneMemo }), it('list', R(6, 8, 7, 4), { main: S.fetchSortedProducts }, { after: { go: 'item', to: reviewed.id } }), reviewed]),
+  ]);
+  const rhf = { flavor: 'rhf', formSteps: [{ title: "첫 '단계'", keys: ['applicantName', 'phone'] }, { title: '둘째', keys: ['useDate', 'agreed'] }, { title: '빈 단계', keys: [] }, { title: '끝', keys: ['request'] }] };
+  add('단계 입력: 폼 방식 · 파일 · 내 정보 · 요약', [S.createReservation, S.uploadProductImages, S.createProduct, S.fetchMe, S.updateMe, S.fetchDashboardSummary, S.fetchSalesSummary], [
+    page('/r/[facilityId]', [it('steps', R(1, 1, 6, 6), { main: S.createReservation }), it('steps', R(7, 1, 6, 6), { main: S.createReservation }, { tuned: rhf })]),
+    page('/i/[productId]', [it('steps', R(1, 1, 6, 6), { main: S.uploadProductImages }), it('steps', R(7, 1, 6, 6), { main: S.uploadProductImages }, { tuned: { flavor: 'rhf' } }), it('steps', R(1, 7, 12, 5), { main: S.createProduct })]),
+    page('/me', [it('profile', R(1, 1, 6, 5), { main: S.fetchMe, edit: S.updateMe }), it('profile', R(7, 1, 6, 5), { main: S.fetchMe }), it('form', R(1, 6, 12, 5), { main: S.updateMe, source: S.fetchMe }, { tuned: { flavor: 'rhf' } })]),
+    page('/s', [it('summary', R(1, 1, 12, 5), { main: S.fetchSalesSummary }, { options: { chart_dailySales: 'columns', chart_categorySales: 'share', chart_orderStatuses: 'bars' } }), it('summary', R(1, 6, 6, 5), { main: S.fetchSalesSummary }, { options: { cards: false, chart_dailySales: '-', chart_categorySales: '-' } }), it('summary', R(7, 6, 6, 5), { main: S.fetchDashboardSummary })]),
+  ]);
+  const inner = it('detail', R(1, 1, 1, 1), { main: S.fetchNotice });
+  add('내용 탭: 상세 · 후기 · 블록 · 같은 탭 둘', [S.fetchNotice, S.fetchNotices, S.fetchFaqs, S.createNotice], [
+    page('/t/[noticeId]', [it('tabs', R(1, 1, 6, 5), {}, { tabs: [m.newTab("설명 '하나'", [inner, m.newBlockModule('notice')]), m.newTab('질문', [it('faq', R(1, 1, 1, 1), { main: S.fetchFaqs }, { title: '질문 {a}' })])] }), it('tabs', R(7, 1, 6, 5), {}, { tabs: [m.newTab('목록', [it('list', R(1, 1, 1, 1), { main: S.fetchNotices })]), m.newTab('쓰기', [it('form', R(1, 1, 1, 1), { main: S.createNotice }), it('cards', R(1, 1, 1, 1), { main: S.fetchNotices })])] })]),
+  ]);
   for (const x of inputs) has(`경우 "${x.name}" 입력 검사 통과`, !m.validateSite(x.input).length, m.validateSite(x.input).join(' / '));
 
   // 이을 수 없는 것은 이유와 함께 막는다
@@ -242,6 +279,25 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
   no('응답에 새 ID 가 없음', /저장 응답에/, [{ ...S.createNotice, responseExample: '{"ok":true}' }], (() => { const t = page('/b/[noticeId]', []); return [page('/a', [it('form', R(1, 1, 12, 5), { main: S.createNotice }, { after: { go: 'page', to: t.id } })]), t]; })());
   no('내용 없음', /내용을 하나 이상/, [], [page('/a', [it('hero', R(1, 1, 12, 3), {})])]);
   no('경로 값이 필요한 카드 목록', /경로 값/, [S.fetchReviews], [page('/a/[productId]', [it('cards', R(1, 1, 12, 3), { main: S.fetchReviews })])]);
+
+  const chipsOf = (steps, main = S.fetchFacilities, apis = [S.fetchFacilities, S.fetchServices]) => [apis, [page('/a', [it('chips', R(1, 1, 12, 5), { main }, { steps })])]];
+  no('조건 없음', /조건을 하나 이상/, ...chipsOf([]));
+  no('조건 여섯 개', /다섯 개까지/, ...chipsOf(Array.from({ length: 6 }, (_, i) => step({ param: `p${i}`, options: opts('a') }))));
+  no('결과 API 의 필수 값을 정하는 조건 없음', /regionCode.*정하는 조건이 없습니다/, ...chipsOf([step({ param: 'serviceCode', options: opts('a') })]));
+  no('필수 값인데 골라야 함이 꺼짐', /꼭 골라야 함/, ...chipsOf([step({ param: 'regionCode', options: opts('a') })]));
+  no('선택지 API 의 필수 값을 잇지 않음', /앞 조건에서 이어 주세요/, ...chipsOf([step({ param: 'regionCode', required: true, options: opts('a') }), { ...api2, parents: [] }]));
+  no('뒤 조건에 기댐', /앞에 있는 조건에만/, ...chipsOf([{ ...api2, parents: [{ step: 'z', param: 'regionCode' }] }, step({ id: 'z', param: 'regionCode', required: true, options: opts('a') })]));
+  no('탭 하나 · 빈 탭', /두 개 이상.*모듈을 하나 이상/, [], [page('/a', [it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나')] })])]);
+  no('탭 안의 탭', /탭 안에 넣을 수 없습니다/, [], [page('/a', [it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나', [m.newItem('tabs')]), m.newTab('둘', [m.newBlockModule('notice')])] })])]);
+  no('탭 안 모듈의 오류', /받을 곳이 없습니다/, [S.fetchNotice], [page('/a', [it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나', [inner]), m.newTab('둘', [m.newBlockModule('notice')])] })])]);
+  no('쓰기 API 가 항목을 받을 곳 없음', /쓰기 API/, [whole, S.createReview], [page('/a', [it('reviews', R(1, 1, 12, 5), { main: whole, create: S.createReview })])]);
+  no('다른 정보를 고치는 API', /고치는 API/, [S.fetchMe, S.updateNotice], [page('/a', [it('profile', R(1, 1, 12, 5), { main: S.fetchMe, edit: S.updateNotice })])]);
+  no('숫자 없는 요약', /숫자로 보일/, [{ ...S.fetchMe, fnName: 'fetchName', url: 'GET https://api.example.com/api/v1/name', schema: undefined, responseExample: '{"name":"a"}' }], [page('/a', [it('summary', R(1, 1, 12, 5), { main: { ...S.fetchMe, fnName: 'fetchName', url: 'GET https://api.example.com/api/v1/name' } })])]);
+  const two = it('tabs', R(1, 1, 12, 5), {}, { tabs: [m.newTab('하나', [inner])] });
+  const dup = m.cloneItem(two);
+  has('복사: 탭 안의 모듈도 새 id', dup.id !== two.id && dup.tabs[0].id !== two.tabs[0].id && dup.tabs[0].items[0].id !== inner.id);
+  const pruned = m.pruneApis(site([S.fetchRegions, S.fetchServices, S.fetchFacilities, S.fetchNotice], chipsOf([api1, api2])[1]));
+  has('안 쓰는 API 빼기: 선택지 API 는 남김', Object.keys(pruned.apis).length === 3 && !pruned.apis[m.apiItemKey(S.fetchNotice)]);
 
   // 페이지 묶음
   const { value } = m.addBundle(m.defaultModuleInput(), m.bundleOf(S.fetchNotices, m.NOTICE_APIS), '공지');
@@ -307,7 +363,7 @@ write(join(out, 'stubs/next.d.ts'), [
 write(join(out, 'shared/api/index.ts'), "import ky, { type KyInstance } from 'ky';\nexport default function apiClient(): KyInstance {\n  return ky.create({ prefixUrl: '/' });\n}\n");
 console.log(`   · 모듈 조립: 사이트 ${inputs.length}개 × 레벨 · UI 키트 · 폴더 구조 → ${cases.length}개 조합`);
 const typed = await tscParts({
-  root, out, dirs: cases.map((c) => c.dir), parts: 2, atOnce: 2,
+  root, out, dirs: cases.map((c) => c.dir), parts: 4, atOnce: 4,
   compilerOptions: {
     target: 'ES2022', module: 'ESNext', moduleResolution: 'bundler', jsx: 'react-jsx', strict: true, noEmit: true, skipLibCheck: true,
     types: ['node', 'react'], typeRoots: [join(root, 'node_modules/@types')], baseUrl: '.',
