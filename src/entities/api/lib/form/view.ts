@@ -9,7 +9,7 @@ import { screenKey } from '../queryKey';
 import { inlineQueryOptions } from '../queryOptions';
 import { ind, jsxText, responseView } from '../respView';
 import { FILE_VIEW, fileViewDecl, type UsageFlavor } from '../viewKit';
-import { type Ctx, gateProps } from './ctx';
+import { type Ctx, gateProps, passesResult } from './ctx';
 import { isHideable, linkedFields, whenCall } from './when';
 import { CONTROL_HEIGHT, CONTROL_MIN_HEIGHT } from '@/shared/ui/sharedUI/common/controlSize';
 
@@ -244,6 +244,8 @@ export interface ViewParts {
   shared: Set<string>;
   /** 폼 모델에서 더 가져올 이름 (입력칸 조건) */
   model: string[];
+  /** 폼 훅 파일에서 더 가져올 타입 (onSuccess 가 받는 응답) */
+  hookTypes: string[];
 }
 
 export interface ViewOptions {
@@ -367,9 +369,9 @@ function confirmView(c: Ctx, ui: Ui, o: { inner: string; exp: string; sig: strin
     `  const [confirming, setConfirming] = useState(false);`,
     `  const { submit, reset, isPending, error } = ${c.n.hook}({`,
     ...c.ids.map((i) => `    ${i.key},`),
-    `    onSuccess: () => {`,
+    `    onSuccess: (${passesResult(c) ? 'result' : ''}) => {`,
     `      setConfirming(false);`,
-    `      onSuccess?.();`,
+    `      onSuccess?.(${passesResult(c) ? 'result' : ''});`,
     `    },`,
     `  });`,
     `  const open = () => {`,
@@ -401,8 +403,9 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   const keyed = (c.level >= 3 || !!source) && c.ids.length > 0 && !c.bare;
   const own: NonNullable<ViewOptions['props']> = [
     ...c.ids.map((i) => ({ name: i.key, type: i.dataTs, doc: `${i.label}${keyed || c.bare ? '' : ' — 다른 항목으로 바꿀 때는 key 도 함께 바꾼다 (쓰던 입력이 남지 않게)'}`, required: true })),
-    ...(direct ? [{ name: 'onSuccess', type: '() => void', doc: login ? '로그인한 뒤 할 일 (화면 이동 등)' : '끝난 뒤 할 일 (목록으로 이동 등)' }] : []),
+    ...(direct ? [{ name: 'onSuccess', type: passesResult(c) ? `(result: ${c.n.saved}) => void` : '() => void', doc: login ? '로그인한 뒤 할 일 (화면 이동 등)' : '끝난 뒤 할 일 (목록으로 이동 등)' }] : []),
   ];
+  const hookTypes = direct && passesResult(c) ? [c.n.saved] : [];
   const n = c.n;
   const ui: Ui = { kit: opts.kit ?? 'tailwind', used: new Set() };
   const shared = ui.kit === 'sharedui';
@@ -505,7 +508,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
       `}`,
       ...(opts.result ? [] : ['', ...resultLines(c)]),
     );
-    return { body: out, react, shared: ui.used, model };
+    return { body: out, react, shared: ui.used, model, hookTypes };
   }
   const dirtyGate = c.level >= 4 && !c.bare;
   const dirty = dirtyGate ? ', isDirty' : '';
@@ -517,7 +520,7 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
   if (confirm) {
     react.push('useState');
     out.push(...confirmView(c, ui, { inner, exp, sig: props.sig, label }));
-    return { body: out, react, shared: ui.used, model };
+    return { body: out, react, shared: ui.used, model, hookTypes };
   }
   const formJsx = [
     `<form onSubmit={submit} noValidate className="flex flex-col gap-3">`,
@@ -561,5 +564,5 @@ export function viewParts(c: Ctx, screenProvider?: string, opts: ViewOptions = {
     `}`,
   );
   if (hasFile) out.push('', ...fileInputDecl(ui));
-  return { body: out, react, shared: ui.used, model };
+  return { body: out, react, shared: ui.used, model, hookTypes };
 }

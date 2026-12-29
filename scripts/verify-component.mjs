@@ -780,7 +780,7 @@ let checks = 0;
   for (const c of cases.filter((x) => x.kind === 'form' && !x.input.input.source && x.level >= 2 && !/로그인|삭제/.test(x.name))) {
     const v = c.files.find((f) => f.path.endsWith('.tsx')).code;
     if (/^\w+ │ 2단계/.test(c.name)) continue;
-    has(`${c.name}: 처음부터 열림 · onSuccess`, /onSuccess\?: \(\) => void/.test(v) && !/입력 열기|savedCount/.test(v));
+    has(`${c.name}: 처음부터 열림 · onSuccess`, /onSuccess\?: \((result: \w+FormResult)?\) => void/.test(v) && !/입력 열기|savedCount/.test(v));
   }
   has('openForm 을 끄면 열기 버튼', cases.some((x) => x.kind === 'form' && x.input.input.openForm === false && x.level === 3 && x.files.some((f) => /입력 열기/.test(f.code) && /savedCount/.test(f.code))));
   // 검색 조건이 있어도 처음부터 목록 — 꼭 넣어야 하는 조건이 있을 때만 안내
@@ -792,7 +792,7 @@ let checks = 0;
     has(`${c.name}: ${must ? '필수 조건 → 검색한 뒤 목록' : '검색 전에도 목록'}`, /조건을 넣고 검색하세요/.test(w) === must);
   }
   const t1 = find(/입력 │ 상품 등록/, 1, 'tailwind', /CreateProductForm\.tsx$/);
-  has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ useCreateProductForm \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
+  has('상품 등록 L1: 2단계 한 파일에서 훅을 가져옴 · sharedUI 없음', /import \{ (type CreateProductFormResult, )?useCreateProductForm(, type CreateProductFormResult)? \} from '@\/features\/create-product'/.test(t1) && !/sharedUI/.test(t1));
 }
 
 /* ───────── 3-1) 조건 규칙 — 버튼 막기 · 상태별 안내 · 오류 번호별 안내 ───────── */
@@ -1207,7 +1207,7 @@ let checks = 0;
   for (const c of of(/입력 │ 로그인 \(비밀번호/)) {
     const v = main(c);
     has(`${c.name}: 비밀번호 가림 · 저장된 비밀번호 채우기`, /type="password" autoComplete="current-password"/.test(v) && (v.match(/type="password"/g) ?? []).length === 1);
-    has(`${c.name}: 바로 폼 · 로그인 버튼 · onSuccess`, !/입력 열기|savedCount/.test(v) && /'로그인'/.test(v) && /onSuccess\?: \(\) => void/.test(v) && !/import \{[^}]*Screen/.test(v));
+    has(`${c.name}: 바로 폼 · 로그인 버튼 · onSuccess`, !/입력 열기|savedCount/.test(v) && /'로그인'/.test(v) && /onSuccess\?: \((result: \w+FormResult)?\) => void/.test(v) && !/import \{[^}]*Screen/.test(v));
   }
   const loginIn = COMPONENT_SAMPLES.find((s) => /입력 │ 로그인/.test(s.name)).input();
   for (const flavor of FLAVORS.map((f) => f.value)) {

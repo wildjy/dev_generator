@@ -44,6 +44,8 @@ export interface Names {
   provider: string;
   view: string;
   result: string;
+  /** CreateProductFormResult — 변경 API 의 응답 (onSuccess 로 넘긴다) */
+  saved: string;
 }
 
 export interface Ctx {
@@ -79,6 +81,9 @@ export interface Ctx {
   slug: string;
 }
 
+/** 성공했을 때 응답을 onSuccess 로 넘기는지 — 응답이 없는(void) API 는 넘길 것이 없다 */
+export const passesResult = (c: Pick<Ctx, 'kind' | 'spec'>) => c.kind === 'form' && c.spec.respKind !== 'void';
+
 /** CreateProduct → create-product */
 export const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2').toLowerCase();
 
@@ -111,6 +116,7 @@ export function makeNames(base0: string): Names {
     provider: `${base}Provider`,
     view: `${base}View`,
     result: `${base}Result`,
+    saved: `${form}Result`,
   };
 }
 

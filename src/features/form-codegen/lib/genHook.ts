@@ -1,6 +1,6 @@
 /** 폼 훅 — 입력칸 값 · 오류 · 제출. 입력 폼은 1단계 변경 훅으로 보내고, 검색 폼은 검증한 조건을 onSearch 로 넘긴다 */
 import { linkedFields, propKey, tree } from './core';
-import { type Ctx, takesInitial } from './core';
+import { type Ctx, passesResult, takesInitial } from './core';
 
 const q = (s: string) => `'${s}'`;
 
@@ -160,7 +160,10 @@ function formHook(c: Ctx): string[] {
   const ids = c.ids.length > 0;
   // 수정 화면 — 조회한 지금 값(initial)으로 시작하고, 저장하면 비우지 않고 저장한 값을 새 기준으로
   const edit = takesInitial(c);
-  const opts = ids ? `options: ${n.ids} & { ${edit ? `initial?: ${n.values}; ` : ''}onSuccess?: () => void }` : `options: { onSuccess?: () => void } = {}`;
+  // 응답을 넘긴다 (로그인 토큰 · 새로 만든 항목의 id 등). 응답이 없는 API 는 넘길 것이 없다
+  const res = passesResult(c) ? 'result' : '';
+  const done = res ? `(result: ${n.saved}) => void` : '() => void';
+  const opts = ids ? `options: ${n.ids} & { ${edit ? `initial?: ${n.values}; ` : ''}onSuccess?: ${done} }` : `options: { onSuccess?: ${done} } = {}`;
   const more = ids ? ', options' : '';
   const keyLine = L5 && ids ? [`  const storageKey = storageKeyOf(options);`] : [];
   if (c.bare)
@@ -171,7 +174,7 @@ function formHook(c: Ctx): string[] {
       `  const submit = (e?: FormEvent) => {`,
       `    e?.preventDefault();`,
       `    if (mutation.isPending) return;`,
-      `    mutation.mutate(${n.toArgs}(${ids ? 'options' : ''}), { onSuccess: () => options.onSuccess?.() });`,
+      `    mutation.mutate(${n.toArgs}(${ids ? 'options' : ''}), { onSuccess: (${res}) => options.onSuccess?.(${res}) });`,
       `  };`,
       '',
       `  return { submit, reset: mutation.reset, isPending: mutation.isPending, error: mutation.error };`,
@@ -202,14 +205,14 @@ function formHook(c: Ctx): string[] {
       `    if (mutation.isPending${L4 ? ' || !isDirty' : ''}) return;`,
       ...(edit ? [`    const sent = structuredClone(form.getValues());`] : []),
       `    mutation.mutate(${n.toArgs}(data${more}), {`,
-      `      onSuccess: () => {`,
+      `      onSuccess: (${res}) => {`,
       ...(edit
         ? [`        // 저장한 값이 새 기준 (그사이 더 고친 값은 그대로 둔다)`, ...(hasFile(c) ? [`        // 올린 파일은 비운다`, `        if (options.initial) form.reset({ ...form.getValues(), ${noFiles(c)} });`, `        if (options.initial) form.reset({ ...sent, ${noFiles(c)} }, { keepValues: true });`] : [`        if (options.initial) form.reset(sent, { keepValues: true });`]), ...(reset ? [`        else form.reset(${n.defaults});`] : [])]
         : reset
           ? [`        form.reset(${n.defaults});`]
           : []),
       ...(L5 ? [`        window.sessionStorage.removeItem(${keyName(c)});`] : []),
-      `        options.onSuccess?.();`,
+      `        options.onSuccess?.(${res});`,
       `      },`,
       ...(L4
         ? [
@@ -269,10 +272,10 @@ function formHook(c: Ctx): string[] {
     `    }`,
     `    setErrors({});`,
     `    mutation.mutate(${n.toArgs}(result.data${more}), {`,
-    `      onSuccess: () => {`,
+    `      onSuccess: (${res}) => {`,
     ...(edit ? [...(hasFile(c) ? [`        if (options.initial) {`, `          // 저장한 값이 새 기준 — 올린 파일은 비운다`, `          setBase({ ...values, ${noFiles(c)} });`, `          setValues((prev) => ({ ...prev, ${noFiles(c)} }));`, `        }`] : [`        if (options.initial) setBase(values); // 저장한 값이 새 기준`]), ...(reset ? [`        else reset();`] : [])] : reset ? [`        reset();`] : []),
     ...(L5 ? [`        window.sessionStorage.removeItem(${keyName(c)});`] : []),
-    `        options.onSuccess?.();`,
+    `        options.onSuccess?.(${res});`,
     `      },`,
     ...(L4
       ? [
@@ -390,9 +393,15 @@ const linkedLines = (c: Ctx): string[] => {
   return ['/** 이 칸이 바뀌면 조건이 달라지는 칸 */', `const LINKED: Partial<Record<${c.n.field}, ${c.n.field}[]>> = {`, ...map.map(([k, xs]) => `  ${propKey(k)}: [${xs.map(q).join(', ')}],`), '};', ''];
 };
 
+/** 변경 API 의 응답 타입 — 폼 훅의 onSuccess 가 받는다 */
+const resultType = (c: Ctx): string[] =>
+  passesResult(c)
+    ? [`/** ${c.input.description || c.n.form} 의 응답 — onSuccess 로 받는다 */`, `export type ${c.n.saved} = ${c.level === 1 ? `Awaited<ReturnType<typeof ${c.spec.fnName}>>` : `Exclude<ReturnType<typeof ${c.spec.hookName}>['data'], undefined>`};`, '']
+    : [];
+
 /** 훅 본문 (import 제외) */
 export function hookBody(c: Ctx): string[] {
-  return [...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...snapshotLines(c), ...linkedLines(c), ...(isAuto(c) ? [...debounceDecl(), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
+  return [...resultType(c), ...(c.level >= 5 && !c.bare ? [...loadLines(c), ''] : []), ...snapshotLines(c), ...linkedLines(c), ...(isAuto(c) ? [...debounceDecl(), ''] : []), ...(c.kind === 'search' ? searchHook(c) : formHook(c))];
 }
 
 /** 훅이 쓰는 react · 라이브러리 import (같은 파일의 모델 · 1단계 import 는 generate 에서) */

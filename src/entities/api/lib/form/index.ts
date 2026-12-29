@@ -33,6 +33,7 @@ export {
   gateProps as formGateProps,
   screenHookOf,
   takesInitial,
+  passesResult,
 } from './ctx';
 export { confirmPopup, isDirectForm, isLoginApi, button as viewButton, submitLabel } from './view';
 export { isEditApi, linkedSource, type SourcePlan, sourcePlan } from './source';

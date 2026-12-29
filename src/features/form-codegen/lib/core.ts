@@ -28,6 +28,7 @@ export {
   formGateProps as gateProps,
   screenHookOf,
   takesInitial,
+  passesResult,
   formViewParts as viewParts,
   isHideable,
   linkedFields,

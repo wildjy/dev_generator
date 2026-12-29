@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { InfoBox } from '@/shared/ui/sharedUI/Info/InfoBox';
 import { ToastPopup } from '@/shared/ui/sharedUI/ToastPopup/ToastPopup';
 import { ChipGroup, cn, CodeBlock, IconLabel, InfoText, Notice, StatusBadge, ToolButton, TOAST_ABOVE_ACTIONS } from '@/shared/ui';
-import { copyText, downloadText } from '@/shared/lib/io';
+import { copyText, downloadBlob, downloadText } from '@/shared/lib/io';
+import { zipFiles } from '@/shared/lib/zip';
 import { menuHref } from '@/shared/config/storage';
 import { ButtonLink } from '@/shared/ui/sharedUI/Button';
 import { type Level, LEVELS } from '@/shared/lib/generator';
@@ -58,8 +59,8 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
     notify((await copyText(code)) ? `${current ? current.label : picking ? `고른 API ${stack!.pick.keys.length}개 합본` : '전체 합본'} 을(를) 클립보드에 복사했습니다.` : '복사 실패 — 코드를 직접 선택해서 복사하세요.');
   const save = () => {
     if (current) downloadText(current.path.split('/').pop()!, current.code);
-    else files.forEach((f) => downloadText(f.path.replace(/\//g, '__'), f.code));
-    notify(current ? `${current.path.split('/').pop()} 저장` : `${files.length}개 파일 저장`);
+    else downloadBlob('generated.zip', new Blob([zipFiles(files.map((f) => ({ path: f.path, text: f.code })))], { type: 'application/zip' }));
+    notify(current ? `${current.path.split('/').pop()} 저장` : `파일 ${files.length}개를 폴더 구조 그대로 generated.zip 으로 저장했습니다.`);
   };
 
   return (
@@ -189,7 +190,7 @@ export function OutputPanel({ result, level, onLevel, levels, variantGroups = []
               <ToolButton mode="tertiary" onClick={copy}>
                 복사
               </ToolButton>
-              <ToolButton onClick={save}>{current ? '파일 저장' : '모두 저장'}</ToolButton>
+              <ToolButton onClick={save}>{current ? '파일 저장' : '모두 저장 (zip)'}</ToolButton>
             </div>
           </div>
           {filesAside}

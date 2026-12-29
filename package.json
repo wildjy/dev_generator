@@ -13,6 +13,7 @@
     "verify:form": "node scripts/verify-form.mjs",
     "verify:component": "node scripts/verify-component.mjs",
     "verify:page": "node scripts/verify-page.mjs",
+    "verify:module": "node scripts/verify-module.mjs",
     "verify:mock": "node scripts/verify-mock.mjs",
     "verify:matrix": "node scripts/verify-matrix.mjs",
     "verify:guide": "node scripts/verify-guide.mjs",

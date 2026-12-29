@@ -80,7 +80,7 @@ function split(c: Ctx): OutputFile[] {
     ...reactImport(view.react, []),
     ...sharedUiImports(view.shared, c.settings.sharedUiPath),
     ...(c.kind === 'search' ? [`import { ${c.spec.hookName} } from '${c.hookFrom(c.files.view)}';`] : []),
-    `import { ${n.hook} } from '${c.imp(c.files.view, c.files.hook)}';`,
+    ...named([n.hook], view.hookTypes, c.imp(c.files.view, c.files.hook)),
     ...viewModel,
     ...(st ? [`import { ${[st.provider, n.screen].filter(Boolean).join(', ')} } from '${c.imp(c.files.view, st.screenPath)}';`] : []),
     '',

@@ -91,9 +91,9 @@ export function formScreen(input: ComponentInput, settings: ComponentSettings, l
   };
   if (L1) {
     // L1 = 2단계 한 파일 — 폼 훅 · 모델이 그 파일에 있다
-    add(fc.files.view, [n.hook, ...modelValues], modelTypes);
+    add(fc.files.view, [n.hook, ...modelValues], [...modelTypes, ...view.hookTypes]);
   } else {
-    add(fc.files.hook, [n.hook]);
+    add(fc.files.hook, [n.hook], view.hookTypes);
     add(fc.files.model, modelValues, modelTypes);
     if (screen) add(screen.path, [screen.provider, n.screen].filter((x): x is string => !!x));
   }
