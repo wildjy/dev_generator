@@ -351,6 +351,35 @@ try {
   await shot('28-mock-input.webp', `window.__g.rect([window.__g.section('시험할 API')])`);
   await shot('29-mock-output.webp', `window.__g.rect([document.querySelector('.split > div:nth-child(2)')], 0, 1000)`);
 
+  /* ── 모듈 조립: 쇼핑몰 예시 → 상품 페이지 · 미리 보기(PC 목록 · 모바일 장바구니) */
+  await navigate('module');
+  await sleep(300);
+  await ev(`window.__g.pickSample('쇼핑몰')`);
+  await sleep(500);
+  await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => b.textContent.trim() === '상품' && window.__g.visible(b)).click(); true`);
+  await sleep(300);
+  await ev(`(() => { const m = [...document.querySelectorAll('[data-item]')].find((e) => e.ariaLabel.startsWith('목록 세트')); m.focus(); m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+  await waitFor(`!!document.querySelector('[aria-label="모듈 제목"]')`);
+  await shot('30-module-pages.webp', `window.__g.rect([window.__g.section('페이지')])`);
+  await shot('31-module-canvas.webp', `window.__g.rect([window.__g.section('레이아웃 · 모듈')])`);
+  await shot('32-module-frame.webp', `window.__g.rect([window.__g.section('메뉴 · 공통 틀')], 0, 900)`);
+  await click('출력');
+  await sleep(800);
+  await ev(`[...document.querySelectorAll('[role=radio]')].find((b) => (b.getAttribute('title') || b.textContent).trim().startsWith('미리 보기')).click(); true`);
+  await waitFor(`!!document.querySelector('[aria-label="미리 보기 주소"]')?.value`);
+  const site = async (width, href, name, words) => {
+    await click(width);
+    await ev(`(window.__g.setValue(document.querySelector('[aria-label="미리 보기 주소"]'), ${JSON.stringify(href)}), true)`);
+    await sleep(200);
+    // "이동 경로" 칩과 헷갈리지 않게 글자가 똑같은 버튼만
+    await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '이동' && window.__g.visible(b)).click(); true`);
+    await waitFor(`document.querySelector('[aria-label="미리 보기 주소"]').value === ${JSON.stringify(href)} && document.querySelector('iframe[title="사이트 미리 보기"]').contentDocument.body.innerText.includes(${JSON.stringify(words)})`);
+    await sleep(700);
+    await shot(name, `(() => { const box = document.querySelector('iframe[title="사이트 미리 보기"]').parentElement; return window.__g.rect([box.parentElement.firstElementChild, box], 8); })()`);
+  };
+  await site('PC 1280', '/products', '33-module-preview.webp', '무선 키보드');
+  await site('모바일 390', '/cart', '34-module-mobile.webp', '합계');
+
   /* ── Swagger 연결 (게이트) — 주소 2개 */
   await navigate('swagger');
   const connect = async (url) => {
