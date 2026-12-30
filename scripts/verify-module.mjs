@@ -31,7 +31,7 @@ await build({
     "export { partReason } from './features/module-codegen/lib/flows/custom';",
     "export * from './features/module-codegen/lib/features';",
     "export { baseScreen } from './features/module-codegen/lib/screens';",
-    "export { exampleOf, isIdName, whereFrom } from './features/module-codegen/lib/values';",
+    "export { exampleOf, isIdName, tryValues, whereFrom } from './features/module-codegen/lib/values';",
     "export { pageGuide } from './features/module-codegen/lib/guide';",
     "export { tunedOf } from './features/module-codegen/model/tuned';",
     "export { apiItemKey, defaultApiSettings, emptyParam, SCREEN_SAMPLES } from './entities/api';",
@@ -591,6 +591,59 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
     has('ID 안내: 문서 예시가 먼저', m.exampleOf('productId', { ...rev, params: [{ ...P('productId'), example: '55' }] }, [prod]) === '55');
     has('ID 안내: 모르는 자원은 지어내지 않음', m.whereFrom('couponId', rev, [rev, prod]) === null && m.exampleOf('couponId', rev, [prod]) === '');
     has('ID 안내: 뜻 없는 예시(0)는 쓰지 않음', m.exampleOf('productId', rev, [{ ...prod, responseExample: '[{"id":0,"name":"string"}]' }]) === '');
+    // 넣어 볼 값 — 선택지 · 검색어 · 범위 · ID · 없음, 위치(경로 · 쿼리 · 본문)마다. 지어낸 값은 없어야 한다
+    {
+      const tv = (a, l = [a]) => Object.fromEntries(m.tryValues(a, l).map((x) => [x.name, x]));
+      const base = { ...rev, responseExample: '{"items":[{"id":7,"name":"무선 키보드","price":9000,"status":"판매 중"},{"id":8,"name":"웹캠","price":52000,"status":"품절"}],"totalCount":2}' };
+      const g = tv({ ...base, params: [P('keyword', 'string'), P('minPrice'), P('maxPrice'), P('status', 'string'), P('productId'), P('couponId'), { ...P('paid', 'boolean') }, { ...P('kind', 'string'), enum: ['a', 'b'] }, { ...P('memo', 'string'), example: '적어 둔 값' }, P('page'), P('size')] }, [prod]);
+      has('넣어 볼 값: 검색어는 응답에 있는 글자', g.keyword.values.join() === '무선 키보드,웹캠', JSON.stringify(g.keyword));
+      has('넣어 볼 값: 범위는 응답의 최소 · 최대', g.minPrice.values.join() === '9000,52000' && g.maxPrice.values.join() === '9000,52000', JSON.stringify(g.minPrice));
+      has('넣어 볼 값: 같은 이름의 응답 값', g.status.values.join() === '판매 중,품절', JSON.stringify(g.status));
+      has('넣어 볼 값: ID 는 다른 목록에서', g.productId.values.join() === '1001' && g.productId.note.includes('상품 목록'), JSON.stringify(g.productId));
+      has('넣어 볼 값: 모르면 비우고 알림', !g.couponId.values.length && g.couponId.note.includes('값이 없습니다'), JSON.stringify(g.couponId));
+      has('넣어 볼 값: 선택지 · 문서 예시', g.kind.values.join() === 'a,b' && g.memo.values.join() === '적어 둔 값', JSON.stringify([g.kind, g.memo]));
+      has('넣어 볼 값: 페이지 · 개수는 빠짐', !g.page && !g.size, Object.keys(g).join());
+      for (const where of ['path', 'query', 'body']) {
+        const x = tv({ ...base, ...(where === 'path' ? { url: '/api/v1/reviews/{productId}' } : {}), ...(where === 'body' ? { method: 'POST', purpose: 'mutation' } : {}), params: [{ ...P('productId'), in: where, required: true }] }, [prod]).productId;
+        has(`넣어 볼 값: ${where} 의 ID`, x?.values.join() === '1001' && x.required, JSON.stringify(x));
+      }
+      const nested = { ...prod, responseExample: '[{"id":1001,"name":"셔츠","category":{"id":3}},{"id":1002,"name":"바지","category":{"id":4}}]' };
+      has('넣어 볼 값: 안쪽 객체의 id 는 섞이지 않음', tv({ ...base, params: [P('productId')] }, [nested]).productId.values.join() === '1001,1002');
+      const dated = { ...base, responseExample: '[{"id":1,"createdAt":"2026-02-01"},{"id":2,"createdAt":"2026-01-05"}]' };
+      has('넣어 볼 값: 이름이 from · to 뿐인 기간', tv({ ...dated, params: [P('from', 'string'), P('to', 'string')] }, []).from.values.join() === '2026-01-05,2026-02-01', JSON.stringify(m.tryValues({ ...dated, params: [P('from', 'string')] }, [])));
+      const sent = { ...S.createProduct, bodyExample: '{"name":"무선 마우스","price":19900}', schema: undefined, params: [] };
+      has('넣어 볼 값: 요청 본문 예시의 값', tv(sent).price?.values.join() === '19900', JSON.stringify(m.tryValues(sent, [])));
+      has('넣어 볼 값: 응답 예시가 깨져도 됨', !tv({ ...base, responseExample: '{', params: [P('keyword', 'string')] }, []).keyword.values.length);
+      for (const a of all) has(`넣어 볼 값: ${a.fnName}`, m.tryValues(a, all).every((x) => x.note && x.values.every((t) => t && t !== 'undefined')), JSON.stringify(m.tryValues(a, all)));
+    }
+    // 정렬 옵션 고르기 — 문서의 선택지 · 필드와 방향이 따로 · 선택지를 모름(응답 필드로 추천)
+    {
+      const rows = '{"items":[{"id":7,"name":"셔츠","price":9000,"createdAt":"2026-01-01"}],"totalCount":1}';
+      const cases = {
+        '문서 선택지': [{ ...P('sort', 'string'), enum: ['latest', 'priceAsc', 'priceDesc'] }],
+        '필드 · 방향': [{ ...P('sortBy', 'string'), enum: ['price', 'createdAt'] }, { ...P('order', 'string'), enum: ['asc', 'desc'] }],
+        '선택지 모름': [P('sortBy', 'string'), P('order', 'string')],
+      };
+      const sortPages = [];
+      const sortApis = Object.entries(cases).map(([name, params], i) => {
+        const a = { ...rev, fnName: `fetchSorted${i}`, url: `/api/v1/sorted${i}`, params, responseExample: rows };
+        const s0 = m.setFeature(a, m.baseScreen(a, m.newItem('list'), [a]), 'sort', true);
+        const list = m.sortChoices(a, s0);
+        has(`정렬 옵션 ${name}: 처음엔 모두 놓임`, list.length > 1 && list.every((x) => x.on), JSON.stringify(list));
+        if (!list.length) return a;
+        const s1 = m.toggleSort(s0, list[0].option, false);
+        const l1 = m.sortChoices(a, s1);
+        has(`정렬 옵션 ${name}: 빼면 목록에는 남고 꺼짐`, l1.length === list.length && l1.filter((x) => !x.on).length === 1 && s1.sort.options.length === list.length - 1, JSON.stringify(l1));
+        has(`정렬 옵션 ${name}: 다시 넣음`, m.sortChoices(a, m.toggleSort(s1, list[0].option, true)).every((x) => x.on));
+        const one = list.reduce((s, x) => m.toggleSort(s, x.option, false), s0);
+        has(`정렬 옵션 ${name}: 마지막 하나는 남음`, one.sort.options.length === 1);
+        const saved = m.baseScreen(a, { ...m.newItem('list'), tuned: m.tunedOf(s1) }, [a]);
+        has(`정렬 옵션 ${name}: 저장한 뒤에도 그대로`, JSON.stringify(m.sortChoices(a, saved)) === JSON.stringify(l1));
+        for (const s of [s0, s1, one]) sortPages.push(page(`/s${sortPages.length}`, [it('list', R(1, 1, 12, 5), { main: a }, { tuned: m.tunedOf(s) })]));
+        return a;
+      });
+      add('정렬 옵션', sortApis, sortPages);
+    }
     has('ID 안내: ID 가 아닌 이름', ['keyword', 'status', 'paid', 'valid'].every((x) => !m.isIdName(x)) && ['id', 'productId', 'category_code', 'orderNo'].every(m.isIdName));
     const rs = m.baseScreen(rev, m.newItem('list'), [rev, prod]);
     const hint = (s) => s.form.fields.find((f) => f.name === 'productId').hint;

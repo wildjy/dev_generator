@@ -10,7 +10,7 @@ import { parseExample } from '../lib/inferType';
 import type { Spec } from '../model/spec.types';
 import type { ApiInput } from '../model/types';
 
-export type ApiGuideContext = 'api-test' | 'state-form';
+export type ApiGuideContext = 'api-test' | 'state-form' | 'module';
 
 /** 본문 JSON 에서 a.b 경로의 값 → 입력칸 글자 */
 function bodyText(body: unknown, path: string): string | undefined {
@@ -51,7 +51,7 @@ function Block({ title, sub, children }: { title: string; sub?: ReactNode; child
   );
 }
 
-function ItemTable({ items, check, showEmpty }: { items: GuideItem[]; check?: (it: GuideItem) => { text: string; tone: 'ok' | 'bad' | 'none' }; showEmpty?: boolean }) {
+function ItemTable({ items, check, showEmpty, realOnly }: { /** 지어낸 예시 값은 보이지 않는다 */ realOnly?: boolean; items: GuideItem[]; check?: (it: GuideItem) => { text: string; tone: 'ok' | 'bad' | 'none' }; showEmpty?: boolean }) {
   const th = 'text-left font-semi px-2 py-1.5 whitespace-nowrap';
   return (
     <div className="overflow-x-auto scrollbar-thin rounded-lg border border-grayBlue-100">
@@ -97,7 +97,7 @@ function ItemTable({ items, check, showEmpty }: { items: GuideItem[]; check?: (i
                   {it.raw.array && it.raw.prim !== 'other' && <div className="text-gray-500">여러 개는 쉼표로 구분</div>}
                 </td>
                 <td className="px-2 py-1.5 font-mono text-blue-800 break-all min-w-[90px]">
-                  {it.example}
+                  {realOnly && !it.exampleFrom && !it.options.length ? <span className="text-gray-400">—</span> : it.example}
                   {it.exampleFrom && <span className="ml-1 font-sans text-2xs text-gray-500">{it.exampleFrom === 'swagger' ? '(문서 예시)' : it.exampleFrom === 'desc' ? '(설명에 적힌 값)' : '(응답 예시의 값)'}</span>}
                 </td>
                 {showEmpty && <td className="px-2 py-1.5 text-gray-600 whitespace-nowrap">{it.ifEmpty}</td>}
@@ -161,6 +161,7 @@ export function ApiGuideModal({
   current,
   onFill,
   overrides,
+  tryValues,
 }: {
   open: boolean;
   onClose: () => void;
@@ -173,7 +174,10 @@ export function ApiGuideModal({
   onFill?: (fill: Record<string, string>) => void;
   /** 사람이 고친 설정 (상태 · 폼의 ③ 입력칸) — 이름이 같은 값의 필수 · 규칙 · 선택지 · 라벨 */
   overrides?: Record<string, GuideOverride>;
+  /** 넣어 볼 값 (모듈 조립) — 주면 "따라하기" 자리에 보인다 */
+  tryValues?: ReactNode;
 }) {
+  const realOnly = context === 'module';
   const g = useMemo(() => buildApiGuide(input, spec, overrides), [input, spec, overrides]);
   const body = useMemo(() => {
     if (!current?.__body) return undefined;
@@ -236,14 +240,15 @@ export function ApiGuideModal({
       <div className="flex flex-col gap-5 max-h-[64vh] overflow-y-auto scrollbar-thin pr-1">
         <Block title="① 한눈에 보기">
           <Notice items={g.summary} />
-          <div className="flex flex-wrap items-center gap-2 text-2xs">
+          {!realOnly && <div className="flex flex-wrap items-center gap-2 text-2xs">
             <span className="text-gray-500">예시 값으로 보내면</span>
             <code className="rounded bg-grayBlue-50 px-2 py-1 font-mono text-gray-900 break-all">{g.requestLine}</code>
-          </div>
+          </div>}
           {g.warnings.length > 0 && <Notice tone="warn" items={g.warnings} />}
         </Block>
 
-        <Block title="② 따라하기" sub={context === 'api-test' ? 'API 테스트에서' : '상태 · 폼에서'}>
+        {tryValues && <Block title="② 넣어 볼 값" sub="검색 · 필터 · 입력칸에 넣어 볼 수 있는 값입니다">{tryValues}</Block>}
+        {!tryValues && <Block title="② 따라하기" sub={context === 'api-test' ? 'API 테스트에서' : '상태 · 폼에서'}>
           <ol className="flex flex-col gap-1 text-xs text-gray-800 list-decimal pl-5">
             {steps(g, context, !!onFill).map((s, i) => (
               <li key={i}>{s}</li>
@@ -254,14 +259,14 @@ export function ApiGuideModal({
               {bad ? `지금 넣은 값 중 ${bad}개가 맞지 않습니다 — 아래 표의 빨간 줄을 보세요.` : '지금 넣은 값이 모두 규칙에 맞습니다.'}
             </p>
           )}
-        </Block>
+        </Block>}
 
         <Block title="③ 꼭 넣어야 하는 값" sub={g.required.length ? `${g.required.length}개 — 비우면 요청이 막히거나 서버가 거절합니다` : undefined}>
-          {g.required.length ? <ItemTable items={g.required} check={check} /> : <p className="text-xs text-gray-500">없습니다.</p>}
+          {g.required.length ? <ItemTable items={g.required} check={check} realOnly={realOnly} /> : <p className="text-xs text-gray-500">없습니다.</p>}
         </Block>
 
         <Block title="④ 넣어도 되는 값 (선택)" sub={g.optional.length ? `${g.optional.length}개` : undefined}>
-          {g.optional.length ? <ItemTable items={g.optional} check={check} showEmpty /> : <p className="text-xs text-gray-500">없습니다.</p>}
+          {g.optional.length ? <ItemTable items={g.optional} check={check} showEmpty realOnly={realOnly} /> : <p className="text-xs text-gray-500">없습니다.</p>}
         </Block>
 
         {(g.gate || g.body) && (

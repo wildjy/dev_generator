@@ -74,6 +74,13 @@ export function controlPlan(hint: ControlHint, columns: ComponentInput['columns'
   return { param: hint.param.name, options: hint.options.map((o) => ({ ...o, label: labels.find((l) => String(l.value) === o.value)?.label || o.label })) };
 }
 
+/** 켤 때의 처음 값 — 문서에 선택지가 없으면 응답 필드로 만든 추천, 그것도 없으면 빈 줄 두 개 */
+export function startControl(h: ControlHint, columns: ComponentInput['columns'] = []): ControlPlan {
+  const p = controlPlan(h, columns);
+  if (!p.options.length && h.suggest && h.suggest.length > 1) return { ...p, options: h.suggest };
+  return p.options.length ? p : { ...p, options: [{ value: '', label: '' }, { value: '', label: '' }] };
+}
+
 /** 목록 화면이 스스로 정해 검색 조건 칸으로 그리지 않는 값 — 페이지 · 크기 · 정렬 · 커서와 탭 · 정렬로 고르는 값(picked) */
 export function screenOwned(api: ApiInput, picked: (string | undefined)[] = []): (name: string) => boolean {
   const a = analyzeScreen(api);

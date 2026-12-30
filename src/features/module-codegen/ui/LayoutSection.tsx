@@ -3,7 +3,7 @@ import { type ApiInput } from '@/entities/api';
 import { STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
 import { DOC_STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
-import { BottomSheet, ChipChecks, ChipGroup, cn, Field, Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
+import { BottomSheet, ChipChecks, ChipGroup, cn, Field, Input, Notice, type PaneWidths, ResizePanes, RowActions, SelectBox, ToolButton } from '@/shared/ui';
 import { appendItem, type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag, setRect, shownRows } from '../lib/canvas';
 import { apiChoices } from '../lib/choices';
 import { boundsOf, byMobile, gridFrom, PAGE_BOUNDS } from '../lib/grid';
@@ -56,6 +56,8 @@ function AreaSettings({ area: a, onChange, onRemove }: { area: Area; onChange: (
   );
 }
 
+/** 왼쪽 모듈 목록 · 오른쪽 설정의 처음 너비 (px) */
+const PANES: PaneWidths = { left: 180, right: 300 };
 /** 아래 창이 차지하는 화면 높이 (max-h-[55dvh] 와 같은 값) */
 const SHEET = 0.55;
 const GROUPS = [...new Set(PALETTE.map((p) => p.group))];
@@ -81,6 +83,11 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
   const unit = page.snap ?? 1;
   const rows = shownRows(page);
   const [zoom, setZoom] = useState(() => loadRaw<number>(STORAGE_KEY.module.zoom, 100));
+  const [panes, setPanes] = useState(() => ({ ...PANES, ...loadRaw<Partial<PaneWidths>>(STORAGE_KEY.module.panes, {}) }));
+  const putPanes = (n: PaneWidths) => {
+    setPanes(n);
+    save(STORAGE_KEY.module.panes, n);
+  };
   const commit = (next: Area[], apis: Record<string, ApiInput> = {}) => onChange({ ...patchPage(v, page.id, { areas: next }), apis: { ...v.apis, ...apis } }, true);
   /** 놓기 — 새 모듈이면 알맞은 API 까지 채운다 */
   const drop = (next: Area[], id: string, entry?: PaletteEntry) => {
@@ -322,7 +329,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
           />
         </div>
         <RowsField key={rows} rows={rows} auto={page.rows === undefined} onChange={(n) => onChange(patchPage(v, page.id, { rows: n }))} />
-        <div className="w-full md:w-32">
+        <div className="w-full md:w-28">
           <SelectBox<'sm' | 'md' | 'lg'>
             name="모듈 사이 간격"
             value={page.gap ?? 'md'}
@@ -334,7 +341,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
             onChange={(g) => onChange(patchPage(v, page.id, { gap: g === 'md' ? undefined : g }))}
           />
         </div>
-        <div className="col-span-2 w-full md:w-60">
+        <div className="col-span-2 w-full md:w-52">
           <SelectBox<'auto' | 'md' | 'lg'>
             name="격자를 시작하는 너비"
             value={page.gridFrom ?? 'auto'}
@@ -346,64 +353,78 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
             onChange={(g) => onChange(patchPage(v, page.id, { gridFrom: g === 'auto' ? undefined : g }))}
           />
         </div>
+        <ToolButton addClass="hidden lg:ml-auto lg:inline-flex" title="모듈 목록 · 격자 · 설정 칸을 처음 너비로 (놓은 모듈은 그대로)" disabled={panes.left === PANES.left && panes.right === PANES.right} onClick={() => putPanes(PANES)}>
+          칸 너비 초기화
+        </ToolButton>
       </div>
-      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[180px_minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
-          {GROUPS.length > 1 && <ChipGroup options={GROUPS.map((g) => ({ value: g, label: g }))} value={group} onChange={setGroup} />}
-          <ul className="scrollbar-thin flex gap-2 overflow-x-auto pb-1 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
-            {palette.filter((p) => p.group === group).map((p) => (
-              <li key={p.key} className="relative shrink-0">
-                <button
-                  type="button"
-                  data-palette={p.key}
-                  title={`${p.hint} — 끌어다 놓거나 눌러서 넣기`}
-                  onPointerDown={(e) => {
-                    downBy.current = e.pointerType;
-                    if (e.button === 0 && e.pointerType !== 'touch') drag(() => ({ kind: 'new', item: p.make(), size: p.size, minW: moduleInfo(p.make().def).minW }), e, p);
-                  }}
-                  // 마우스는 위에서 처리한다 — 키보드 · 손가락만
-                  onClick={(e) => (e.detail === 0 || downBy.current === 'touch') && put(p)}
-                  className="flex min-h-11 w-32 cursor-grab flex-col justify-center rounded-lg border border-grayBlue-200 bg-white px-2.5 py-1.5 text-left hover:border-blue-800 lg:w-full"
-                >
-                  <b className="text-xs text-gray-900">{p.label}</b>
-                  <span className="text-3xs text-gray-500">{p.hint}</span>
-                </button>
-                {p.apis && (
+      {/* 안내는 격자 위에 겹친다 — 위에 끼워 넣으면 격자가 밀려 다음에 놓을 자리가 어긋난다 */}
+      <ResizePanes
+        value={panes}
+        basic={PANES}
+        limits={{ left: [140, 360], right: [240, 640] }}
+        labels={{ left: '모듈 목록 너비', right: '설정 너비' }}
+        onChange={putPanes}
+        left={
+          <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
+            {GROUPS.length > 1 && <ChipGroup options={GROUPS.map((g) => ({ value: g, label: g }))} value={group} onChange={setGroup} />}
+            <ul className="scrollbar-thin flex gap-2 overflow-x-auto pb-1 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
+              {palette.filter((p) => p.group === group).map((p) => (
+                <li key={p.key} className="relative shrink-0">
                   <button
                     type="button"
-                    aria-label={`내 모듈 "${p.label}" 지우기`}
-                    title="내 모듈에서 지우기 (이미 놓은 것은 그대로)"
-                    onClick={() => {
-                      removeMine(p.key);
-                      setMine(minePalette());
+                    data-palette={p.key}
+                    title={`${p.hint} — 끌어다 놓거나 눌러서 넣기`}
+                    onPointerDown={(e) => {
+                      downBy.current = e.pointerType;
+                      if (e.button === 0 && e.pointerType !== 'touch') drag(() => ({ kind: 'new', item: p.make(), size: p.size, minW: moduleInfo(p.make().def).minW }), e, p);
                     }}
-                    className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded text-sm text-gray-500 hover:bg-gray-100 hover:text-red-600"
+                    // 마우스는 위에서 처리한다 — 키보드 · 손가락만
+                    onClick={(e) => (e.detail === 0 || downBy.current === 'touch') && put(p)}
+                    className="flex min-h-11 w-32 cursor-grab flex-col justify-center rounded-lg border border-grayBlue-200 bg-white px-2.5 py-1.5 text-left hover:border-blue-800 lg:w-full"
                   >
-                    ×
+                    <b className="text-xs text-gray-900">{p.label}</b>
+                    <span className="text-3xs text-gray-500">{p.hint}</span>
                   </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-        {/* 안내는 격자 위에 겹친다 — 위에 끼워 넣으면 격자가 밀려 다음에 놓을 자리가 어긋난다 */}
-        <div className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border-2 border-blue-300">
-          <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto bg-grayBlue-300 lg:max-h-none lg:min-h-0 lg:flex-1">
-            <Canvas boxRef={box} areas={plan?.areas ?? areas} picked={picked} plan={plan} errors={errors} unit={unit} rows={rows} zoom={zoom / 100} onDrag={drag} onPick={setPicked} onKey={onKey} onRemove={remove} />
+                  {p.apis && (
+                    <button
+                      type="button"
+                      aria-label={`내 모듈 "${p.label}" 지우기`}
+                      title="내 모듈에서 지우기 (이미 놓은 것은 그대로)"
+                      onClick={() => {
+                        removeMine(p.key);
+                        setMine(minePalette());
+                      }}
+                      className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded text-sm text-gray-500 hover:bg-gray-100 hover:text-red-600"
+                    >
+                      ×
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
-          {/* 좁은 화면은 격자 끝이 화면 밖이라 화면 아래에 붙인다 (아래 창보다 위) */}
-          <div role="status" className="pointer-events-none fixed inset-x-3 bottom-3 z-[110] lg:absolute lg:inset-x-2 lg:bottom-2 lg:z-30">
-            {message && <Notice tone="warn" items={[message]} />}
+        }
+        center={
+          <div className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border-2 border-blue-300">
+            <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto bg-grayBlue-300 lg:max-h-none lg:min-h-0 lg:flex-1">
+              <Canvas boxRef={box} areas={plan?.areas ?? areas} picked={picked} plan={plan} errors={errors} unit={unit} rows={rows} zoom={zoom / 100} onDrag={drag} onPick={setPicked} onKey={onKey} onRemove={remove} />
+            </div>
+            {/* 좁은 화면은 격자 끝이 화면 밖이라 화면 아래에 붙인다 (아래 창보다 위) */}
+            <div role="status" className="pointer-events-none fixed inset-x-3 bottom-3 z-[110] lg:absolute lg:inset-x-2 lg:bottom-2 lg:z-30">
+              {message && <Notice tone="warn" items={[message]} />}
+            </div>
           </div>
-        </div>
-        {stacked ? (
-          <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 화면 아래에서 올라옵니다.</p>
-        ) : (
-          <div className="scrollbar-thin relative min-w-0 overflow-y-auto overflow-x-hidden rounded-lg border border-grayBlue-200 p-3">
-            {settings ?? <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 여기에 나옵니다. 화살표로 옮기고 Shift + 화살표로 크기를 바꿀 수 있습니다.</p>}
-          </div>
-        )}
-      </div>
+        }
+        right={
+            stacked ? (
+            <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 화면 아래에서 올라옵니다.</p>
+          ) : (
+            <div className="scrollbar-thin relative min-w-0 overflow-y-auto overflow-x-hidden rounded-lg border border-grayBlue-200 p-3">
+              {settings ?? <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 여기에 나옵니다. 화살표로 옮기고 Shift + 화살표로 크기를 바꿀 수 있습니다.</p>}
+            </div>
+          )
+        }
+      />
       {stacked && (
         <BottomSheet isOpen={sheetOpen} OpenEvent={() => setSheet(false)} dimm={false} role="region" aria-label="고른 모듈 · 영역 설정" addClass="max-h-[55dvh] w-full p-4 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] md:p-4">
           <BottomSheet.Body>{settings}</BottomSheet.Body>

@@ -1,5 +1,5 @@
 /** 목록 세트에 넣고 빼는 기능 — 검색 · 필터 · 분류 탭 · 정렬 · 페이지 번호. 값은 3단계 화면 설정(ComponentInput)에 그대로 둔다 */
-import { analyzeScreen, type ApiInput, type ComponentInput, controlPlan, defaultFormInput, type FormField, formFromApi, hasSearchFields, isWordParam, screenOwned } from '@/entities/api';
+import { analyzeScreen, type ApiInput, type ComponentInput, type ControlOption, controlPlan, defaultFormInput, type FormField, formFromApi, hasSearchFields, isWordParam, screenOwned, startControl } from '@/entities/api';
 
 export const LIST_FEATURES = { search: '검색', filter: '필터', tabs: '분류 탭', sort: '정렬', pages: '페이지 번호' };
 export type ListFeature = keyof typeof LIST_FEATURES;
@@ -38,8 +38,25 @@ function putFields(api: ApiInput, s: ComponentInput, on: (x: SearchField) => boo
 export const toggleField = (api: ApiInput, s: ComponentInput, field: FormField, on: boolean) => putFields(api, s, (x) => (keyOf(x.field) === keyOf(field) ? on : x.on));
 export const patchField = (api: ApiInput, s: ComponentInput, field: FormField, n: Partial<FormField>): ComponentInput => ({ ...s, form: { ...defaultFormInput(), ...formFromApi(api), ...s.form, fields: (s.form?.fields ?? []).map((f) => (keyOf(f) === keyOf(field) ? { ...f, ...n } : f)) } });
 
-const sortHint = (api: ApiInput) => analyzeScreen(api).sortParams?.find((h) => h.options.length > 1);
+const sortHint = (api: ApiInput) => analyzeScreen(api).sortParams?.find((h) => h.options.length > 1 || (h.suggest?.length ?? 0) > 1);
 const tabHint = (api: ApiInput) => analyzeScreen(api).tabParams?.find((h) => h.options.length > 0);
+
+const sameOption = (x: ControlOption) => (y: ControlOption) => x.value === y.value && (x.dir ?? '') === (y.dir ?? '');
+/** 정렬에서 고를 수 있는 옵션 전부와 지금 놓은 것 — 직접 적은 옵션도 함께. 빈 줄은 뺀다 */
+export function sortChoices(api: ApiInput, s: ComponentInput): { option: ControlOption; on: boolean }[] {
+  const now = (s.sort?.options ?? []).filter((o) => o.value.trim());
+  const h = analyzeScreen(api).sortParams?.find((x) => x.param.name === s.sort?.param) ?? sortHint(api);
+  const base = h?.options.length ? h.options : (h?.suggest ?? []);
+  // 다듬은 글자는 다듬은 그대로
+  return [...base.map((o) => now.find(sameOption(o)) ?? o), ...now.filter((o) => !base.some(sameOption(o)))].map((option) => ({ option, on: now.some(sameOption(option)) }));
+}
+/** 정렬 옵션 하나를 넣거나 뺀다 — 있던 순서는 그대로, 마지막 하나는 빼지 않는다 */
+export function toggleSort(s: ComponentInput, o: ControlOption, on: boolean): ComponentInput {
+  if (!s.sort) return s;
+  const rest = s.sort.options.filter((x) => x.value.trim() && !sameOption(o)(x));
+  const options = on ? [...rest, o] : rest;
+  return options.length ? { ...s, sort: { ...s.sort, options } } : s;
+}
 
 /** 지금 켜진 기능과 켤 수 없는 이유. byPath = 주소의 값으로 부르는 목록 (상품의 리뷰) */
 export function featureState(api: ApiInput, s: ComponentInput, byPath = ''): { on: ListFeature[]; why: Partial<Record<ListFeature, string>> } {
@@ -78,7 +95,7 @@ export function setFeature(api: ApiInput, s: ComponentInput, f: ListFeature, on:
     return a.whole ? { ...s, clientPages: true } : a.paging === 'pages' ? { ...s, noPages: false } : { ...s, more: true };
   }
   const hint = f === 'tabs' ? tabHint(api) : sortHint(api);
-  const plan = on && hint ? controlPlan(hint, f === 'tabs' ? s.columns : []) : null;
+  const plan = on && hint ? (f === 'tabs' ? controlPlan(hint, s.columns) : startControl(hint)) : null;
   const next = f === 'tabs' ? { ...s, tabs: plan } : { ...s, sort: plan };
   // 탭으로 고르는 값은 검색 조건에서 빠진다 — 남는 입력칸이 없으면 검색 조건을 끈다
   return { ...next, withSearch: next.withSearch && hasSearchFields(api, next.form, picked(next)) };

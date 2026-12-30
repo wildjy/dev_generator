@@ -4,7 +4,7 @@ import { cn } from '../sharedUI/common/cn';
 import { TOOL_HEIGHT } from '../sharedUI/common/controlSize';
 
 /** 화면 전환 탭 하나 — 고른 탭은 파란 바탕, 아닌 탭은 흰 바탕 테두리 (툴바 · 내용과 구분되는 띠 위에 놓인다) */
-export const segmentTabVariants = cva([TOOL_HEIGHT, 'flex-1 min-w-0 truncate rounded-lg px-2 text-xs transition-colors md:px-3 md:text-sm disabled:cursor-not-allowed disabled:opacity-50'], {
+export const segmentTabVariants = cva([TOOL_HEIGHT, 'flex-1 min-w-0 truncate rounded-lg px-2 text-xs transition-colors md:px-3 disabled:cursor-not-allowed disabled:opacity-50'], {
   variants: {
     active: {
       true: 'bg-blue-800 font-semi text-white shadow-sm',

@@ -21,7 +21,7 @@ import { ChipSteps } from './ChipSteps';
 import { Choice, ContentEditor } from './ContentEditor';
 import { CustomParts } from './CustomParts';
 import { FormSteps } from './FormSteps';
-import { ListFeatures, ValueNote } from './ListFeatures';
+import { ListFeatures } from './ListFeatures';
 import { Check } from './PageSection';
 import { TabItems } from './TabItems';
 
@@ -90,10 +90,9 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
         ))}
       {main && paths.length > 0 && (
         <div data-path-values className="flex flex-col gap-1 rounded-lg border border-grayBlue-100 p-3">
-          <span className="text-sm">이 API 가 받아야 하는 값</span>
-          {paths.map((k) => (
-            <ValueNote key={k.key} name={k.key} api={main} apis={known} />
-          ))}
+          <span className="text-sm">
+            이 API 가 받아야 하는 값 <span className="font-mono text-2xs text-gray-500">{paths.map((k) => k.key).join(', ')}</span>
+          </span>
           <span className="break-keep text-2xs text-gray-500">
             {idSource(page, m)?.from === 'picked' ? '같은 페이지의 목록에서 고른 항목의 값이 자동으로 들어갑니다.' : paramOf(page.url) ? `주소의 [${paramOf(page.url)}] 자리에서 자동으로 받습니다. 이 페이지로 오는 목록이 값을 넘기므로 사용자가 직접 적지 않습니다.` : `주소가 /products/[${paths[0].key}] 처럼 값을 받는 페이지에 놓으면 자동으로 들어갑니다.`}
           </span>
@@ -197,7 +196,7 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
           <ChipSteps item={m} value={v} onChange={(steps, apis) => put({ ...m, steps }, apis)} />
           <Choice label="결과를 부르는 때" value={text('run', 'auto')} options={[['auto', '고르면 바로'], ['button', '결과 보기를 누르면']]} onChange={(x) => opt('run', x)} />
           <Check label="고른 조건을 주소에 담기" checked={m.options.url === true} onChange={(x) => opt('url', x)} />
-          <ListFeatures api={main} apis={known} value={screen!} only={['sort', 'pages']} onChange={(next) => set({ tuned: tunedOf(next) })} />
+          <ListFeatures api={main} value={screen!} only={['sort', 'pages']} onChange={(next) => set({ tuned: tunedOf(next) })} />
           <Choice label="결과 모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
         </>
       )}
@@ -213,12 +212,13 @@ export function ItemSettings({ item: m, value: v, page, onChange, onMine }: { it
       )}
       {m.def === 'list' && main && (
         <>
-          <ListFeatures api={main} apis={known} value={screen!} byPath={paths[0]?.key} onChange={(next) => set({ tuned: tunedOf(next) })} />
+          <ListFeatures api={main} value={screen!} byPath={paths[0]?.key} onChange={(next) => set({ tuned: tunedOf(next) })} />
           <Choice label="모양" value={text('shape', 'table')} options={[['table', '표'], ['cards', '카드']]} onChange={(x) => opt('shape', x)} />
           <ListControls
             value={screen!}
             api={main}
             stack={known}
+            sortElsewhere
             onChange={(next) => {
               const { bulk: _, ...apis } = m.apis;
               put({ ...m, tuned: tunedOf(next), apis: next.bulk ? { ...apis, bulk: apiItemKey(next.bulk) } : apis }, next.bulk ? [next.bulk] : []);

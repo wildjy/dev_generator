@@ -10,14 +10,14 @@ type BtnProps = ComponentProps<typeof Button>;
 
 /**
  * 버튼 크기 덧입히기 — sharedUI Button(size auto) 위에. lg = 화면 아래 고정 실행 버튼(출력 · 테스트 실행):
- * 모바일은 손가락으로 누르기 쉽게 40px · 글자 text-md, 태블릿 · PC 는 sharedUI 크기 그대로.
+ * 다른 버튼보다 한 단계 크게 (PC 36px · 모바일 34px).
  * (sharedUI 가 sm · md · lg 마다 높이 · 글자를 따로 주므로 같은 단계에 맞춰 덮어쓴다)
  */
-export const buttonScaleVariants = cva('px-3 md:px-4', {
+export const buttonScaleVariants = cva('px-2.5 md:px-3', {
   variants: {
     scale: {
-      auto: `${TOOL_HEIGHT} text-xs sm:text-xs md:text-sm lg:text-sm`,
-      lg: 'h-10 sm:h-10 md:h-[2.5rem] lg:h-[2.375rem] text-md sm:text-md md:text-base lg:text-sm',
+      auto: `${TOOL_HEIGHT} text-xs sm:text-xs md:text-xs lg:text-xs`,
+      lg: 'h-9 sm:h-9 md:h-9 lg:h-9 text-sm sm:text-sm md:text-sm lg:text-sm',
     },
   },
   defaultVariants: { scale: 'auto' },

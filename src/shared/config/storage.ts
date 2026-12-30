@@ -83,6 +83,8 @@ export const STORAGE_KEY = {
     mine: 'module:mine',
     /** 레이아웃 격자의 보기 크기 (%) */
     zoom: 'module:zoom',
+    /** 레이아웃 단계의 왼쪽 목록 · 오른쪽 설정 너비 (px) */
+    panes: 'module:panes',
   },
   swagger: {
     profiles: 'swagger:profiles',

@@ -226,7 +226,7 @@ interface Generator<Input, Settings> {
 
 ## 크기 규칙 (이 도구 화면)
 
-- 버튼 · 칩 · 입력칸 · 선택 상자 · 전환 탭의 높이는 `TOOL_HEIGHT`(`sharedUI/common/controlSize.ts`) 하나 — PC 36px · 모바일 34px. 화면 파일에서 `h-10` 같은 높이를 따로 적지 않는다. 생성 코드 · sharedUI 는 `CONTROL_HEIGHT` 그대로.
+- 버튼 · 칩 · 입력칸 · 선택 상자 · 전환 탭의 높이는 `TOOL_HEIGHT`(`sharedUI/common/controlSize.ts`) 하나 — PC 32px · 모바일 30px (하단 출력 버튼만 한 단계 크게). 화면 파일에서 `h-10` 같은 높이를 따로 적지 않는다. 생성 코드 · sharedUI 는 `CONTROL_HEIGHT` 그대로.
 - 모양으로 구분: **칩**(고르기) = 둥근 알약, 고르면 옅은 파란 바탕, 여러 개 고르기는 ✓. **버튼**(실행) = 각진 상자, 지우거나 비우는 일은 `ToolButton tone="danger"`.
 - 모바일(768px 미만) 기준 글자는 15px 고정 (`html.tool`, `index.css`). globals.css 의 너비 비례(4.4vw) 는 큰 휴대폰일수록 커져서. 미리 보기 iframe 은 만든 사이트라 그대로 둔다.
 - sharedUI `Button` 의 `disabled` 는 모양만 바꾼다 — `ToolButton` · `PrimaryButton` 이 클릭까지 막는다.
@@ -270,6 +270,7 @@ UI · 레이아웃 · 훅 · 쿼리 · 상수를 새로 만들기 전에 아래�
 | 단계 화면 `SlideStage` · `SlidePane` · 전환 줄 `PaneTabs` | `shared/ui/kit/SlidePanes.tsx` | 모듈 조립 (`Generator.steps`), 전환 줄은 `SplitPanes` 도 |
 | 빈 곳 없는 두 칸 `PackedGrid` | `shared/ui/kit/PackedGrid.tsx` | 모듈 조립 공통 틀 |
 | 색 카드 `ToneCard` · 안쪽 묶음 `SubBox` | `shared/ui/sharedUI/Layout/Section.tsx` | 모듈 조립 공통 틀 |
+| 너비를 끌어 바꾸는 세 칸 `ResizePanes` | `shared/ui/kit/ResizePanes.tsx` | 모듈 조립 레이아웃 |
 | 화면 나누기 `SplitPanes` | `shared/ui/kit/SplitPanes.tsx` | 각 작업 화면 |
 | 섹션 `Section` · 알림 `Notice` · 라벨 묶음 `Field` · 여러 줄 입력 `TextArea` · 칩 `ChipGroup` · `ChipSwiper` | `shared/ui/sharedUI/` 의 `Layout` · `Info` · `Input` · `Chip` · `Swiper` | 각 작업 화면 |
 | 아래 고정 실행 줄 `StickyActions` (notice = 위 안내) + 버튼 `scale="lg"` (`buttonScaleVariants` — 모바일 40px · text-md, PC 는 sharedUI 크기) | `shared/ui/kit/layout.tsx` · `buttons.tsx` | 생성기 출력 ▶ · API 테스트 실행 ▶ |

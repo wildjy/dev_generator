@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openBrowser, sleep } from './browser.mjs';
 
-const PARTS = ['base', 'strip', 'float', 'edit', 'touch', 'company', 'board', 'facility', 'admin', 'shop'];
+const PARTS = ['base', 'strip', 'float', 'edit', 'touch', 'panes', 'company', 'board', 'facility', 'admin', 'shop'];
 const part = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
 if (!part) {
   const codes = await Promise.all(PARTS.map((p) => new Promise((done) => spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', p, ...process.argv.slice(2)], { stdio: 'inherit' }).on('exit', done))));
@@ -565,6 +565,74 @@ try {
   }
   }
 
+  // 칸 너비 · API 도움말 · 정렬 옵션
+  if (part === 'panes') {
+    await ev(`(window.__t.click('다음 단계'), true)`);
+    await sleep(600);
+    const W = () => ev(`(() => { const g = document.querySelector('[data-resize=left]').parentElement; const k = [...g.children].map((e) => Math.round(e.getBoundingClientRect().width)); return { left: k[0], mid: k[2], right: k[4], over: document.documentElement.scrollWidth - innerWidth }; })()`);
+    const pull = async (side, dx) => { const p = await ev(`(() => { const r = document.querySelector('[data-resize=${side}]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); await b.drag(p, [p[0] + dx, p[1]], 5); await sleep(150); };
+    const reset = `[...document.querySelectorAll('button')].find((x) => x.offsetParent && x.textContent.trim() === '칸 너비 초기화')`;
+    await b.size(1440, 1000);
+    await sleep(250);
+    const w0 = await W();
+    has('칸 너비: 처음', w0.left === 180 && w0.right === 300 && (await ev(`${reset}.disabled || ${reset}.ariaDisabled === 'true'`)), w0);
+    await pull('left', 60);
+    await pull('right', -120);
+    const w1 = await W();
+    has('칸 너비: 끌면 그만큼 넓어지고 격자가 줄어듦', Math.abs(w1.left - 240) < 3 && Math.abs(w1.right - 420) < 3 && Math.abs(w0.mid - w1.mid - 180) < 5 && w1.over <= 0, w1);
+    await pull('left', -900);
+    await pull('right', -1200);
+    const w2 = await W();
+    has('칸 너비: 끝까지 끌어도 한도 안 · 격자가 남음', w2.left === 140 && w2.right <= 640 && w2.mid > 300 && w2.over <= 0, w2);
+    await b.size(1024, 900);
+    await sleep(250);
+    const w3 = await W();
+    has('칸 너비: 창이 좁아져도 격자가 남고 넘치지 않음', w3.mid > 220 && w3.over <= 0, w3);
+    await b.size(1440, 1000);
+    await sleep(250);
+    await ev(`(() => { const e = document.querySelector('[data-resize=left]'); e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); return true; })()`);
+    await sleep(150);
+    has('칸 너비: 화살표로도', (await W()).left === 156, await W());
+    has('칸 너비: 저장됨', await ev(`Object.keys(localStorage).some((k) => k.includes('module:panes'))`));
+    const before = await ev(`document.querySelectorAll('[data-item]').length`);
+    await ev(`(${reset}.click(), true)`);
+    await sleep(200);
+    const w4 = await W();
+    has('칸 너비 초기화: 너비만 처음으로, 모듈은 그대로', w4.left === 180 && w4.right === 300 && (await ev(`document.querySelectorAll('[data-item]').length`)) === before, w4);
+
+    await ev(`(document.querySelector('[data-palette]').focus(), document.activeElement.click(), true)`);
+    await waitFor(`!!document.querySelector('[data-search-fields]')`);
+    const help = `[...document.querySelectorAll('[aria-label^="API 설명"]')].find((x) => x.offsetParent)`;
+    const line = await ev(`(() => { const h = ${help}; const r = h.getBoundingClientRect(); const s = [...h.parentElement.querySelectorAll('[role=combobox]')][0].getBoundingClientRect(); return { right: r.left >= s.right - 1, top: Math.abs(r.top - s.top), h: r.height }; })()`);
+    has('도움말: 드롭다운 오른쪽에 나란히', line.right && line.top < 3 && line.h === 32, line);
+    for (const [w, h] of [[1440, 1000], [390, 844]]) {
+      await b.size(w, h);
+      await sleep(300);
+      if (w === 390) { await ev(`(() => { const m = document.querySelector('[data-item]'); m.focus(); m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`); await sleep(700); }
+      await ev(`(${help}.click(), true)`);
+      await waitFor(`!!document.querySelector('[data-try-values]')`);
+      await sleep(300);
+      const s = await ev(`(() => { const t = document.querySelector('[data-try-values]'); const r = t.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + 20); return { text: t.innerText, top: t.contains(e), over: document.documentElement.scrollWidth - innerWidth, rows: t.children.length }; })()`);
+      has(`도움말 ${w}: 맨 위에 보이고 검색어 · 고를 값 · 범위가 있음`, s.top && s.over <= 0 && s.rows >= 5 && /무선 키보드/.test(s.text) && /주변기기/.test(s.text) && /289000/.test(s.text), s);
+      if (shotDir) { mkdirSync(shotDir, { recursive: true }); writeFileSync(join(shotDir, `help-${w}.png`), await b.shot()); }
+      await ev(`([...document.querySelectorAll('button')].filter((x) => x.offsetParent && x.textContent.trim() === '닫기').at(-1).click(), true)`);
+      await sleep(400);
+      has(`도움말 ${w}: 닫힘`, !(await ev(`!!document.querySelector('[data-try-values]')`)));
+    }
+    await b.size(1440, 1000);
+    await sleep(300);
+    const opts = () => ev(`[...document.querySelectorAll('[aria-label="정렬 옵션"] [role=checkbox]')].map((x) => x.ariaChecked).join()`);
+    const all = await opts();
+    has('정렬 옵션: 필터와 같은 목록에', (await ev(`!!document.querySelector('[data-search-fields] [data-sort-field]')`)) && all === 'true,true,true', all);
+    await ev(`(document.querySelector('[aria-label="정렬 옵션"] [role=checkbox]').click(), true)`);
+    await sleep(150);
+    has('정렬 옵션: 하나 빼기', (await opts()) === 'false,true,true', await opts());
+    await ev(`(document.querySelector('[aria-label="정렬 놓기"]').click(), true)`);
+    await sleep(150);
+    has('정렬 옵션: 정렬을 끄면 옵션도 사라짐', (await opts()) === '');
+    has('정렬: 켜고 끄는 곳이 하나', !(await ev(`!!document.querySelector('[aria-label="정렬 선택 상자"]')`)));
+  }
+
   /* ───── M3 화면형 · 흐름형 모듈 — 예시 사이트를 실제로 써 본다 ───── */
   /* ───── 편집 화면 — 기능 넣고 빼기 · 지우기 · 밀어내기 · 창 · 제목 · 미리 보기 높이 ───── */
   // 휴대폰 — 손가락으로 모듈을 넣고, 설정 · 안내가 화면 안에 보이는지
@@ -643,7 +711,7 @@ try {
     /* 기능 넣고 빼기 */
     await put('목록 · 내용', 'list');
     has('기능: 켤 수 있는 것과 이유', (await count('[aria-label="붙일 기능"] [role=checkbox]')) === 5);
-    has('기능: 요청 값마다 설명', await ev(`[...document.querySelectorAll('[data-search-fields] li')].length > 0 && [...document.querySelectorAll('[data-search-fields] li .font-mono')].every((e) => e.textContent.trim())`));
+    has('기능: 요청 값마다 설명', await ev(`[...document.querySelectorAll('[data-search-fields] li')].length > 0 && [...document.querySelectorAll('[data-search-fields] li span.font-mono')].every((e) => e.textContent.trim())`));
     const usable = await ev(`[...document.querySelectorAll('[aria-label="붙일 기능"] [role=checkbox]')].filter((x) => x.ariaDisabled !== 'true' && !x.disabled).map((x) => x.textContent.trim())`);
     has('기능: 둘 이상 고를 수 있고 나머지는 이유가 있음', usable.length >= 2 && (await ev(`[...document.querySelectorAll('[aria-label="붙일 기능"]')][0].parentElement.querySelectorAll('ul li').length`)) === 5 - usable.length, usable);
     const was = {};

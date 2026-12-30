@@ -8,7 +8,7 @@ import { Chip } from './Chip';
  * 색은 aria-checked 로 (Chip 의 고른 모양이 addClass 뒤에 붙어 덮어쓰므로). check = 여러 개 고르기, 고른 것 앞에 ✓
  */
 export const chipVariants = cva(
-  [TOOL_HEIGHT, 'inline-flex items-center whitespace-nowrap rounded-full border border-grayBlue-400 px-3 py-0 text-xs text-gray-600 sm:text-xs md:text-xs lg:text-xs aria-checked:bg-blue-50 aria-checked:font-semi disabled:cursor-not-allowed disabled:opacity-40'],
+  [TOOL_HEIGHT, 'inline-flex items-center whitespace-nowrap rounded-full border border-grayBlue-400 px-2.5 py-0 text-2xs text-gray-600 sm:text-2xs md:text-xs lg:text-xs aria-checked:bg-blue-50 aria-checked:font-semi disabled:cursor-not-allowed disabled:opacity-40'],
   { variants: { check: { true: "aria-checked:before:mr-1 aria-checked:before:content-['✓']" } } },
 );
 

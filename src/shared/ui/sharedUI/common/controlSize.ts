@@ -10,10 +10,10 @@ export const CONTROL_HEIGHT = {
 } as const;
 
 /**
- * 이 도구 화면(kit)의 조작 부품 높이 — 버튼 · 칩 · 입력칸 · 선택 상자 · 전환 탭이 모두 이 값 하나를 쓴다 (PC 36px · 모바일 34px).
+ * 이 도구 화면(kit)의 조작 부품 높이 — 버튼 · 칩 · 입력칸 · 선택 상자 · 전환 탭이 모두 이 값 하나를 쓴다 (PC 32px · 모바일 30px).
  * 화면 파일에서 높이를 따로 적지 않는다. 생성 코드와 sharedUI 의 크기는 위의 CONTROL_HEIGHT 그대로.
  */
-export const TOOL_HEIGHT = 'h-9 sm:h-9 md:h-9 lg:h-9';
+export const TOOL_HEIGHT = 'h-8 sm:h-8 md:h-8 lg:h-8';
 
 /** 같은 높이를 최소 높이로 (여러 줄로 넘칠 수 있는 묶음 — 라디오 · 체크 목록) */
 export const CONTROL_MIN_HEIGHT = {

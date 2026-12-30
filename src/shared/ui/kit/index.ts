@@ -13,6 +13,7 @@ export * from './layout';
 export * from './Modal';
 export * from './PackedGrid';
 export * from './SelectBox';
+export * from './ResizePanes';
 export * from './SplitPanes';
 export * from './SlidePanes';
 export * from './StepNav';

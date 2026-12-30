@@ -33,7 +33,7 @@ export * from './lib/item';
 export * from './lib/respView';
 export * from './lib/viewKit';
 export * from './lib/conditions';
-export { ListControls } from './ui/ListControls';
+export { ControlEditor, ListControls } from './ui/ListControls';
 export { BlockFields } from './ui/BlockFields';
 export { ButtonRuleEditor, ErrorEditor, MatchPicker, NoticeEditor } from './ui/ConditionEditors';
 export * from './lib/uiPlan';

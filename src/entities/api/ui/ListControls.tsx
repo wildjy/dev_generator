@@ -1,22 +1,17 @@
 import { ChipGroup, Field, Input, NumberInput, RowActions, SelectBox, Toggle, ToolButton } from '@/shared/ui';
 import { bulkActions } from '../lib/bulk';
 import { apiItemKey } from '../lib/item';
-import { controlPlan, hasSearchFields } from '../lib/screen/fromApi';
+import { hasSearchFields, startControl } from '../lib/screen/fromApi';
 import { analyzeScreen, type ControlHint } from '../lib/uiPlan';
 import type { ComponentInput, ControlPlan } from '../model/screen.types';
 import type { ApiInput } from '../model/types';
 import { ButtonRuleEditor } from './ConditionEditors';
 
 /** 탭 · 정렬 하나 — 켜기 · 파라미터 · 선택지(값 · 라벨 · 순서) */
-function ControlEditor({ title, note, plan, hints, columns, onChange }: { title: string; note: string; plan: ControlPlan | null; hints: ControlHint[]; columns: ComponentInput['columns']; onChange: (p: ControlPlan | null) => void }) {
+export function ControlEditor({ title, note = '', plan, hints, columns, bare, onChange }: { /** 켜기 줄 없이 선택지만 */ bare?: boolean; title: string; note?: string; plan: ControlPlan | null; hints: ControlHint[]; columns: ComponentInput['columns']; onChange: (p: ControlPlan | null) => void }) {
   const first = hints[0];
   const setOptions = (options: ControlPlan['options']) => plan && onChange({ ...plan, options });
-  /** 선택지를 모르는 파라미터는 빈 줄 두 개로 시작 */
-  const start = (h: ControlHint): ControlPlan => {
-    const p = controlPlan(h, columns);
-    if (!p.options.length && h.suggest && h.suggest.length > 1) return { ...p, options: h.suggest };
-    return p.options.length ? p : { ...p, options: [{ value: '', label: '' }, { value: '', label: '' }] };
-  };
+  const start = (h: ControlHint) => startControl(h, columns);
   const dir = hints.find((h) => h.param.name === plan?.param)?.dir;
   const move = (i: number, d: -1 | 1) => {
     if (!plan) return;
@@ -26,11 +21,11 @@ function ControlEditor({ title, note, plan, hints, columns, onChange }: { title:
   };
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex flex-wrap items-center gap-2 text-sm">
+      {!bare && <label className="flex flex-wrap items-center gap-2 text-sm">
         <Toggle size="sm" checked={!!plan} disabled={!first} onChange={(e) => onChange(e.target.checked && first ? start(first) : null)} aria-label={title} />
         {title}
         <span className="text-2xs text-gray-500">{first ? note : '이 API 에는 쓸 수 있는 파라미터가 없습니다.'}</span>
-      </label>
+      </label>}
       {plan && (
         <div className="flex flex-col gap-1.5">
           {dir && <span className="text-2xs text-gray-500">필드는 {plan.param}, 방향은 {dir.param.name} 로 나눠 보냅니다. 서버가 받는 필드 이름인지 확인하세요.</span>}
@@ -72,7 +67,7 @@ function ControlEditor({ title, note, plan, hints, columns, onChange }: { title:
 }
 
 /** 목록의 기능 — 탭 · 정렬 · 일괄 처리 · 페이지 번호 / 더 보기. 3단계 ② 와 4단계 "목록 기능" 이 같이 쓴다 */
-export function ListControls({ value: v, api, stack, onChange }: { value: ComponentInput; api: ApiInput; /** 1단계에 쌓인 API — 일괄 처리에 쓸 변경 API 를 찾는다 */ stack: ApiInput[]; onChange: (next: ComponentInput) => void }) {
+export function ListControls({ value: v, api, stack, sortElsewhere, onChange }: { /** 정렬은 다른 자리에서 고른다 (모듈 조립의 "검색 · 필터 · 정렬") */ sortElsewhere?: boolean; value: ComponentInput; api: ApiInput; /** 1단계에 쌓인 API — 일괄 처리에 쓸 변경 API 를 찾는다 */ stack: ApiInput[]; onChange: (next: ComponentInput) => void }) {
   const a = analyzeScreen(api);
   const can = { pages: a.paging === 'pages' || !!a.whole, more: !!a.more };
   // 고른 것이 쌓인 목록에서 빠졌어도(예시) 고를 수 있게 함께 본다
@@ -87,7 +82,7 @@ export function ListControls({ value: v, api, stack, onChange }: { value: Compon
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-grayBlue-100 p-3">
       <ControlEditor title="목록 위에 탭" note={'고른 값을 요청에 보냅니다. 선택 파라미터면 맨 앞에 "전체" 가 붙습니다.'} plan={v.tabs ?? null} hints={a.tabParams ?? []} columns={v.columns} onChange={(tabs) => change({ tabs })} />
-      <ControlEditor title="정렬 선택 상자" note="서버에 정렬 값을 보냅니다. 첫째가 처음 값입니다." plan={v.sort ?? null} hints={a.sortParams ?? []} columns={[]} onChange={(sort) => change({ sort })} />
+      {!sortElsewhere && <ControlEditor title="정렬 선택 상자" note="서버에 정렬 값을 보냅니다. 첫째가 처음 값입니다." plan={v.sort ?? null} hints={a.sortParams ?? []} columns={[]} onChange={(sort) => change({ sort })} />}
       <div className="flex flex-col gap-2">
         <label className="flex flex-wrap items-center gap-2 text-sm">
           <Toggle size="sm" checked={!!v.bulk} disabled={!v.bulk && !bulks.length} onChange={(e) => change({ bulk: e.target.checked ? (bulks[0]?.api ?? null) : null })} aria-label="체크박스 · 일괄 처리" />
