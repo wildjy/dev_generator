@@ -125,7 +125,7 @@ export function ApiTestPage() {
                 tone="violet"
                 title="요청 값"
                 aside={
-                  <ToolButton mode="tertiary" addClass="h-8 text-xs" onClick={() => setGuideOpen(true)}>
+                  <ToolButton mode="tertiary" onClick={() => setGuideOpen(true)}>
                     사용 가이드
                   </ToolButton>
                 }
@@ -200,10 +200,10 @@ export function ApiTestPage() {
                 )}
                 {Object.keys(texts).length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <ToolButton addClass="h-8 text-xs" onClick={saveTexts} disabled={saveState === 'saved'}>
+                    <ToolButton onClick={saveTexts} disabled={saveState === 'saved'}>
                       {saveState === 'saved' ? '저장됨 ✓' : '저장'}
                     </ToolButton>
-                    <ToolButton addClass="h-8 text-xs" onClick={unsaveTexts} disabled={saveState === 'none'}>
+                    <ToolButton onClick={unsaveTexts} disabled={saveState === 'none'}>
                       저장 해제
                     </ToolButton>
                     <span className={cn('text-2xs', saveState === 'changed' ? 'text-[#8a5a00]' : 'text-gray-500')}>

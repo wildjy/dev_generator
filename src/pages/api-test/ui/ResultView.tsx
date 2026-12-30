@@ -139,7 +139,7 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
                   받은 응답을 이 API 의 응답 예시로 바꾸면 타입 · 훅 · 실사용 화면을 실제 모양으로 다시 만듭니다 ("API 연동" 의 쌓기 목록에도 저장).
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
-                  <ToolButton addClass="h-8 text-xs" disabled={applied === 'ok'} onClick={() => setApplied(onApply(r) ? 'ok' : 'fail')}>
+                  <ToolButton disabled={applied === 'ok'} onClick={() => setApplied(onApply(r) ? 'ok' : 'fail')}>
                     받은 응답을 응답 예시로 반영
                   </ToolButton>
                   {applied === 'ok' && <span className="text-xs text-[#1d7a46]">반영했습니다 ✓ "테스트 실행" 을 다시 누르면 새 타입으로 검사하고 실사용 화면을 그립니다.</span>}
@@ -153,7 +153,7 @@ export function ResultView({ r, spec, onApply }: { r: RunResult; spec?: Spec; on
               <div className="flex flex-col gap-2">
                 <span>타입은 응답 예시와 같습니다. 받은 값을 응답 예시로 저장하면 목 서버 · 실사용 화면 · 상태 · 폼 미리 보기가 이 값(배열은 앞 20건)으로 그립니다 ("API 연동" 의 쌓기 목록에도 저장).</span>
                 <span className="flex flex-wrap items-center gap-2">
-                  <ToolButton addClass="h-8 text-xs" disabled={applied === 'ok'} onClick={() => setApplied(onApply(r) ? 'ok' : 'fail')}>
+                  <ToolButton disabled={applied === 'ok'} onClick={() => setApplied(onApply(r) ? 'ok' : 'fail')}>
                     받은 응답을 응답 예시로 저장
                   </ToolButton>
                   {applied === 'ok' && <span className="text-xs text-[#1d7a46]">저장했습니다 ✓ 상태 · 폼 미리 보기도 이 값으로 그립니다.</span>}

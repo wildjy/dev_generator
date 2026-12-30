@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { API_QUERY_ID, menuHref, NAVIGATE_BACK_EVENT, NAVIGATE_EVENT, STORAGE_KEY } from '@/shared/config/storage';
 import { ApiPatternsPage } from '@/pages/api-patterns';
 import { ApiTestPage } from '@/pages/api-test';
@@ -29,10 +29,10 @@ const clearHash = () => {
   if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
 };
 
-const headerBtn = 'shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2c3447] text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
+const headerBtn = 'shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2 py-1.5 md:px-3 rounded-lg border border-[#2c3447] text-xs md:text-sm text-[#c9d1e3] hover:border-[#4a5570] hover:text-white';
 /** 헤더 링크(ButtonLink) — 버튼 변형의 크기 · 밑줄을 걷어 내고 헤더 버튼과 같은 모양 */
 const headerReset = 'w-auto h-auto min-w-0 grow-0 sm:h-auto md:w-auto md:h-auto md:min-w-0 no-underline';
-const headerLink = cn(headerReset, headerBtn, 'flex-none sm:text-sm md:text-sm leading-none');
+const headerLink = cn(headerReset, headerBtn, 'flex-none sm:text-xs md:text-sm leading-none');
 const headerLogo = cn(headerReset, 'group flex flex-col items-start justify-start gap-0 p-0 border-0 rounded-none text-left leading-[inherit]');
 
 export default function App() {
@@ -74,6 +74,9 @@ export default function App() {
     setActive(prev);
   };
   const navRef = useRef({ goTo, goBack });
+
+  // 도구 화면 표시 — 모바일 기준 글자를 고정한다 (index.css). 미리 보기 iframe 은 App 을 그리지 않아 프로젝트 크기 그대로
+  useLayoutEffect(() => document.documentElement.classList.add('tool'), []);
 
   // 헤더 높이 → CSS 변수 --app-header-h (페이지 툴바가 헤더 바로 아래에 sticky 로 붙는다)
   const headerRef = useRef<HTMLElement>(null);
@@ -126,9 +129,9 @@ export default function App() {
 
   return (
     <div className="app min-h-screen flex flex-col">
-      <header ref={headerRef} className="app-header sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 md:px-5 py-2 md:py-2.5 bg-[#151a26] text-white">
+      <header ref={headerRef} className="app-header sticky top-0 z-40 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 md:gap-x-4 md:px-5 py-2 md:py-2.5 bg-[#151a26] text-white">
         <ButtonLink tag="a" href={menuHref(API_QUERY_ID)} mode="text" title="API 연동으로 이동" addClass={headerLogo}>
-          <b className="text-md text-white whitespace-nowrap group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
+          <b className="text-sm md:text-md text-white whitespace-nowrap group-hover:text-[#9cc3ff]">개발 자동화 프레임</b>
           {/* 부제는 모바일에서 숨김 — 헤더를 한 줄로 */}
           <span className="hidden md:inline text-2xs text-[#9aa3b5] break-keep">오프라인 코드 생성기 · 인터넷 연결 없이 동작</span>
         </ButtonLink>
@@ -139,7 +142,7 @@ export default function App() {
         </span>
         <span className="flex-1" />
         {/* 버튼 묶음 — 자리가 모자라면 묶음째 다음 줄(오른쪽 정렬)로 */}
-        <span className="ml-auto flex shrink-0 items-center gap-2">
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
           <ButtonLink tag="a" href={menuHref('guide')} mode="text" aria-label="사용 설명서" addClass={cn(headerLink, item.id === 'guide' && 'border-[#4a5570] text-white')}>
             <Icon name="book" size="sm" />
             <span className="hidden md:inline">설명서</span>
@@ -159,7 +162,7 @@ export default function App() {
           </button>
         </span>
         {/* 모바일 — 지금 화면 이름 (넓은 화면은 로고 옆에 있음). 헤더 둘째 줄이라 툴바 · 드롭다운 위에 붙어 있다 */}
-        <div className="md:hidden basis-full min-w-0 flex items-center gap-2 border-t border-[#2c3447] pt-2 text-sm text-[#c9d1e3]">
+        <div className="md:hidden basis-full min-w-0 flex items-center gap-2 border-t border-[#2c3447] pt-1.5 text-xs text-[#c9d1e3]">
           {item.step && <span className="shrink-0 px-1.5 py-0.5 rounded bg-blue-800 text-white text-3xs font-bold">STEP {item.step}</span>}
           <b className="shrink-0 font-semi text-white">{item.title}</b>
           <span className="min-w-0 truncate text-2xs text-[#7d879b]">{item.desc}</span>

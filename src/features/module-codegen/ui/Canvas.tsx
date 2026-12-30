@@ -15,8 +15,8 @@ const placeIn = (rowPx: number) => (r: Rect) => ({ left: `${((r.x - 1) / COLS) *
 export const boxVariants = cva('absolute touch-none select-none focus:outline-none', {
   variants: {
     kind: {
-      area: 'rounded-lg border-2 border-dashed border-blue-300 bg-blue-50/60',
-      item: 'flex flex-col justify-center overflow-hidden rounded-md border border-grayBlue-300 bg-white px-2 text-center shadow-sm',
+      area: 'rounded-lg border-2 border-dashed border-blue-300 bg-white/60',
+      item: 'flex flex-col justify-center overflow-hidden rounded-md border border-grayBlue-500 bg-white px-2 text-center shadow-sm',
     },
     active: { true: 'border-solid border-blue-800 ring-1 ring-blue-800', false: '' },
     error: { true: 'border-red-600', false: '' },
@@ -89,11 +89,11 @@ export function Canvas({ boxRef, areas, picked, plan, errors, unit, rows, zoom, 
     <div
       ref={boxRef}
       data-canvas
-      className="relative mx-auto overflow-hidden bg-white"
+      className="relative mx-auto overflow-hidden bg-[#e8edf5]"
       style={{
         width: `${zoom * 100}%`,
         height: rows * rowPx,
-        backgroundImage: 'linear-gradient(to right, rgb(148 163 184 / .5) 1px, transparent 1px), linear-gradient(to right, rgb(148 163 184 / .2) 1px, transparent 1px), linear-gradient(to bottom, rgb(148 163 184 / .28) 1px, transparent 1px)',
+        backgroundImage: 'linear-gradient(to right, rgb(100 116 139 / .5) 1px, transparent 1px), linear-gradient(to right, rgb(100 116 139 / .18) 1px, transparent 1px), linear-gradient(to bottom, rgb(100 116 139 / .28) 1px, transparent 1px)',
         backgroundSize: `${(100 / COLS) * FINE}% 100%, ${(100 / COLS) * unit}% 100%, 100% ${rowPx}px`,
         // 세로줄은 칸 너비를 백분율로 반복한다. 진한 줄은 네 칸마다 — 여기에 맞추면 생성 코드가 12칸 격자로 짧아진다
         backgroundRepeat: 'repeat',

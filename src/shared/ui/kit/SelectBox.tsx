@@ -2,6 +2,7 @@
 import type { ChangeEvent } from 'react';
 import Select from '../sharedUI/Input/Select';
 import { cn } from '../sharedUI/common/cn';
+import { TOOL_HEIGHT } from '../sharedUI/common/controlSize';
 
 /**
  * sharedUI Select 래퍼. placeholder 를 주면 첫 항목(빈 값)으로 노출되고,
@@ -33,7 +34,7 @@ export function SelectBox<T extends string>({
       label={empty?.label ?? placeholder ?? '선택'}
       disabled={disabled}
       options={empty ? options.filter((o) => o !== empty) : options}
-      addClass={cn('w-full md:w-full h-10 px-3 py-0 pr-8 text-sm leading-10 border-gray-300 bg-white', addClass)}
+      addClass={cn(TOOL_HEIGHT, 'w-full md:w-full px-3 py-0 pr-8 text-sm leading-9 border-gray-300 bg-white', addClass)}
       onChange={(e: ChangeEvent<HTMLSelectElement>) => {
         if (e.target.value !== '' || placeholder || empty) onChange(e.target.value as T);
       }}

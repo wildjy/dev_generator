@@ -165,7 +165,7 @@ export function ComponentInputForm({ value: v, onChange }: { value: ComponentInp
         ) : (
           <div className="flex flex-col gap-2 md:flex-row md:items-start">
             <ApiSelect value={picked} placeholder="API 선택" options={queries.map((a, i) => ({ value: String(i), method: a.method, path: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
-            <ToolButton addClass="h-10 shrink-0 whitespace-nowrap md:h-10 lg:h-10" disabled={picked === ''} onClick={importApi}>
+            <ToolButton addClass="shrink-0 whitespace-nowrap" disabled={picked === ''} onClick={importApi}>
               가져오기
             </ToolButton>
           </div>

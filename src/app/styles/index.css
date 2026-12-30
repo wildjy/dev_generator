@@ -65,6 +65,14 @@ html {
 
 body { background: var(--bg); }
 .app { font-size: 14px; background: var(--bg); color: #1d2330; }
+/*
+ * 모바일 기준 글자 — globals.css 는 화면 너비에 비례(4.4vw · 3.3vw)해 큰 휴대폰일수록 모든 rem 크기가 커진다 (430px 에서 19px).
+ * 이 도구 화면만 15px 로 고정한다. 미리 보기 iframe(만든 사이트)은 globals.css 그대로.
+ */
+@media (max-width: 767px) {
+  html.tool, html.tool body { font-size: 15px !important; }
+  .app { font-size: 13px; }
+}
 code, .font-mono { font-family: Consolas, 'D2Coding', 'Courier New', monospace; }
 
 /* ── 2단 레이아웃 */

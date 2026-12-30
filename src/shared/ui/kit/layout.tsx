@@ -48,7 +48,7 @@ export function PageToolbar({ children, lead, nav, addClass }: { children?: Reac
               onClick={() => setOpen(!open)}
               aria-expanded={open}
               aria-label={open ? '도구 접기' : '도구 펼치기'}
-              className="md:hidden h-10 shrink-0 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 text-sm text-gray-700"
+              className="md:hidden h-9 shrink-0 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 text-xs text-gray-700"
             >
               도구 {open ? '▴' : '▾'}
             </button>

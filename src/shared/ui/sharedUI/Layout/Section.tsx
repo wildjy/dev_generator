@@ -23,7 +23,7 @@ export const sectionVariants = cva('bg-white border border-grayBlue-200 border-l
   defaultVariants: { tone: 'blue' },
 });
 /** 섹션 머리말 바탕 */
-export const sectionHeadVariants = cva('grid grid-cols-[minmax(8rem,1fr)_auto] items-start gap-x-3 gap-y-1 px-4 md:px-5 py-3 border-b border-grayBlue-100', {
+export const sectionHeadVariants = cva('grid grid-cols-[minmax(8rem,1fr)_auto] items-start gap-x-3 gap-y-1 px-3 md:px-5 py-2.5 md:py-3 border-b border-grayBlue-100', {
   variants: { tone: pick('head') },
   defaultVariants: { tone: 'blue' },
 });
@@ -65,7 +65,7 @@ export function Section({
             <span className={stepBadgeVariants({ tone })}>{step}</span>
           )}
           <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Title tag="h3" title={title} addClass="text-[15px] md:text-[15px] lg:text-[15px] text-gray-900 break-keep" />
+            <Title tag="h3" title={title} addClass="text-sm md:text-[15px] lg:text-[15px] text-gray-900 break-keep" />
             {sub && <span className="text-2xs text-gray-500">{sub}</span>}
           </div>
         </div>
@@ -76,7 +76,7 @@ export function Section({
           </SubTitle>
         )}
       </div>
-      <div className={cn('px-4 py-4 md:px-5 flex flex-col gap-3', fill && 'min-h-0 flex-1')}>{children}</div>
+      <div className={cn('px-3 py-3 md:px-5 md:py-4 flex flex-col gap-3', fill && 'min-h-0 flex-1')}>{children}</div>
     </section>
   );
 }

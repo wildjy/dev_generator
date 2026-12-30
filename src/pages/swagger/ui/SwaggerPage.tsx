@@ -56,7 +56,7 @@ export function SwaggerPage() {
               />
             </Field>
             {profiles.some((p) => p.id === prof.id) && (
-              <ToolButton addClass="h-10 md:h-10 lg:h-10" onClick={deleteProfile}>
+              <ToolButton onClick={deleteProfile}>
                 삭제
               </ToolButton>
             )}
@@ -79,7 +79,7 @@ export function SwaggerPage() {
                     onChange={selectSpec}
                   />
                   {specList.includes(prof.specUrl.trim()) && (
-                    <ToolButton addClass="shrink-0 h-10 md:h-10 lg:h-10" onClick={removeSpecUrl}>
+                    <ToolButton addClass="shrink-0" onClick={removeSpecUrl}>
                       목록에서 빼기
                     </ToolButton>
                   )}
@@ -87,7 +87,7 @@ export function SwaggerPage() {
               )}
               <div className="flex gap-2">
                 <Input mono value={prof.specUrl} placeholder="https://api.example.com/swagger" onChange={(e) => set('specUrl', e.target.value)} />
-                <ToolButton addClass="shrink-0 h-10 md:h-10 lg:h-10" onClick={addSpecUrl} disabled={!prof.specUrl.trim() || specList.includes(prof.specUrl.trim())}>
+                <ToolButton addClass="shrink-0" onClick={addSpecUrl} disabled={!prof.specUrl.trim() || specList.includes(prof.specUrl.trim())}>
                   주소 추가
                 </ToolButton>
               </div>
@@ -139,7 +139,7 @@ export function SwaggerPage() {
             <Field label="로그인 요청 (선택)" hint="서버가 쿠키를 내려 주는 요청. 예: GET /경로/auth/login?userId=… — 받은 쿠키는 게이트가 보관">
               <div className="flex gap-2">
                 <Input mono value={prof.loginRequest} placeholder="GET /api/auth/dev-login?userId=tester" onChange={(e) => set('loginRequest', e.target.value)} />
-                <ToolButton addClass="shrink-0 h-10 md:h-10 lg:h-10" onClick={runLogin} disabled={loading === 'login'}>
+                <ToolButton addClass="shrink-0" onClick={runLogin} disabled={loading === 'login'}>
                   {loading === 'login' ? '요청 중…' : '로그인 실행'}
                 </ToolButton>
               </div>
@@ -148,7 +148,7 @@ export function SwaggerPage() {
             <Field label="또는 쿠키 직접 넣기" hint="브라우저 개발자도구 › Application › Cookies 에서 복사한 값 (a=1; b=2). 비우고 넣으면 삭제">
               <div className="flex gap-2">
                 <TextArea mono rows={2} value={cookieText} placeholder="token=eyJ...; refresh=..." onChange={(e) => setCookieText(e.target.value)} />
-                <ToolButton addClass="shrink-0 h-10 md:h-10 lg:h-10" onClick={applyCookie}>
+                <ToolButton addClass="shrink-0" onClick={applyCookie}>
                   넣기
                 </ToolButton>
               </div>

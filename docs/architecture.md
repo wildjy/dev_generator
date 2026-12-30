@@ -224,6 +224,13 @@ interface Generator<Input, Settings> {
 - 7단계 store 에는 전화번호만 둔다. 인증번호는 넣지 않고, 인증이 끝나면 지운다.
 - 코드 · 문구를 바꾸면 `npm run build` 뒤 `npm run check:practice` (약 35초).
 
+## 크기 규칙 (이 도구 화면)
+
+- 버튼 · 칩 · 입력칸 · 선택 상자 · 전환 탭의 높이는 `TOOL_HEIGHT`(`sharedUI/common/controlSize.ts`) 하나 — PC 36px · 모바일 34px. 화면 파일에서 `h-10` 같은 높이를 따로 적지 않는다. 생성 코드 · sharedUI 는 `CONTROL_HEIGHT` 그대로.
+- 모양으로 구분: **칩**(고르기) = 둥근 알약, 고르면 옅은 파란 바탕, 여러 개 고르기는 ✓. **버튼**(실행) = 각진 상자, 지우거나 비우는 일은 `ToolButton tone="danger"`.
+- 모바일(768px 미만) 기준 글자는 15px 고정 (`html.tool`, `index.css`). globals.css 의 너비 비례(4.4vw) 는 큰 휴대폰일수록 커져서. 미리 보기 iframe 은 만든 사이트라 그대로 둔다.
+- sharedUI `Button` 의 `disabled` 는 모양만 바꾼다 — `ToolButton` · `PrimaryButton` 이 클릭까지 막는다.
+
 ## 색 규칙 (`src/shared/ui/kit/tone.ts`)
 
 같은 뜻에는 화면 어디서나 같은 색을 쓴다. 새 화면도 아래 상수를 가져다 쓴다.

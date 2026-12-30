@@ -67,7 +67,7 @@ export function DropSelect<T extends string>({ value, options, onChange, placeho
         options={options.map(({ value: v, ...o }) => ({ value: v, disabled: o.disabled, label: <DropSelectLabel {...o} /> }))}
         disabled={disabled}
         onChange={(o) => onChange(o.value as T)}
-        addClass={cn('min-h-10 h-auto py-1.5 px-3 pr-9 text-sm sm:text-sm md:text-sm border-gray-300 whitespace-normal overflow-visible', !value && 'text-gray-400')}
+        addClass={cn('min-h-9 h-auto py-1 px-3 pr-9 text-sm sm:text-sm md:text-sm border-gray-300 whitespace-normal overflow-visible', !value && 'text-gray-400')}
       />
     </div>
   );

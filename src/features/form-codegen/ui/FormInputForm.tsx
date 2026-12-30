@@ -140,7 +140,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
         ) : (
           <div className="flex flex-col md:flex-row md:items-start gap-2">
             <ApiSelect value={picked} placeholder="API 선택" options={stack.map((a, i) => ({ value: String(i), method: a.method, path: apiPath(a) }))} onChange={setPicked} addClass="md:flex-1" />
-            <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" disabled={picked === ''} onClick={importApi}>
+            <ToolButton addClass="shrink-0 whitespace-nowrap" disabled={picked === ''} onClick={importApi}>
               가져오기
             </ToolButton>
           </div>
@@ -152,7 +152,7 @@ export function FormInputForm({ value: v, onChange }: { value: FormInput; onChan
               <MethodPill method={v.api.method} />
               <span className="font-mono break-all">{apiPath(v.api)}</span>
               <span className="text-2xs text-gray-500">({v.api.purpose === 'mutation' ? '변경 · useMutation' : '조회 · useQuery'})</span>
-              <ToolButton mode="tertiary" addClass="ml-auto h-8 text-xs" onClick={() => setGuideOpen(true)}>
+              <ToolButton mode="tertiary" addClass="ml-auto" onClick={() => setGuideOpen(true)}>
                 사용 가이드
               </ToolButton>
             </div>

@@ -15,7 +15,7 @@ export function NameSection({ f }: { f: ApiFormModel }) {
           <Field label="API 함수명">
             <div className="flex gap-2">
               <Input value={v.fnName} onChange={(e) => set('fnName', e.target.value)} placeholder={h.fn} />
-              <ToolButton addClass="shrink-0 whitespace-nowrap h-10 md:h-10 lg:h-10" onClick={() => set('fnName', suggestFnName(parsed.path, v.method, isMutation, f.settings.stripPrefix))}>
+              <ToolButton addClass="shrink-0 whitespace-nowrap" onClick={() => set('fnName', suggestFnName(parsed.path, v.method, isMutation, f.settings.stripPrefix))}>
                 제안
               </ToolButton>
             </div>

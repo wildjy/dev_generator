@@ -25,7 +25,7 @@ export function SlotPicker({ slot, value: v, stack, onPick, onRemove, onFix }: {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-start gap-2">
           <ApiSelect value={at >= 0 ? String(at) : ''} placeholder={screen?.api && at < 0 ? apiPath(screen.api) : usable ? `${label} API 선택` : empty} options={options} disabled={!usable} onChange={onPick} addClass="min-w-0 flex-1" />
-          <ToolButton addClass="h-10 shrink-0 whitespace-nowrap md:h-10 lg:h-10" disabled={!screen} onClick={onRemove} aria-label={`${label} 빼기`}>
+          <ToolButton addClass="shrink-0 whitespace-nowrap" disabled={!screen} onClick={onRemove} aria-label={`${label} 빼기`}>
             빼기
           </ToolButton>
         </div>

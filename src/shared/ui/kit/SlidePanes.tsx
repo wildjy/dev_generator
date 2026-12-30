@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '../sharedUI/common/cn';
+import { TOOL_HEIGHT } from '../sharedUI/common/controlSize';
 
 /** 화면 전환 탭 하나 — 고른 탭은 파란 바탕, 아닌 탭은 흰 바탕 테두리 (툴바 · 내용과 구분되는 띠 위에 놓인다) */
-export const segmentTabVariants = cva('flex-1 rounded-lg px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50', {
+export const segmentTabVariants = cva([TOOL_HEIGHT, 'flex-1 min-w-0 truncate rounded-lg px-2 text-xs transition-colors md:px-3 md:text-sm disabled:cursor-not-allowed disabled:opacity-50'], {
   variants: {
     active: {
       true: 'bg-blue-800 font-semi text-white shadow-sm',
@@ -38,7 +39,7 @@ const SLIDE_MS = 360;
 
 /** 옆으로 밀리는 화면들을 담는 칸 — 안에 SlidePane 을 차례대로 둔다. 모두 같은 자리에 겹쳐 놓인다 */
 export function SlideStage({ children, addClass }: { children: ReactNode; addClass?: string }) {
-  return <div className={cn('grid flex-1 grid-cols-[minmax(0,1fr)] items-start overflow-x-clip px-4 py-4 md:px-5', addClass)}>{children}</div>;
+  return <div className={cn('grid flex-1 grid-cols-[minmax(0,1fr)] items-start overflow-x-clip px-3 py-3 md:px-5 md:py-4', addClass)}>{children}</div>;
 }
 
 /**

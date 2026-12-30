@@ -244,10 +244,11 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
   return (
     <div className={cn('flex flex-col gap-3 rounded-xl border border-grayBlue-200 bg-white p-3 lg:h-full lg:min-h-0', sheetOpen && 'pb-[55dvh]')}>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="w-full md:w-56">
+        <div className="w-full md:w-44">
           <SelectBox name="고칠 페이지" value={page.id} options={v.pages.map((p) => ({ value: p.id, label: `${p.title.trim() || '제목 없음'} (${p.url})` }))} onChange={onPage} />
         </div>
-        <div className="flex min-w-0 max-w-full items-center gap-2">
+        {/* 고르는 것(시작 틀) | 하는 것(영역 추가 · 초기화) | 되돌리기 — 세로 줄로 나눈다 */}
+        <div className="flex min-w-0 max-w-full items-center gap-2 md:border-r md:border-grayBlue-400 md:pr-3">
           <span className="shrink-0 text-2xs text-gray-500">시작 틀 (여러 개)</span>
           <div className="min-w-0">
             <ChipChecks
@@ -276,10 +277,10 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
             } else setMessage('영역을 더 넣을 자리가 없습니다.');
           }}
         >
-          영역 추가
+          + 영역 추가
         </ToolButton>
         <ToolButton
-          mode="tertiary"
+          tone="danger"
           disabled={!areas.length}
           onClick={() => {
             commit([]);
@@ -296,7 +297,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
           다시
         </ToolButton>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
         <div className="w-full md:w-44">
           <SelectBox
             name="끌 때 맞추는 칸"
@@ -333,7 +334,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
             onChange={(g) => onChange(patchPage(v, page.id, { gap: g === 'md' ? undefined : g }))}
           />
         </div>
-        <div className="w-full md:w-60">
+        <div className="col-span-2 w-full md:w-60">
           <SelectBox<'auto' | 'md' | 'lg'>
             name="격자를 시작하는 너비"
             value={page.gridFrom ?? 'auto'}
@@ -386,8 +387,8 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
           </ul>
         </div>
         {/* 안내는 격자 위에 겹친다 — 위에 끼워 넣으면 격자가 밀려 다음에 놓을 자리가 어긋난다 */}
-        <div className="relative min-h-0 min-w-0">
-          <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto rounded-lg border border-grayBlue-300 lg:h-full lg:max-h-none">
+        <div className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border-2 border-blue-300">
+          <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto bg-grayBlue-300 lg:max-h-none lg:min-h-0 lg:flex-1">
             <Canvas boxRef={box} areas={plan?.areas ?? areas} picked={picked} plan={plan} errors={errors} unit={unit} rows={rows} zoom={zoom / 100} onDrag={drag} onPick={setPicked} onKey={onKey} onRemove={remove} />
           </div>
           {/* 좁은 화면은 격자 끝이 화면 밖이라 화면 아래에 붙인다 (아래 창보다 위) */}

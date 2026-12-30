@@ -30,7 +30,7 @@ export function ApiPick({ label, hint, value, rank, by, onPick, onClear }: { lab
       <div className="flex items-start gap-2">
         <ApiSelect value={value} placeholder="API 선택" options={options} disabled={none} onChange={(k) => onPick(list.find((r) => apiItemKey(r.api) === k)!.api)} addClass="min-w-0 flex-1" />
         {onClear && value && (
-          <ToolButton addClass="h-10 shrink-0 md:h-10 lg:h-10" onClick={onClear} aria-label={`${label} 빼기`}>
+          <ToolButton addClass="shrink-0" onClick={onClear} aria-label={`${label} 빼기`}>
             빼기
           </ToolButton>
         )}

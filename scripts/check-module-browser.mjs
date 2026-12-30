@@ -367,6 +367,17 @@ try {
   await sleep(90);
   has('단계: 다음을 누르면 왼쪽으로 밀림', await ev(`!!document.querySelector('.pane-slide-out-left') && document.querySelector('.pane-slide-in-right').getBoundingClientRect().left > 60`));
   await sleep(450);
+  // 버튼 · 칩 · 입력칸 · 선택 상자는 높이가 하나, 모바일 기준 글자는 너비와 상관없이 15px
+  for (const w of [1440, 768, 700, 430, 360]) {
+    await b.size(w, 1000);
+    await sleep(150);
+    const z = await ev(`(() => { const card = document.querySelector('[data-canvas]').closest('.rounded-xl'); const list = [...card.querySelectorAll('[role=radio], [role=checkbox]:not(input), button, input:not([type=checkbox]), select')].filter((e) => e.offsetParent && getComputedStyle(e).visibility === 'visible' && !e.closest('[data-canvas]') && !e.matches('[data-palette], [aria-label*="지우기"]') && !e.closest('[data-palette]')); const hs = [...new Set(list.map((e) => Math.round(e.getBoundingClientRect().height)))]; return { n: list.length, hs, rem: getComputedStyle(document.documentElement).fontSize, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+    has(`크기 ${w}: 버튼 · 칩 · 입력칸 높이가 하나 · 기준 글자`, z.n > 12 && z.hs.length === 1 && z.rem === (w < 768 ? '15px' : '16px') && z.over <= 0, z);
+  }
+  await b.size(1440, 1000);
+  await sleep(150);
+  const look = await ev(`(() => { const c = document.querySelector('[data-canvas]'); const css = (e, k) => getComputedStyle(e)[k]; const undo = window.__t.btn('레이아웃 초기화')[0]; return { bg: css(c, 'backgroundColor'), card: css(c.closest('.rounded-xl'), 'backgroundColor'), line: parseFloat(css(c.parentElement.parentElement, 'borderTopWidth')), danger: css(undo, 'color') !== css(window.__t.btn('+ 영역 추가')[0], 'color') }; })()`);
+  has('격자는 바탕 · 테두리로 구분, 초기화는 다른 색', look.bg !== look.card && look.line >= 2 && look.danger, look);
   for (const [w, h] of [[1440, 1000], [1920, 1080], [1100, 800]]) {
     await b.size(w, h);
     await sleep(200);
@@ -606,7 +617,7 @@ try {
       await tap(nth(1));
       const note = await ev(`(() => { const e = [...document.querySelectorAll('[role=status]')].find((x) => /먼저 영역을/.test(x.innerText)); const r = e?.getBoundingClientRect(); return { text: !!e, in: !!r && r.top >= 0 && r.bottom <= innerHeight }; })()`);
       has(`손가락 ${w}: 영역이 없으면 이유가 화면 안에`, note.text && note.in, note);
-      await ev(`(window.__t.click('영역 추가'), true)`);
+      await ev(`(window.__t.click('+ 영역 추가'), true)`);
       await sleep(200);
       has(`손가락 ${w}: 영역을 만들면 안내가 사라짐`, !(await ev(`[...document.querySelectorAll('[role=status]')].some((x) => /먼저 영역을/.test(x.innerText))`)));
     }

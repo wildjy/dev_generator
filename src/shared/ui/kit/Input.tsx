@@ -2,12 +2,13 @@
 import { type ComponentProps, useRef, useState } from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '../sharedUI/common/cn';
+import { TOOL_HEIGHT } from '../sharedUI/common/controlSize';
 import { TextInput } from '../sharedUI/Input/TextInput';
 
 type TextInputProps = ComponentProps<typeof TextInput>;
 
 /** 한 줄 입력 모양 — mono = 코드 · 이름 칸 */
-export const inputVariants = cva('h-10 px-3 text-sm border-gray-300 placeholder:text-gray-400', {
+export const inputVariants = cva([TOOL_HEIGHT, 'px-3 text-sm border-gray-300 placeholder:text-gray-400'], {
   variants: { mono: { true: 'font-mono' } },
 });
 /** sharedUI TextInput (size full · mode base) 를 폼 밀도에 맞춘 것 */
