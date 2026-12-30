@@ -16,7 +16,7 @@ export interface MenuItem {
   /** 화면 안의 도구 (생성기 아님) */
   tool?: 'icons';
   /** 생성기가 아닌 전용 페이지 */
-  page?: 'api-test' | 'swagger' | 'guide' | 'api-patterns';
+  page?: 'api-test' | 'swagger' | 'guide' | 'api-patterns' | 'practice';
   status: 'ready' | 'planned';
 }
 
@@ -32,6 +32,7 @@ export const MENU: MenuGroup[] = [
     items: [
       { id: 'guide', title: '사용 설명서', desc: '화면 이미지와 함께 보는 기능별 사용 방법', page: 'guide', status: 'ready' },
       { id: 'api-patterns', title: 'API 코드 패턴 가이드', desc: '레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리 예제', page: 'api-patterns', status: 'ready' },
+      { id: 'practice', title: '실습: 휴대폰 번호 관리', desc: '팝업 · useQuery · useMutation · 타이머 · Redux 를 7단계로 눌러 보며 배우기', page: 'practice', status: 'ready' },
     ],
   },
   {

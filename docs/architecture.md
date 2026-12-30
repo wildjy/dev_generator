@@ -10,6 +10,7 @@
  │   │         └─ app/ApiFormWithSwagger ── 입력 폼 ① 위에 widgets/swagger-api-picker 를 끼워 조립 (feature 끼리 import 금지라 app 에서)
  │   ├─ pages/guide ── 사용 설명서 (메뉴 › 안내, 헤더 "설명서") — 내용 model/content.ts, 이미지 public/guide
  │   ├─ pages/api-patterns ── API 코드 패턴 가이드 (메뉴 › 안내) — 내용 model/content.ts, 예제는 생성기 결과
+ │   ├─ pages/practice ── 실습: 휴대폰 번호 관리 (메뉴 › 안내) — 실행하는 코드 code/, 내용 model/content.tsx
  │   ├─ pages/swagger ── Swagger 연결 (메뉴 › 연결)
  │   └─ pages/api-test ── API 테스트 (메뉴 › 검증)
  └─ localStorage (키 접두어 dev-generator:)
@@ -21,6 +22,8 @@ scripts/
  ├─ dark-mode.cjs ── 다크모드 PostCSS 플러그인
  ├─ draw-icons.mjs ── 로컬 아이콘 SVG 생성
  ├─ guide-shots.mjs ── 사용 설명서 이미지 촬영 (npm run guide:shots)
+ ├─ practice-code.mjs ── 실습 장의 API 코드 만들기 · 대조 (npm run docs:practice)
+ ├─ check-practice-browser.mjs ── 실습 7단계를 브라우저로 눌러 보기 (npm run check:practice)
  └─ patterns-md.mjs ── 패턴 가이드 → docs/api-patterns.md (npm run docs:patterns)
 ```
 
@@ -199,7 +202,7 @@ interface Generator<Input, Settings> {
 ## 사용 설명서 (`src/pages/guide`)
 
 - 메뉴 › 안내 › 사용 설명서, 또는 헤더의 **설명서** 버튼. 장(chapter) 9개: 시작하기 · 5분 따라 하기 · API 연동 입력 · 출력/레벨/쌓기 · 툴바/설정 · Swagger 연결 · API 테스트 · 상태 · 폼 · 자주 묻는 질문.
-- 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`ToolLink` · `menuHref`).
+- 내용은 데이터(`model/content.ts`, 타입 `DocChapter` · `DocBlock` 은 `widgets/doc-viewer`) — 블록: `p` · `steps` · `list` · `figure` · `tip` · `table` · `code` · `live`(직접 눌러 보는 화면) · `h`. 글 안에서 \`코드\` · `**굵게**`. 장마다 "이 화면 열기"(`ToolLink` · `menuHref`).
 - 화면 틀은 `widgets/doc-viewer` 의 `DocViewer`(목차 · 블록 렌더 · 이미지 크게 보기). 목차는 스크롤 위치에 맞춰 표시(`useActiveChapter(ids, idPrefix, offsets)` — ids 는 메모이즈해서 넘긴다. 장 이동은 lazy 이미지로 목표가 밀리면 멈춘 뒤 다시 맞춘다), 이미지는 눌러 크게(Esc 닫기).
 - 좁은 화면: lg 미만(`DOC_STACKED_QUERY`)은 목차 목록이 화면 위로 지나가면 목차 드롭다운(`DropSelect`)이 헤더 아래(`--app-header-shown`)에 고정. 모바일은 `shared/lib/useHideOnScroll(…, { controlHeader: true })` 로 내리면 앱 헤더를 숨기고(`html[data-header-hidden]`, `--app-header-shown: 0`) 올리면 보인다. 장 이동 중에는 `holdHideOnScroll` 로 헤더 상태 고정.
 - 이미지: `public/guide/*.webp` (빌드 시 `dist/guide` 로 복사, 상대 경로라 file:// · 게이트 모두 됨). 2배 해상도로 찍고 화면에는 절반 크기로 보인다.
@@ -211,6 +214,15 @@ interface Generator<Input, Settings> {
 - 내용 `model/content.ts` (`PATTERNS: DocChapter[]`), 화면은 `DocViewer` (`idPrefix="patterns"`).
 - 생성 코드 예제는 `model/examples.ts` 의 `gen(inputs, level, file, { pick })` 가 **생성기를 실제로 돌린 결과** (예시 `API_SAMPLES` 를 `sample(name, patch)` 로 변형). `pick` 이름이 든 블록이 없으면 오류를 던져 예제가 조용히 비지 않는다.
 - `npm run docs:patterns` (`scripts/patterns-md.mjs`, esbuild 로 content.ts 를 묶어 실행) → `docs/api-patterns.md`. verify 마지막 단계가 최신인지 확인한다 → 생성 규칙을 바꾸면 문서도 다시 만든다.
+
+## 실습: 휴대폰 번호 관리 (`src/pages/practice`)
+
+- 메뉴 › 안내 › 실습. 팝업(`useState`) → 목록(`useQuery`) → 해제(`useMutation`) → 인증(성공 · 실패) → 타이머(`useEffect`) → 재사용(`props`) → 입력 유지(Redux) 7단계.
+- `code/step1` ~ `step7` 은 **화면에서 실제로 실행하는 파일**이고, 같은 파일을 `?raw` 로 읽어 코드 상자에 보인다. 설명용 사본이 없어 동작과 어긋나지 않고 `tsc -b` 가 타입도 검사한다.
+- `code/api` · `model` · `queries` 는 1단계 예시 네 개의 **L2 생성 결과** — 직접 고치지 말고 `npm run docs:practice`. verify 가 지금 생성 결과와 같은지 확인한다. L2 인 이유: 목록 다시 받기를 화면에서 직접 써 봐야 해서 (L3 부터는 훅 안에 들어간다).
+- `code/mockServer.ts` 는 메모리 가짜 서버(ky 의 `fetch` 자리). 서버 상태는 일곱 단계가 같이 쓰고, `QueryClient` 는 단계마다 따로(`ui/Live.tsx`). 화면을 떠나거나 "처음으로" 를 누르면 되돌린다.
+- 7단계 store 에는 전화번호만 둔다. 인증번호는 넣지 않고, 인증이 끝나면 지운다.
+- 코드 · 문구를 바꾸면 `npm run build` 뒤 `npm run check:practice` (약 35초).
 
 ## 색 규칙 (`src/shared/ui/kit/tone.ts`)
 

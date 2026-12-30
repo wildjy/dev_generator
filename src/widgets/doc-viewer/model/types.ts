@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 /** 문서 화면 — 장(chapter)과 그 안의 블록 (사용 설명서 · API 코드 패턴 가이드가 함께 쓴다) */
 
 /** 본문 글: `코드` · **굵게** 를 쓸 수 있다 */
@@ -14,6 +16,8 @@ export type DocBlock =
   | { type: 'tip'; tone: 'info' | 'warn'; items: Rich[] }
   | { type: 'table'; head: string[]; rows: Rich[][] }
   | { type: 'code'; title?: string; code: string }
+  /** 직접 눌러 보는 화면 */
+  | { type: 'live'; render: () => ReactNode }
   /** 장 안의 소제목 */
   | { type: 'h'; text: string };
 

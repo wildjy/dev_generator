@@ -20,6 +20,8 @@
 > **API 테스트 › 실사용 화면** 탭에서는 생성 훅을 쓰는 화면 컴포넌트(Tailwind · sharedUI)를 실제로 그려 보고 코드를 복사할 수 있습니다.
 >
 > 생성 코드를 팀에서 어떻게 쓰는지(레벨 고르기 · queryKey · 무한 스크롤 · 캐시 갱신 · 오류 처리)는 메뉴 › 안내 › **API 코드 패턴 가이드**, 같은 내용의 문서는 [docs/api-patterns.md](docs/api-patterns.md) 입니다.
+>
+> 훅을 화면에서 쓰는 방법이 처음이면 메뉴 › 안내 › **실습: 휴대폰 번호 관리** — 팝업부터 Redux 까지 7단계를 직접 눌러 보며 배웁니다.
 
 - `dist/index.html` 에 JS/CSS 가 모두 들어 있어 서버나 Node.js 가 필요 없습니다. (`vite-plugin-singlefile`)
 - 입력값, 설정, 프리셋은 브라우저 localStorage 에 자동 저장됩니다.
@@ -193,6 +195,8 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 ## 검증
 
 ```bash
+npm run docs:practice     # 실습 장의 API 코드 다시 만들기 (생성 규칙을 바꾸면 다시)
+npm run check:practice    # 실습 7단계를 브라우저로 눌러 보기 (npm run build 뒤에)
 npm run docs:patterns     # 패턴 가이드 → docs/api-patterns.md (생성 규칙을 바꾸면 다시)
 npm run verify            # 예시 · 무한 스크롤 · 쌓기(캐시 갱신 · 오류 타입 포함) + 예시 Swagger 변환, 레벨 5 조합을 ① tsc 타입 검사 ② 목 서버로 실제 실행 검사
 npm run verify -- --print # 생성된 코드도 함께 출력
@@ -224,6 +228,8 @@ scripts/
 ├─ fixtures/openapi-sample.json  # Swagger 변환 검사용 예시 문서
 ├─ draw-icons.mjs        # 로컬 아이콘 그리기 → public/icons (+ dark/)
 ├─ guide-shots.mjs       # 사용 설명서 이미지 촬영 → public/guide (npm run guide:shots)
+├─ practice-code.mjs     # 실습 장의 API 코드 만들기 · 대조 (npm run docs:practice)
+├─ check-practice-browser.mjs  # 실습 장 브라우저 점검 (npm run check:practice)
 ├─ patterns-md.mjs       # 패턴 가이드 → docs/api-patterns.md (npm run docs:patterns)
 └─ dark-mode.cjs         # 다크모드 PostCSS 플러그인
 public/

@@ -35,6 +35,8 @@ npm run dev        # 빌드 후 vite 개발 서버 (127.0.0.1:5181 고정, gate(
 npm run storybook  # shared/ui 컴포넌트 스토리 (127.0.0.1:5182) — 스토리는 컴포넌트 폴더의 storybook/X.stories.tsx, 컴포넌트를 더하거나 속성을 바꾸면 같이 고친다
 npm run icons      # public/icons 아이콘 다시 그리기
 npm run guide:shots  # 사용 설명서 이미지 다시 찍기 — 사용자가 설명서 갱신을 요청할 때만 (평소엔 changelog 에 "설명서 반영 대기" 기록) — public/guide
+npm run docs:practice  # 실습 장(src/pages/practice/code)의 API 코드 다시 만들기 (생성 규칙을 바꿨을 때, verify 가 확인)
+npm run check:practice # 실습 7단계 브라우저 점검 (build 뒤, 약 35초)
 npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (생성 규칙 · 가이드 내용을 바꿨을 때, verify 가 확인)
 ```
 
@@ -78,6 +80,7 @@ npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (�
 ## 자주 하는 작업
 
 - **팀용 패턴 가이드**: `src/pages/api-patterns/model/content.ts` (예제는 `examples.ts` 의 `gen()` 으로 생성기 결과) → `npm run docs:patterns`.
+- **실습 장**: `src/pages/practice/code/` 의 파일이 곧 화면이자 보여 주는 코드 (`?raw`). api · model · queries 는 생성 결과라 손대지 않는다 → `npm run docs:practice`.
 - **생성 코드 모양 변경**: `src/features/api-codegen/lib/` 의 `api/` · `query/` · `genTypes.ts` · `src/entities/api/lib/printType.ts` → verify → `.verify-out/index.txt` 로 실패 케이스 위치 확인 (`--print` 로 코드 보기).
 - **입력 화면 변경**: `src/features/api-codegen/ui/sections/` (단계 ①~⑦), 상태 · 동작은 `model/useApiForm.ts`, "URL 분석" 규칙은 `model/analyze.ts`.
 - **Swagger 변환 규칙**: `src/features/swagger-import/lib/` (`readDoc` · `schema` · `convert`) → `scripts/fixtures/openapi-sample.json` 에 경우 추가 → verify.

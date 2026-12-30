@@ -140,11 +140,14 @@ export function Block({ b }: { b: DocBlock }): ReactNode {
       );
     case 'code':
       return (
-        <div className="flex flex-col gap-1.5">
+        // 짧은 코드 아래가 비지 않게 — 출력 패널용 최소 높이를 걷는다
+        <div className="flex flex-col gap-1.5 [&_.code]:min-h-0">
           {b.title && <span className="text-2xs font-semi text-gray-700">{b.title}</span>}
           <CodeBlock code={b.code} />
         </div>
       );
+    case 'live':
+      return b.render();
     case 'table':
       return (
         <>

@@ -5,6 +5,7 @@ import { ApiTestPage } from '@/pages/api-test';
 import { GeneratorPage } from '@/pages/generator';
 import { GuidePage } from '@/pages/guide';
 import { PlannedPage } from '@/pages/planned';
+import { PracticePage } from '@/pages/practice';
 import { SwaggerPage } from '@/pages/swagger';
 import { MENU_ITEMS, type MenuItem } from '@/shared/config/menu';
 import { loadRaw, save } from '@/shared/lib/io';
@@ -119,6 +120,7 @@ export default function App() {
   else if (item.page === 'swagger') page = <SwaggerPage key="swagger" />;
   else if (item.page === 'guide') page = <GuidePage key="guide" />;
   else if (item.page === 'api-patterns') page = <ApiPatternsPage key="api-patterns" />;
+  else if (item.page === 'practice') page = <PracticePage key="practice" />;
   else if (gen) page = <GeneratorPage key={gen.id} gen={gen} />;
   else page = <PlannedPage item={item} />;
 

@@ -1,5 +1,5 @@
 /** "예시 불러오기" 입력 — 메서드 × 용도 조합마다 하나씩, 일반 도메인(상품 · 주문) */
-import { type ApiInput, type ApiSettings, emptyParam, type Shape } from '@/entities/api';
+import { type ApiInput, type ApiSettings, emptyParam, SCREEN_SAMPLES, type Shape } from '@/entities/api';
 
 const base = (): Omit<ApiInput, 'url' | 'method' | 'purpose' | 'fnName' | 'description' | 'params'> => ({
   domain: 'product',
@@ -464,6 +464,26 @@ export const BASIC_SAMPLES: { name: string; input: () => ApiInput }[] = [
       bodyExample: phoneCodeBody,
       responseExample: json({ expiresInSeconds: 300, remainingCount: 4 }),
       schema: { body: { example: phoneCodeBody, shape: phoneCodeShape } },
+    }),
+  },
+  // 아래 "번호 해제" 가 성공한 뒤 다시 받을 목록 — 3단계 화면 예시와 같은 API
+  {
+    name: 'GET · 조회 │ 내 휴대폰 번호 (번호 해제가 다시 받을 목록)',
+    input: () => ({ ...SCREEN_SAMPLES.fetchMemberPhones }),
+  },
+  {
+    name: 'DELETE · 변경 │ 내 휴대폰 번호 해제 (path · 응답 없음)',
+    input: () => ({
+      ...base(),
+      url: 'DELETE /api/v1/members/me/phones/{phoneId}',
+      method: 'DELETE',
+      purpose: 'mutation',
+      domain: 'member',
+      fnName: 'deleteMemberPhone',
+      description: '내 휴대폰 번호 해제',
+      params: [emptyParam({ name: 'phoneId', type: 'number', in: 'path', desc: '휴대폰 번호 ID' })],
+      invalidateKeys: 'fetchMemberPhones',
+      responseKind: 'void',
     }),
   },
 ];

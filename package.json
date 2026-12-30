@@ -25,7 +25,9 @@
     "build-storybook": "storybook build",
     "icons": "node scripts/draw-icons.mjs",
     "guide:shots": "npm run build && node scripts/guide-shots.mjs && npm run build",
-    "docs:patterns": "node scripts/patterns-md.mjs"
+    "docs:patterns": "node scripts/patterns-md.mjs",
+    "docs:practice": "node scripts/practice-code.mjs",
+    "check:practice": "node scripts/check-practice-browser.mjs"
   },
   "dependencies": {
     "@lukemorales/query-key-factory": "1.3.4",
