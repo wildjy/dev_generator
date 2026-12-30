@@ -10,6 +10,8 @@ const config: Config = {
   ],
   // 모듈 조립이 만드는 격자 자리 — 칸 번호가 조합으로 나와 코드에 통째로 적을 수 없다
   safelist: [
+    // 모듈 안쪽 여백 1 ~ 100px (모듈 조립 lib/pad 의 PAD_MAX)
+    ...Array.from({ length: 100 }, (_, i) => `p-[${i + 1}px]`),
     { pattern: /^(col-start|col-span|row-start|row-span|grid-cols)-(1[0-2]|[1-9])$/, variants: ['md', 'lg'] },
     // 48칸 격자 (모듈 조립 미리 보기) — 기본 클래스에 없는 13 ~ 48
     ...['md', 'lg'].flatMap((bp) => Array.from({ length: 36 }, (_, i) => i + 13).flatMap((n) => [`col-start-[${n}]`, `col-end-[span_${n}]`, `row-start-[${n}]`, `row-end-[span_${n}]`, `grid-cols-[repeat(${n},minmax(0,1fr))]`].map((c) => `${bp}:${c}`))),

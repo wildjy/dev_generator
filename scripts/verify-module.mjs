@@ -32,6 +32,7 @@ await build({
     "export * from './features/module-codegen/lib/features';",
     "export { baseScreen } from './features/module-codegen/lib/screens';",
     "export { exampleOf, isIdName, tryValues, whereFrom } from './features/module-codegen/lib/values';",
+    "export { PAD_MAX, PAD_STEPS, padClass, padPx } from './features/module-codegen/lib/pad';",
     "export { pageGuide } from './features/module-codegen/lib/guide';",
     "export { tunedOf } from './features/module-codegen/model/tuned';",
     "export { apiItemKey, defaultApiSettings, emptyParam, SCREEN_SAMPLES } from './entities/api';",
@@ -655,6 +656,16 @@ const inputs = m.MODULE_SAMPLES.map((s) => ({ name: s.name, input: s.input() }))
       const code = m.moduleFiles(inputs.at(-1).input, m.defaultModuleSettings(), 3, { kit }, 'fsd', { stack: [], apiSettings: m.defaultApiSettings() }).files.map((f) => f.code).join('');
       has(`ID 안내: 생성 코드에 안내 글 (${kit})`, code.includes('>예: 1001</span>'));
     }
+  }
+  /* 안쪽 여백 — 5px 단위 · 직접 입력 · 예전 값 · 잘못된 값 */
+  {
+    has('여백: 5px 단위', m.PAD_STEPS.every((n, i) => n === i * 5));
+    has('여백: 클래스', [0, 5, 13, 100].map(m.padClass).join() === ',p-[5px],p-[13px],p-[100px]', [0, 5, 13, 100].map(m.padClass).join());
+    has('여백: 예전에 저장한 값', ['none', 'sm', 'md', 'lg', undefined].map(m.padPx).join() === '0,8,16,24,0');
+    has('여백: 벗어난 값', [-3, 500, NaN, 12.4, '?'].map(m.padPx).join() === '0,100,0,12,0', [-3, 500, NaN, 12.4, '?'].map(m.padPx).join());
+    add('안쪽 여백', [], [page('/pad', [5, 13, 100, 'md'].map((pad, i) => it('faq', R(1 + i * 3, 1, 3, 3), {}, { content: [c()], style: { pad } })))]);
+    const code = m.generateSite ? JSON.stringify(m.generateSite(inputs.at(-1).input, m.defaultModuleSettings(), 1, {}).files) : '';
+    has('여백: 생성 코드에 px 그대로', ['p-[5px]', 'p-[13px]', 'p-[100px]', 'p-[16px]'].every((x) => code.includes(x)));
   }
   /* 미리 보기 높이 — 정한 줄 수만큼, 자동이면 내용대로 */
   {

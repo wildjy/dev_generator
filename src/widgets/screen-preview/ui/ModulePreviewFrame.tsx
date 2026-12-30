@@ -25,7 +25,7 @@ const sizeCss = (height: number, from: number, screen: number) =>
     screen ? `.min-h-dvh { min-height: ${screen}px !important; } .fixed.h-dvh { height: ${screen}px !important; }` : '',
   ].join('\n');
 
-function Site({ rt, p, url, guide, screen }: { rt: Runtime; p: FramePayload; url: string; guide: boolean; screen: number }) {
+function Site({ rt, p, url, guide, screen }: { rt: Runtime; p: FramePayload; url: string; guide: { on: boolean; ruler: boolean }; screen: number }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
@@ -46,7 +46,7 @@ function Site({ rt, p, url, guide, screen }: { rt: Runtime; p: FramePayload; url
           <Boundary key={url.split('?')[0]}>{View ? <View /> : <p className="py-16 text-center text-sm text-gray-500">없는 주소입니다 (실제 Next.js 에서는 404).</p>}</Boundary>
         </Layout>
       </div>
-      {guide && <GuideLines guide={page?.guide} />}
+      {guide.on && <GuideLines guide={page?.guide} ruler={guide.ruler} />}
     </>
   );
 }
@@ -54,7 +54,7 @@ function Site({ rt, p, url, guide, screen }: { rt: Runtime; p: FramePayload; url
 /** iframe 안쪽 — 받은 생성 코드를 불러와 공통 틀과 페이지를 그린다 */
 export function ModulePreviewFrame() {
   const [payload, setPayload] = useState<FramePayload | null>(null);
-  const [guide, setGuide] = useState(false);
+  const [guide, setGuide] = useState({ on: false, ruler: false });
   const [screen, setScreen] = useState(0);
   const [tick, setTick] = useState(0);
   const built = useMemo(() => {
@@ -74,7 +74,7 @@ export function ModulePreviewFrame() {
       if (e.data.type === 'module-preview:render') setPayload(e.data.payload);
       else if (e.data.type === 'module-preview:go') rt?.nav.go(e.data.href);
       else if (e.data.type === 'module-preview:back') rt?.nav.back();
-      else if (e.data.type === 'module-preview:guide') setGuide(e.data.on);
+      else if (e.data.type === 'module-preview:guide') setGuide({ on: e.data.on, ruler: e.data.ruler });
       else if (e.data.type === 'module-preview:code') fillCode(e.data.code);
       else if (e.data.type === 'module-preview:fit') setScreen(e.data.screen);
     };

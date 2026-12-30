@@ -24,6 +24,7 @@ scripts/
  ├─ guide-shots.mjs ── 사용 설명서 이미지 촬영 (npm run guide:shots)
  ├─ practice-code.mjs ── 실습 장의 API 코드 만들기 · 대조 (npm run docs:practice)
  ├─ check-practice-browser.mjs ── 실습 7단계를 브라우저로 눌러 보기 (npm run check:practice)
+ ├─ check-panes-browser.mjs ── 좌우 두 칸 스크롤 점검 (npm run check:panes)
  └─ patterns-md.mjs ── 패턴 가이드 → docs/api-patterns.md (npm run docs:patterns)
 ```
 
@@ -141,6 +142,8 @@ interface Generator<Input, Settings> {
 - **미리 보기**(`Preview`): 있으면 출력 패널에 "보기 — 코드 / 미리 보기" 전환. `GeneratorPage` 가 마지막으로 출력한 입력(`generatedInput`) · 설정 · 레벨 · 출력 방식 · 결과를 넘긴다. `app/registry.ts` 에서 `widgets/screen-preview` 의 `FormPreview`(상태 · 폼) · `ComponentPreview`(UI 컴포넌트)를 끼운다.
 
 `GeneratorPage`(`pages/generator`) 가 해 주는 것: 입력 · 설정 · 레벨 저장, 프리셋(내 프리셋 · 현재 입력 저장), 가져오기/내보내기, 초기화(`resetAll` — 입력 · 출력 · 오류 · 쌓인 목록까지, 쌓기 생성기의 출력은 목록으로 그려지므로), Ctrl+Enter 출력, 쌓기 목록(`generateMany` 가 있으면 출력할 때마다 목록에 추가 · 같은 `itemKey` 는 갱신). 툴바(예시 불러오기 · 프리셋 · 가져오기/내보내기 · 설정 · 초기화)는 스크롤해도 헤더 아래에 붙어 있다 — 공통 `PageToolbar`(`shared/ui/kit/layout.tsx`, API 테스트 툴바도 같이 씀). 위치는 `App` 이 재는 헤더 높이 `--app-header-h`, 툴바는 자기 높이를 `--page-toolbar-h` 로 내보내 오른쪽 sticky 출력 패널이 툴바 밑으로 가리지 않는다. `lead`(예시 드롭다운)를 주면 모바일(md 미만)에서 나머지 버튼을 "도구 ▾" 토글로 접고, 펼친 뒤 스크롤하면 자동으로 접는다.
+
+**두 칸 따로 스크롤** — `SplitPanes` 의 두 칸은 1101px 이상 · 높이 560px 이상에서 각각 스크롤된다(`index.css` `.split`, 페이지는 움직이지 않음). "맨 위로" 버튼은 마지막에 움직인 칸(`[data-scroll-pane]`)을 올린다. 검사: `npm run check:panes`.
 
 **좁은 화면 · 모바일** — `SplitPanes`(`shared/ui/kit/SplitPanes.tsx`): 1100px 이하는 입력 | 결과를 한 쪽씩 + 전환 줄, 출력 · 실행 신호(`outputSeq` · `runSeq`)가 **지난번 값과 달라졌을 때만** 결과 쪽으로 슬라이드 · 맨 위 (처음 그릴 때 — StrictMode 의 효과 두 번 실행 포함 — 는 입력 쪽 그대로: 다른 화면에서 "실행 테스트 ▶" 로 오면 설정부터), 입력은 보던 위치 복원. 넓은 · 좁은 화면이 같은 구조(`.split` 안 두 칸, 좁을 때만 전환 줄 · 숨김)라 1100px 경계를 넘어도 입력 · 결과가 다시 만들어지지 않는다 (화면 상태 유지). `ChipSwiper`: 모바일 칩 줄은 swiper 로 좌우 넘김(`ChipGroup` · 쌓인 API 칩).
 

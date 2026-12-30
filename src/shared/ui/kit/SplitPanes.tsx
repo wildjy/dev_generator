@@ -6,7 +6,7 @@ import { PaneTabs } from './SlidePanes';
 
 /**
  * 좌우 분할 화면 (입력 | 결과).
- * 넓은 화면은 그대로 두 칸(.split). 한 줄로 쌓이는 넓이(1100px 이하)에서는 한 번에 한 쪽만 보이고,
+ * 넓은 화면은 두 칸(.split)이고 칸마다 따로 스크롤된다 (index.css). 한 줄로 쌓이는 넓이(1100px 이하)에서는 한 번에 한 쪽만 보이고,
  * 위에 붙은 "입력 | 결과" 전환 줄로 바꾼다. showRightKey 가 바뀌면(출력 · 테스트 실행) 결과 쪽이 오른쪽에서 밀려 들어오며 맨 위로.
  * 입력으로 돌아가면 보던 위치로 되돌린다.
  */
@@ -17,7 +17,6 @@ export function SplitPanes({
   rightLabel,
   showRightKey,
   showLeftKey = 0,
-  rightClass,
   rightFooter,
 }: {
   left: ReactNode;
@@ -28,7 +27,6 @@ export function SplitPanes({
   showRightKey: number;
   /** 바뀔 때마다 입력 쪽으로 (예: 결과 화면의 "예시에서 불러오기" — 출력 은 입력 쪽에 있으므로) */
   showLeftKey?: number;
-  rightClass?: string;
   /** 결과 쪽 아래 고정 줄 — 좁은 화면만 (실행하면 결과로 넘어가 입력 쪽 버튼이 가려지므로, 예: 다음 단계 버튼) */
   rightFooter?: ReactNode;
 }) {
@@ -70,8 +68,8 @@ export function SplitPanes({
       {/* 입력 | 결과 전환 줄 — 툴바 바로 아래에 붙어 있다 (좁은 화면만) */}
       {stacked && <PaneTabs label="입력 · 결과 전환" tabs={[{ label: leftLabel }, { label: rightLabel }]} at={pane === 'left' ? 0 : 1} onAt={(i) => go(i ? 'right' : 'left')} />}
       <div className={cn('split', stacked && 'overflow-x-clip')}>
-        <div className={cn('min-w-0', stacked && (pane === 'left' ? anim : 'hidden'))}>{left}</div>
-        <div className={cn('min-w-0', rightClass, stacked && (pane === 'right' ? anim : 'hidden'))}>
+        <div data-scroll-pane className={cn('scrollbar-thin min-w-0', stacked && (pane === 'left' ? anim : 'hidden'))}>{left}</div>
+        <div data-scroll-pane className={cn('scrollbar-thin min-w-0', stacked && (pane === 'right' ? anim : 'hidden'))}>
           {right}
           {stacked && rightFooter && <StickyActions>{rightFooter}</StickyActions>}
         </div>

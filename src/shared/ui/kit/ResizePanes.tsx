@@ -16,7 +16,7 @@ const STEP = 16;
 export function ResizePanes({ left, center, right, value, basic, limits, share = { left: 0.3, right: 0.45 }, labels, onChange }: { left: ReactNode; center: ReactNode; right: ReactNode; value: PaneWidths; /** 처음 너비 */ basic: PaneWidths; limits: Record<Side, [min: number, max: number]>; share?: PaneWidths; /** 줄의 이름 (화면 낭독기 · 도움말) */ labels: Record<Side, string>; /** 끌기를 마쳤을 때 */ onChange: (n: PaneWidths) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<PaneWidths | null>(null);
-  const drag = useRef<{ side: Side; x: number; from: number } | null>(null);
+  const drag = useRef<{ side: Side; x: number; from: number; /** 마지막으로 정한 너비 — 화면을 다시 그리기 전에 놓아도 잃지 않게 */ last?: PaneWidths } | null>(null);
   const now = draft ?? value;
   const fit = (side: Side, px: number) => {
     const [min, max] = limits[side];
@@ -25,7 +25,7 @@ export function ResizePanes({ left, center, right, value, basic, limits, share =
   /** 화면에 보이는 너비 — 창이 좁으면 정한 값보다 작다 */
   const shown = (side: Side) => fit(side, now[side]);
   const end = () => {
-    if (drag.current && draft) onChange(draft);
+    if (drag.current?.last) onChange(drag.current.last);
     drag.current = null;
     setDraft(null);
   };
@@ -52,7 +52,9 @@ export function ResizePanes({ left, center, right, value, basic, limits, share =
         }}
         onPointerMove={(e) => {
           const d = drag.current;
-          if (d) setDraft({ ...value, [d.side]: fit(d.side, d.from + (e.clientX - d.x) * dir) });
+          if (!d) return;
+          d.last = { ...value, [d.side]: fit(d.side, d.from + (e.clientX - d.x) * dir) };
+          setDraft(d.last);
         }}
         onPointerUp={end}
         onPointerCancel={end}

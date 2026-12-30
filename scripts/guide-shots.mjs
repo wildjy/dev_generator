@@ -113,6 +113,8 @@ const installHelpers = () => ev(`window.__g = {
   /** ApiSelect 드롭다운에서 메서드 · 경로가 같은 항목 고르기 (root 안의 첫 combobox) */
   pickApi: (root, method, path) => { const box = root.querySelector('[role=combobox]'); if (!box) throw new Error('API 드롭다운 없음'); box.querySelector('button').click(); const o = [...box.querySelectorAll('li[role=option]')].find((x) => x.querySelector('.ds-lead')?.textContent.startsWith(method) && x.querySelector('.ds-label')?.textContent === path); if (!o) throw new Error('API 없음: ' + method + ' ' + path); o.click(); return true; },
   pickOption: (sel, includes) => { const o = [...sel.options].find((o) => o.textContent.includes(includes)); if (!o) throw new Error('옵션 없음: ' + includes); return window.__g.setValue(sel, o.value); },
+  /** 두 칸이 따로 스크롤되면 긴 화면이 잘려 찍힌다 — 찍을 때만 페이지 스크롤로 되돌린다 */
+  flat: document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.split{height:auto!important}.split>*{overflow:visible!important}' })),
   rect: (els, pad = 0, maxH = 0) => { const rs = els.filter(Boolean).map((e) => e.getBoundingClientRect()); if (!rs.length) return null; const x = Math.min(...rs.map((r) => r.left)) - pad, y = Math.min(...rs.map((r) => r.top)) - pad; const r = Math.max(...rs.map((r) => r.right)) + pad, b = Math.max(...rs.map((r) => r.bottom)) + pad; return { x: Math.max(0, x + scrollX), y: Math.max(0, y + scrollY), width: r - x, height: maxH ? Math.min(b - y, maxH) : b - y }; },
 }; true`);
 const click = (text) => ev(`window.__g.click(${JSON.stringify(text)})`);

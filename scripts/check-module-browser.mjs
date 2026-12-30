@@ -557,6 +557,13 @@ try {
     has(`가이드 라인 ${chip}: 자리가 맞고 누르기를 막지 않음`, guide.area && guide.item && guide.through && /헤더/.test(guide.frame) && guide.col === (width >= 768 ? 6 : 0), guide);
     if (width === 1280) await saveShot('guide-1280');
     has(`가이드 라인 ${chip}: 넘침 없음`, !(await inner(OVER)).length);
+    // 실제 크기 — 이름표의 px 가 요소와 같고, 10px 눈금은 따로 켠다
+    const sized = await inner(`(() => { const t = document.querySelector('[data-guide-kind=item]').textContent; const r = document.querySelector('main div.grid').children[0].children[0].getBoundingClientRect(); return { t, want: Math.round(r.width) + ' × ' + Math.round(r.height) + 'px', ruler: document.querySelectorAll('[data-guide-kind=ruler]').length }; })()`);
+    has(`가이드 라인 ${chip}: 실제 px 크기`, sized.t.includes(sized.want) && !sized.ruler, sized);
+    await ev(`window.__t.click('10px 눈금 켜기')`);
+    await innerWait(`document.querySelectorAll('[data-guide-kind=ruler]').length === 1`);
+    if (width === 1280) await saveShot('ruler-1280');
+    await ev(`window.__t.click('10px 눈금 끄기')`);
     await ev(`window.__t.click('가이드 라인 끄기')`);
     await sleep(150);
     has(`가이드 라인 ${chip}: 끄면 없어짐`, !(await inner(`!!document.querySelector('[data-guide]')`)));
@@ -604,6 +611,13 @@ try {
     await waitFor(`!!document.querySelector('[data-search-fields]')`);
     const help = `[...document.querySelectorAll('[aria-label^="API 설명"]')].find((x) => x.offsetParent)`;
     const line = await ev(`(() => { const h = ${help}; const r = h.getBoundingClientRect(); const s = [...h.parentElement.querySelectorAll('[role=combobox]')][0].getBoundingClientRect(); return { right: r.left >= s.right - 1, top: Math.abs(r.top - s.top), h: r.height }; })()`);
+    // 안쪽 여백 — 5px 단위로 고르기 · 직접 입력 · 100px 까지
+    const PAD = `document.querySelector('[aria-label="안쪽 여백 직접 입력 (px)"]')`;
+    const padType = async (x) => { await ev(`(() => { const i = ${PAD}; i.closest('details').open = true; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '${x}'); i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); return true; })()`); await sleep(150); };
+    const padNow = () => ev(`(() => { const i = ${PAD}; return i.value + '|' + i.closest('details').querySelector('select').selectedOptions[0].text; })()`);
+    const pads = [];
+    for (const x of ['15', '13', '500', '0']) { await padType(x); pads.push(await padNow()); }
+    has('여백: 직접 입력이 고르기와 맞음', pads.join() === '15|15px,13|직접 입력,100|직접 입력,0|없음', pads);
     has('도움말: 드롭다운 오른쪽에 나란히', line.right && line.top < 3 && line.h === 32, line);
     for (const [w, h] of [[1440, 1000], [390, 844]]) {
       await b.size(w, h);

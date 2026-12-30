@@ -107,7 +107,6 @@ export function GeneratorPage({ gen }: { gen: AnyGenerator }) {
           rightFooter={nextStep && <>{prevStep}{nextStep}</>}
           leftLabel="입력"
           rightLabel={<>결과{stackCount > 0 && <span className="ml-1.5 rounded-full bg-blue-800 px-1.5 text-2xs font-semi text-white">{stackCount}</span>}</>}
-          rightClass="lg:sticky lg:top-[calc(var(--app-header-h,59px)+var(--page-toolbar-h,0px)+16px)]"
           left={
             <div className="flex flex-col gap-3 min-w-0">
               <Form value={input} onChange={setInput} settings={settings} onSettingsChange={setSettings} />

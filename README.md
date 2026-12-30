@@ -197,6 +197,7 @@ npm run gate        # 빌드 후 http://127.0.0.1:5180 이 열림 (GATE_PORT 로
 ```bash
 npm run docs:practice     # 실습 장의 API 코드 다시 만들기 (생성 규칙을 바꾸면 다시)
 npm run check:practice    # 실습 7단계를 브라우저로 눌러 보기 (npm run build 뒤에)
+npm run check:panes       # 좌우 두 칸이 따로 스크롤되는지 (npm run build 뒤에)
 npm run docs:patterns     # 패턴 가이드 → docs/api-patterns.md (생성 규칙을 바꾸면 다시)
 npm run verify            # 예시 · 무한 스크롤 · 쌓기(캐시 갱신 · 오류 타입 포함) + 예시 Swagger 변환, 레벨 5 조합을 ① tsc 타입 검사 ② 목 서버로 실제 실행 검사
 npm run verify -- --print # 생성된 코드도 함께 출력

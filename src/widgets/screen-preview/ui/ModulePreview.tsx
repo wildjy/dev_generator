@@ -37,6 +37,8 @@ export function ModulePreview({ input, settings, level, variants, result }: Prev
   const [scenario, setScenario] = useState<PreviewScenario>('ok');
   /** 영역 · 모듈의 테두리를 덧그린다 — 확인용, 생성 코드에는 없다 */
   const [guide, setGuide] = useState(false);
+  /** 가이드 라인에 10px 눈금도 */
+  const [ruler, setRuler] = useState(false);
   /** 전체 높이로 펼치거나, 화면 하나 높이에서 스크롤 */
   const [view, setView] = useState('full');
   /** 안쪽 페이지의 전체 높이 (px) */
@@ -81,8 +83,8 @@ export function ModulePreview({ input, settings, level, variants, result }: Prev
     setRead(0);
   }, [ready, payload]);
   useEffect(() => {
-    if (ready) post({ type: 'module-preview:guide', on: guide });
-  }, [ready, guide]);
+    if (ready) post({ type: 'module-preview:guide', on: guide, ruler });
+  }, [ready, guide, ruler]);
   // 창 전체로 볼 때는 실제 브라우저처럼 스크롤한다
   const full = view === 'full' && !wide;
   useEffect(() => {
@@ -135,9 +137,14 @@ export function ModulePreview({ input, settings, level, variants, result }: Prev
         <div className={cn(row, wide && 'order-4', hideTools && 'hidden')}>
           <span className={cn(name, wide && 'w-auto')}>화면 너비</span>
           <ChipGroup options={wide ? WIDTHS.map((w) => (w.value === 'full' ? { ...w, label: '창 너비' } : w)) : WIDTHS} value={width} onChange={setWidth} />
-          <ToolButton mode="tertiary" addClass={wide ? undefined : 'ml-auto'} aria-pressed={guide} title="영역 · 모듈 · 공통 틀의 자리를 선으로 보입니다 (생성 코드에는 들어가지 않습니다)" onClick={() => setGuide(!guide)}>
+          <ToolButton mode="tertiary" addClass={wide ? undefined : 'ml-auto'} aria-pressed={guide} title="영역 · 모듈 · 공통 틀의 자리와 실제 크기 · 여백(px)을 보입니다 (생성 코드에는 들어가지 않습니다)" onClick={() => setGuide(!guide)}>
             가이드 라인 {guide ? '끄기' : '켜기'}
           </ToolButton>
+          {guide && (
+            <ToolButton mode="tertiary" aria-pressed={ruler} title="본문 격자 위에 10px 간격 눈금 (50px 마다 진하게)" onClick={() => setRuler(!ruler)}>
+              10px 눈금 {ruler ? '끄기' : '켜기'}
+            </ToolButton>
+          )}
         </div>
         <div className={cn(row, wide && 'hidden')}>
           <span className={name}>화면 높이</span>

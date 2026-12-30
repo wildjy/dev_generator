@@ -37,6 +37,7 @@ npm run icons      # public/icons 아이콘 다시 그리기
 npm run guide:shots  # 사용 설명서 이미지 다시 찍기 — 사용자가 설명서 갱신을 요청할 때만 (평소엔 changelog 에 "설명서 반영 대기" 기록) — public/guide
 npm run docs:practice  # 실습 장(src/pages/practice/code)의 API 코드 다시 만들기 (생성 규칙을 바꿨을 때, verify 가 확인)
 npm run check:practice # 실습 7단계 브라우저 점검 (build 뒤, 약 35초)
+npm run check:panes    # 좌우 두 칸 스크롤 브라우저 점검 (build 뒤, 약 30초)
 npm run docs:patterns  # API 코드 패턴 가이드 → docs/api-patterns.md (생성 규칙 · 가이드 내용을 바꿨을 때, verify 가 확인)
 ```
 

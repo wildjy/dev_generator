@@ -15,6 +15,7 @@ import { argName, type Ctx, file, ind, kebab, lit, makeCtx, type PageInfo, propK
 import { newEnv, type PageEnv } from './env';
 import { frameFiles } from './frame';
 import { byMobile, byPlace, colsClass, type GridKind, gridFrom, gridOf, overlaps, placeClass } from './grid';
+import { padClass } from './pad';
 import { partFiles } from './parts';
 import { pageParamNum, renderItem } from './render';
 
@@ -31,7 +32,6 @@ interface PageGrid {
   gap: string;
   gutter: { grid: string; item: string } | null;
 }
-const PAD = { none: '', sm: 'p-2', md: 'p-4', lg: 'p-6' };
 const TONE = { none: '', card: 'rounded-lg border border-gray-200 bg-white', gray: 'rounded-lg bg-gray-50' };
 const ALIGN = { start: '', center: 'content-center', end: 'content-end', stretch: 'content-stretch' };
 const autoRows = (bp: 'md' | 'lg') => (bp === 'md' ? 'md:auto-rows-[minmax(4rem,auto)]' : 'lg:auto-rows-[minmax(4rem,auto)]');
@@ -48,7 +48,7 @@ function mobileClass(item: ModuleItem, list: ModuleItem[], bp: 'md' | 'lg'): str
 function styleClass(s: ItemStyle | undefined, h: number, bp: 'md' | 'lg'): string {
   if (!s) return '';
   const fixed = s.fixed ? (bp === 'md' ? 'md:overflow-y-auto md:[contain:size]' : 'lg:overflow-y-auto lg:[contain:size]') : '';
-  return join(PAD[s.pad ?? 'none'], TONE[s.tone ?? 'none'], ALIGN[s.align ?? 'start'], fixed && h > 0 ? fixed : '');
+  return join(padClass(s.pad), TONE[s.tone ?? 'none'], ALIGN[s.align ?? 'start'], fixed && h > 0 ? fixed : '');
 }
 
 /** 다른 모듈 위에 얹힌 여는 버튼 — 버튼 크기만큼만 차지해 아래 모듈을 누를 수 있게 */

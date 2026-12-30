@@ -85,8 +85,8 @@ export interface ChipStep {
 
 /** 세밀 조정 — 비면 기본값 */
 export interface ItemStyle {
-  /** 안쪽 여백 */
-  pad?: 'none' | 'sm' | 'md' | 'lg';
+  /** 안쪽 여백 (px). 글자는 예전에 저장한 값 — lib/pad 의 padPx 로 읽는다 */
+  pad?: number | 'none' | 'sm' | 'md' | 'lg';
   /** 바탕 */
   tone?: 'none' | 'card' | 'gray';
   /** 세로 자리 — 내용이 칸보다 짧을 때 */
