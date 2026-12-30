@@ -85,6 +85,8 @@ const EDGE = [
   api('PUT', '/clash/{id}', 'putClash', { params: [P('id', 'number', 'path'), P('dryRun', 'boolean', 'query')], bodyExample: '{ "id": 2, "dryRun": false, "memo": null }', ...one }),
   api('PATCH', '/rows/{id}', 'patchRows', { params: [P('id', 'number', 'path'), P('stock', 'number', 'body'), P('memo', 'string', 'body', { required: false }), P('tags', 'string[]', 'body')], ...VOID }),
   api('POST', '/files', 'uploadFiles', { params: [P('main', 'File', 'body'), P('extra', 'File[]', 'body', { required: false }), P('order', 'number', 'body')], ...one }),
+  // 필수 값이 없는 업로드 — L4+ 에서도 필수 값 검사가 본문을 읽지 않는다
+  api('PUT', '/files/optional', 'replaceFiles', { params: [P('files', 'File[]', 'body', { required: false })], ...VOID }),
   api('POST', '/fire', 'fireNow', VOID),
   api('DELETE', '/goods/{goodsId}', 'deleteGoods', { params: [P('goodsId', 'number', 'path')], ...VOID }),
 ];
@@ -161,6 +163,12 @@ if (print) for (const f of make(samples.slice(0, 5), 4, 'msw', 'vitest', 'fsd').
   has('1단계에서 고친 API 를 따라간다', m.freshenApis({ apis: [EDGE[0]] }, [{ ...EDGE[0], description: '새 설명' }]).apis[0].description === '새 설명');
   for (const c of all.filter((x) => !x.tag && x.structure === 'fsd' && x.runner === 'vitest')) {
     const code = c.mock.files.map((f) => f.code).join('\n');
+    // 파일을 다 받기 전에 답하면 Node 24+ 에서만 AbortError — Node 22 로 돌리면 실행 검사가 잡지 못해 모양으로도 본다
+    if (c.way === 'msw')
+      for (const path of ['/files', '/files/optional', '/products/:productId/images']) {
+        const at = code.indexOf(`'*/api/v1${path}', `);
+        has(`${nameOf(c)}: ${path} 는 파일을 다 받은 뒤 답한다`, at > 0 && /arrayBuffer|checkRequired/.test(code.slice(at, code.indexOf('\n  // ', at) + 1 || undefined)));
+      }
     has(`${nameOf(c)}: 훅 테스트는 L2 부터`, c.mock.files.some((f) => f.path.includes('.hooks.test')) === c.level >= 2);
     has(`${nameOf(c)}: fetch 대역은 msw 를 쓰지 않는다`, c.way === 'msw' || !/from 'msw|npm i[^\n]*msw/.test(code));
     has(`${nameOf(c)}: 순서 경고 없음`, !c.mock.warnings.some((w) => w.includes('순서')), c.mock.warnings.join(' / '));
@@ -188,12 +196,17 @@ it('필수 값이 빠지면 400', async () => {
   expect((await fetch(URL_ + '?keyword=a&ids=1&useYn=true')).status).toBe(200);
   expect((await fetch('http://localhost/api/v1/rows/1', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"stock":0}' })).status).toBe(400);
 });
+const sendFile = () => { const form = new FormData(); form.append('main', new File(['a'.repeat(300000)], 'big.png')); form.append('order', '1'); return fetch('http://localhost/api/v1/files', { method: 'POST', body: form }); };
+it('오류로 답해도 보낸 파일을 확인할 수 있다', async () => { mockError('post', '/api/v1/files', 418); expect((await sendFile()).status).toBe(418); expect((await lastRequest())?.body).toEqual({ main: 'big.png', order: '1' }); });
 it('목에 없는 주소는 실패한다', async () => { await expect(fetch('http://localhost/api/v1/nowhere')).rejects.toThrow(); });
 it('바꾼 응답은 그 테스트에만', async () => { mockError('get', '/api/v1/count', 418); expect((await fetch('http://localhost/api/v1/count')).status).toBe(418); });
 it('다음 테스트는 처음 상태', async () => { expect(await lastRequest()).toBeUndefined(); expect((await fetch('http://localhost/api/v1/count')).status).toBe(200); });
 ${c.level >= 5 ? `it('지연 · 오류 스위치', async () => {
   scenario.fail.getCount = 503;
   expect((await fetch('http://localhost/api/v1/count')).status).toBe(503);
+  scenario.fail = { uploadFiles: 503 };
+  expect((await sendFile()).status).toBe(503);
+  expect((await lastRequest())?.body).toEqual({ main: 'big.png', order: '1' });
   scenario.fail = {}; scenario.delayMs = 120;
   const at = Date.now(); await fetch('http://localhost/api/v1/count');
   expect(Date.now() - at).toBeGreaterThanOrEqual(110);
@@ -303,7 +316,7 @@ for (const [name, names, rep, r] of [['Vitest', vNames, 'vitest.json', v], ['Jes
 const bb = tally(read(join(out, 'broken', 'vitest.json'), '망가뜨린 묶음', b), join(out, 'broken'));
 for (const x of broken) has(`망가뜨리기: ${x.why} → 생성된 테스트가 잡아낸다`, !!bb[x.name]?.bad.length && !!bb[x.name].pass, `실패 ${bb[x.name]?.bad.length ?? 0} · 통과 ${bb[x.name]?.pass ?? 0}`);
 
-console.log(`   · 목 데이터 · 테스트: API ${everything.length}개 × 레벨 × 목 방식 × 테스트 도구 × 폴더 구조 → ${all.length}개 조합 타입 검사, ${good.length}개 묶음 실제 실행 (테스트 ${passed}건 통과), 망가뜨린 코드 ${broken.length}가지`);
+console.log(`   · 목 데이터 · 테스트 (Node ${process.version}): API ${everything.length}개 × 레벨 × 목 방식 × 테스트 도구 × 폴더 구조 → ${all.length}개 조합 타입 검사, ${good.length}개 묶음 실제 실행 (테스트 ${passed}건 통과), 망가뜨린 코드 ${broken.length}가지`);
 if (fails.length) {
   console.error(`   ✘ 목 데이터 · 테스트 검사 실패 ${fails.length}건\n   - ${fails.join('\n   - ')}`);
   process.exit(1);

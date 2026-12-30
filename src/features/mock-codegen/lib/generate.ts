@@ -4,7 +4,7 @@ import { DEFAULT_STRUCTURE, pathOf, type StructureId, structureOf, testPathOf } 
 import type { GenerateResult, Level, OutputFile, Variants } from '@/shared/lib/generator';
 import { directSpec, importSpec } from '@/shared/lib/modulePath';
 import type { MockInput, MockSettings, MockWay, Runner } from '../model/types';
-import { BROWSER_FILE, checkFile, configFiles, REQUEST_FILE, ROUTE_FILE, SCENARIO_FILE, serverFile, setupFile, wrapperFile } from './common';
+import { BROWSER_FILE, checkFile, configFiles, RECEIVE, REQUEST_FILE, ROUTE_FILE, SCENARIO_FILE, serverFile, setupFile, wrapperFile } from './common';
 import { inOrder, orderDomains, type Plan, planApi } from './plan';
 import { oneLine, printArgs, printValue, quote } from './print';
 
@@ -78,9 +78,12 @@ function handlerLines(c: Ctx, p: Plan): string[] {
   const need = printValue({ ...(query.length ? { query } : {}), ...(body.length ? { body } : {}) });
   const checked = `(await checkRequired(request, ${need})) ?? ${reply}`;
   const run = c.level >= 5 ? `play(${quote(p.spec.fnName)}, ${check ? 'async ' : ''}() => ${check ? checked : reply})` : check ? checked : reply;
-  const fn = `${check && c.level < 5 ? 'async ' : ''}(${check ? '{ request }' : ''}) => ${run}`;
+  // 파일은 다 받은 뒤 답한다 — MSW 는 진짜 연결처럼 움직여, 먼저 답하면 Node 24+ 의 fetch 가 남은 본문을 끊는다 (AbortError)
+  // L4 의 필수 값 검사는 본문을 먼저 읽는다. L5 는 오류 스위치가 검사보다 먼저 답할 수 있어 늘 받는다
+  const receive = c.way === 'msw' && p.hasFile && (!check || c.level >= 5);
+  const fn = receive ? `async ({ request }) => {\n    ${RECEIVE}\n    return ${run};\n  }` : `${check && c.level < 5 ? 'async ' : ''}(${check ? '{ request }' : ''}) => ${run}`;
   return [
-    `  // ${oneLine(p.title)}`,
+    `  // ${oneLine(p.title)}${receive ? ' — 파일을 다 받은 뒤 답한다' : ''}`,
     c.way === 'msw' ? `  http.${p.spec.method.toLowerCase()}(${pathLit(p.path, true)}, ${fn}),` : `  { method: ${quote(p.spec.method)}, path: ${pathLit(p.path)}, reply: ${fn} },`,
   ];
 }

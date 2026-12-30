@@ -37,6 +37,9 @@ export async function readRequest(request: Request): Promise<SentRequest> {
 }
 `;
 
+/** 보낸 본문을 끝까지 받는다 (MSW) — 요청은 뒤에서 다시 읽을 수 있게 복사본으로 */
+export const RECEIVE = 'await request.clone().arrayBuffer();';
+
 /** L4+ — 필수 값 검사 */
 export const checkFile = (way: MockWay) => `${way === 'msw' ? "import { HttpResponse } from 'msw';\n" : ''}import { readRequest } from './request';
 
@@ -125,9 +128,14 @@ export const stopMock = () => server.close();
 
 ${TEST_API(`  server.resetHandlers();\n${resetLine}`)}
 
-/** 이 테스트 동안만 오류로 답한다. 5xx 는 ky 가 다시 시도하므로 400 을 기본으로 쓴다 */
+/** 이 테스트 동안만 오류로 답한다 (보낸 본문을 다 받은 뒤). 5xx 는 ky 가 다시 시도하므로 400 을 기본으로 쓴다 */
 export const mockError = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string | RegExp, status = 400) =>
-  server.use(http[method](typeof path === 'string' ? \`*\${path}\` : path, () => HttpResponse.json({ message: '목 오류' }, { status })));
+  server.use(
+    http[method](typeof path === 'string' ? \`*\${path}\` : path, async ({ request }) => {
+      ${RECEIVE}
+      return HttpResponse.json({ message: '목 오류' }, { status });
+    }),
+  );
 `;
   return `import { handlers } from './handlers';
 import { readRequest, type SentRequest } from './request';

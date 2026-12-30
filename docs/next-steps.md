@@ -3,13 +3,13 @@
 > 기록: 2026-12-30 · 기준 커밋 `6ef199e` 다음. 다른 곳에서 이어 할 때 `git pull` 뒤 이 문서부터 읽는다.
 > 작업 규칙은 `CLAUDE.md` · `.claude/skills/dev-generator/SKILL.md` (한국어로만, push 는 승인 후, FSD, 작업 뒤 문서 갱신).
 
-## 먼저 할 일 — 2026-12-30 몇 시간 뒤 예정 (사용자 요청으로 기록, 둘 다 시작 전)
+## 먼저 할 일 — 2026-12-30 몇 시간 뒤 예정 (사용자 요청으로 기록, 시작 전)
 
-1. **파일 업로드 테스트 실패** (`npm run verify:mock`): 업로드 API 의 테스트만 `AbortError: The operation was aborted`. Vitest · Jest, L1 ~ L3 의 MSW 조합에서 모두 난다 (함수 `uploadFiles` · 상품 이미지 등록, L2 부터 Jest 는 훅 테스트도). 모듈 조립 작업 전부터 있던 것이고 **원인은 아직 모른다**. 업로드가 아닌 테스트는 통과한다. 생성한 테스트의 문제인지, 검사 환경(Node · MSW 의 FormData 처리)의 문제인지부터 가린다.
-2. **API 요청값 안내**: 검색할 때 상품 ID 같은 값을 바로 알 수 없어 불편하다는 요청의 이어서 할 일. 지금 있는 것 — 모듈 조립 목록 세트의 값마다 설명 · 예시 · 어느 응답에서 보는 값인지(`module-codegen/lib/values.ts`, `ui/ListFeatures.tsx`), ID 칸의 자동 안내 글(`lib/screens.ts` `withHints`). 어디까지 넓힐지(다른 모듈 · 2 ~ 4단계 · API 테스트 화면, 값을 목록에서 골라 넣기)는 시작할 때 사용자와 정한다.
+1. **API 요청값 안내**: 검색할 때 상품 ID 같은 값을 바로 알 수 없어 불편하다는 요청의 이어서 할 일. 지금 있는 것 — 모듈 조립 목록 세트의 값마다 설명 · 예시 · 어느 응답에서 보는 값인지(`module-codegen/lib/values.ts`, `ui/ListFeatures.tsx`), ID 칸의 자동 안내 글(`lib/screens.ts` `withHints`). 어디까지 넓힐지(다른 모듈 · 2 ~ 4단계 · API 테스트 화면, 값을 목록에서 골라 넣기)는 시작할 때 사용자와 정한다.
 
 ## 지금까지 (최근 마친 것)
 
+- **파일 업로드 테스트 실패 해결** (5단계): Node 24 이상에서만 나던 것. 자세히 [mock-test-generator.md](mock-test-generator.md) "규칙".
 - **조회 함수명 fetch · createQueryKeys 완료** (1단계): 자세히 [api-generator.md](api-generator.md) "queryKey · 무효화".
 - **입력칸 조건 완료** (2단계): 다른 칸의 값에 따라 보이기 · 필수. 자세히 [form-generator.md](form-generator.md) "입력칸 조건".
 - **조건 규칙 완료** (3 · 4단계): 버튼 막기 · 상태별 안내 · 오류 번호별 안내. 자세히 [component-generator.md](component-generator.md) "조건 규칙".

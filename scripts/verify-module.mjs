@@ -73,8 +73,10 @@ const has = (name, ok, got = '') => {
   mkdirSync(at, { recursive: true });
   writeFileSync(join(out, 'a.zip'), m.zipFiles(files));
   // tar(bsdtar)는 Windows 10+ · macOS 에 있다. Linux 는 unzip
+  // Windows 는 자리를 밝힌다 — Git Bash 에서 돌리면 Git 의 tar · unzip 이 먼저 잡혀 한글 이름이 깨진다
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tar.exe') : 'tar';
   try {
-    execFileSync('tar', ['-xf', join(out, 'a.zip'), '-C', at], { stdio: 'pipe' });
+    execFileSync(tar, ['-xf', join(out, 'a.zip'), '-C', at], { stdio: 'pipe' });
   } catch {
     execFileSync('unzip', ['-q', join(out, 'a.zip'), '-d', at], { stdio: 'pipe' });
   }
