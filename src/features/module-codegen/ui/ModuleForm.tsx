@@ -54,7 +54,10 @@ export function ModuleForm({ value: v, onChange, step = 0 }: { value: ModuleInpu
         <div className="flex flex-col gap-3">
           <div className="grid gap-3 xl:grid-cols-2 [&>*]:min-w-0">
             <PageSection value={v} onChange={change} current={page?.id ?? ''} onCurrent={setPicked} />
-            <MenuSection value={v} onChange={change} />
+            {/* 넓은 화면은 옆의 페이지 카드가 높이를 정한다 (contain: size) — 메뉴가 길어도 카드는 그대로이고 안에서 스크롤 */}
+            <div className="xl:[contain:size]">
+              <MenuSection value={v} onChange={change} />
+            </div>
           </div>
           <FrameSection value={v} onChange={change} />
         </div>

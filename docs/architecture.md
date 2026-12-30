@@ -221,7 +221,7 @@ interface Generator<Input, Settings> {
 | 메서드 | GET 초록 · POST 파랑 · PUT 주황 · PATCH 보라 · DELETE 빨강 | `METHOD_TONE`, `MethodPill` |
 | 파라미터 위치 | path 보라 · query 청록 · body 주황 | `PARAM_TONE` (text · chip · bar · row), `InBadge` |
 | 주소의 origin · 공통 prefix | 흐린 회색 (prefix 는 취소선 = 생성 코드에서 빠짐) | `features/api-codegen/ui/parts/UrlAnatomy.tsx` |
-| 섹션 | `Section tone` — blue · violet · teal · amber · green · gray · rose | 왼쪽 색 띠 + 번호 배지 + 옅은 머리말 배경 |
+| 섹션 | `Section tone` — blue · violet · teal · amber · green · gray · rose | 왼쪽 색 띠 + 번호 배지 + 옅은 머리말 배경. `fill` 은 부모 높이를 채우고 안에서 스크롤 |
 
 - 섹션 색 배정: API 연동 화면은 ①② 파랑 · ③ 회색 · ④ 보라 · ⑤ 청록(쿼리) / 장미(변경) · ⑥ 초록 · ⑦ 주황, API 테스트 · Swagger 연결 화면도 같은 계열로 맞춘다.
 - **옅은 배경은 "원색 + 낮은 투명도"**(`bg-[#14b8a6]/[0.06]`)로 쓴다. 다크 변환이 투명도 있는 진한 색은 그대로 두므로 라이트에서는 옅게, 다크에서는 어두운 바탕 위 은은한 색으로 보인다. `#f3fbf9` 같은 아주 옅은 색은 밝기에 따라 무채색이 되거나 진한 색이 돼 결과가 일정하지 않다.

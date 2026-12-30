@@ -41,6 +41,7 @@ export function Section({
   desc,
   aside,
   tone = 'blue',
+  fill,
   children,
 }: {
   step?: number;
@@ -49,10 +50,12 @@ export function Section({
   desc?: ReactNode;
   aside?: ReactNode;
   tone?: SectionTone;
+  /** 부모 높이를 채운다 — 넘치는 내용은 안에서 스크롤한다 (스크롤할 칸에 min-h-0 flex-1 overflow-y-auto) */
+  fill?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className={sectionVariants({ tone })}>
+    <section className={cn(sectionVariants({ tone }), fill && 'flex h-full flex-col')}>
       {/* 머리 — 격자: 1줄 = 번호 · 제목 | 버튼 묶음(aside), 2줄 = 설명.
           모바일은 설명이 한 줄 전체를 쓰고(버튼 옆에 좁게 끼지 않게), md 이상은 제목 밑(버튼은 두 줄에 걸침).
           제목 칸은 최소 8rem — 버튼이 많으면 버튼끼리 줄바꿈 */}
@@ -73,7 +76,7 @@ export function Section({
           </SubTitle>
         )}
       </div>
-      <div className="px-4 py-4 md:px-5 flex flex-col gap-3">{children}</div>
+      <div className={cn('px-4 py-4 md:px-5 flex flex-col gap-3', fill && 'min-h-0 flex-1')}>{children}</div>
     </section>
   );
 }

@@ -33,6 +33,21 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = { name: '기본' };
 export const Aside: Story = { name: '머리에 버튼', args: { tone: 'teal', aside: <Button size="auto" mode="quarter">URL 분석</Button> } };
 export const TitleOnly: Story = { name: '제목만', args: { step: undefined, sub: undefined, desc: undefined, tone: 'gray' } };
+/** 부모 높이를 채우고 넘치는 목록은 안에서 스크롤 — 옆 카드와 높이를 맞출 때 */
+export const Fill: Story = {
+  name: '높이 채우기 (fill)',
+  render: () => (
+    <div className="h-72">
+      <Section fill step={2} title="메뉴" tone="teal">
+        <ul className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+          {Array.from({ length: 20 }, (_, i) => (
+            <li key={i} className="py-2 text-sm">항목 {i + 1}</li>
+          ))}
+        </ul>
+      </Section>
+    </div>
+  ),
+};
 /** 색은 섹션 성격을 구분한다 — SECTION_TONE */
 export const Tones: Story = {
   name: '색 (tone)',

@@ -333,6 +333,15 @@ try {
     }
     const names = (await rows()).split(',');
     has('하단 메뉴 연동: 일곱 페이지여도 너비마다 다섯 개', names.length === 10 && names[4] === '새 페이지 5' && names[9] === '새 페이지 5', names);
+    // 사이트 메뉴가 길어져도 카드는 페이지 카드와 같은 높이 — 메뉴 줄만 스크롤, 새 줄 · 새 페이지가 보임
+    for (const w of [1440, 1100, 390]) {
+      await b.size(w, 1000);
+      await sleep(150);
+      const z = await ev(`(() => { const l = document.querySelector('[aria-label="사이트 메뉴 목록"]'); const p = document.querySelector('[aria-label="페이지 목록"]'); const r = (e) => e.getBoundingClientRect(); const [a, c] = [r(p.closest('section')), r(l.closest('section'))]; const add = r([...l.closest('section').querySelectorAll('button')].find((e) => e.textContent.trim() === '메뉴 추가')); const seen = (box, e) => r(e).bottom <= r(box).bottom + 1 && r(e).top >= r(box).top - 1; return { rem: parseFloat(getComputedStyle(document.documentElement).fontSize), gap: Math.abs(a.bottom - c.bottom), side: Math.abs(a.top - c.top) < 2, h: r(l).height, scroll: l.scrollHeight > l.clientHeight + 50, addH: [add.height, r(l.querySelector('li > button')).height], add: Math.abs(add.height - r(l.querySelector('li > button')).height) < 1 && add.top >= r(l).bottom - 5 && add.bottom < c.bottom, end: seen(l, l.lastElementChild), page: seen(p, p.querySelector('[aria-pressed=true]')), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+      has(`사이트 메뉴 ${w}: 길면 안에서 스크롤 · 높이 맞춤`, z.scroll && z.add && z.over <= 0 && (w === 1440 ? z.side && z.gap < 2 && z.h > 150 : z.h <= 22 * z.rem + 1), z);
+      if (w === 1440) has('사이트 메뉴: 추가한 줄과 페이지가 보임', z.end && z.page, z);
+    }
+    await b.size(1440, 1000);
     has('하단 메뉴 연동: 다 차면 스위치가 막히고 이유가 보임', (await sw('full')) && (await ev(`/개가 모두 찼습니다/.test(document.body.textContent)`)));
     await ev(`(document.querySelectorAll('[data-page]')[2].click(), true)`);
     await sleep(80);

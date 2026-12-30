@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { ChipChecks, ChipGroup, Field, Input, Notice, PackedGrid, RowActions, Section, type SectionTone, SelectBox, SubBox, TextArea, ToneCard, ToolButton } from '@/shared/ui';
 import { paramOf } from '../lib/ctx';
 import { bottomScroll, footerScroll, FRAME_ICONS, PLACES, stripScroll, stripsOf } from '../lib/frame';
@@ -30,20 +30,38 @@ function LinkRow({ label, page, pages, first, last, onChange, onMove, onRemove, 
 
 /** 사이트 메뉴 — 두 단계까지 */
 function MenuEditor({ list, pages, onChange, depth = 0 }: { list: MenuNode[]; pages: SitePage[]; onChange: (n: MenuNode[]) => void; depth?: number }) {
-  return (
-    <ul className={depth ? 'flex flex-col gap-2 border-l-2 border-grayBlue-200 pl-3' : 'flex flex-col gap-3'}>
+  // 한 줄 늘면(메뉴 추가 · 페이지 추가) 새 줄이 보이게 — 예시를 불러와 한꺼번에 바뀐 것은 처음부터
+  const box = useRef<HTMLUListElement>(null);
+  const count = useRef(list.length);
+  useLayoutEffect(() => {
+    if (!depth && box.current) {
+      if (list.length === count.current + 1) box.current.scrollTop = box.current.scrollHeight;
+      else if (Math.abs(list.length - count.current) > 1) box.current.scrollTop = 0;
+    }
+    count.current = list.length;
+  }, [list.length, depth]);
+  const add = (
+    <ToolButton mode="tertiary" addClass="shrink-0 self-start" onClick={() => onChange([...list, menuNode('', '')])}>
+      {depth ? '하위 메뉴 추가' : '메뉴 추가'}
+    </ToolButton>
+  );
+  const rows = (
+    <ul ref={box} aria-label={depth ? undefined : '사이트 메뉴 목록'} className={depth ? 'flex flex-col gap-2 border-l-2 border-grayBlue-200 pl-3' : 'scrollbar-thin -m-1 flex max-h-[22rem] min-h-0 flex-col gap-3 overflow-y-auto p-1 xl:max-h-none'}>
       {list.map((m, i) => (
         <li key={m.id} className="flex flex-col gap-2">
           <LinkRow label={m.label} page={m.page} pages={pages} first={i === 0} last={i === list.length - 1} onChange={(x) => onChange(replaced(list, i, { ...m, ...x }))} onMove={(d) => onChange(moved(list, i, d))} onRemove={() => onChange(without(list, i))} />
           {!depth && (m.children.length > 0 ? <MenuEditor depth={1} list={m.children} pages={pages} onChange={(children) => onChange(replaced(list, i, { ...m, children }))} /> : <ToolButton mode="tertiary" addClass="self-start" onClick={() => onChange(replaced(list, i, { ...m, children: [menuNode('', '')] }))}>하위 메뉴 만들기</ToolButton>)}
         </li>
       ))}
-      <li>
-        <ToolButton mode="tertiary" onClick={() => onChange([...list, menuNode('', '')])}>
-          {depth ? '하위 메뉴 추가' : '메뉴 추가'}
-        </ToolButton>
-      </li>
+      {depth > 0 && <li>{add}</li>}
     </ul>
+  );
+  if (depth) return rows;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {rows}
+      {add}
+    </div>
   );
 }
 
@@ -125,11 +143,11 @@ export function MenuSection({ value: v, onChange }: { value: ModuleInput; onChan
   const f = v.frame;
   const set = (n: Partial<SiteFrame>) => onChange({ ...v, frame: { ...f, ...n } });
   return (
-    <Section step={2} tone="teal" title="사이트 메뉴" desc="헤더 · 햄버거 메뉴 · 옆 메뉴 · 이동 경로가 같이 씁니다.">
+    <Section fill step={2} tone="teal" title="사이트 메뉴" desc="헤더 · 햄버거 메뉴 · 옆 메뉴 · 이동 경로가 같이 씁니다.">
       <Field label="사이트 이름">
         <Input value={f.name} onChange={(e) => set({ name: e.target.value })} aria-label="사이트 이름" />
       </Field>
-      <Field label="메뉴">
+      <Field label={`메뉴 (${f.menu.length}개)`} addClass="min-h-0 flex-1">
         <MenuEditor list={f.menu} pages={v.pages} onChange={(menu) => set({ menu })} />
       </Field>
     </Section>

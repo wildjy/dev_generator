@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { cva } from 'class-variance-authority';
 import { ChipChecks, Field, Input, RowActions, Section, StatusBadge, Toggle, ToolButton } from '@/shared/ui';
 import { bottomOn } from '../lib/frame';
@@ -28,6 +28,15 @@ const pageVariants = cva('flex min-h-11 w-full min-w-0 flex-col justify-center r
 /** ① 페이지 — 고르기 · 더하기 · 주소와 제목 */
 export function PageSection({ value: v, onChange, current, onCurrent }: { value: ModuleInput; onChange: (n: ModuleInput) => void; current: string; onCurrent: (id: string) => void }) {
   const [bundle, setBundle] = useState(false);
+  // 고른 페이지가 목록에 보이게 — 추가하면 맨 끝이라 스크롤 밖에 있다. 목록만 옮긴다 (scrollIntoView 는 페이지까지 움직임)
+  const box = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const at = box.current?.querySelector('[aria-pressed=true]')?.getBoundingClientRect();
+    const b = box.current?.getBoundingClientRect();
+    if (!at || !b) return;
+    if (at.top < b.top) box.current!.scrollTop += at.top - b.top - 4;
+    else if (at.bottom > b.bottom) box.current!.scrollTop += at.bottom - b.bottom + 4;
+  }, [current]);
   const i = v.pages.findIndex((p) => p.id === current);
   const p = v.pages[i];
   const add = () => {
@@ -53,7 +62,7 @@ export function PageSection({ value: v, onChange, current, onCurrent }: { value:
         />
       )}
       <div className="grid gap-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
-        <ul aria-label="페이지 목록" className="scrollbar-thin -m-1 flex max-h-56 flex-col gap-1.5 overflow-y-auto p-1 md:max-h-[22rem]">
+        <ul ref={box} aria-label="페이지 목록" className="scrollbar-thin -m-1 flex max-h-56 flex-col gap-1.5 overflow-y-auto p-1 md:max-h-[22rem]">
           {v.pages.map((x) => (
             <li key={x.id}>
               <button type="button" data-page={x.id} aria-pressed={x.id === current} onClick={() => onCurrent(x.id)} className={pageVariants({ active: x.id === current })}>
