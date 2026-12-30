@@ -2,7 +2,8 @@ import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, 
 import { type ApiInput } from '@/entities/api';
 import { STORAGE_KEY } from '@/shared/config/storage';
 import { loadRaw, save } from '@/shared/lib/io';
-import { ChipChecks, ChipGroup, Field, Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
+import { DOC_STACKED_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery';
+import { BottomSheet, ChipChecks, ChipGroup, cn, Field, Input, Notice, RowActions, SelectBox, ToolButton } from '@/shared/ui';
 import { appendItem, type Cell, type Drag, nudge, placeArea, placeItem, type Plan, planDrag, setRect, shownRows } from '../lib/canvas';
 import { apiChoices } from '../lib/choices';
 import { boundsOf, byMobile, gridFrom, PAGE_BOUNDS } from '../lib/grid';
@@ -55,6 +56,8 @@ function AreaSettings({ area: a, onChange, onRemove }: { area: Area; onChange: (
   );
 }
 
+/** 아래 창이 차지하는 화면 높이 (max-h-[55dvh] 와 같은 값) */
+const SHEET = 0.55;
 const GROUPS = [...new Set(PALETTE.map((p) => p.group))];
 
 /** 2단계 — 창에 가득 찬 격자. 영역을 그리고 모듈을 끌어다 놓는다 */
@@ -63,6 +66,11 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
   /** 격자를 담아 세로로 넘기는 칸 */
   const scroller = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState('');
+  /** 격자 · 설정이 세로로 쌓이는 너비 — 설정이 화면 밖으로 밀리므로 아래 창으로 띄운다 */
+  const stacked = useMediaQuery(DOC_STACKED_QUERY);
+  const [sheet, setSheet] = useState(false);
+  /** 목록을 누르기 시작한 것 (마우스 · 손가락) — click 의 pointerType 은 비어 있는 브라우저가 있다 (Safari) */
+  const downBy = useRef('');
   const [plan, setPlan] = useState<Plan | null>(null);
   const [message, setMessage] = useState('');
   const [group, setGroup] = useState(GROUPS[0]);
@@ -133,6 +141,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
       setMessage('');
       if (!moving) {
         if (entry) put(entry);
+        else setSheet(true);
         return;
       }
       if (now?.areas) latest.current.drop(now.areas, now.id, entry);
@@ -152,17 +161,22 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
     const item = entry.make();
     const at = areas.find((a) => a.id === picked || a.items.some((i) => i.id === picked))?.id;
     const next = placeItem(areas, item, entry.size, moduleInfo(item.def).minW, at) ?? appendItem(areas, item, entry.size, at);
-    if (!next) return setMessage(areas.length ? '넣을 자리가 없습니다. 48줄이 가득 찼으니 다른 모듈의 크기를 줄여 주세요.' : '먼저 영역을 그려 주세요.');
+    if (!next) return setMessage(areas.length ? '넣을 자리가 없습니다. 48줄이 가득 찼으니 다른 모듈의 크기를 줄여 주세요.' : '먼저 영역을 만들어 주세요. 위의 "영역 추가" 나 시작 틀을 누르면 됩니다.');
     setMessage('');
     drop(next, item.id, entry);
+    setSheet(true);
   };
   const remove = (id: string) => {
     commit(areas.filter((a) => a.id !== id).map((a) => ({ ...a, items: a.items.filter((i) => i.id !== id) })));
     setPicked('');
+    setSheet(false);
   };
   const ARROW: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const onKey = (e: KeyboardEvent, id: string, minW: number) => {
-    if (e.key === 'Enter' || e.key === ' ') setPicked(id);
+    if (e.key === 'Enter' || e.key === ' ') {
+      setPicked(id);
+      setSheet(true);
+    }
     else if (e.key === 'Delete' || e.key === 'Backspace') remove(id);
     else if (ARROW[e.key]) {
       const next = nudge(areas, id, ARROW[e.key][0] * unit, ARROW[e.key][1], e.shiftKey, minW);
@@ -184,9 +198,51 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
     return next ? null : why;
   };
   const auto = gridFrom({ ...page, gridFrom: undefined });
+  /** 고른 영역 · 모듈의 설정 — 넓은 화면은 격자 옆, 좁은 화면은 아래에서 올라오는 창 */
+  const settings = area ? (
+      <div className="flex flex-col gap-3">
+        <AreaSettings area={area} onChange={setArea} onRemove={() => remove(area.id)} />
+        <RectFields key={JSON.stringify(area.at)} at={area.at} bounds={PAGE_BOUNDS} onApply={(at) => applyRect(area.id, at, '안의 모듈보다 작거나, 격자를 벗어나거나, 다른 영역을 밀어낼 자리가 없습니다.')} />
+      </div>
+    ) : item && owner ? (
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <b className="text-sm">{itemLabel(item).label}</b>
+          <RowActions first last name={itemLabel(item).label} onRemove={() => remove(item.id)}>
+            <ToolButton
+              mode="tertiary"
+              onClick={() => {
+                const copy = cloneItem(item);
+                const next = placeItem(areas, copy, item.at, itemLabel(item).minW, owner.id);
+                if (next) {
+                  commit(next);
+                  setPicked(copy.id);
+                } else setMessage('복사할 자리가 없습니다.');
+              }}
+            >
+              복사
+            </ToolButton>
+          </RowActions>
+        </div>
+        <RectFields key={JSON.stringify(item.at)} at={item.at} bounds={{ ...boundsOf(owner), rows: ROWS }} onApply={(at) => applyRect(item.id, at, '영역의 너비를 벗어나거나, 다른 모듈을 밀어낼 자리가 48줄 안에 없습니다.')} />
+        {itemErrors(item, v, page).length > 0 && <Notice tone="warn" items={itemErrors(item, v, page)} />}
+        <ItemSettings key={item.id} item={item} value={v} page={page} onChange={onChange} onMine={() => setMine(minePalette())} />
+        {!isFloating(item) && <StyleFields item={item} onChange={(style) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, style } : i)) })} />}
+        <Check label="모바일에서 숨기기" checked={!!item.mobile?.hide} onChange={(hide) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, mobile: { ...i.mobile, hide } } : i)) })} />
+      </div>
+    ) : null;
+  const sheetOpen = stacked && sheet && !!settings;
+  // 고른 것이 창에 가리지 않게 — 격자 안에서 보이게 한 뒤, 창 바로 위까지 페이지를 옮긴다
+  useEffect(() => {
+    const el = sheetOpen && box.current?.querySelector<HTMLElement>(`[data-item="${picked}"], [data-area="${picked}"]`);
+    if (!el) return;
+    scroller.current!.scrollTop = el.offsetTop - 8;
+    const r = el.getBoundingClientRect();
+    window.scrollBy({ top: Math.min(r.bottom, r.top + 160) + 12 - window.innerHeight * (1 - SHEET), behavior: 'smooth' });
+  }, [sheetOpen, picked]);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-grayBlue-200 bg-white p-3 lg:h-full lg:min-h-0">
+    <div className={cn('flex flex-col gap-3 rounded-xl border border-grayBlue-200 bg-white p-3 lg:h-full lg:min-h-0', sheetOpen && 'pb-[55dvh]')}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-full md:w-56">
           <SelectBox name="고칠 페이지" value={page.id} options={v.pages.map((p) => ({ value: p.id, label: `${p.title.trim() || '제목 없음'} (${p.url})` }))} onChange={onPage} />
@@ -214,6 +270,7 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
           onClick={() => {
             const next = placeArea(areas);
             if (next) {
+              setMessage('');
               commit(next);
               setPicked(next[next.length - 1].id);
             } else setMessage('영역을 더 넣을 자리가 없습니다.');
@@ -299,9 +356,12 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
                   type="button"
                   data-palette={p.key}
                   title={`${p.hint} — 끌어다 놓거나 눌러서 넣기`}
-                  onPointerDown={(e) => e.button === 0 && e.pointerType !== 'touch' && drag(() => ({ kind: 'new', item: p.make(), size: p.size, minW: moduleInfo(p.make().def).minW }), e, p)}
+                  onPointerDown={(e) => {
+                    downBy.current = e.pointerType;
+                    if (e.button === 0 && e.pointerType !== 'touch') drag(() => ({ kind: 'new', item: p.make(), size: p.size, minW: moduleInfo(p.make().def).minW }), e, p);
+                  }}
                   // 마우스는 위에서 처리한다 — 키보드 · 손가락만
-                  onClick={(e) => (e.detail === 0 || (e.nativeEvent as unknown as PointerEvent).pointerType === 'touch') && put(p)}
+                  onClick={(e) => (e.detail === 0 || downBy.current === 'touch') && put(p)}
                   className="flex min-h-11 w-32 cursor-grab flex-col justify-center rounded-lg border border-grayBlue-200 bg-white px-2.5 py-1.5 text-left hover:border-blue-800 lg:w-full"
                 >
                   <b className="text-xs text-gray-900">{p.label}</b>
@@ -330,47 +390,24 @@ export function LayoutSection({ value: v, page, onPage, onChange, onUndo, onRedo
           <div ref={scroller} className="scrollbar-thin max-h-[70dvh] overflow-y-auto rounded-lg border border-grayBlue-300 lg:h-full lg:max-h-none">
             <Canvas boxRef={box} areas={plan?.areas ?? areas} picked={picked} plan={plan} errors={errors} unit={unit} rows={rows} zoom={zoom / 100} onDrag={drag} onPick={setPicked} onKey={onKey} onRemove={remove} />
           </div>
-          <div role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-30">
+          {/* 좁은 화면은 격자 끝이 화면 밖이라 화면 아래에 붙인다 (아래 창보다 위) */}
+          <div role="status" className="pointer-events-none fixed inset-x-3 bottom-3 z-[110] lg:absolute lg:inset-x-2 lg:bottom-2 lg:z-30">
             {message && <Notice tone="warn" items={[message]} />}
           </div>
         </div>
-        <div className="scrollbar-thin relative min-w-0 overflow-x-clip rounded-lg border border-grayBlue-200 p-3 lg:overflow-y-auto lg:overflow-x-hidden">
-          {area ? (
-            <div className="flex flex-col gap-3">
-              <AreaSettings area={area} onChange={setArea} onRemove={() => remove(area.id)} />
-              <RectFields key={JSON.stringify(area.at)} at={area.at} bounds={PAGE_BOUNDS} onApply={(at) => applyRect(area.id, at, '안의 모듈보다 작거나, 격자를 벗어나거나, 다른 영역을 밀어낼 자리가 없습니다.')} />
-            </div>
-          ) : item && owner ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <b className="text-sm">{itemLabel(item).label}</b>
-                <RowActions first last name={itemLabel(item).label} onRemove={() => remove(item.id)}>
-                  <ToolButton
-                    mode="tertiary"
-                    onClick={() => {
-                      const copy = cloneItem(item);
-                      const next = placeItem(areas, copy, item.at, itemLabel(item).minW, owner.id);
-                      if (next) {
-                        commit(next);
-                        setPicked(copy.id);
-                      } else setMessage('복사할 자리가 없습니다.');
-                    }}
-                  >
-                    복사
-                  </ToolButton>
-                </RowActions>
-              </div>
-              <RectFields key={JSON.stringify(item.at)} at={item.at} bounds={{ ...boundsOf(owner), rows: ROWS }} onApply={(at) => applyRect(item.id, at, '영역의 너비를 벗어나거나, 다른 모듈을 밀어낼 자리가 48줄 안에 없습니다.')} />
-              {itemErrors(item, v, page).length > 0 && <Notice tone="warn" items={itemErrors(item, v, page)} />}
-              <ItemSettings key={item.id} item={item} value={v} page={page} onChange={onChange} onMine={() => setMine(minePalette())} />
-              {!isFloating(item) && <StyleFields item={item} onChange={(style) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, style } : i)) })} />}
-              <Check label="모바일에서 숨기기" checked={!!item.mobile?.hide} onChange={(hide) => setArea({ ...owner, items: owner.items.map((i) => (i.id === item.id ? { ...i, mobile: { ...i.mobile, hide } } : i)) })} />
-            </div>
-          ) : (
-            <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 여기에 나옵니다. 화살표로 옮기고 Shift + 화살표로 크기를 바꿀 수 있습니다.</p>
-          )}
-        </div>
+        {stacked ? (
+          <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 화면 아래에서 올라옵니다.</p>
+        ) : (
+          <div className="scrollbar-thin relative min-w-0 overflow-y-auto overflow-x-hidden rounded-lg border border-grayBlue-200 p-3">
+            {settings ?? <p className="text-sm text-gray-500">영역이나 모듈을 누르면 설정이 여기에 나옵니다. 화살표로 옮기고 Shift + 화살표로 크기를 바꿀 수 있습니다.</p>}
+          </div>
+        )}
       </div>
+      {stacked && (
+        <BottomSheet isOpen={sheetOpen} OpenEvent={() => setSheet(false)} dimm={false} role="region" aria-label="고른 모듈 · 영역 설정" addClass="max-h-[55dvh] w-full p-4 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] md:p-4">
+          <BottomSheet.Body>{settings}</BottomSheet.Body>
+        </BottomSheet>
+      )}
       {carry && (
         <div className="pointer-events-none fixed z-[130] rounded-lg bg-blue-800 px-2.5 py-1 text-xs font-semi text-white shadow-lg" style={{ left: carry.x + 10, top: carry.y + 10 }}>
           {carry.label}

@@ -17,6 +17,7 @@ export * from './sharedUI/Input/Field';
 export * from './sharedUI/Input/TextArea';
 export { Toggle } from './sharedUI/Input/Toggle';
 export * from './sharedUI/Layout/Section';
+export { default as BottomSheet } from './sharedUI/LayerPopup/BottomSheet';
 export * from './sharedUI/Swiper/ChipSwiper';
 export * from './kit';
 export { CodeBlock } from './CodeBlock';

@@ -127,7 +127,7 @@ export function Canvas({ boxRef, areas, picked, plan, errors, unit, rows, zoom, 
       ))}
       {areas.flatMap((a) => a.items.map((m) => item(a, m)))}
       {plan && <div data-ghost={plan.areas ? 'ok' : 'no'} className={ghostVariants({ ok: !!plan.areas })} style={place(plan.rect)} />}
-      {!areas.length && !plan && <p className="pointer-events-none absolute inset-x-0 top-40 px-6 text-center text-sm text-gray-500">빈 곳을 마우스로 끌어 영역을 그리거나, 위의 시작 틀을 고르세요.</p>}
+      {!areas.length && !plan && <p className="pointer-events-none absolute inset-x-0 top-40 px-6 text-center text-sm text-gray-500">위의 시작 틀이나 "영역 추가" 를 누르세요. 마우스로는 빈 곳을 끌어 그릴 수도 있습니다.</p>}
     </div>
   );
 }

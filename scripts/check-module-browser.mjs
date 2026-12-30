@@ -1,12 +1,12 @@
 // 모듈 조립 화면 점검 — 실제 브라우저에서 편집 화면과 만든 사이트를 움직여 본다. (npm run build 뒤에)
-//   node scripts/check-module-browser.mjs [--shots 폴더] [--part base|strip|float|edit|company|board|facility|admin|shop]   (부분을 안 정하면 모두 — 브라우저를 따로 열어 동시에)
+//   node scripts/check-module-browser.mjs [--shots 폴더] [--part base|strip|float|edit|touch|company|board|facility|admin|shop]   (부분을 안 정하면 모두 — 브라우저를 따로 열어 동시에)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openBrowser, sleep } from './browser.mjs';
 
-const PARTS = ['base', 'strip', 'float', 'edit', 'company', 'board', 'facility', 'admin', 'shop'];
+const PARTS = ['base', 'strip', 'float', 'edit', 'touch', 'company', 'board', 'facility', 'admin', 'shop'];
 const part = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
 if (!part) {
   const codes = await Promise.all(PARTS.map((p) => new Promise((done) => spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', p, ...process.argv.slice(2)], { stdio: 'inherit' }).on('exit', done))));
@@ -249,6 +249,8 @@ try {
       if (look === '누르면 펼치기') {
         has(`${tag}: 처음에는 접힘`, await inner(`getComputedStyle(document.querySelector('nav[aria-label="플로팅 버튼"] ul')).visibility === 'hidden'`));
         await inner(`(document.querySelector('nav[aria-label="플로팅 버튼"] > button').click(), true)`);
+        // 다 펼쳐진 뒤에 잰다 — 정한 시간만 쉬면 컴퓨터가 바쁠 때 펼치기 전에 재게 된다
+        await innerWait(`getComputedStyle(document.querySelector('nav[aria-label="플로팅 버튼"] ul')).visibility === 'visible'`);
         await sleep(350);
       }
       const z = await inner(`(() => { const r = (e) => { const x = e.getBoundingClientRect(); return { l: x.left, r: x.right, t: x.top, b: x.bottom }; }; const n = document.querySelector('nav[aria-label="플로팅 버튼"]'); return { bars: [...document.querySelectorAll('[role=region][aria-label^="공지"]')].map(r), head: r(document.querySelector('header')), nav: r(n), all: [...n.querySelectorAll('a, button')].filter((e) => getComputedStyle(e).visibility === 'visible').map(r), top: r(document.querySelector('[aria-label="맨 위로"]')), menu: [...document.querySelectorAll('[data-bottom-menu] nav')].filter((e) => e.getClientRects().length).map(r)[0], w: document.documentElement.clientWidth, h: innerHeight }; })()`);
@@ -554,6 +556,65 @@ try {
 
   /* ───── M3 화면형 · 흐름형 모듈 — 예시 사이트를 실제로 써 본다 ───── */
   /* ───── 편집 화면 — 기능 넣고 빼기 · 지우기 · 밀어내기 · 창 · 제목 · 미리 보기 높이 ───── */
+  // 휴대폰 — 손가락으로 모듈을 넣고, 설정 · 안내가 화면 안에 보이는지
+  if (part === 'touch') {
+    await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    const tap = async (sel) => {
+      const p = await ev(`(() => { const e = ${sel}; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p[0], y: p[1] }] });
+      await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(900);
+    };
+    /** click 에 pointerType 이 없는 브라우저(Safari)처럼 누른다 */
+    const tapPlain = async (sel) => {
+      await ev(`(() => { const e = ${sel}; const o = { bubbles: true, pointerType: 'touch', button: 0 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); e.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return true; })()`);
+      await sleep(900);
+    };
+    const nth = (i) => `document.querySelectorAll('[data-palette]')[${i}]`;
+    const SHEET = `document.querySelector('[aria-label="고른 모듈 · 영역 설정"]')`;
+    const state = () => ev(`(() => { const s = ${SHEET}; const r = s?.getBoundingClientRect(); const p = document.querySelector('[data-canvas] [aria-pressed=true]'); const q = p?.getBoundingClientRect(); const hit = q && document.elementFromPoint(q.x + q.width / 2, Math.min(q.bottom, r.top) - 6); return { items: document.querySelectorAll('[data-item]').length, sheet: !!s && getComputedStyle(s).visibility === 'visible' && r.top > 0 && r.top < innerHeight && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1, text: s?.innerText.slice(0, 20), seen: !!hit && (p === hit || p.contains(hit) || !!hit.closest('[data-item]')), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+    const close = async () => { await ev(`(${SHEET}.querySelector('button').click(), true)`); await sleep(600); };
+    await ev(`(window.__t.click('다음 단계'), true)`);
+    await sleep(600);
+    for (const w of [390, 768]) {
+      await b.size(w, 844);
+      await sleep(250);
+      const was = (await state()).items;
+      await tap(nth(1));
+      const one = await state();
+      has(`손가락 ${w}: 누르면 들어가고 설정이 화면 안에`, one.items === was + 1 && one.sheet && one.seen && one.over <= 0, one);
+      if (shotDir) { mkdirSync(shotDir, { recursive: true }); writeFileSync(join(shotDir, `touch-${w}.png`), await b.shot()); }
+      await close();
+      has(`손가락 ${w}: 닫으면 설정이 사라짐`, !(await state()).sheet);
+      await tapPlain(nth(2));
+      const two = await state();
+      has(`손가락 ${w}: click 에 종류가 없는 브라우저(Safari)에서도 하나만 들어감`, two.items === was + 2 && two.sheet, two);
+      await close();
+      await tap(`document.querySelector('[data-item]')`);
+      const again = await state();
+      has(`손가락 ${w}: 격자의 모듈을 눌러도 설정이 열림`, again.items === was + 2 && again.sheet && again.seen, again);
+      await close();
+      // 격자를 손가락으로 넘기는 것은 누른 것이 아니다
+      const p = await ev(`(() => { const e = document.querySelector('[data-item]'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p[0], y: p[1] }] });
+      for (let i = 1; i <= 6; i++) await b.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p[0], y: p[1] - i * 15 }] });
+      await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(600);
+      has(`손가락 ${w}: 넘기기만 하면 설정이 열리지 않음`, !(await state()).sheet);
+      await ev(`(window.__t.click('레이아웃 초기화'), true)`);
+      await sleep(200);
+      await tap(nth(1));
+      const note = await ev(`(() => { const e = [...document.querySelectorAll('[role=status]')].find((x) => /먼저 영역을/.test(x.innerText)); const r = e?.getBoundingClientRect(); return { text: !!e, in: !!r && r.top >= 0 && r.bottom <= innerHeight }; })()`);
+      has(`손가락 ${w}: 영역이 없으면 이유가 화면 안에`, note.text && note.in, note);
+      await ev(`(window.__t.click('영역 추가'), true)`);
+      await sleep(200);
+      has(`손가락 ${w}: 영역을 만들면 안내가 사라짐`, !(await ev(`[...document.querySelectorAll('[role=status]')].some((x) => /먼저 영역을/.test(x.innerText))`)));
+    }
+    await b.size(1440, 1000);
+    await sleep(250);
+    has('넓은 화면: 아래 창 없이 옆에 설정', !(await ev(`!!${SHEET}`)));
+  }
+
   if (part === 'edit') {
     const count = (sel) => ev(`document.querySelectorAll(${S(sel)}).length`);
     const items = () => ev(`[...document.querySelectorAll('[data-item]')].map((e) => e.ariaLabel).join()`);
