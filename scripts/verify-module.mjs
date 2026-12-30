@@ -37,7 +37,7 @@ await build({
     "export { apiItemKey, defaultApiSettings, emptyParam, SCREEN_SAMPLES } from './entities/api';",
     "export { validateSite, itemErrors, urlError, pageErrors } from './features/module-codegen/lib/validate';",
     "export * from './features/module-codegen/model/defaults';",
-    "export { cloneItem, fixGrid, pruneApis, removePage, moved, toggleBottom, toggleFloat, withStrips, toggleLayout, unlinked, addPage, inMenu, movePage, renamePage, setInMenu } from './features/module-codegen/model/edit';",
+    "export { cloneItem, fixGrid, pruneApis, removePage, moved, toggleBottom, toggleFloat, withStrips, toggleLayout, unlinked, addPage, inBottom, setInBottom, pickPage, inMenu, movePage, renamePage, setInMenu } from './features/module-codegen/model/edit';",
     "export { stripsOf } from './features/module-codegen/lib/frame';",
     "export * from './features/module-codegen/lib/canvas';",
     "export { newBlockModule, newItem, newStep, newTab, PALETTE, isFloating } from './features/module-codegen/model/modules';",
@@ -288,6 +288,27 @@ const has = (name, ok, got = '') => {
     has('메뉴 연동: 상세 주소가 되면 빠지고 되돌리면 들어감', !m.inMenu(deep.frame.menu, p.id) && !m.validateSite(deep).length && m.inMenu(m.movePage(deep, p.id, '/event').frame.menu, p.id));
     has('메뉴 연동: 뺀 것은 주소를 고쳐도 다시 넣지 않음', !m.inMenu(m.movePage(m.setInMenu(more, p.id, false), p.id, '/event-2').frame.menu, p.id));
     has('메뉴 연동: 상세 페이지는 넣지 않음 · 두 번 넣지 않음', m.setInMenu(deep, p.id, true) === deep && m.setInMenu(more, p.id, true) === more);
+    // 페이지 ↔ 하단 메뉴 — 쓰는 사이트만, 너비마다 다섯 개까지
+    const site = (bottom) => ({ ...v, frame: { ...v.frame, bottom } });
+    const grow = (x, n) => Array.from({ length: n }).reduce((s, _, i) => m.addPage(s, m.newPage(`/more-${i}`, `더하기 ${i}`)), x);
+    const count = (x) => [x.frame.bottom.mobile.length, x.frame.bottom.pc.length].join();
+    const one = () => [m.bottomLink('홈', v.pages[0].id, 'home')];
+    const many = grow(site({ mobile: one(), pc: one() }), 30);
+    has('하단 메뉴 연동: 서른 페이지를 더해도 앞의 다섯 개까지만', count(many) === '5,5' && many.frame.bottom.pc.at(-1).label === '더하기 3' && many.frame.menu.length === v.frame.menu.length + 30 && !m.validateSite(many).length, count(many));
+    has('하단 메뉴 연동: 아이콘이 서로 다름', new Set(many.frame.bottom.mobile.map((l) => l.icon)).size === 5);
+    has('하단 메뉴 연동: 쓰지 않으면 켜지지 않음', count(grow(site({ mobile: [], pc: [] }), 3)) === '0,0');
+    has('하단 메뉴 연동: 켤 때는 메뉴의 앞 다섯 개', count(m.toggleBottom(grow(site({ mobile: [], pc: [] }), 9), true)) === '5,5');
+    has('하단 메뉴 연동: 켜 두고 모두 비었으면 둘 다 채움', count(grow(site({ on: true, mobile: [], pc: [] }), 2)) === '2,2');
+    has('하단 메뉴 연동: 일부러 비운 너비에는 넣지 않음', count(grow(site({ mobile: one(), pc: [] }), 9)) === '5,0');
+    has('하단 메뉴 연동: 저절로 넣기를 끄면 그대로', count(grow(site({ auto: false, mobile: one(), pc: one() }), 3)) === '1,1');
+    const sixth = many.pages.at(-1).id;
+    const swapped = m.setInBottom(m.setInBottom(many, many.frame.bottom.pc[1].page, false), sixth, true);
+    has('하단 메뉴 연동: 가득 차면 그대로 · 하나 빼면 뒤의 페이지를 넣음', m.setInBottom(many, sixth, true) === many && m.inBottom(swapped, sixth) && count(swapped) === '5,5');
+    const low = m.addPage(site({ mobile: one(), pc: one() }), p);
+    const far = m.movePage(low, p.id, '/event/[eventId]');
+    has('하단 메뉴 연동: 상세 주소가 되면 빠지고 되돌리면 들어감', m.inBottom(low, p.id) && !m.inBottom(far, p.id) && !m.validateSite(far).length && m.inBottom(m.movePage(far, p.id, '/event'), p.id));
+    const to = v.pages.find((x) => x.id !== p.id && x.title.trim());
+    has('갈 페이지 바꾸기: 제목 그대로면 이름도, 따로 지은 이름은 그대로', m.pickPage(more.pages, { label: '이벤트', page: p.id }, to.id).label === to.title && m.pickPage(more.pages, { label: '', page: '' }, to.id).label === to.title && m.pickPage(more.pages, { label: '내 이름', page: p.id }, to.id).label === '내 이름');
     const parent = v.frame.menu.find((x) => x.children.length);
     const less = m.setInMenu(v, parent.page, false);
     has('메뉴 연동: 하위가 있는 메뉴를 빼도 하위는 남음', !m.validateSite(less).length && less.frame.menu.some((x) => x.children.length || x.page !== parent.page), m.validateSite(less).join());

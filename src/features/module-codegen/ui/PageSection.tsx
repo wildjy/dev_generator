@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { cva } from 'class-variance-authority';
 import { ChipChecks, Field, Input, RowActions, Section, StatusBadge, Toggle, ToolButton } from '@/shared/ui';
+import { bottomOn } from '../lib/frame';
 import { urlError } from '../lib/validate';
 import { newPage } from '../model/defaults';
 import { paramOf } from '../lib/ctx';
-import { addPage, freeUrl, inMenu, moved, movePage, patchPage, removePage, renamePage, setInMenu } from '../model/edit';
+import { addPage, BOTTOM_MAX, freeUrl, inBottom, inMenu, moved, movePage, patchPage, removePage, renamePage, setInBottom, setInMenu } from '../model/edit';
 import type { FramePart, ModuleInput } from '../model/types';
 import { BundleAdd } from './BundleAdd';
 
 export const PART_LABEL: Record<FramePart, string> = { lnb: '옆 메뉴', bottom: '하단 메뉴', crumb: '이동 경로', footer: '푸터', float: '플로팅 버튼' };
 
 /** 켜고 끄기 한 줄 */
-export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Check({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-9 items-center gap-2 text-sm">
-      <Toggle size="sm" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
+    <label className={`flex min-h-9 items-center gap-2 text-sm ${disabled ? 'text-gray-500' : ''}`}>
+      <Toggle size="sm" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
       {label}
     </label>
   );
@@ -35,8 +36,11 @@ export function PageSection({ value: v, onChange, current, onCurrent }: { value:
     onCurrent(next.id);
   };
   const error = p && urlError(p.url);
+  const useBottom = bottomOn(v.frame);
+  const down = !!p && inBottom(v, p.id);
+  const full = !!p && useBottom && !down && !paramOf(p.url) && setInBottom(v, p.id, true) === v;
   return (
-    <Section step={1} title="페이지" desc="페이지를 추가하면 사이트 메뉴에도 함께 들어갑니다." aside={<div className="flex gap-2"><ToolButton mode="tertiary" onClick={() => setBundle(!bundle)}>게시판 묶음</ToolButton><ToolButton onClick={add}>페이지 추가</ToolButton></div>}>
+    <Section step={1} title="페이지" desc="페이지를 추가하면 사이트 메뉴에도, 하단 메뉴를 쓰면 하단 메뉴에도(다섯 개까지) 함께 들어갑니다." aside={<div className="flex gap-2"><ToolButton mode="tertiary" onClick={() => setBundle(!bundle)}>게시판 묶음</ToolButton><ToolButton onClick={add}>페이지 추가</ToolButton></div>}>
       {bundle && (
         <BundleAdd
           value={v}
@@ -94,9 +98,11 @@ export function PageSection({ value: v, onChange, current, onCurrent }: { value:
             </Field>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
               {!paramOf(p.url) && <Check label="메뉴에 넣기" checked={inMenu(v.frame.menu, p.id)} onChange={(on) => onChange(setInMenu(v, p.id, on))} />}
+              {useBottom && !paramOf(p.url) && <Check label="하단 메뉴에 넣기" checked={down} disabled={full} onChange={(on) => onChange(setInBottom(v, p.id, on))} />}
               <Check label="제목을 화면에 보이기" checked={p.showTitle} onChange={(showTitle) => onChange(patchPage(v, p.id, { showTitle }))} />
               <Check label="로그인이 필요한 페이지" checked={p.needLogin} onChange={(needLogin) => onChange(patchPage(v, p.id, { needLogin }))} />
             </div>
+            {full && <p className="text-2xs text-gray-500">하단 메뉴 {BOTTOM_MAX}개가 모두 찼습니다. 다른 페이지를 빼거나, 공통 틀의 하단 메뉴에서 갈 페이지를 이 페이지로 바꾸세요.</p>}
             {paramOf(p.url) && <p className="text-2xs text-gray-500">항목마다 다른 페이지라 메뉴에는 넣지 않습니다. 목록에서 항목을 누르면 열리게 이으세요.</p>}
             <Field label="이 페이지에서 끄기">
               <ChipChecks label="이 페이지에서 끌 공통 틀" options={Object.entries(PART_LABEL).map(([value, label]) => ({ value, label }))} values={p.hide} onChange={(hide) => onChange(patchPage(v, p.id, { hide: hide as FramePart[] }))} />

@@ -3,6 +3,7 @@ import { analyzeScreen, type ApiInput, apiItemKey, baseOf, createsFor, isEditApi
 import { itemKeys, rowLink } from '../lib/bind';
 import { menuNode, newArea, newPage, twelfth } from './defaults';
 import { newItem } from './modules';
+import { linkBottom } from './edit';
 import { withScreen } from './tuned';
 import type { ModuleInput, ModuleItem, SitePage } from './types';
 
@@ -61,5 +62,6 @@ export function addBundle(v: ModuleInput, b: Bundle, title: string): { value: Mo
   if (pages.create) pages.create.areas = full(withScreen(newItem('form', { at: at(8), apis: { main: use(b.create!) }, options: { listPage: pages.list.id }, after: go(pages.list) }), b.create!));
   if (pages.edit) pages.edit.areas = full(withScreen(newItem('form', { at: at(8), apis: { main: use(b.edit!), source: use(b.detail!) }, options: { listPage: '' }, after: go(pages.detail) }), b.edit!));
   const made = [pages.list, pages.create, pages.detail, pages.edit].filter((p): p is SitePage => !!p);
-  return { value: { ...v, apis, pages: [...v.pages, ...made], frame: { ...v.frame, menu: [...v.frame.menu, menuNode(title, pages.list.id)] } }, first: pages.list.id };
+  const value: ModuleInput = { ...v, apis, pages: [...v.pages, ...made], frame: { ...v.frame, menu: [...v.frame.menu, menuNode(title, pages.list.id)] } };
+  return { value: linkBottom(value, pages.list.id), first: pages.list.id };
 }

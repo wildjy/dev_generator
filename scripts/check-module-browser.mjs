@@ -322,6 +322,34 @@ try {
     await sleep(150);
     has('메뉴 연동: 페이지를 지우면 처음으로', (await menus()) === was && (await ev(`document.querySelectorAll('[data-page]').length`)) === 1, await menus());
   }
+  // 하단 메뉴에도 — 다섯 개까지만, 그 뒤는 직접 바꾼다
+  {
+    const rows = () => ev(`[...document.querySelectorAll('[aria-label="하단 메뉴 설정"] input[aria-label$=" 이름"]')].map((e) => e.value).join()`);
+    const sw = (x) => ev(`(() => { const e = document.querySelector('[aria-label="하단 메뉴에 넣기"]'); return e && (e.disabled ? 'full' : e.checked) === ${JSON.stringify(x)}; })()`);
+    await frameChip('하단 메뉴');
+    for (let i = 0; i < 6; i++) {
+      await ev(`(window.__t.click('페이지 추가'), true)`);
+      await sleep(80);
+    }
+    const names = (await rows()).split(',');
+    has('하단 메뉴 연동: 일곱 페이지여도 너비마다 다섯 개', names.length === 10 && names[4] === '새 페이지 5' && names[9] === '새 페이지 5', names);
+    has('하단 메뉴 연동: 다 차면 스위치가 막히고 이유가 보임', (await sw('full')) && (await ev(`/개가 모두 찼습니다/.test(document.body.textContent)`)));
+    await ev(`(document.querySelectorAll('[data-page]')[2].click(), true)`);
+    await sleep(80);
+    const was = await sw(true);
+    await ev(`(document.querySelector('[aria-label="하단 메뉴에 넣기"]').click(), true)`);
+    await sleep(80);
+    await ev(`([...document.querySelectorAll('[data-page]')].pop().click(), true)`);
+    await sleep(80);
+    await ev(`(document.querySelector('[aria-label="하단 메뉴에 넣기"]').click(), true)`);
+    await sleep(80);
+    const next = (await rows()).split(',');
+    has('하단 메뉴 연동: 하나를 빼고 뒤의 페이지로 바꿔 넣음', was && next.length === 10 && next[4] === '새 페이지 7' && !next.includes('새 페이지 3'), next);
+    await ev(`(window.__t.click('초기화'), true)`);
+    await sleep(300);
+    await ev(`([...document.querySelectorAll('button')].filter((e) => e.offsetParent && e.textContent.trim() === '초기화').pop().click(), true)`);
+    await sleep(300);
+  }
   has('단계: 출력 전에는 결과로 못 감', await ev(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('3 ')).disabled`));
   // 옆으로 밀리는 중 — 두 화면이 함께 보이고 새 화면은 오른쪽에서
   await ev(`(window.__t.click('다음 단계'), true)`);

@@ -52,10 +52,12 @@ export function toggleLayout(areas: Area[], id: string): { areas: Area[] } | { w
 }
 
 /** 하단 메뉴 켜기 · 끄기 — 처음 켤 때는 메뉴(없으면 페이지)의 앞 네 개로 채운다. 끄면 적어 둔 것은 남는다 */
+/** 하단 메뉴에 놓는 바로 가기 수 — 너비마다. 더 많으면 휴대폰에서 누르기 어렵다 */
+export const BOTTOM_MAX = 5;
 export function toggleBottom(v: ModuleInput, on: boolean): ModuleInput {
   const b = v.frame.bottom;
   const empty = on && !b.mobile.length && !b.pc.length;
-  return { ...v, frame: { ...v.frame, bottom: { ...b, on, ...(empty ? { mobile: quickLinks(v, 4), pc: quickLinks(v, 4) } : {}) } } };
+  return { ...v, frame: { ...v.frame, bottom: { ...b, on, ...(empty ? { mobile: quickLinks(v, BOTTOM_MAX), pc: quickLinks(v, BOTTOM_MAX) } : {}) } } };
 }
 /** 플로팅 버튼 켜고 끄기 — 비어 있으면 메뉴의 앞 셋으로 채운다 */
 export function toggleFloat(v: ModuleInput, on: boolean): ModuleInput {
@@ -67,13 +69,13 @@ export function withStrips(f: SiteFrame, list: StripItem[]): SiteFrame {
   const [first, ...more] = list;
   return { ...f, strip: { ...f.strip, on: f.strip.on && !!first, text: first?.text ?? '', page: first?.page ?? '', place: first?.place, more } };
 }
+const QUICK_ICONS: FrameIcon[] = ['home', 'list', 'bell', 'user', 'chat'];
 /** 메뉴(없으면 페이지)의 앞 몇 개를 바로 가기로 */
 function quickLinks(v: ModuleInput, n: number): BottomLink[] {
-  const icons: FrameIcon[] = ['home', 'list', 'bell', 'user'];
   const open = v.pages.filter((p) => !paramOf(p.url));
   const menu = v.frame.menu.filter((m) => m.label.trim() && open.some((p) => p.id === m.page));
   const from = menu.length ? menu.map((m) => ({ label: m.label, page: m.page })) : open.map((p) => ({ label: p.title.trim() || p.url, page: p.id }));
-  return from.slice(0, n).map((x, i) => bottomLink(x.label, x.page, icons[i]));
+  return from.slice(0, n).map((x, i) => bottomLink(x.label, x.page, QUICK_ICONS[i]));
 }
 
 /** 다른 사이트에서도 쓸 수 있게 — 이 사이트의 페이지로 가는 것을 비운다 */
@@ -94,8 +96,39 @@ export function setInMenu(v: ModuleInput, id: string, on: boolean): ModuleInput 
   const menu = on ? [...v.frame.menu, menuNode(p.title.trim() || p.url, id)] : dropFromMenu(v.frame.menu, id);
   return { ...v, frame: { ...v.frame, menu } };
 }
-/** 페이지 더하기 — 메뉴에도 함께 넣는다 */
-export const addPage = (v: ModuleInput, p: SitePage): ModuleInput => setInMenu({ ...v, pages: [...v.pages, p] }, p.id, true);
+export const inBottom = (v: ModuleInput, id: string): boolean => [...v.frame.bottom.mobile, ...v.frame.bottom.pc].some((l) => l.page === id);
+/**
+ * 하단 메뉴에 넣기 · 빼기 — 모바일 · PC 함께, 너비마다 BOTTOM_MAX 개까지. 자리가 없으면 그대로 돌려준다.
+ * 한쪽만 쓰는 사이트(다른 쪽을 일부러 비움)는 쓰는 쪽에만 넣는다.
+ */
+export function setInBottom(v: ModuleInput, id: string, on: boolean): ModuleInput {
+  const b = v.frame.bottom;
+  const p = v.pages.find((x) => x.id === id);
+  if (!p || (on ? !!paramOf(p.url) : !inBottom(v, id))) return v;
+  const none = !b.mobile.length && !b.pc.length;
+  const put = (list: BottomLink[]): BottomLink[] => {
+    if (!on) return list.filter((l) => l.page !== id);
+    if ((!list.length && !none) || list.length >= BOTTOM_MAX || list.some((l) => l.page === id)) return list;
+    return [...list, bottomLink(p.title.trim() || p.url, id, QUICK_ICONS.find((i) => !list.some((l) => l.icon === i)) ?? 'list')];
+  };
+  const [mobile, pc] = [put(b.mobile), put(b.pc)];
+  return mobile === b.mobile && pc === b.pc ? v : { ...v, frame: { ...v.frame, bottom: { ...b, mobile, pc } } };
+}
+/** 새 페이지를 하단 메뉴에도 — 쓰지 않는 사이트 · "새 페이지를 저절로 넣기" 를 끈 사이트는 그대로 (켤 때 메뉴로 채운다) */
+export const linkBottom = (v: ModuleInput, id: string): ModuleInput => {
+  const b = v.frame.bottom;
+  return b.auto === false || (!b.on && !b.mobile.length && !b.pc.length) ? v : setInBottom(v, id, true);
+};
+/** 페이지 더하기 — 사이트 메뉴 · 하단 메뉴에도 함께 넣는다 */
+export const addPage = (v: ModuleInput, p: SitePage): ModuleInput => linkBottom(setInMenu({ ...v, pages: [...v.pages, p] }, p.id, true), p.id);
+/** 메뉴 한 줄의 갈 페이지 바꾸기 — 전 페이지의 제목을 그대로 쓰던 이름(또는 빈 이름)은 새 페이지 제목으로 */
+export function pickPage<T extends { label: string; page: string }>(pages: SitePage[], l: T, id: string): T {
+  const name = (x: string) => {
+    const p = pages.find((q) => q.id === x);
+    return p ? p.title.trim() || p.url : '';
+  };
+  return { ...l, page: id, label: !l.label.trim() || l.label === name(l.page) ? name(id) : l.label };
+}
 /** 제목 바꾸기 — 제목과 같은 글자를 쓰던 메뉴 · 푸터 · 하단 메뉴도 따라간다 (따로 고친 이름은 그대로) */
 export function renamePage(v: ModuleInput, id: string, title: string): ModuleInput {
   const old = v.pages.find((p) => p.id === id);
@@ -106,11 +139,13 @@ export function renamePage(v: ModuleInput, id: string, title: string): ModuleInp
   const f = v.frame;
   return { ...patchPage(v, id, { title }), frame: { ...f, menu: menu(f.menu), ...(f.float && { float: { ...f.float, links: f.float.links.map(link) } }), footer: { ...f.footer, groups: f.footer.groups.map((g) => ({ ...g, links: g.links.map(link) })) }, bottom: { ...f.bottom, mobile: f.bottom.mobile.map(link), pc: f.bottom.pc.map(link) } } };
 }
-/** 주소 바꾸기 — 상세(주소 값) 페이지가 되면 메뉴에서 빼고, 보통 주소로 돌아오면 다시 넣는다 */
+/** 주소 바꾸기 — 상세(주소 값) 페이지가 되면 사이트 메뉴 · 하단 메뉴에서 빼고, 보통 주소로 돌아오면 다시 넣는다 */
 export function movePage(v: ModuleInput, id: string, url: string): ModuleInput {
   const was = !!paramOf(v.pages.find((p) => p.id === id)?.url ?? '');
   const next = patchPage(v, id, { url });
-  return was === !!paramOf(url) ? next : setInMenu(next, id, was);
+  if (was === !!paramOf(url)) return next;
+  const menu = setInMenu(next, id, was);
+  return was ? linkBottom(menu, id) : setInBottom(menu, id, false);
 }
 
 /** 페이지 지우기 — 그 페이지로 가던 메뉴 · 링크 · 버튼도 함께 정리한다 (하위 메뉴가 남으면 첫 하위 페이지로) */

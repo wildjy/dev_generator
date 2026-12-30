@@ -205,7 +205,7 @@ export interface SiteFrame {
   footer: { on: boolean; scroll?: ScrollMode; groups: { id: string; title: string; links: { label: string; page: string }[] }[]; text: string };
   lnb: { on: boolean; side: 'left' | 'right' };
   /** 둘 다 비면 없음. on 이 false 면 적어 둔 채로 끈다. scroll — 비면 hide */
-  bottom: { on?: boolean; scroll?: ScrollMode; /** PC 막대의 자리 — 비면 가운데 */ place?: 'left' | 'center' | 'right'; mobile: BottomLink[]; pc: BottomLink[] };
+  bottom: { on?: boolean; scroll?: ScrollMode; /** PC 막대의 자리 — 비면 가운데 */ place?: 'left' | 'center' | 'right'; /** 새 페이지를 저절로 넣기 — 비면 넣는다 */ auto?: boolean; mobile: BottomLink[]; pc: BottomLink[] };
   crumb: boolean;
   toTop: boolean;
   /** 첫 띠(place — 비면 top) + 더 넣은 띠(more). 읽을 때는 lib/frame `stripsOf`, 쓸 때는 model/edit `withStrips`. scrolls — 자리마다, 비면 static */

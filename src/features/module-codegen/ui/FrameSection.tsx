@@ -3,7 +3,8 @@ import { ChipChecks, ChipGroup, Field, Input, Notice, PackedGrid, RowActions, Se
 import { paramOf } from '../lib/ctx';
 import { bottomScroll, footerScroll, FRAME_ICONS, PLACES, stripScroll, stripsOf } from '../lib/frame';
 import { bottomLink, menuNode, uid } from '../model/defaults';
-import { moved, replaced, toggleBottom, toggleFloat, without, withStrips } from '../model/edit';
+import { BOTTOM_MAX, moved, pickPage, replaced, toggleBottom, toggleFloat, without, withStrips } from '../model/edit';
+import { Check } from './PageSection';
 import type { BottomLink, FloatLink, FloatMenu, FrameIcon, MenuNode, ModuleInput, ScrollMode, SiteFrame, SitePage, StripItem, StripPlace } from '../model/types';
 
 /** 바로 갈 수 있는 페이지 고르기 — 주소 값이 필요한 상세 페이지는 빠진다 */
@@ -19,7 +20,7 @@ function LinkRow({ label, page, pages, first, last, onChange, onMove, onRemove, 
         <Input value={label} onChange={(e) => onChange({ label: e.target.value, page })} placeholder="이름" aria-label={`${label || '새 링크'} 이름`} />
       </div>
       <div className="min-w-0 flex-1 basis-40">
-        <PageSelect pages={pages} value={page} placeholder="갈 페이지" label={`${label} 갈 페이지`} onChange={(id) => onChange({ label, page: id })} />
+        <PageSelect pages={pages} value={page} placeholder="갈 페이지" label={`${label} 갈 페이지`} onChange={(id) => onChange(pickPage(pages, { label, page }, id))} />
       </div>
       {children}
       <RowActions first={first} last={last} onMove={onMove} onRemove={onRemove} name={label || '링크'} />
@@ -67,8 +68,8 @@ function BottomEditor<T extends BottomLink>({ list, pages, onChange, add = '바�
           row
         );
       })}
-      <ToolButton mode="tertiary" addClass="self-start" disabled={list.length >= 5} onClick={() => onChange([...list, bottomLink('', '', 'home') as T])}>
-        {list.length >= 5 ? '다섯 개까지' : add}
+      <ToolButton mode="tertiary" addClass="self-start" disabled={list.length >= BOTTOM_MAX} onClick={() => onChange([...list, bottomLink('', '', 'home') as T])}>
+        {list.length >= BOTTOM_MAX ? '다섯 개까지' : add}
       </ToolButton>
     </div>
   );
@@ -169,6 +170,10 @@ export function FrameSection({ value: v, onChange }: { value: ModuleInput; onCha
         {has('bottom') && (
           <Panel part="bottom">
             <ScrollField at="아래" value={bottomScroll(f)} onChange={(scroll) => set({ bottom: { ...f.bottom, scroll } })} />
+            <div>
+              <Check label="새 페이지를 저절로 넣기" checked={f.bottom.auto !== false} onChange={(auto) => set({ bottom: { ...f.bottom, auto } })} />
+              <p className="text-2xs text-gray-500">페이지를 추가하면 다섯 개가 찰 때까지만 들어갑니다. 그 뒤에는 아래에서 갈 페이지 · 이름 · 아이콘 · 차례를 바꾸세요.</p>
+            </div>
             {!f.bottom.pc.length !== !f.bottom.mobile.length && (
               <div className="flex flex-col items-start gap-2">
                 <Notice tone="warn" items={[f.bottom.pc.length ? '모바일 바로 가기가 비어 있어 768px 보다 좁은 화면에는 하단 메뉴가 나오지 않습니다.' : 'PC · 태블릿 바로 가기가 비어 있어 768px 이상 화면(미리 보기의 패널 너비 · PC)에는 하단 메뉴가 나오지 않습니다.']} />
